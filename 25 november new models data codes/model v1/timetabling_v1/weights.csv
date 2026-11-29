@@ -1,0 +1,8 @@
+name,weight,meaning
+unplaced,1000,per section that cannot be placed (R1)
+moved,10,per meeting moved away from its published time; only when re-planning (R19)
+room_change,5,per meeting moved to another classroom; only when re-planning (R19)
+faculty_hour,3,"per hour in a faculty meeting hour, FENS Wed 13:40-14:30 (R5, to confirm)"
+morning_rec,2,per recitation/lab/discussion starting before 12:40 (R12)
+instructor_pref,0.1,per point of instructor request penalty (R15)
+empty_seats,0.01,per empty seat-hour in the assigned classroom (R17)

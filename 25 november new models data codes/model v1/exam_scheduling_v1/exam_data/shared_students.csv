@@ -1,0 +1,97 @@
+exam_a,exam_b,shared_students,block,basis
+CS 201,ENS 203,122,PLAN_EE_S3,official course plan
+CS 201,ENS 204,51,PLAN_ME_S3,official course plan
+CS 201,ENS 211,86,PLAN_EE_S3,official course plan
+CS 201,MATH 201,186,PLAN_CS_S3,official course plan
+CS 201,MATH 203,236,PLAN_CS_S3,official course plan
+CS 201,MATH 204,236,PLAN_EE_S3,official course plan
+CS 300,CS 303,176,PLAN_CS_S5,official course plan
+CS 303,SPS 303,176,PLAN_EE_S5,official course plan
+DSA 201,ENS 208,221,PLAN_IE_S3,official course plan
+DSA 201,MATH 201,186,PLAN_DSA_S3,official course plan
+DSA 201,MATH 203,221,PLAN_DSA_S3,official course plan
+ECON 301,ECON 330,46,SYN_ECON3,synthetic block
+ECON 301,ECON 350,47,SYN_ECON3,synthetic block
+ECON 301,OPIM 390,36,PLAN_DSA_S5,official course plan
+ECON 330,ECON 350,46,SYN_ECON3,synthetic block
+ECON 430,ECON 494,44,SYN_ECON4,synthetic block
+ENS 203,ENS 204,51,PLAN_ME_S3,official course plan
+ENS 203,ENS 211,86,PLAN_EE_S3,official course plan
+ENS 203,MATH 201,122,PLAN_EE_S3,official course plan
+ENS 203,MATH 204,122,PLAN_EE_S3,official course plan
+ENS 204,MATH 201,51,PLAN_ME_S3,official course plan
+ENS 208,MATH 201,186,PLAN_IE_S3,official course plan
+ENS 208,MATH 203,242,PLAN_IE_S3,official course plan
+ENS 211,MATH 201,86,PLAN_EE_S3,official course plan
+ENS 211,MATH 204,86,PLAN_EE_S3,official course plan
+FIN 401,FIN 402,88,SYN_FIN4,synthetic block
+FIN 401,FIN 403,84,SYN_FIN4,synthetic block
+FIN 401,FIN 405,64,SYN_FIN4,synthetic block
+FIN 402,FIN 403,84,SYN_FIN4,synthetic block
+FIN 402,FIN 405,64,SYN_FIN4,synthetic block
+FIN 403,FIN 405,64,SYN_FIN4,synthetic block
+HIST 191,IF 100,724,PLAN_ALL_S1,official course plan
+HIST 191,MATH 101,724,PLAN_ALL_S1,official course plan
+HIST 191,NS 101,724,PLAN_ALL_S1,official course plan
+HIST 191,SPS 101,724,PLAN_ALL_S1,official course plan
+HIST 191,TLL 101,711,PLAN_ALL_S1,official course plan
+HUM 201,HUM 202,166,SYN_HUM2,synthetic block
+HUM 201,HUM 207,88,SYN_HUM2,synthetic block
+HUM 202,HUM 207,88,SYN_HUM2,synthetic block
+HUM 311,HUM 317,16,SYN_HUM3,synthetic block
+HUM 311,HUM 321,16,SYN_HUM3,synthetic block
+HUM 311,HUM 322,16,SYN_HUM3,synthetic block
+HUM 317,HUM 321,20,SYN_HUM3,synthetic block
+HUM 317,HUM 322,25,SYN_HUM3,synthetic block
+HUM 321,HUM 322,20,SYN_HUM3,synthetic block
+IE 305,IE 312,194,PLAN_IE_S5,official course plan
+IF 100,MATH 101,731,PLAN_ALL_S1,official course plan
+IF 100,NS 101,746,PLAN_ALL_S1,official course plan
+IF 100,SPS 101,743,PLAN_ALL_S1,official course plan
+IF 100,TLL 101,711,PLAN_ALL_S1,official course plan
+MATH 101,NS 101,731,PLAN_ALL_S1,official course plan
+MATH 101,SPS 101,731,PLAN_ALL_S1,official course plan
+MATH 101,TLL 101,711,PLAN_ALL_S1,official course plan
+MATH 201,MATH 203,186,PLAN_CS_S3,official course plan
+MATH 201,MATH 204,186,PLAN_EE_S3,official course plan
+ME 301,ME 303,34,PLAN_ME_S5,official course plan
+ME 301,SPS 303,36,PLAN_ME_S5,official course plan
+ME 303,SPS 303,34,PLAN_ME_S5,official course plan
+MGMT 201,MGMT 203,46,SYN_MGMT2,synthetic block
+MGMT 301,MGMT 302,8,SYN_MGMT3,synthetic block
+MGMT 301,MGMT 309,11,SYN_MGMT3,synthetic block
+MGMT 302,MGMT 309,8,SYN_MGMT3,synthetic block
+MGMT 402,MGMT 404,14,SYN_MGMT4,synthetic block
+MGMT 402,MGMT 418,24,SYN_MGMT4,synthetic block
+MGMT 402,MGMT 423,24,SYN_MGMT4,synthetic block
+MGMT 404,MGMT 418,14,SYN_MGMT4,synthetic block
+MGMT 404,MGMT 423,14,SYN_MGMT4,synthetic block
+MGMT 418,MGMT 423,61,SYN_MGMT4,synthetic block
+NS 101,SPS 101,743,PLAN_ALL_S1,official course plan
+NS 101,TLL 101,711,PLAN_ALL_S1,official course plan
+OPIM 301,OPIM 302,29,SYN_OPIM3,synthetic block
+OPIM 401,OPIM 402,24,SYN_OPIM4,synthetic block
+OPIM 401,OPIM 410,24,SYN_OPIM4,synthetic block
+OPIM 402,OPIM 410,34,SYN_OPIM4,synthetic block
+ORG 401,ORG 403,11,SYN_ORG4,synthetic block
+ORG 401,ORG 404,56,SYN_ORG4,synthetic block
+ORG 401,ORG 405,30,SYN_ORG4,synthetic block
+ORG 403,ORG 404,11,SYN_ORG4,synthetic block
+ORG 403,ORG 405,11,SYN_ORG4,synthetic block
+ORG 404,ORG 405,30,SYN_ORG4,synthetic block
+PHIL 300,PHIL 310,15,SYN_PHIL3,synthetic block
+PSY 201,PSY 202,59,SYN_PSY2,synthetic block
+PSY 314,PSY 320,17,SYN_PSY3,synthetic block
+PSY 314,PSY 340,18,SYN_PSY3,synthetic block
+PSY 314,PSY 360,18,SYN_PSY3,synthetic block
+PSY 320,PSY 340,17,SYN_PSY3,synthetic block
+PSY 320,PSY 360,17,SYN_PSY3,synthetic block
+PSY 340,PSY 360,27,SYN_PSY3,synthetic block
+SPS 101,TLL 101,711,PLAN_ALL_S1,official course plan
+VA 201,VA 203,21,SYN_VA2,synthetic block
+VA 301,VA 303,8,SYN_VA3,synthetic block
+VA 301,VA 325,8,SYN_VA3,synthetic block
+VA 301,VA 328,8,SYN_VA3,synthetic block
+VA 303,VA 325,9,SYN_VA3,synthetic block
+VA 303,VA 328,9,SYN_VA3,synthetic block
+VA 325,VA 328,17,SYN_VA3,synthetic block

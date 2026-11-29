@@ -1,0 +1,6 @@
+name,weight,meaning
+unplaced,1000,per exam that cannot be placed (X2)
+same_day,5.0,per 100 shared students with two exams on the same day (X4)
+next_day,1.0,per 100 shared students with exams on consecutive days (X4)
+grading,0.5,per (grading load / 40) per day of delay (X5)
+room,1.0,"stage 2: per classroom used, each room needs a proctor (X6)"

@@ -1,0 +1,104 @@
+block,course,source
+PLAN_ALL_S1,MATH 101,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_ALL_S1,NS 101,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_ALL_S1,HIST 191,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_ALL_S1,SPS 101,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_ALL_S1,TLL 101,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_ALL_S1,IF 100,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_CS_S3,CS 201,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_CS_S3,MATH 201,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_CS_S3,MATH 203,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_CS_S5,CS 300,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_CS_S5,CS 303,https://cs.sabanciuniv.edu/sites/cs.sabanciuniv.edu/files/cs_v2.htm
+PLAN_DSA_S3,DSA 201,https://fens.sabanciuniv.edu/sites/fens.sabanciuniv.edu/files/2026-01/dsa-suggested-course-plan_3.pdf
+PLAN_DSA_S3,MATH 201,https://fens.sabanciuniv.edu/sites/fens.sabanciuniv.edu/files/2026-01/dsa-suggested-course-plan_3.pdf
+PLAN_DSA_S3,MATH 203,https://fens.sabanciuniv.edu/sites/fens.sabanciuniv.edu/files/2026-01/dsa-suggested-course-plan_3.pdf
+PLAN_DSA_S5,ECON 301,https://fens.sabanciuniv.edu/sites/fens.sabanciuniv.edu/files/2026-01/dsa-suggested-course-plan_3.pdf
+PLAN_DSA_S5,OPIM 390,https://fens.sabanciuniv.edu/sites/fens.sabanciuniv.edu/files/2026-01/dsa-suggested-course-plan_3.pdf
+PLAN_EE_S3,CS 201,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_EE_S3,ENS 203,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_EE_S3,ENS 211,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_EE_S3,MATH 201,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_EE_S3,MATH 204,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_EE_S5,CS 303,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_EE_S5,SPS 303,https://ee.sabanciuniv.edu/sites/ee.sabanciuniv.edu/files/ee_v3.htm
+PLAN_IE_S3,ENS 208,https://ie.sabanciuniv.edu/sites/ie.sabanciuniv.edu/files/ie_v3.htm
+PLAN_IE_S3,DSA 201,https://ie.sabanciuniv.edu/sites/ie.sabanciuniv.edu/files/ie_v3.htm
+PLAN_IE_S3,MATH 201,https://ie.sabanciuniv.edu/sites/ie.sabanciuniv.edu/files/ie_v3.htm
+PLAN_IE_S3,MATH 203,https://ie.sabanciuniv.edu/sites/ie.sabanciuniv.edu/files/ie_v3.htm
+PLAN_IE_S5,IE 312,https://ie.sabanciuniv.edu/sites/ie.sabanciuniv.edu/files/ie_v3.htm
+PLAN_IE_S5,IE 305,https://ie.sabanciuniv.edu/sites/ie.sabanciuniv.edu/files/ie_v3.htm
+PLAN_ME_S3,CS 201,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+PLAN_ME_S3,ENS 203,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+PLAN_ME_S3,ENS 204,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+PLAN_ME_S3,MATH 201,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+PLAN_ME_S5,ME 301,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+PLAN_ME_S5,ME 303,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+PLAN_ME_S5,SPS 303,https://me.sabanciuniv.edu/sites/me.sabanciuniv.edu/files/me_v2.htm
+SYN_ECON3,ECON 301,synthetic
+SYN_ECON3,ECON 350,synthetic
+SYN_ECON3,ECON 330,synthetic
+SYN_ECON4,ECON 494,synthetic
+SYN_ECON4,ECON 430,synthetic
+SYN_ECON4,ECON 401/ECON 604,synthetic
+SYN_ENRG4,ENRG 424/ENRG 524,synthetic
+SYN_ENRG4,ENRG 420/ENRG 520,synthetic
+SYN_FIN4,FIN 401,synthetic
+SYN_FIN4,FIN 403,synthetic
+SYN_FIN4,FIN 402,synthetic
+SYN_FIN4,FIN 405,synthetic
+SYN_HUM2,HUM 201,synthetic
+SYN_HUM2,HUM 202,synthetic
+SYN_HUM2,HUM 207,synthetic
+SYN_HUM3,HUM 317,synthetic
+SYN_HUM3,HUM 311,synthetic
+SYN_HUM3,HUM 322,synthetic
+SYN_HUM3,HUM 321,synthetic
+SYN_IR4,IR 405,synthetic
+SYN_IR4,IR 489/POLS 589,synthetic
+SYN_MGMT2,MGMT 203,synthetic
+SYN_MGMT2,MGMT 201,synthetic
+SYN_MGMT3,MGMT 302,synthetic
+SYN_MGMT3,MGMT 301,synthetic
+SYN_MGMT3,MGMT 309,synthetic
+SYN_MGMT4,MGMT 418,synthetic
+SYN_MGMT4,MGMT 404,synthetic
+SYN_MGMT4,MGMT 402,synthetic
+SYN_MGMT4,MGMT 423,synthetic
+SYN_OPIM3,OPIM 301,synthetic
+SYN_OPIM3,OPIM 302,synthetic
+SYN_OPIM4,OPIM 410,synthetic
+SYN_OPIM4,OPIM 402,synthetic
+SYN_OPIM4,OPIM 401,synthetic
+SYN_ORG4,ORG 405,synthetic
+SYN_ORG4,ORG 401,synthetic
+SYN_ORG4,ORG 403,synthetic
+SYN_ORG4,ORG 404,synthetic
+SYN_PHIL3,PHIL 300,synthetic
+SYN_PHIL3,PHIL 310,synthetic
+SYN_PHIL3,PHIL 370/PHIL 570,synthetic
+SYN_POLS4,POLS 446/POLS 546,synthetic
+SYN_POLS4,POLS 455/POLS 565,synthetic
+SYN_POLS4,POLS 434/POLS 534,synthetic
+SYN_PSY2,PSY 201,synthetic
+SYN_PSY2,PSY 202,synthetic
+SYN_PSY3,PSY 340,synthetic
+SYN_PSY3,PSY 360,synthetic
+SYN_PSY3,PSY 320,synthetic
+SYN_PSY3,PSY 314,synthetic
+SYN_PSY4,PSY 416/PSY 516,synthetic
+SYN_PSY4,PSY 407/PSY 507,synthetic
+SYN_PSY4,PSY 412/PSY 512,synthetic
+SYN_PSY4,PSY 445/PSY 545,synthetic
+SYN_TUR1,TUR 102/TUR 512,synthetic
+SYN_TUR1,TUR 101/TUR 511,synthetic
+SYN_VA2,VA 201,synthetic
+SYN_VA2,VA 203,synthetic
+SYN_VA3,VA 328,synthetic
+SYN_VA3,VA 325,synthetic
+SYN_VA3,VA 301,synthetic
+SYN_VA3,VA 303,synthetic
+SYN_VA4,VA 401,synthetic
+SYN_VA4,VA 430/VA 530,synthetic
+SYN_VA4,VA 433/VA 529,synthetic
+SYN_VA4,VA 431/VA 538,synthetic

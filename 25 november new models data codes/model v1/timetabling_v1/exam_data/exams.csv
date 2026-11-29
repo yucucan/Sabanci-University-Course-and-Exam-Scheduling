@@ -1,0 +1,297 @@
+exam,level,lecture_sections,students,hours,teaching_assistants,grading_load
+ACC 201,undergraduate,3,209,2.5,6,29.9
+ACC 301,undergraduate,1,56,2.5,2,18.7
+AL 102,undergraduate,16,222,2.5,6,31.7
+ANTH 326/ANTH 526,undergraduate,1,37,2.5,2,12.3
+ARA 510,graduate,1,1,2.5,0,1.0
+BAN 601,graduate,1,6,2.5,0,6.0
+BIO 303,undergraduate,1,17,2.5,0,17.0
+BIO 306,undergraduate,1,13,2.5,0,13.0
+BIO 321,undergraduate,1,19,2.5,0,19.0
+BIO 335,undergraduate,1,18,2.5,1,9.0
+BIO 363,undergraduate,1,20,2.5,1,10.0
+BIO 407,undergraduate,1,21,2.5,0,21.0
+BIO 421/BIO 521,undergraduate,1,15,2.5,0,15.0
+BIO 423/BIO 523,undergraduate,1,18,2.5,1,9.0
+BIO 444/BIO 544,undergraduate,1,29,2.5,2,9.7
+BIO 635,graduate,1,26,2.5,0,26.0
+CHEM 212,undergraduate,1,27,2.5,0,27.0
+CHEM 301,undergraduate,1,26,2.5,1,13.0
+CHEM 405/CHEM 505,undergraduate,1,15,2.5,0,15.0
+CS 201,undergraduate,2,236,2.5,7,29.5
+CS 204,undergraduate,1,94,2.5,2,31.3
+CS 300,undergraduate,1,190,2.5,5,31.7
+CS 301,undergraduate,1,207,2.5,5,34.5
+CS 302,undergraduate,1,67,2.5,1,33.5
+CS 303,undergraduate,2,176,2.5,5,29.3
+CS 305,undergraduate,1,97,2.5,2,32.3
+CS 306,undergraduate,1,224,2.5,6,32.0
+CS 307,undergraduate,1,68,2.5,2,22.7
+CS 308,undergraduate,1,143,2.5,4,28.6
+CS 310,undergraduate,1,160,2.5,5,26.7
+CS 401,undergraduate,1,56,2.5,2,18.7
+CS 405,undergraduate,1,121,2.5,3,30.2
+CS 406/CS 531,undergraduate,1,30,2.5,2,10.0
+CS 408,undergraduate,1,178,2.5,5,29.7
+CS 411/CS 507,undergraduate,1,105,2.5,2,35.0
+CS 412,undergraduate,2,269,2.5,6,38.4
+CS 415,undergraduate,1,85,2.5,2,28.3
+CS 419,undergraduate,1,46,2.5,2,15.3
+CS 435,undergraduate,1,35,2.5,0,35.0
+CS 437/SEC 537,undergraduate,1,52,2.5,1,26.0
+CS 442/CS 542,undergraduate,1,19,2.5,1,9.5
+CS 445,undergraduate,1,131,2.5,3,32.8
+CS 449/CS 549,undergraduate,1,131,2.5,3,32.8
+CS 48012/CS 58012,graduate,1,49,2.5,2,16.3
+CS 48013/CS 58013,graduate,1,13,2.5,0,13.0
+CS 512,graduate,1,70,2.5,1,35.0
+CS 535,graduate,1,13,2.5,1,6.5
+CS 540/DSA 440,graduate,1,139,2.5,2,46.3
+CS 543,graduate,1,6,2.5,1,3.0
+CS 58010,graduate,1,22,2.5,0,22.0
+CULT 500,graduate,1,8,2.5,0,8.0
+DSA 201,undergraduate,1,221,2.5,6,31.6
+DSA 210,undergraduate,2,284,2.5,8,31.6
+ECON 201,undergraduate,3,133,2.5,4,26.6
+ECON 202,undergraduate,3,126,2.5,3,31.5
+ECON 204,undergraduate,3,149,2.5,4,29.8
+ECON 301,undergraduate,1,48,2.5,0,48.0
+ECON 330,undergraduate,1,46,2.5,2,15.3
+ECON 350,undergraduate,1,47,2.5,1,23.5
+ECON 401/ECON 604,undergraduate,1,23,2.5,0,23.0
+ECON 430,undergraduate,1,44,2.5,1,22.0
+ECON 494,undergraduate,1,49,2.5,1,24.5
+ECON 501,graduate,1,14,2.5,0,14.0
+ECON 503,graduate,1,14,2.5,0,14.0
+ECON 505,graduate,1,17,2.5,0,17.0
+ECON 571,graduate,1,19,2.5,1,9.5
+ECON 603,graduate,1,6,2.5,0,6.0
+ECON 635,graduate,1,15,2.5,0,15.0
+EE 234,undergraduate,1,69,2.5,2,23.0
+EE 303,undergraduate,1,42,2.5,1,21.0
+EE 307,undergraduate,1,64,2.5,2,21.3
+EE 311,undergraduate,1,31,2.5,1,15.5
+EE 313,undergraduate,1,42,2.5,0,42.0
+EE 321,undergraduate,1,46,2.5,1,23.0
+EE 401/EE 58003,undergraduate,1,7,2.5,0,7.0
+EE 403,undergraduate,1,6,2.5,1,3.0
+EE 407/EE 533,undergraduate,1,32,2.5,2,10.7
+EE 409,undergraduate,1,18,2.5,1,9.0
+EE 411/EE 633,undergraduate,1,30,2.5,1,15.0
+EE 414,undergraduate,1,6,2.5,0,6.0
+EE 423,undergraduate,1,7,2.5,1,3.5
+EE 48009/EE 58009,graduate,1,12,2.5,0,12.0
+EE 48010/EE 58010,graduate,1,3,2.5,0,3.0
+EE 48011/EE 58011,graduate,1,13,2.5,0,13.0
+EE 48012/EE 58012,graduate,1,13,2.5,0,13.0
+EE 48013/EE 58013,graduate,1,14,2.5,1,7.0
+EE 529,graduate,1,17,2.5,0,17.0
+EE 550,graduate,1,5,2.5,0,5.0
+EE 567,graduate,1,6,2.5,0,6.0
+EE 568,graduate,1,4,2.5,1,2.0
+EE 5807,graduate,1,16,2.5,1,8.0
+ENG 300,undergraduate,3,65,2.5,1,32.5
+ENRG 315,undergraduate,1,36,2.5,0,36.0
+ENRG 420/ENRG 520,undergraduate,1,96,2.5,2,32.0
+ENRG 424/ENRG 524,undergraduate,1,14,2.5,0,14.0
+ENS 202,undergraduate,1,50,2.5,1,25.0
+ENS 203,undergraduate,1,122,2.5,2,40.7
+ENS 204,undergraduate,1,51,2.5,2,17.0
+ENS 205,undergraduate,1,72,2.5,2,24.0
+ENS 207,undergraduate,1,21,2.5,0,21.0
+ENS 208,undergraduate,2,242,2.5,6,34.6
+ENS 209,undergraduate,1,30,2.5,1,15.0
+ENS 210,undergraduate,1,41,2.5,2,13.7
+ENS 211,undergraduate,1,86,2.5,3,21.5
+ENS 413/ENS 513,undergraduate,1,5,2.5,1,2.5
+ENS 525,graduate,1,6,2.5,0,6.0
+ENT 201,undergraduate,1,16,2.5,0,16.0
+FIN 301,undergraduate,1,122,2.5,3,30.5
+FIN 401,undergraduate,1,101,2.5,3,25.2
+FIN 402,undergraduate,1,88,2.5,2,29.3
+FIN 403,undergraduate,1,84,2.5,1,42.0
+FIN 405,undergraduate,1,64,2.5,2,21.3
+FIN 409,undergraduate,1,33,2.5,1,16.5
+GEN 341/GEN 540,undergraduate,1,26,2.5,0,26.0
+HART 234,undergraduate,1,45,2.5,1,22.5
+HART 292,undergraduate,1,36,2.5,1,18.0
+HART 425/HART 525,undergraduate,1,14,2.5,1,7.0
+HIST 191,undergraduate,3,724,2.5,17,40.2
+HIST 192,undergraduate,2,322,2.5,9,32.2
+HIST 501,graduate,1,9,2.5,1,4.5
+HIST 572,graduate,1,10,2.5,1,5.0
+HIST 581,graduate,1,5,2.5,1,2.5
+HIST 682,graduate,1,3,2.5,0,3.0
+HUM 201,undergraduate,1,166,2.5,3,41.5
+HUM 202,undergraduate,1,192,2.5,5,32.0
+HUM 207,undergraduate,1,88,2.5,2,29.3
+HUM 311,undergraduate,1,16,2.5,0,16.0
+HUM 312,undergraduate,1,23,2.5,0,23.0
+HUM 317,undergraduate,1,29,2.5,2,9.7
+HUM 321,undergraduate,1,20,2.5,0,20.0
+HUM 322,undergraduate,1,25,2.5,1,12.5
+IE 303,undergraduate,1,148,2.5,4,29.6
+IE 304,undergraduate,1,119,2.5,3,29.8
+IE 305,undergraduate,3,194,2.5,5,32.3
+IE 309,undergraduate,1,32,2.5,1,16.0
+IE 311,undergraduate,2,126,2.5,3,31.5
+IE 312,undergraduate,2,216,2.5,5,36.0
+IE 313,undergraduate,1,120,2.5,3,30.0
+IE 401,undergraduate,1,119,2.5,3,29.8
+IE 403,undergraduate,1,20,2.5,1,10.0
+IE 404,undergraduate,1,94,2.5,1,47.0
+IE 405,undergraduate,1,101,2.5,3,25.2
+IE 409,undergraduate,1,79,2.5,2,26.3
+IE 413,undergraduate,1,89,2.5,3,22.2
+IE 416/MFG 516,undergraduate,1,15,2.5,0,15.0
+IE 430,undergraduate,1,66,2.5,1,33.0
+IE 451,undergraduate,1,62,2.5,2,20.7
+IE 501,graduate,1,14,2.5,1,7.0
+IE 503,graduate,1,14,2.5,1,7.0
+IE 525,graduate,1,10,2.5,1,5.0
+IE 58006,graduate,1,18,2.5,1,9.0
+IE 640,graduate,1,8,2.5,1,4.0
+IF 100,undergraduate,3,778,2.5,19,38.9
+IF 402,undergraduate,1,28,2.5,0,28.0
+IR 201,undergraduate,1,12,2.5,1,6.0
+IR 405,undergraduate,1,6,2.5,0,6.0
+IR 489/POLS 589,undergraduate,1,26,2.5,1,13.0
+LIT 440/LIT 540,undergraduate,1,18,2.5,1,9.0
+MAT 305,undergraduate,1,11,2.5,0,11.0
+MAT 307,undergraduate,1,11,2.5,0,11.0
+MAT 312,undergraduate,1,25,2.5,1,12.5
+MAT 314,undergraduate,1,16,2.5,1,8.0
+MAT 401/MAT 520,undergraduate,1,8,2.5,0,8.0
+MAT 404/MAT 514,undergraduate,1,5,2.5,0,5.0
+MAT 405/MAT 525,undergraduate,1,24,2.5,0,24.0
+MAT 48004/MAT 68004,graduate,1,12,2.5,1,6.0
+MAT 501,graduate,1,17,2.5,0,17.0
+MAT 504,graduate,1,10,2.5,0,10.0
+MAT 509,graduate,1,23,2.5,0,23.0
+MAT 511,graduate,1,5,2.5,0,5.0
+MAT 521,graduate,1,7,2.5,0,7.0
+MAT 571,graduate,1,20,2.5,0,20.0
+MATH 101,undergraduate,3,731,2.5,17,40.6
+MATH 102,undergraduate,2,308,2.5,8,34.2
+MATH 201,undergraduate,1,186,2.5,5,31.0
+MATH 203,undergraduate,2,416,2.5,10,37.8
+MATH 204,undergraduate,1,237,2.5,6,33.9
+MATH 212,undergraduate,4,271,2.5,7,33.9
+MATH 301/MATH 571,undergraduate,1,37,2.5,2,12.3
+MATH 306,undergraduate,3,241,2.5,6,34.4
+MATH 317,undergraduate,1,35,2.5,1,17.5
+MATH 409/MATH 555,undergraduate,1,3,2.5,1,1.5
+MATH 484/MATH 584,undergraduate,1,14,2.5,1,7.0
+MATH 501,graduate,1,13,2.5,1,6.5
+MATH 511,graduate,1,19,2.5,1,9.5
+MATH 524,graduate,1,6,2.5,0,6.0
+MATH 543,graduate,1,8,2.5,1,4.0
+ME 301,undergraduate,1,36,2.5,2,12.0
+ME 303,undergraduate,1,34,2.5,1,17.0
+ME 307,undergraduate,1,17,2.5,1,8.5
+ME 308,undergraduate,1,15,2.5,0,15.0
+ME 405/ME 505,undergraduate,1,17,2.5,0,17.0
+ME 408,undergraduate,1,19,2.5,0,19.0
+ME 425/ME 525,undergraduate,1,45,2.5,1,22.5
+ME 435/ME 535,undergraduate,1,13,2.5,0,13.0
+ME 528,graduate,1,14,2.5,0,14.0
+ME 561,graduate,1,6,2.5,0,6.0
+MFG 565,graduate,1,12,2.5,1,6.0
+MGMT 201,undergraduate,1,57,2.5,1,28.5
+MGMT 203,undergraduate,1,46,2.5,1,23.0
+MGMT 301,undergraduate,1,52,2.5,1,26.0
+MGMT 302,undergraduate,1,8,2.5,1,4.0
+MGMT 309,undergraduate,1,11,2.5,1,5.5
+MGMT 401,undergraduate,1,57,2.5,1,28.5
+MGMT 402,undergraduate,1,24,2.5,0,24.0
+MGMT 403,undergraduate,1,35,2.5,0,35.0
+MGMT 404,undergraduate,1,14,2.5,0,14.0
+MGMT 410,undergraduate,1,36,2.5,1,18.0
+MGMT 418,undergraduate,1,66,2.5,2,22.0
+MGMT 423,undergraduate,1,61,2.5,1,30.5
+MGMT 426,undergraduate,1,30,2.5,0,30.0
+MGMT 495,undergraduate,1,26,2.5,1,13.0
+MKTG 301,undergraduate,4,228,2.5,5,38.0
+MKTG 402,undergraduate,1,43,2.5,1,21.5
+MKTG 404,undergraduate,1,52,2.5,1,26.0
+MKTG 601,graduate,1,10,2.5,0,10.0
+MKTG 603,graduate,1,6,2.5,1,3.0
+MRES 601,graduate,1,6,2.5,1,3.0
+MRES 609,graduate,1,9,2.5,1,4.5
+NS 101,undergraduate,8,746,2.5,19,37.3
+NS 102,undergraduate,4,284,2.5,8,31.6
+NS 200,undergraduate,1,10,2.5,1,5.0
+NS 201,undergraduate,1,40,2.5,1,20.0
+NS 206,undergraduate,1,86,2.5,2,28.7
+OPIM 301,undergraduate,1,29,2.5,1,14.5
+OPIM 302,undergraduate,1,85,2.5,2,28.3
+OPIM 390,undergraduate,1,36,2.5,1,18.0
+OPIM 401,undergraduate,1,24,2.5,0,24.0
+OPIM 402,undergraduate,1,34,2.5,1,17.0
+OPIM 410,undergraduate,1,40,2.5,0,40.0
+OPIM 603,graduate,1,8,2.5,0,8.0
+ORG 301,undergraduate,2,147,2.5,3,36.8
+ORG 302,undergraduate,1,64,2.5,2,21.3
+ORG 401,undergraduate,1,56,2.5,1,28.0
+ORG 403,undergraduate,1,11,2.5,0,11.0
+ORG 404,undergraduate,1,108,2.5,2,36.0
+ORG 405,undergraduate,1,30,2.5,0,30.0
+ORG 612,graduate,1,11,2.5,1,5.5
+PERS 510,graduate,1,8,2.5,0,8.0
+PHIL 300,undergraduate,1,38,2.5,1,19.0
+PHIL 310,undergraduate,1,15,2.5,0,15.0
+PHIL 370/PHIL 570,undergraduate,1,25,2.5,0,25.0
+PHYS 113,undergraduate,2,107,2.5,3,26.8
+PHYS 211,undergraduate,1,8,2.5,0,8.0
+PHYS 303,undergraduate,1,14,2.5,0,14.0
+PHYS 401/PHYS 501,undergraduate,1,10,2.5,0,10.0
+PHYS 411/PHYS 511,undergraduate,1,12,2.5,1,6.0
+PHYS 531,graduate,1,18,2.5,1,9.0
+PHYS 561,graduate,1,10,2.5,0,10.0
+POLS 352,undergraduate,1,25,2.5,0,25.0
+POLS 434/POLS 534,undergraduate,1,19,2.5,1,9.5
+POLS 446/POLS 546,undergraduate,1,8,2.5,0,8.0
+POLS 455/POLS 565,undergraduate,1,24,2.5,1,12.0
+POLS 495/POLS 549,undergraduate,1,25,2.5,0,25.0
+POLS 502,graduate,1,7,2.5,1,3.5
+POLS 529,graduate,1,7,2.5,0,7.0
+POLS 540,graduate,1,6,2.5,0,6.0
+POLS 550,graduate,1,1,2.5,0,1.0
+PSIR 311,undergraduate,1,10,2.5,0,10.0
+PSY 201,undergraduate,1,201,2.5,6,28.7
+PSY 202,undergraduate,1,59,2.5,1,29.5
+PSY 310,undergraduate,1,50,2.5,2,16.7
+PSY 311,undergraduate,1,26,2.5,1,13.0
+PSY 314,undergraduate,1,18,2.5,0,18.0
+PSY 315,undergraduate,1,21,2.5,0,21.0
+PSY 320,undergraduate,1,17,2.5,0,17.0
+PSY 340,undergraduate,1,36,2.5,2,12.0
+PSY 350,undergraduate,1,23,2.5,1,11.5
+PSY 360,undergraduate,1,27,2.5,0,27.0
+PSY 407/PSY 507,undergraduate,1,10,2.5,0,10.0
+PSY 412/PSY 512,undergraduate,1,20,2.5,1,10.0
+PSY 416/PSY 516,undergraduate,1,27,2.5,1,13.5
+PSY 445/PSY 545,undergraduate,1,25,2.5,0,25.0
+PSY 501,graduate,1,15,2.5,0,15.0
+SOC 201,undergraduate,1,15,2.5,0,15.0
+SPS 101,undergraduate,3,743,2.5,19,37.1
+SPS 102,undergraduate,2,294,2.5,8,32.7
+SPS 303,undergraduate,2,425,2.5,11,35.4
+SPS 500,graduate,2,13,2.5,0,13.0
+TLL 101,undergraduate,34,711,2.5,18,37.4
+TLL 102,undergraduate,15,260,2.5,6,37.1
+TLL 510,graduate,1,3,2.5,0,3.0
+TLL 550,graduate,1,5,2.5,0,5.0
+TUR 101/TUR 511,undergraduate,4,62,2.5,1,31.0
+TUR 102/TUR 512,undergraduate,1,9,2.5,0,9.0
+VA 201,undergraduate,1,25,2.5,0,25.0
+VA 203,undergraduate,1,21,2.5,0,21.0
+VA 301,undergraduate,1,8,2.5,0,8.0
+VA 303,undergraduate,1,9,2.5,1,4.5
+VA 325,undergraduate,1,27,2.5,0,27.0
+VA 328,undergraduate,1,17,2.5,1,8.5
+VA 401,undergraduate,1,7,2.5,0,7.0
+VA 403,undergraduate,1,4,2.5,0,4.0
+VA 430/VA 530,undergraduate,1,18,2.5,0,18.0
+VA 431/VA 538,undergraduate,1,13,2.5,0,13.0
+VA 433/VA 529,undergraduate,1,17,2.5,1,8.5

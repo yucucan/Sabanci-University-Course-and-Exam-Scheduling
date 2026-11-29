@@ -1,0 +1,11 @@
+file,column,status
+exams.csv,"exam, level, lecture_sections, students","REAL (BannerWeb registrations, Nov 24, 2026)"
+exams.csv,hours,REAL: slots are 2.5 h long (2025-26 Fall announcement)
+exams.csv,teaching_assistants,SYNTHETIC: about one per 40 students
+exams.csv,grading_load,students / (1 + teaching_assistants); a measure for X5
+exam_slots.csv,"date, weekday","REAL: final exam period Jan 4-13, 2027 (academic calendar), weekends included"
+exam_slots.csv,"slot, start","OFFICIAL: 4 periods a day (09:00-11:30, 11:50-14:20, 14:40-17:10, 17:30-20:00), confirmed by the supervisor on Nov 26, 2026"
+shared_students.csv,shared_students,ESTIMATED: courses in the same academic block share min(students); no student-level data
+shared_students.csv,basis,official course plan = real block; synthetic block = invented
+exam_rooms.csv,capacity,ESTIMATED: largest section quota held in the room
+parameters,max exams per student per day,"2 (OFFICIAL rule, confirmed by the supervisor on Nov 26, 2026)"
