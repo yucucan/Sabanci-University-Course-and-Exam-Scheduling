@@ -99,3 +99,153 @@ class SemesterTests(unittest.TestCase):
         other["name"] = "Section B"
         s["courses"][0]["sections"].append(other)
         self.assertTrue(any("conflicts" in x for x in verify_courses(s)))
+
+    def test_block_packing_protects_pairs_and_aligns_parallel_teams(self):
+        s = small()
+        s["timeStructure"] = [
+            dict(day="Monday", start="08:40", end="09:30"),
+            dict(day="Monday", start="09:40", end="10:30"),
+            dict(day="Monday", start="10:40", end="11:30"),
+            dict(day="Monday", start="11:40", end="12:30"),
+            dict(day="Monday", start="12:40", end="13:30"),
+            dict(day="Tuesday", start="08:40", end="09:30"),
+            dict(day="Tuesday", start="09:40", end="10:30"),
+        ]
+        s["instructors"] = [
+            dict(name=code, surname="Staff", email=f"{code.lower()}@b.edu", max=8)
+            for code in ("FIX", "SPL", "P1", "P2")
+        ]
+        s["courses"] = [
+            dict(
+                code="C_FIX",
+                sections=[
+                    dict(
+                        name="C_FIX-A",
+                        demand=25,
+                        instructor="FIX Staff",
+                        pattern="2",
+                        blocks=2,
+                        day="MONDAY",
+                        start="09:40",
+                        end="11:30",
+                        classroom="A",
+                        fixedTime=True,
+                    )
+                ],
+                labs=[],
+                distributions=[],
+            ),
+            dict(
+                code="C_SPL",
+                sections=[
+                    dict(
+                        name="C_SPL-A",
+                        demand=35,
+                        instructor="SPL Staff",
+                        pattern="1+2",
+                        blocks=1,
+                        day="MONDAY",
+                        start="11:40",
+                        end="12:30",
+                        classroom="A",
+                        additionalMeetings=[
+                            dict(blocks=2, day="TUESDAY", start="08:40", end="10:30", classroom="A")
+                        ],
+                    )
+                ],
+                labs=[],
+                distributions=[],
+            ),
+            dict(
+                code="C_PAR",
+                sections=[
+                    dict(
+                        name="C_PAR-1",
+                        demand=20,
+                        instructor="P1 Staff",
+                        pattern="2",
+                        blocks=2,
+                        day="MONDAY",
+                        start="08:40",
+                        end="10:30",
+                        classroom="A",
+                    ),
+                    dict(
+                        name="C_PAR-2",
+                        demand=20,
+                        instructor="P2 Staff",
+                        pattern="2",
+                        blocks=2,
+                        day="TUESDAY",
+                        start="08:40",
+                        end="10:30",
+                        classroom="B",
+                    ),
+                ],
+                labs=[],
+                distributions=[],
+            ),
+        ]
+        s["modelInputs"] = {
+            "course": {
+                "tables": {
+                    "academic_blocks": [
+                        dict(block="BLK1", course="C_FIX"),
+                        dict(block="BLK1", course="C_SPL"),
+                        dict(block="BLK1", course="C_PAR"),
+                    ]
+                }
+            }
+        }
+        result = process(dict(kind="courses", state=s, settings={"seconds": 10}))
+        self.assertEqual(result["metrics"]["placed"], 4)
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["violations"], [])
+        cand = result["candidate"]
+        split_sec = cand["courses"][1]["sections"][0]
+        self.assertEqual(split_sec["blocks"], 1)
+        self.assertEqual((split_sec["day"], split_sec["start"], split_sec["end"]), ("MONDAY", "08:40", "09:30"))
+        self.assertEqual(split_sec["additionalMeetings"][0]["blocks"], 2)
+        par_slots = {
+            (sec["day"], sec["start"], sec["end"]) for sec in cand["courses"][2]["sections"]
+        }
+        self.assertEqual(len(par_slots), 1)
+
+    def test_workbook_fixed_times_checked_without_locked_slot(self):
+        s = small()
+        s["timeStructure"].append(dict(day="Tuesday", start="08:40", end="09:30"))
+        s["instructors"] = [dict(name="INS1", surname="(coded)", email="ins1@b.edu", max=8)]
+        s["courses"] = [
+            dict(
+                code="C1",
+                sections=[
+                    dict(
+                        name="C1-A",
+                        demand=20,
+                        instructor="INS1 (coded)",
+                        blocks=1,
+                        day="MONDAY",
+                        start="08:40",
+                        end="09:30",
+                        classroom="A",
+                        fixedTime=True,
+                    )
+                ],
+                labs=[],
+                distributions=[],
+            )
+        ]
+        s["modelInputs"] = {
+            "course": {
+                "tables": {
+                    "time_grid": [
+                        dict(day="Mon", slot=0, label="08:40-09:30"),
+                        dict(day="Tue", slot=0, label="08:40-09:30"),
+                    ],
+                    "fixed_times": [dict(section="C1-A", part=0, day="Mon", start_slot=0)],
+                }
+            }
+        }
+        self.assertEqual(verify_courses(s), [])
+        s["courses"][0]["sections"][0]["day"] = "TUESDAY"
+        self.assertTrue(any("requirement" in err for err in verify_courses(s)))

@@ -26,7 +26,15 @@ def process(job):
         attempts = 1
         if kind == "courses":
             longest_attempt = time.monotonic() - start
-            for strategy in ("constrained", "room_scarcity", "repair", "small_first", "repair_scarce"):
+            for strategy in (
+                "block_pack",
+                "block_pack_lectures",
+                "constrained",
+                "room_scarcity",
+                "repair",
+                "small_first",
+                "repair_scarce",
+            ):
                 remaining = time_stage_deadline - time.monotonic()
                 if not result["metrics"]["unplaced"] or remaining < longest_attempt * 1.1:
                     break

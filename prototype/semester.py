@@ -79,6 +79,34 @@ def meets_within_term(info, weekday):
     return first <= last
 
 
+def pair_loss(free_starts, start, end):
+    before_pairs = after_pairs = run = 0
+    prev = None
+    for s in free_starts:
+        if prev is not None and s - prev == 60:
+            run += 1
+        else:
+            before_pairs += run // 2
+            run = 1
+        prev = s
+    before_pairs += run // 2
+    rem = [s for s in free_starts if not (start <= s < end)]
+    used = len(free_starts) - len(rem)
+    if not used:
+        return 0
+    run = 0
+    prev = None
+    for s in rem:
+        if prev is not None and s - prev == 60:
+            run += 1
+        else:
+            after_pairs += run // 2
+            run = 1
+        prev = s
+    after_pairs += run // 2
+    return max(0, before_pairs - (used // 2) - after_pairs)
+
+
 def grid_options(state):
     slots = defaultdict(list)
     for s in state["timeStructure"]:
@@ -277,18 +305,102 @@ def course_run(state, settings, deadline):
     types = {t["name"] for t in state["classroomTypes"]}
     course_rows = list(sections(state))
     boosted = settings.get("_boost", set())
+    strategy = settings.get("_priority", "demand")
+    infos = {}
+    staff_blocks = Counter()
+    block_blocks = Counter()
+    for c, k, r in course_rows:
+        inf = section_info(c, k, r, ctx)
+        infos[id(r)] = inf
+        pattern_parts = str(r.get("pattern") or c.get("patterns") or "1").split(",")[0].split("+")
+        default_lengths = [int(v) for v in pattern_parts if v.strip().isdigit() and int(v) > 0]
+        raw_parts = parts(r)
+        if not r.get("day") and not r.get("additionalMeetings") and not r.get("blocks") and default_lengths:
+            tot_b = sum(default_lengths)
+            max_b = max(default_lengths)
+        else:
+            part_lengths = [
+                p.get("blocks")
+                or (
+                    max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+                    if p.get("end") and p.get("start")
+                    else (int(pattern_parts[idx]) if idx < len(pattern_parts) and pattern_parts[idx].strip().isdigit() else 1)
+                )
+                for idx, p in enumerate(raw_parts)
+            ]
+            tot_b = sum(part_lengths)
+            max_b = max(part_lengths, default=1)
+        inf["_totalBlocks"] = tot_b
+        inf["_maxPart"] = max_b
+        weight_factor = 0.5 if inf.get("weekAnchor") else 1.0
+        for t in inf["team"]:
+            staff_blocks[t] += tot_b * weight_factor
+        for g in inf["groups"]:
+            block_blocks[g] += tot_b * weight_factor
+
+    day_slots = defaultdict(list)
+    for s in state["timeStructure"]:
+        day_slots[s["day"].upper()].append(minutes(s["start"]))
+    for d in day_slots:
+        day_slots[d] = sorted(set(day_slots[d]))
+    total_grid_slots = sum(len(v) for v in day_slots.values()) or 53
+    tight_blocks = {g for g, b in block_blocks.items() if b >= total_grid_slots * 0.8}
+    tight_staff = {t for t, b in staff_blocks.items() if b >= total_grid_slots * 0.7}
+
+    seq_rank = {}
+    wave_size = Counter()
+    by_ct = defaultdict(list)
+    for c, k, r in course_rows:
+        by_ct[(c["code"], frozenset(infos[id(r)]["team"]))].append((c, k, r))
+    for (ccode, _), items in by_ct.items():
+        items.sort(
+            key=lambda item: (
+                not any(p.get("fixedTime") for p in parts(item[2])),
+                -infos[id(item[2])]["_totalBlocks"],
+                -item[2]["demand"],
+                item[2]["name"],
+            )
+        )
+        for idx, (_, _, r) in enumerate(items):
+            seq_rank[id(r)] = idx
+            wave_size[(ccode, idx)] += 1
+
+    pack_mode = strategy in ("block_pack", "block_pack_lectures") and w["unplaced"] > w["moved"]
+    guide_unit = max(0.0, min(120.0, (w["unplaced"] - w["moved"]) * 0.12))
 
     def priority(item):
         c, k, r = item
-        strategy = settings.get("_priority", "demand")
+        inf = infos[id(r)]
+        has_fixed = any(p.get("fixedTime") for p in parts(r))
+        if pack_mode:
+            in_tight_block = bool(inf["groups"] & tight_blocks)
+            has_tight_staff = bool(inf["team"] & tight_staff)
+            max_part = inf["_maxPart"]
+            w_sz = wave_size[(c["code"], seq_rank[id(r)])]
+            if in_tight_block and w_sz >= 2:
+                tier = (0, -w_sz, seq_rank[id(r)], 0, c["code"])
+            elif has_tight_staff and not in_tight_block:
+                tier = (1, -max_part, inf["_totalBlocks"], 0, c["code"])
+            elif in_tight_block:
+                lec_rank = int(k != "sections") if strategy == "block_pack_lectures" else 0
+                tier = (2, inf["_totalBlocks"], -max_part, lec_rank, c["code"])
+            else:
+                tier = (3, -len(inf["groups"]), -max_part, 0, c["code"])
+            return (
+                not has_fixed,
+                (c["code"], k, r["name"]) not in boosted,
+                tier,
+                -r["demand"],
+                r["name"],
+            )
         difficulty = (
-            len(ctx[0][c["code"]]) * 10
+            len(inf["groups"]) * 10
             + len(parts(r)) * 5
             + int(bool(r.get("equipment"))) * 20
             + int(len(c["sections"]) == 1) * 5
         )
         return (
-            not any(p.get("fixedTime") for p in parts(r)),
+            not has_fixed,
             (c["code"], k, r["name"]) not in boosted,
             sum(
                 room["capacity"] >= ceil(r["demand"] * (1 + margin))
@@ -316,8 +428,7 @@ def course_run(state, settings, deadline):
     cost = 0.0
     standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     for c, kind, r in course_rows:
-        base = section_info(c, kind, r, ctx)
-        pending = []
+        base = infos[id(r)]
         suitable = sorted(
             (
                 room
@@ -338,15 +449,22 @@ def course_run(state, settings, deadline):
                     dict(blocks=n, day="", start="", end="", classroom="") for n in lengths[1:]
                 ]
         meetings = parts(r)
-        for i, p in enumerate(meetings):
+        for idx, p in enumerate(meetings):
             length = p.get("blocks") or (
                 max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
                 if p.get("end") and p.get("start")
-                else (int(pattern[i]) if i < len(pattern) and pattern[i].strip().isdigit() else 1)
+                else (int(pattern[idx]) if idx < len(pattern) and pattern[idx].strip().isdigit() else 1)
             )
             p["blocks"] = length
             if p.get("fixedTime") and p.get("day") and not p.get("lockedSlot"):
                 p["lockedSlot"] = [p["day"], p["start"], p["end"]]
+        ordered_parts = sorted(
+            enumerate(meetings), key=lambda ip: (not ip[1].get("fixedTime"), -ip[1]["blocks"], ip[0])
+        )
+        pending = []
+        pending_by_idx = {}
+        for i, p in ordered_parts:
+            length = p["blocks"]
             ranked = []
             for day, start, end in options[length] if time.monotonic() < deadline else ():
                 old = (p.get("day"), p.get("start"), p.get("end"))
@@ -371,10 +489,10 @@ def course_run(state, settings, deadline):
                     kind == "labs" and start < 760
                 )
                 score += w["preferred_calendar"] * sum(
-                    people[t].get("availability", {}).get(f"{DAY.index(day)}-{start // 60 + i}")
+                    people[t].get("availability", {}).get(f"{DAY.index(day)}-{start // 60 + off}")
                     != "Preferred"
                     for t in base["team"] & has_preference
-                    for i in range(length)
+                    for off in range(length)
                 )
                 short = list(DAYS)[DAY.index(day)]
                 first = slot_index.get((short, start))
@@ -383,7 +501,45 @@ def course_run(state, settings, deadline):
                         prefs.get((r["instructor"].split()[0], short, first + offset), 0)
                         for offset in range(length)
                     )
-                ranked.append((score, day, start, end))
+                guide = 0.0
+                if pack_mode and guide_unit > 0:
+                    same_course_exact = any(
+                        b["start"] == start and b["end"] == end and dates_overlap(base, b)
+                        for b in day_course[day, base["course"]]
+                    )
+                    same_course_partial = any(
+                        b["start"] < end
+                        and start < b["end"]
+                        and not (b["start"] == start and b["end"] == end)
+                        and dates_overlap(base, b)
+                        for b in day_course[day, base["course"]]
+                    )
+                    if base["groups"] & tight_blocks:
+                        if same_course_exact:
+                            guide -= guide_unit / 3
+                        elif same_course_partial:
+                            guide += guide_unit * 1.6
+                    for g in base["groups"] & tight_blocks:
+                        if not same_course_exact:
+                            occ_all = [b for b in day_group[day, g] if dates_overlap(base, b)]
+                            free_s = [
+                                s for s in day_slots[day] if not any(b["start"] <= s < b["end"] for b in occ_all)
+                            ]
+                            guide += guide_unit * pair_loss(free_s, start, end)
+                    for t in base["team"] & tight_staff:
+                        occ_t = [
+                            b
+                            for b in (*day_team[day, t], *pending)
+                            if b["day"] == day and dates_overlap(base, b)
+                        ]
+                        free_t = [
+                            s
+                            for s in day_slots[day]
+                            if not unavailable(people[t], day, s, s + 50, standard)
+                            and not any(b["start"] <= s < b["end"] for b in occ_t)
+                        ]
+                        guide += guide_unit * pair_loss(free_t, start, end)
+                ranked.append((score + guide, score, day, start, end))
             best = None
             # Room costs for a meeting do not depend on its day. Sort once and stop
             # each room search at the first feasible choice for that time.
@@ -402,8 +558,8 @@ def course_run(state, settings, deadline):
             ranked_rooms.sort(key=lambda entry: entry[0])
             if not ranked_rooms:
                 break
-            for score, day, start, end in sorted(ranked):
-                if time.monotonic() > deadline or best and score + ranked_rooms[0][0] >= best[0]:
+            for guide_score, score, day, start, end in sorted(ranked):
+                if time.monotonic() > deadline or best and guide_score + ranked_rooms[0][0] >= best[0]:
                     break
                 team_events = [b for t in base["team"] for b in day_team[day, t]]
                 check_with = (
@@ -445,8 +601,9 @@ def course_run(state, settings, deadline):
                         if dates_overlap(event, other)
                     )
                 for room_cost, room in ranked_rooms:
-                    total = score + w["soft_rule"] * soft_cost + room_cost
-                    if best and total >= best[0]:
+                    total_guide = guide_score + w["soft_rule"] * soft_cost + room_cost
+                    total_real = score + w["soft_rule"] * soft_cost + room_cost
+                    if best and total_guide >= best[0]:
                         break
                     if unavailable(room, day, start, end, standard):
                         continue
@@ -456,13 +613,20 @@ def course_run(state, settings, deadline):
                         for b in (*pending, *team_events, *day_room[day, room["code"]])
                     ):
                         continue
-                    best = total, event.copy()
+                    best = total_guide, total_real, event.copy()
                     break
             if not best:
                 break
-            pending.append(best[1])
-            pending[-1]["cost"] = best[0]
-        success = len(pending) == len(meetings) and sum(e["cost"] for e in pending) <= w["unplaced"]
+            ev = best[2]
+            ev["cost"] = best[1]
+            pending.append(ev)
+            pending_by_idx[i] = ev
+        ordered_pending = (
+            [pending_by_idx[idx] for idx in range(len(meetings))]
+            if len(pending_by_idx) == len(meetings)
+            else []
+        )
+        success = len(ordered_pending) == len(meetings) and sum(e["cost"] for e in ordered_pending) <= w["unplaced"]
         if not success:
             reason = (
                 "Search time limit"
@@ -472,7 +636,7 @@ def course_run(state, settings, deadline):
                 else "No lead instructor"
                 if not base["team"]
                 else "Unplaced penalty is lower"
-                if len(pending) == len(meetings)
+                if len(ordered_pending) == len(meetings)
                 else "No compatible time and room for every part"
             )
             findings.append(r["name"] + " — " + reason)
@@ -480,10 +644,10 @@ def course_run(state, settings, deadline):
         for i, p in enumerate(meetings):
             after = (
                 (
-                    pending[i]["day"],
-                    clock(pending[i]["start"]),
-                    clock(pending[i]["end"]),
-                    pending[i]["room"],
+                    ordered_pending[i]["day"],
+                    clock(ordered_pending[i]["start"]),
+                    clock(ordered_pending[i]["end"]),
+                    ordered_pending[i]["room"],
                 )
                 if success
                 else ("", "", "", "")
@@ -501,7 +665,7 @@ def course_run(state, settings, deadline):
             p.update(zip(("day", "start", "end", "classroom"), after))
         if success:
             placed += 1
-            for event in pending:
+            for event in ordered_pending:
                 book.append(event)
                 cost += event["cost"]
                 day = event["day"]

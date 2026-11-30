@@ -5,6 +5,7 @@ from datetime import date
 from itertools import combinations
 from semester import (
     DAY,
+    DAYS,
     active_on,
     confirmed_groups,
     context,
@@ -33,6 +34,15 @@ def verify_courses(state, settings=None):
     standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     rules = relationship_rules(state)
     travel = travel_times(state)
+    grid_labels = {
+        (r["day"], r["slot"]): r["label"].split("-")
+        for r in tables(state, "course").get("time_grid", [])
+        if r.get("day") in DAYS and "-" in str(r.get("label", ""))
+    }
+    fixed_table = {
+        (r["section"], r["part"]): (r["day"], r["start_slot"])
+        for r in tables(state, "course").get("fixed_times", [])
+    }
     events = []
     errors = []
     for course, kind, section in sections(state):
@@ -40,12 +50,18 @@ def verify_courses(state, settings=None):
         meetings = parts(section)
         if not any(p.get("day") for p in meetings):
             continue
-        for p in meetings:
+        for part_idx, p in enumerate(meetings):
             room = rooms.get(p.get("classroom"))
             if not room or not p.get("day") or not p.get("start") or not p.get("end"):
                 errors.append(section["name"] + " has an incomplete placement")
                 continue
             d, a, b = p["day"], minutes(p["start"]), minutes(p["end"])
+            locked = p.get("lockedSlot")
+            if locked is None and (section["name"], part_idx) in fixed_table:
+                fday, fslot = fixed_table[section["name"], part_idx]
+                end_slot = fslot + (p.get("blocks") or 1) - 1
+                if (fday, fslot) in grid_labels and (fday, end_slot) in grid_labels:
+                    locked = [DAYS[fday].upper(), grid_labels[fday, fslot][0], grid_labels[fday, end_slot][1]]
             if (
                 (d, a, b) not in grid[p["blocks"]]
                 or room["capacity"] < section["demand"] * (1 + margin)
@@ -55,7 +71,7 @@ def verify_courses(state, settings=None):
                 and room["type"] != info["roomType"]
                 or not meets_within_term(info, d)
                 or p.get("fixedTime")
-                and p.get("lockedSlot") != [d, p["start"], p["end"]]
+                and locked != [d, p["start"], p["end"]]
                 or unavailable(room, d, a, b, standard)
                 or not info["team"]
                 or any(unavailable(people[t], d, a, b, standard) for t in info["team"])
