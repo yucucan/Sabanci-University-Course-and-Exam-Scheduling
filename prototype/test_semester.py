@@ -737,3 +737,77 @@ class SemesterTests(unittest.TestCase):
             disjoint = select_disjoint_bounds(compute_group_bounds(fall))
             self.assertEqual([(b["id"], b["minOmitted"]) for b in disjoint], [("block:PLAN_ALL_S1", 79), ("block:PLAN_EE_S3", 3)])
             self.assertEqual(786 - sum(b["minOmitted"] for b in disjoint), 704)
+
+    def test_bannerweb_scraper_parser_and_defterdar_conversion(self):
+        from scrape_bannerweb import SUcheduleCourseScraper, suchedule_to_defterdar_workspace
+
+        sample_html = """
+        <TABLE CLASS="datadisplaytable" SUMMARY="This layout table is used to present the sections found">
+          <TR><TH CLASS="ddlabel" scope="row"><A HREF="/prod/bwckschd.p_disp_detail_sched">Object-Oriented Programming - 10234 - CS 204 - A</A></TH></TR>
+          <TR><TD CLASS="dddefault">
+            <TABLE CLASS="datadisplaytable" SUMMARY="This table lists the scheduled meeting times and assigned instructors for this class..">
+              <TR><TH>Type</TH><TH>Time</TH><TH>Days</TH><TH>Where</TH><TH>Date Range</TH><TH>Schedule Type</TH><TH>Instructors</TH></TR>
+              <TR>
+                <TD CLASS="dddefault">Class</TD>
+                <TD CLASS="dddefault">10:40 am - 12:30 pm</TD>
+                <TD CLASS="dddefault">M</TD>
+                <TD CLASS="dddefault">Fac. of Engin. and Nat. Sci. G077</TD>
+                <TD CLASS="dddefault">Sep 21, 2026 - Dec 25, 2026</TD>
+                <TD CLASS="dddefault">Lecture</TD>
+                <TD CLASS="dddefault">Ada Lovelace (<ABBR title="Primary">P</ABBR>)</TD>
+              </TR>
+              <TR>
+                <TD CLASS="dddefault">Class</TD>
+                <TD CLASS="dddefault">1:40 pm - 2:30 pm</TD>
+                <TD CLASS="dddefault">W</TD>
+                <TD CLASS="dddefault">Fac.of Arts and Social Sci. G062</TD>
+                <TD CLASS="dddefault">Sep 21, 2026 - Dec 25, 2026</TD>
+                <TD CLASS="dddefault">Lecture</TD>
+                <TD CLASS="dddefault">Ada Lovelace (<ABBR title="Primary">P</ABBR>)</TD>
+              </TR>
+            </TABLE>
+          </TD></TR>
+          <TR><TH CLASS="ddlabel" scope="row"><A HREF="/prod/bwckschd.p_disp_detail_sched">Object-Oriented Programming Lab - 10235 - CS 204L - A1</A></TH></TR>
+          <TR><TD CLASS="dddefault">
+            <TABLE CLASS="datadisplaytable" SUMMARY="This table lists the scheduled meeting times and assigned instructors for this class..">
+              <TR>
+                <TD CLASS="dddefault">Class</TD>
+                <TD CLASS="dddefault">4:40 pm - 6:30 pm</TD>
+                <TD CLASS="dddefault">TR</TD>
+                <TD CLASS="dddefault">Sabancı Business School L014</TD>
+                <TD CLASS="dddefault">Sep 21, 2026 - Dec 25, 2026</TD>
+                <TD CLASS="dddefault">Laboratory</TD>
+                <TD CLASS="dddefault">Alan Turing (<ABBR title="Primary">P</ABBR>)</TD>
+              </TR>
+            </TABLE>
+          </TD></TR>
+        </TABLE>
+        """
+        scraper = SUcheduleCourseScraper(term=202501)
+        courses = scraper.parse_courses_html(sample_html)
+        self.assertEqual(len(courses), 1)
+        self.assertEqual(courses[0]["code"], "CS 204")
+        self.assertEqual(courses[0]["name"], "Object-Oriented Programming")
+        self.assertEqual(scraper.instructors, ["Ada Lovelace", "Alan Turing"])
+        self.assertEqual(scraper.places, ["FENS G077", "FASS G062", "FMAN L014"])
+
+        lec_cls = next(c for c in courses[0]["classes"] if c["type"] == "")
+        lab_cls = next(c for c in courses[0]["classes"] if c["type"] == "L")
+        self.assertEqual(len(lec_cls["sections"][0]["schedule"]), 2)
+        self.assertEqual(lec_cls["sections"][0]["schedule"][0], {"day": 0, "place": 0, "start": 2, "duration": 2})
+        self.assertEqual(len(lab_cls["sections"][0]["schedule"]), 2)  # TR split into T (1) and R (3)
+
+        ws = suchedule_to_defterdar_workspace(
+            {"courses": courses, "instructors": scraper.instructors, "places": scraper.places},
+            "202501",
+            "Fall 2025-2026",
+        )
+        self.assertEqual(len(ws["courses"]), 1)
+        self.assertEqual(len(ws["courses"][0]["sections"]), 1)
+        self.assertEqual(len(ws["courses"][0]["labs"]), 1)
+        self.assertEqual(ws["instructors"][0]["name"], "INS001")
+        self.assertEqual(ws["courses"][0]["sections"][0]["day"], "MONDAY")
+        self.assertEqual(ws["courses"][0]["sections"][0]["start"], "10:40")
+        self.assertEqual(ws["courses"][0]["sections"][0]["end"], "12:30")
+        self.assertEqual(len(ws["courses"][0]["sections"][0]["additionalMeetings"]), 1)
+

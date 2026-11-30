@@ -168,6 +168,21 @@ npm run test:browser
 .venv\Scripts\python.exe prototype/benchmark_semester.py prototype/scenario_full --seconds 120
 ```
 
+## Historical BannerWeb schedule archive (`prototype/scrape_bannerweb.py`)
+
+To fetch public historical Sabancı University BannerWeb schedules across all available terms (`199901` through `202602`) into gitignored `local-imports/past-semesters/`:
+
+```powershell
+.venv\Scripts\python.exe prototype/scrape_bannerweb.py --all
+# Or resume/update only missing or empty terms:
+.venv\Scripts\python.exe prototype/scrape_bannerweb.py --resume
+```
+
+Each run writes:
+- `local-imports/past-semesters/suchedule/<term>.json` — original `SUcheduleCourseScraper` schema (`courses`, `instructors`, `places`).
+- `local-imports/past-semesters/defterdar/semester-<term>.json` — anonymized (`INS001 (imported)`) Defterdar workspace JSON files ready to load via **Semesters → Create semester → Or choose workspace JSON** or **Import JSON**.
+- `local-imports/past-semesters/index.json` — manifest of all 83 terms with course, section, instructor, and classroom counts.
+
 ## Fall 2026 course placement limit
 
 On November 30, adding contiguous two-block pair-loss protection, parallel multi-instructor wave alignment and fixed/longer-part-first split-meeting ordering raised the 30-second Fall 2026 candidate from **693 to 704 of 786 placed sections** (921 vs. 908 placed meetings, 12.4 s total elapsed across 8 search attempts, zero hard violations in `verify_courses`). With the workbook weights, total weighted cost dropped from **96,046.84 to 85,273.60**, with **212 moved meetings** (vs. 198 when placing 693), **68 room changes**, **61 morning recitations/labs** (vs. 69) and **50.91% seat utilization** (vs. 48.33%). HiGHS solved the fixed-time room model (`7,126` binary variables, `2,999` constraints) to optimality in 1.4 s, reducing room cost from 1,139.40 to 1,031.60. Re-running the 1,599-section synthetic benchmark (`prototype/scenario_full`, 120 s budget) placed all 1,599 sections and 3,136 meetings with zero hard violations in 65.4 s (`184.2 MiB` peak Python memory).
