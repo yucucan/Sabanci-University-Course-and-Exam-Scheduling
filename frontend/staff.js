@@ -252,7 +252,7 @@ scheduleIssues=function(){
 function addAssistantExamples(){
   const examples=window.EXAMPLE_DATA.instructors.filter(p=>staffRole(p)!=='Instructor'&&!data.instructors.some(existing=>existing.email.toLowerCase()===p.email.toLowerCase()||staffName(existing)===staffName(p))&&data.departments.some(d=>d.abbreviation===p.department&&d.faculty===p.faculty));
   if(!examples.length){notify('No compatible example assistants to add. Use Add staff member.');return;}
-  checkpoint();data.instructors.push(...clone(examples));persist();render();notify(`${examples.length} example assistants added. Assign them inside a course’s sections or labs.`);
+  checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(`${examples.length} example assistants added. Assign them inside a course’s sections or labs.`);
 }
 
 document.addEventListener('click',event=>{

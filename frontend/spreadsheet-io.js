@@ -227,7 +227,7 @@ function openSpreadsheetModal() {
         const saved = persist();
         modal.close();
         render();
-        notify(saved?'CSV changes applied. Use Undo to recover your previous records.':'CSV changes applied for this session. Export data to keep them.');
+        if(saved)notify('CSV changes applied. Use Undo to recover your previous records.');
       };
     } catch (error) {
       if (version===latest && preview.isConnected) preview.textContent = error.message;

@@ -61,7 +61,7 @@ function normalizePlanningData(workspace) {
       ?minutes(exam.end)-minutes(exam.start):120;
   });
   for (const key of ['hardConstraints','softConstraints']) {
-    if(workspace[key]===undefined||(key==='hardConstraints'&&workspace[key].length===8&&workspace[key].some(r=>String(r.requirement).includes('the email'))))workspace[key]=clone(planningRuleExamples[key]);
+    if(workspace[key]===undefined)workspace[key]=clone(planningRuleExamples[key]);
     if(Array.isArray(workspace[key]))workspace[key].forEach(rule=>{
       if(!rule||typeof rule!=='object')return;
       delete rule.source;
@@ -79,12 +79,9 @@ function normalizePlanningData(workspace) {
     if(course.scheduleStatus===undefined)course.scheduleStatus='On';
     const ref=exampleByCode.get(course.code);
     intakeFields.forEach(spec=>{
-      if(course[spec.key]===undefined||(course[spec.key]===''&&ref&&ref[spec.key]!==undefined&&ref[spec.key]!==''))course[spec.key]=ref?.[spec.key]??'';
+      if(course[spec.key]===undefined)course[spec.key]=ref?.[spec.key]??'';
     });
   });
-  if(Array.isArray(workspace.buildingTravel)&&workspace.buildingTravel.length===1&&workspace.buildingTravel[0].minutes===10){
-    workspace.buildingTravel=clone(window.EXAMPLE_DATA.buildingTravel);
-  }
   return workspace;
 }
 normalizePlanningData(data);

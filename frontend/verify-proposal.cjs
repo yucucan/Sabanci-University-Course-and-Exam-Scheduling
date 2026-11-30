@@ -27,7 +27,20 @@ try{
   assert.equal(evaluate("data.courses.some(c=>/^[A-Z]+4/.test(c.code))"),false);
   assert.equal(evaluate("data.courses.some(c=>c.code==='CS408'||c.code==='ME480'||c.code==='ME481')"),false);
   assert.equal(evaluate('validateImport(clone(data)).courses.length'),40);
+  assert.equal(evaluate(`inspectWorkspace(clone(data),()=>{
+    data.courses[0].capacity='';
+    data.buildingTravel=[{...data.buildingTravel[0],minutes:10}];
+    data.hardConstraints=data.hardConstraints.slice(0,8);
+    data.hardConstraints[0].requirement='Use the email to identify the assigned staff member.';
+    return JSON.stringify(validateImport(data))===JSON.stringify(data);
+  })`),true);
   assert.equal(evaluate('scheduleIssues().length'),0);
+  assert.equal(evaluate("configuredBlocks(110).some(s=>s.day==='FRIDAY'&&s.start<'14:30'&&s.end>'12:40')"),false);
+  assert.equal(evaluate(`inspectWorkspace(clone(data),()=>{
+    const s=allSessions().find(isScheduled);
+    Object.assign(sessionRecord(data,s),{day:'FRIDAY',start:'11:40',end:'13:30'});
+    return scheduleIssues().some(i=>i.title==='Meeting outside configured teaching hours');
+  })`),true);
   for(const hash of ['dashboard','general','instructors','classrooms','courses','rules','issues','planning','planning/session','planning/counterfactual','help','timetable','occupancy','occupancy/room/DEMO-101','instructors/schedule/demo.staff.1%40example.com','courses/edit/0','classrooms/edit/0','instructors/edit/0','login']){
     route(hash);assert.ok(document.querySelector('h1'),hash);
     assert.ok(document.title.startsWith('Defterdar'),hash);
@@ -90,8 +103,9 @@ try{
   await settleFeedback();
   assert.equal(downloads[0].filename,'defterdar-feedback.json');
   assert.equal(downloads[0].entries.length,53);
-  assert.deepEqual(downloads[0].entries.slice(0,2).map(entry=>entry.kind),['improvement','bug']);
+  assert.deepEqual(Array.from(downloads[0].entries.slice(0,2),entry=>entry.kind),['improvement','bug']);
   staticFeedback=true;
+  dom.reconfigure({url:'http://localhost/?storage=local'});
   route('dashboard');
   route('feedback');
   await settleFeedback();
@@ -104,6 +118,7 @@ try{
   document.querySelector('#download-feedback').click();
   assert.equal(downloads[1].entries[0].summary,'Offline suggestion');
   evaluate('downloadJson=originalJsonDownload;');
+  dom.reconfigure({url:'http://localhost/'});
 
   route('exams');
   assert.equal(document.querySelector('#main h1').textContent,'Exam scheduling');
@@ -182,6 +197,22 @@ try{
     const unavailable=buildExamReview(false).placements.length;
     return [conflicts,noClasses,unavailable];
   }))`)),[0,1,0]);
+  assert.equal(evaluate(`inspectWorkspace(clone(data),()=>{
+    const session=allSessions().find(isScheduled);
+    const weekday=days.findIndex(day=>day.toUpperCase()===session.day);
+    const date='2026-11-'+(16+weekday);
+    const room={code:'EXTRA',capacity:100,type:'Classroom',availability:{}};
+    data.classrooms=[room];
+    const exam={course:session.course,type:'Final',duration:minutes(session.end)-minutes(session.start),demand:1};
+    data.examWindows=[{type:'Final',date,start:session.start,end:session.end}];
+    data.exams=[exam];
+    if(buildExamReview(true).placements.length||buildExamReview(false).placements.length!==1)return false;
+    Object.assign(exam,{date,start:session.start,end:session.end,classroom:room.code});
+    room.availability[weekday+'-'+Number(exam.start.slice(0,2))]='Unavailable';
+    data.examWindows=[];
+    const findings=examFindings(exam,0,data.exams,examTeachingSessions()).join(' ');
+    return findings.includes('weekly class')&&findings.includes('unavailable')&&findings.includes('allowed exam windows');
+  })`),true);
   assert.deepEqual(JSON.parse(evaluate(`JSON.stringify(inspectWorkspace(clone(data),()=>{
     const date='2026-11-16';
     const preferred={code:'LAB',type:'Lab',capacity:40,availability:{'0-8':'Unavailable'}};
@@ -372,10 +403,10 @@ try{
 
   // Heatmap uses teaching blocks, with weekend cells included only when requested.
   route('occupancy');
-  assert.equal(document.querySelectorAll('.heat-cell').length,55);
+  assert.equal(document.querySelectorAll('.heat-cell').length,53);
   assert.equal(document.querySelector('#occupancy-step'),null);
   document.querySelector('#occupancy-weekends').click();
-  assert.equal(document.querySelectorAll('.heat-cell').length,77);
+  assert.equal(document.querySelectorAll('.heat-cell').length,75);
   assert.equal(document.querySelector('[data-inspect-day="MONDAY"]').dataset.inspectStart,'08:40');
   assert.equal(document.querySelector('[data-inspect-day="MONDAY"]').dataset.inspectEnd,'09:30');
   evaluate("data.timeStructure.push({day:'Saturday',start:'20:40',end:'21:30'})");route('occupancy');
@@ -383,7 +414,7 @@ try{
   document.querySelector('[data-inspect-day="SATURDAY"][data-inspect-start="20:40"]').click();
   document.querySelector('#occupancy-weekends').click();
   assert.equal(document.querySelector('#slot-heading'),null);
-  assert.equal(document.querySelectorAll('.heat-cell').length,55);
+  assert.equal(document.querySelectorAll('.heat-cell').length,53);
   evaluate('data=clone(window.EXAMPLE_DATA)');
 
   // Create sections directly from a catalogue course before staffing or scheduling.
@@ -630,7 +661,7 @@ try{
   })()`),true);
 
   // Complete CSVs round-trip. The picker stages edits and invalid rows cannot be applied.
-  assert.equal(evaluate("universityCsvRows().filter(r=>r[0]==='Time_Structure').length"),77);
+  assert.equal(evaluate("universityCsvRows().filter(r=>r[0]==='Time_Structure').length"),75);
   assert.equal(evaluate("stageSpreadsheet('inventory',csvString(inventoryColumns,universityCsvRows())).errors.length"),0);
   assert.equal(evaluate("stageSpreadsheet('intake',csvString(intakeCsvFields.map(([label])=>label),departmentCsvRows())).errors.length"),0);
   route('courses');

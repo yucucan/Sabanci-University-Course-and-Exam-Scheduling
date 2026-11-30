@@ -1,0 +1,353 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Database } from './database';
+import { randomUUID } from 'node:crypto';
+import { authenticate, getLocalPlanner, signIn, sessionKey, digest, token, Problem } from './planner-auth';
+import { checked, mergeState } from './workspace-state';
+import { transaction } from './transactions';
+
+type Body = Record<string, any>;
+const uuid = (value: unknown) =>
+  typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+async function body(req: IncomingMessage & { body?: unknown }): Promise<Body> {
+  if (req.method !== 'POST') throw new Problem(405, 'Use POST.');
+  if (
+    req.headers['sec-fetch-site'] === 'cross-site' ||
+    (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
+  )
+    throw new Problem(403, 'Cross-origin operation denied.');
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+    throw new Problem(415, 'Expected JSON.');
+  let value = req.body;
+  if (value === undefined) {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > 4000000) throw new Problem(413, 'Request exceeds 4 MB.');
+      chunks.push(chunk);
+    }
+    value = Buffer.concat(chunks).toString('utf8');
+  }
+  try {
+    if (typeof value === 'string') value = JSON.parse(value);
+  } catch {
+    throw new Problem(400, 'Invalid JSON.');
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Problem(400, 'Expected an object.');
+  return value;
+}
+export function plannerHandler(
+  connect: () => Database,
+  deliver?: (email: string, code: string) => void,
+  operatorKey?: string,
+  requireSignIn = true,
+) {
+  let localPlanner: Awaited<ReturnType<typeof getLocalPlanner>> | undefined;
+  return async (req: IncomingMessage, res: ServerResponse) => {
+    const send = (status: number, data: unknown) => {
+      res.writeHead(status, {
+        'content-type': 'application/json',
+        'cache-control': 'private, no-store',
+        vary: 'Cookie',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(JSON.stringify(data));
+    };
+    try {
+      const b = await body(req),
+        db = connect();
+      if (b.action === 'login') {
+        if (req.headers['x-local-operator'] !== undefined) {
+          if (!operatorKey || req.headers['x-local-operator'] !== operatorKey || b.code !== undefined)
+            throw new Problem(403, 'Local operator credential required.');
+          let localCode = '';
+          await signIn(db, res, b.email, undefined, (_, code) => {
+            localCode = code;
+          });
+          return send(200, { localCode });
+        }
+        return send(200, await signIn(db, res, b.email, b.code, deliver));
+      }
+      if (b.action === 'logout') {
+        await db.query('DELETE FROM defterdar.sessions WHERE digest=$1', [sessionKey(req)]);
+        res.setHeader('set-cookie', 'planner_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+        return send(200, {});
+      }
+      let user = req.headers.cookie ? await authenticate(db, req) : undefined;
+      if (!user && !requireSignIn) {
+        localPlanner ??= await getLocalPlanner(db);
+        user = localPlanner;
+      }
+      if (b.action === 'session') return send(200, { user: user || null, delivery: 'terminal' });
+      if (!user) throw new Problem(401, 'Sign in to open a shared semester.');
+      if (b.action === 'list')
+        return send(200, {
+          terms: (
+            await db.query(
+              'SELECT t.*,m.role FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE planner=$1 ORDER BY t.name,t.id',
+              [user.id],
+            )
+          ).rows,
+        });
+      const output = await transaction(db, async (client) => {
+        const one = async (sql: string, params: unknown[]) =>
+          (await client.query(sql, params)).rows[0] as Body | undefined;
+        if (b.action === 'create') {
+          if (!uuid(b.operation) || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 120)
+            throw new Problem(400, 'Enter a semester name and operation ID.');
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', [
+            user.id,
+            b.operation,
+          ]);
+          const prior = await one(
+            'SELECT term FROM defterdar.revisions WHERE actor=$1 AND operation=$2 AND revision=1',
+            [user.id, b.operation],
+          );
+          if (prior) return { term: prior.term };
+          const state = checked(b.state),
+            id = randomUUID();
+          await client.query('INSERT INTO defterdar.terms(id,name) VALUES($1,$2)', [id, b.name.trim()]);
+          await client.query("INSERT INTO defterdar.members VALUES($1,$2,'owner')", [id, user.id]);
+          await client.query(
+            "INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,1,$2,$3,'Created semester',$4)",
+            [id, b.operation, user.id, JSON.stringify(state)],
+          );
+          return { term: id };
+        }
+        if (b.action === 'join') {
+          const invite = await one(
+            'DELETE FROM defterdar.invitations WHERE digest=$1 AND expires>now() RETURNING term,role',
+            [digest(String(b.invite))],
+          );
+          if (!invite) throw new Problem(404, 'Invitation expired or already used.');
+          await client.query(
+            `INSERT INTO defterdar.members AS m VALUES($1,$2,$3)
+            ON CONFLICT(term,planner) DO UPDATE SET role=CASE WHEN m.role='viewer' THEN excluded.role ELSE m.role END`,
+            [invite.term, user.id, invite.role],
+          );
+          return { term: invite.term };
+        }
+        if (!uuid(b.term)) throw new Problem(400, 'Choose a semester.');
+        const term = await one(
+          'SELECT t.*,m.role FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.id=$1 AND m.planner=$2 FOR UPDATE OF t',
+          [b.term, user.id],
+        );
+        if (!term) throw new Problem(404, 'Semester unavailable.');
+        const rev = term.revision,
+          param = [b.term, rev];
+        const snapshot = async (n: number) =>
+          (await one('SELECT state FROM defterdar.revisions WHERE term=$1 AND revision=$2', [b.term, n]))
+            ?.state;
+        if (b.action === 'open') return { ...term, state: await snapshot(rev) };
+        if (b.action === 'export') {
+          if (!Number.isInteger(b.revision) || b.revision < 1 || b.revision > rev)
+            throw new Problem(404, 'Revision unavailable.');
+          return {
+            ...(await snapshot(b.revision)),
+            _semester: {
+              name: term.name,
+              revision: b.revision,
+              timeZone: 'Europe/Istanbul',
+              schemaVersion: 1,
+            },
+          };
+        }
+        if (b.action === 'history')
+          return {
+            history: (
+              await client.query(
+                'SELECT r.revision,r.label,r.saved_at,p.email FROM defterdar.revisions r JOIN defterdar.planners p ON p.id=r.actor WHERE r.term=$1 ORDER BY revision DESC LIMIT 100',
+                [b.term],
+              )
+            ).rows,
+          };
+        if (b.action === 'runs')
+          return {
+            jobs: (
+              await client.query(
+                "SELECT id,kind,revision,settings,status,created_at,error,applied_revision,result->'metrics' AS metrics FROM defterdar.jobs WHERE term=$1 ORDER BY created_at DESC LIMIT 100",
+                [b.term],
+              )
+            ).rows,
+          };
+        if (b.action === 'run') {
+          const job = await one(
+            "SELECT id,kind,revision,status,settings,error,result-'candidate' AS report FROM defterdar.jobs WHERE term=$1 AND id=$2",
+            [b.term, b.job],
+          );
+          if (!job) throw new Problem(404, 'Run unavailable.');
+          return job;
+        }
+        if (term.role === 'viewer') throw new Problem(403, 'Editing requires an editor invitation.');
+        if (b.action === 'invite') {
+          if (term.role !== 'owner' || !['editor', 'viewer'].includes(b.role))
+            throw new Problem(403, 'Only owners can invite members.');
+          const secret = token();
+          await client.query("INSERT INTO defterdar.invitations VALUES($1,$2,$3,now()+interval '7 days')", [
+            digest(secret),
+            b.term,
+            b.role,
+          ]);
+          return { invite: secret };
+        }
+        if (b.action === 'enqueue') {
+          if (
+            !uuid(b.operation) ||
+            !['courses', 'exams', 'import'].includes(b.kind) ||
+            !b.settings ||
+            typeof b.settings !== 'object' ||
+            JSON.stringify(b.settings).length > 8192
+          )
+            throw new Problem(400, 'Invalid run parameters.');
+          const existing = await one('SELECT id FROM defterdar.jobs WHERE term=$1 AND id=$2', [
+            b.term,
+            b.operation,
+          ]);
+          if (existing) return existing;
+          if (b.revision !== rev) throw new Problem(409, 'Refresh the semester before starting a run.');
+          if (
+            Array.isArray(b.settings) ||
+            Object.keys(b.settings).some(
+              (k) =>
+                ![
+                  'seconds',
+                  'capacityMargin',
+                  'weights',
+                  'freezeTimes',
+                  'avoidTeaching',
+                  'reschedule',
+                ].includes(k),
+            ) ||
+            ['freezeTimes', 'avoidTeaching', 'reschedule'].some(
+              (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
+            )
+          )
+            throw new Problem(400, 'Unknown or invalid scenario setting.');
+          if (b.kind !== 'import') {
+            const s = b.settings,
+              valid =
+                b.kind === 'courses'
+                  ? [
+                      'unplaced',
+                      'moved',
+                      'room_change',
+                      'morning_rec',
+                      'instructor_pref',
+                      'empty_seats',
+                      'room_request',
+                      'accessibility',
+                      'preferred_calendar',
+                      'soft_rule',
+                    ]
+                  : ['unplaced', 'same_day', 'next_day', 'grading', 'room'];
+            if (
+              (s.seconds !== undefined &&
+                (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 120)) ||
+              (s.capacityMargin !== undefined &&
+                (!Number.isFinite(s.capacityMargin) || s.capacityMargin < 0 || s.capacityMargin > 100))
+            )
+              throw new Problem(400, 'Use 1–120 seconds and a seat margin of 0–100 percent.');
+            if (
+              s.weights !== undefined &&
+              (!s.weights ||
+                typeof s.weights !== 'object' ||
+                Array.isArray(s.weights) ||
+                Object.entries(s.weights).some(
+                  ([k, v]) => !valid.includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0,
+                ))
+            )
+              throw new Problem(400, 'Choose supported nonnegative numeric weights for this schedule.');
+          }
+          if (
+            b.kind === 'import' &&
+            (typeof b.upload !== 'string' ||
+              b.upload.length > 3000000 ||
+              !/^[A-Za-z0-9+/]+=*$/.test(b.upload))
+          )
+            throw new Problem(400, 'Choose an Excel workbook up to 2 MB.');
+          const active = await one(
+            "SELECT count(*)::int AS n FROM defterdar.jobs WHERE term=$1 AND status IN ('queued','running')",
+            [b.term],
+          );
+          if (active!.n >= 5) throw new Problem(429, 'Five runs are already queued.');
+          await client.query(
+            'INSERT INTO defterdar.jobs(id,term,revision,actor,kind,settings,upload) VALUES($1,$2,$3,$4,$5,$6,$7)',
+            [
+              b.operation,
+              ...param,
+              user.id,
+              b.kind,
+              JSON.stringify(b.settings),
+              b.kind === 'import' ? b.upload : null,
+            ],
+          );
+          return { id: b.operation };
+        }
+        if (b.action === 'cancel') {
+          await client.query(
+            "UPDATE defterdar.jobs SET status='cancelled',lease=NULL,upload=NULL WHERE term=$1 AND id=$2 AND status IN ('queued','running','ready')",
+            [b.term, b.job],
+          );
+          return {};
+        }
+        if (!uuid(b.operation)) throw new Problem(400, 'Missing operation ID.');
+        const saved = await one('SELECT revision FROM defterdar.revisions WHERE term=$1 AND operation=$2', [
+          b.term,
+          b.operation,
+        ]);
+        if (saved) return { revision: rev, operationRevision: saved.revision, state: await snapshot(rev) };
+        let state, label;
+        const current = await snapshot(rev);
+        if (b.action === 'save') {
+          const base = await snapshot(b.revision);
+          if (!base) throw new Problem(409, 'Unknown base revision.');
+          state = checked(b.revision === rev ? b.state : mergeState(base, b.state, current));
+          label = 'Edited workspace';
+        } else if (b.action === 'undo') {
+          if (!Number.isInteger(b.target) || b.target < 2)
+            throw new Problem(400, 'Choose a revision to undo.');
+          const base = await snapshot(b.target);
+          if (!base) throw new Problem(404, 'Revision unavailable.');
+          state = checked(mergeState(base, await snapshot(b.target - 1), current));
+          label = 'Undid revision ' + b.target;
+        } else if (b.action === 'apply') {
+          const job = await one('SELECT * FROM defterdar.jobs WHERE term=$1 AND id=$2 FOR UPDATE', [
+            b.term,
+            b.job,
+          ]);
+          if (job?.status === 'applied' && job.kind === 'import' && job.result?.metrics?.changed === 0)
+            return { revision: rev, state: current };
+          if (!job || job.status !== 'ready' || job.revision !== rev)
+            throw new Problem(409, 'Generate a fresh preview against the current revision.');
+          if (job.kind === 'import' && job.result.metrics.changed === 0) {
+            await client.query("UPDATE defterdar.jobs SET status='applied',applied_revision=$2 WHERE id=$1", [
+              job.id,
+              rev,
+            ]);
+            return { revision: rev, state: current };
+          }
+          state = checked(job.result.candidate);
+          label = 'Applied ' + job.kind + ' run';
+          await client.query("UPDATE defterdar.jobs SET status='applied',applied_revision=$2 WHERE id=$1", [
+            job.id,
+            rev + 1,
+          ]);
+        } else throw new Problem(400, 'Unknown workspace operation.');
+        await client.query(
+          'INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,$2,$3,$4,$5,$6)',
+          [b.term, rev + 1, b.operation, user.id, label, JSON.stringify(state)],
+        );
+        await client.query('UPDATE defterdar.terms SET revision=$2 WHERE id=$1', [b.term, rev + 1]);
+        return { revision: rev + 1, operationRevision: rev + 1, state };
+      });
+      send(200, output);
+    } catch (error) {
+      if (!(error instanceof Problem))
+        console.error('Planner request failed', error instanceof Error ? error.name : 'unknown');
+      send(error instanceof Problem ? error.status : 500, {
+        error: error instanceof Problem ? error.message : 'Workspace service unavailable.',
+      });
+    }
+  };
+}

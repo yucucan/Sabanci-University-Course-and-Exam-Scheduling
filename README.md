@@ -1,14 +1,18 @@
 # Defterdar · Sabancı University course scheduling
 
-Open `frontend/index.html` directly in Edge or Chrome, or serve the `frontend/` folder with any static HTTP server.
+Run `npm run setup:local` once, then `npm start` from the repository root. Open [Shared semesters](http://127.0.0.1:3000/#semesters) to create a semester, import workbooks, and schedule courses and exams. The local planner opens automatically. Choose **Use a planner account** for an existing private semester or individual revision history. [Installation, optional sign-in, recovery and roadmap](./docs/LOCAL_IMPLEMENTATION.md)
 
-> **Documentation**:
+> **Team documentation**
+> - [Teammate handoff, verification commands, and continuation prompt](./docs/TEAM_HANDOFF.md)
+> - [Local installation, data, scheduling, and recovery](./docs/LOCAL_IMPLEMENTATION.md)
 > - [Frontend Design Decisions & Behavior (`frontend/DESIGN-NOTES.md`)](./frontend/DESIGN-NOTES.md)
 > - [Legacy Dynamic Website Documentation (`docs/DYNAMIC_WEBSITE_DOCUMENTATION.md`)](./docs/DYNAMIC_WEBSITE_DOCUMENTATION.md)
 
 Defterdar provides a workspace for faculty intake, teaching teams, classroom capacity, timetables, and scheduling restrictions. Overview shows the current workspace and links to scheduling tools. Guide explains how to use them.
 
-## Data and source files
+## Frontend data and source files
+
+The files below live in `frontend/`. The November workbooks, model source, notebooks, and saved reference results live in [the upstream data and models directory](./25%20november%20new%20models%20data%20codes/). The application worker and its tests live in `prototype/`.
 
 - `catalog.js`: 40 introductory and foundational courses selected from the supplied catalogue PDF. The selection emphasizes first-/second-year foundations and explicitly introductory discipline courses, including Calculus, Introduction to Computing, Science of Nature, Introduction to Data Science, and Operations Research I. Codes, titles, subjects, and post-2013 ECTS are historical reference data, not a current list of offerings. Upper-level electives and the ambiguous ME480/ME481 entries are excluded.
 - `sabanci.js`: starting workspace using that catalogue. People, rooms, capacities, structures, and assignments are illustrative. DEMO room codes and example.com staff accounts distinguish samples from official university data. ECTS is separate from SU credit; teaching hours are not inferred from ECTS.
@@ -70,4 +74,4 @@ Run from the repository root:
     node frontend/verify.cjs
     node frontend/verify-proposal.cjs
 
-The first suite retains synthetic fixtures for resource/role/import regressions. The second reads the actual HTML script order and checks the delivered proposal interactions and catalogue. Both use the installed jsdom dependency; the website has no runtime dependencies. DOM checks do not verify pixel layout or print pagination. Browser review was attempted, but the available in-app browser could not reach the local preview.
+The two DOM suites exercise the static demo and delivered script order. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.

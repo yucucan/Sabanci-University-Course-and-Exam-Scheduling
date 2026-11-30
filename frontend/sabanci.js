@@ -68,7 +68,10 @@
   cs.labs.push({name:'CS202.L-A',instructor:'Deniz Demo',classroom:'DEMO-PC1',demand:31,scheduleType:'Weekly',pattern:'2',day:'FRIDAY',start:'16:40',end:'18:30',teachingAssistant:instructors[6].email,learningAssistant:instructors[9].email});
   const timeStructure=[];
   ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'].forEach(day=>{
-    for(let hour=8;hour<=18;hour++)timeStructure.push({day,start:`${String(hour).padStart(2,'0')}:40`,end:`${String(hour+1).padStart(2,'0')}:30`});
+    for(let hour=8;hour<=18;hour++){
+      if(day==='Friday'&&(hour===12||hour===13))continue;
+      timeStructure.push({day,start:`${String(hour).padStart(2,'0')}:40`,end:`${String(hour+1).padStart(2,'0')}:30`});
+    }
   });
   window.EXAMPLE_DATA={campuses:[{name:campus}],buildings:buildings.map(name=>({name,campus})),faculties:[{name:faculty}],departments:subjects.map(abbreviation=>({name:subjectNames[abbreviation]||abbreviation,abbreviation,faculty})),buildingScores:subjects.flatMap(department=>buildings.map((building,i)=>({department,building,score:i?60:85}))),classroomTypes:[...new Set(classrooms.map(r=>r.type))].map(name=>({name})),courseTypes:[{name:'Lecture'},{name:'Laboratory'},{name:'Recitation'}],timeStructure,campusTravel:[],buildingTravel:[{from:buildings[0],to:buildings[1],minutes:15},{from:buildings[1],to:buildings[0],minutes:15}],campusBuildingTravel:[],instructors,classrooms,courses,standardRules:[{name:'First-year core academic block (CS201 & MATH101)',type:'Different Time',elements:'CS201, MATH101',enforcement:'Hard',importance:100},{name:'IE junior core separation (IE311 & IE305)',type:'Different Time',elements:'IE311, IE305',enforcement:'Hard',importance:90}],orderRules:[{name:'CS202 lecture before laboratory',before:'CS202.A',after:'CS202.L-A',enforcement:'Hard',importance:100}]};
 }

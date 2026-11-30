@@ -1,6 +1,6 @@
 # Defterdar · Sabancı University course scheduling
 
-Open `index.html` directly in Edge or Chrome, or serve this `frontend/` folder with any static HTTP server.
+Open `index.html` directly for the browser-only demonstration. To use saved semester revisions, workbook imports, feedback and scheduling jobs, start the local application from the repository root. [Local application guide](../docs/LOCAL_IMPLEMENTATION.md)
 
 > **Documentation**:
 > - [Design Decisions & Behavior (`DESIGN-NOTES.md`)](./DESIGN-NOTES.md)
@@ -74,4 +74,4 @@ Run from the repository root:
     node frontend/verify.cjs
     node frontend/verify-proposal.cjs
 
-The first suite retains synthetic fixtures for resource/role/import regressions. The second reads the actual HTML script order and checks the delivered proposal interactions and catalogue. Both use the installed jsdom dependency; the website has no runtime dependencies. DOM checks do not verify pixel layout or print pagination. Browser review was attempted, but the available in-app browser could not reach the local preview.
+The two DOM suites exercise the static demo and delivered script order. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.

@@ -4,11 +4,32 @@
   "private": true,
   "description": "Defterdar · Sabancı University course, classroom, and exam scheduling workspace",
   "scripts": {
+    "start": "tsx scripts/dev.ts",
+    "setup:local": "node scripts/setup-local.cjs",
+    "semester:prepare": "tsx scripts/prepare-semester.ts",
+    "worker": "tsx scripts/run-worker.ts",
+    "local:code": "tsx scripts/local-code.ts",
+    "db:backup": "tsx scripts/backup.ts backup",
+    "db:restore": "tsx scripts/backup.ts restore",
+    "db:migrate": "tsx scripts/db.ts migrate",
+    "feedback:moderate": "tsx scripts/db.ts moderate",
+    "typecheck": "tsc --noEmit",
+    "test:api": "tsx --test --test-concurrency=1 tests/feedback.test.ts tests/planner.test.ts tests/local-database.test.ts",
+    "test:browser": "tsx --test tests/feedback.browser.ts tests/planner.browser.ts",
     "test": "node frontend/verify.cjs && node frontend/verify-proposal.cjs",
     "verify": "node frontend/verify.cjs",
     "verify:proposal": "node frontend/verify-proposal.cjs"
   },
   "devDependencies": {
-    "jsdom": "^20.0.3"
+    "@electric-sql/pglite": "^0.6.1",
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "playwright-core": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "jsdom": "^20.0.3",
+    "pg": "^8.23.1"
   }
 }

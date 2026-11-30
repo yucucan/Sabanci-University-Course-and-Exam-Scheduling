@@ -9,7 +9,6 @@ const roomView = {
 const planningView = {session: '', requiredType: '', spaceWeight: 70};
 const dayCodes = () => days.map(day => day.toUpperCase());
 const roomHref = code => '#occupancy/room/' + encodeURIComponent(code);
-const clock = minute => String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
 const overlaps = (start, end, otherStart, otherEnd) => start < otherEnd && otherStart < end;
 const percentage = (part, total) => total ? Math.round(part / total * 100) : 0;
 const roomTitle = type => type === 'Amphitheater' ? 'Auditorium / Amphitheater' : type === 'Computer Laboratory' ? 'Computer room / Laboratory' : type;
@@ -362,7 +361,7 @@ function loadPresentationExample() {
   data.classrooms.find(r=>r.code==='TH-LAB1').availability={'0-9':'Unavailable','0-10':'Unavailable'};
   Object.assign(roomView,{types:[],campus:'',building:'',minSeats:0,day:'MONDAY',start:'09:30',end:'10:30',status:'',query:'',selectedSlot:null});
   planningView.session='5:Section:0';planningView.requiredType='';
-  persist();location.hash='occupancy';render();notify('Synthetic presentation example loaded. Undo restores your previous workspace.');
+  const saved=persist();location.hash='occupancy';render();if(saved)notify('Synthetic presentation example loaded. Undo restores your previous workspace.');
 }
 
 document.addEventListener('click',event=>{
@@ -385,7 +384,7 @@ document.addEventListener('click',event=>{
     if(!candidate||candidate.reasons.length){notify('This room no longer passes the checks. Refresh the comparison.');return;}
     checkpoint();
     sessionRecord(data,session).classroom=candidate.room.code;
-    persist();render();notify(`${session.name} assigned to ${candidate.room.code}. Undo is available.`);
+    const saved=persist();render();if(saved)notify(`${session.name} assigned to ${candidate.room.code}. Undo is available.`);
   }
 });
 

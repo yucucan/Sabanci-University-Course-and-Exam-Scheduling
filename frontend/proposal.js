@@ -28,8 +28,7 @@ if(introMigrationPending){
       if(persist())try{localStorage.setItem(INTRO_CATALOGUE_REVISION,'done');}catch(_){}
     }catch(_){
       // Preserve the earlier saved workspace when a backup cannot be written.
-      data=introCatalogue;
-      notify('Showing the 40-course selection in memory. Export it to keep a separate copy; your earlier saved workspace remains unchanged.');
+      notify('The catalogue backup could not be saved. Your existing catalogue is still open.');
     }
   }else{
     try{localStorage.setItem(INTRO_CATALOGUE_REVISION,'done');}catch(_){}
@@ -239,9 +238,15 @@ function weeklyCalendar(sessions,{entity=null,card=sessionCard,weekends=true,lab
   const bounds=timeBounds(sessions),slots=[],availabilityOffset=usesSabanciBlocks()?40:0;
   for(let time=bounds.start;time<bounds.end;time+=60)slots.push(time);
   const rowHeight=148,height=(bounds.end-bounds.start)/60*rowHeight;
+  const configured=availabilityOffset?configuredTeachingStarts():null;
+  function slotMarkup(day,time){
+    const closed=configured&&!configured.has(day.toUpperCase()+'-'+time);
+    const label=closed?'Closed to teaching':'Teaching slot';
+    return `<div class="proposal-empty-slot" data-slot-start="${clock(time)}" style="top:${(time-bounds.start)/60*rowHeight}px;height:${Math.min(60,bounds.end-time)/60*rowHeight}px" aria-label="${day} ${clock(time)} ${label}">${closed?'<small>Closed to teaching</small>':''}</div>`;
+  }
   return `<div class="proposal-calendar-scroll" tabindex="0" role="region" aria-label="${esc(label)}; scroll horizontally to view all days"><div class="proposal-calendar" style="--display-days:${displayedDays.length};--slot-height:${rowHeight}px"><div class="calendar-corner">Time</div>${displayedDays.map(day=>`<div class="room-day-heading">${day}${['Saturday','Sunday'].includes(day)?'<small>Substitute classes</small>':''}</div>`).join('')}<div class="proposal-time-axis" style="height:${height}px">${slots.map(time=>`<span style="top:${(time-bounds.start)/60*rowHeight}px">${clock(time)}<small>${clock(Math.min(time+50,bounds.end))}</small></span>`).join('')}</div>${displayedDays.map(day=>{
     const dayIndex=days.indexOf(day),daySessions=sessions.filter(s=>s.day===day.toUpperCase());
-    return `<div class="proposal-day-track" data-calendar-day="${day.toUpperCase()}" style="height:${height}px">${slots.map(time=>`<div class="proposal-empty-slot" data-slot-start="${clock(time)}" style="top:${(time-bounds.start)/60*rowHeight}px;height:${Math.min(60,bounds.end-time)/60*rowHeight}px" aria-label="${day} ${clock(time)} teaching slot"></div>`).join('')}${entity?Object.entries(entity.availability||{}).filter(([key,value])=>value==='Unavailable'&&Number(key.split('-')[0])===dayIndex).map(([key])=>{const start=Number(key.split('-')[1])*60+availabilityOffset;const top=Math.max(bounds.start,start),end=Math.min(bounds.end,start+(availabilityOffset?50:60));return end>top?`<div class="unavailable-block" style="top:${(top-bounds.start)/60*rowHeight}px;height:${(end-top)/60*rowHeight}px"><span>Unavailable</span></div>`:'';}).join(''):''}${layoutEvents([...daySessions].sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code'))).map(({session:s,lane,columns})=>`<div class="proposal-event ${columns>1?'has-overlap':''}" style="top:${(minutes(s.start)-bounds.start)/60*rowHeight}px;height:${(minutes(s.end)-minutes(s.start))/60*rowHeight}px;left:calc(${lane/columns*100}% + 5px);width:calc(${100/columns}% - 10px)" ${columns>1?'title="Overlapping sessions are shown side by side"':''}>${card(s)}</div>`).join('')}</div>`;
+    return `<div class="proposal-day-track" data-calendar-day="${day.toUpperCase()}" style="height:${height}px">${slots.map(time=>slotMarkup(day,time)).join('')}${entity?Object.entries(entity.availability||{}).filter(([key,value])=>value==='Unavailable'&&Number(key.split('-')[0])===dayIndex).map(([key])=>{const start=Number(key.split('-')[1])*60+availabilityOffset;const top=Math.max(bounds.start,start),end=Math.min(bounds.end,start+(availabilityOffset?50:60));return end>top?`<div class="unavailable-block" style="top:${(top-bounds.start)/60*rowHeight}px;height:${(end-top)/60*rowHeight}px"><span>Unavailable</span></div>`:'';}).join(''):''}${layoutEvents([...daySessions].sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code'))).map(({session:s,lane,columns})=>`<div class="proposal-event ${columns>1?'has-overlap':''}" style="top:${(minutes(s.start)-bounds.start)/60*rowHeight}px;height:${(minutes(s.end)-minutes(s.start))/60*rowHeight}px;left:calc(${lane/columns*100}% + 5px);width:calc(${100/columns}% - 10px)" ${columns>1?'title="Overlapping sessions are shown side by side"':''}>${card(s)}</div>`).join('')}</div>`;
   }).join('')}</div></div>`;
 }
 timetable=function(){
@@ -346,155 +351,6 @@ function guidePage(){
     `<div class="guide-grid">${guides.map(([href,title,subtitle,text],index)=>`<section class="panel guide-function"><div class="panel-content"><span class="guide-number">${String(index+1).padStart(2,'0')}</span><h2>${title}</h2><h3>${subtitle}</h3><p>${text}</p><a class="text-link" href="#${href}">Open ${title.toLowerCase()} →</a></div></section>`).join('')}</div>`;
 }
 
-const feedbackStorageKey=STORAGE_KEY+'-feedback';
-
-function readLocalFeedback(){
-  const entries=JSON.parse(localStorage.getItem(feedbackStorageKey)??'[]');
-  if(!Array.isArray(entries)||!entries.every(entry=>entry&&
-    ['improvement','bug'].includes(entry.kind)&&typeof entry.summary==='string'&&typeof entry.details==='string')){
-    throw new Error('Invalid saved feedback');
-  }
-  return entries;
-}
-
-function feedbackPage(){
-  main.innerHTML=heading('Improvements and bugs','Suggest a change, report a bug, or read recent feedback from other testers.')+
-    `<section class="panel">
-        <div class="section-heading"><h2>Feedback</h2><button type="button" id="download-feedback" disabled>Download all feedback (JSON)</button></div>
-        <div class="panel-content">
-          <form id="feedback-form">
-            <p id="feedback-visibility">Checking feedback availability…</p>
-            <div class="form-grid">
-              <label>Type<select name="kind"><option value="improvement">Improvement</option><option value="bug">Bug</option></select></label>
-              <label>Summary<input name="summary" required maxlength="120"></label>
-              <div class="feedback-details">
-                <label>Details<textarea name="details" rows="4" required maxlength="2000" aria-describedby="feedback-details-note"></textarea></label>
-                <small id="feedback-details-note">Describe the change and which scheduling task it would help.</small>
-              </div>
-            </div>
-            <div class="dialog-actions"><button type="submit" class="primary" aria-describedby="feedback-visibility" disabled>Submit feedback</button></div>
-            <p id="feedback-status" role="status"></p>
-          </form>
-          <p>Room conflicts and capacity warnings appear in <a class="text-link" href="#issues">Schedule checks</a>.</p>
-        </div>
-    </section>
-    <div class="dashboard-columns" id="feedback-board">
-      <section class="panel"><div class="section-heading"><h2>Recent improvements</h2></div><div class="panel-content" id="feedback-improvements">Loading…</div></section>
-      <section class="panel"><div class="section-heading"><h2>Recent bug reports</h2></div><div class="panel-content" id="feedback-bugs">Loading…</div></section>
-    </div>`;
-  const form=main.querySelector('#feedback-form');
-  const status=main.querySelector('#feedback-status');
-  const submit=form.querySelector('button[type="submit"]');
-  const download=main.querySelector('#download-feedback');
-  const visibility=main.querySelector('#feedback-visibility');
-  const improvements=main.querySelector('#feedback-improvements');
-  const bugs=main.querySelector('#feedback-bugs');
-  const kind=form.elements.kind;
-  const detailsNote=main.querySelector('#feedback-details-note');
-  kind.addEventListener('change',()=>{
-    detailsNote.textContent=kind.value==='bug'
-      ?'Include the page, steps, and what you expected to happen.'
-      :'Describe the change and which scheduling task it would help.';
-  });
-  const entriesMarkup=(records,empty)=>records.length
-    ? `<ul class="feedback-entries">${records.map(record=>`<li><h3>${esc(record.summary)}</h3><p>${esc(record.details)}</p></li>`).join('')}</ul>`
-    : `<p class="empty">${empty}</p>`;
-  const showBoard=entries=>{
-    improvements.innerHTML=entriesMarkup(entries.filter(record=>record.kind==='improvement'),'No improvements submitted yet.');
-    bugs.innerHTML=entriesMarkup(entries.filter(record=>record.kind==='bug'),'No bugs reported yet.');
-  };
-  let localFeedback=location.protocol==='file:';
-  let loadVersion=0;
-  const refreshBoard=async()=>{
-    const version=++loadVersion;
-    try{
-      if(!localFeedback){
-        const response=await fetch('/api/feedback');
-        if(version!==loadVersion)return;
-        if(response.status===404){
-          localFeedback=true;
-        }else{
-          if(!response.ok)throw new Error();
-          const {entries}=await response.json();
-          if(version!==loadVersion)return;
-          showBoard(entries);
-        }
-      }
-      if(localFeedback)showBoard(readLocalFeedback());
-      visibility.textContent=localFeedback
-        ?'Reports are saved in this browser. Download them to share with others.'
-        :'Anyone with access to the site can read submissions.';
-      submit.textContent=localFeedback?'Save in this browser':'Submit feedback';
-      download.disabled=false;
-    }catch{
-      if(version!==loadVersion)return;
-      visibility.textContent=improvements.textContent=bugs.textContent='Feedback could not be loaded.';
-    }finally{
-      if(version===loadVersion)submit.disabled=false;
-    }
-  };
-  download.onclick=async()=>{
-    download.disabled=true;
-    status.textContent='Preparing download…';
-    try{
-      let entries;
-      if(localFeedback){
-        entries=readLocalFeedback();
-      }else{
-        const response=await fetch('/api/feedback?all=1');
-        if(!response.ok)throw new Error();
-        const archive=await response.json();
-        if(!Array.isArray(archive.entries)||archive.complete===false||
-          (archive.complete!==true&&archive.entries.length>=50))throw new Error();
-        entries=archive.entries;
-      }
-      downloadJson('defterdar-feedback.json',entries);
-      status.textContent=`Downloaded ${entries.length} feedback entries.`;
-    }catch{
-      status.textContent='The complete feedback list could not be downloaded.';
-    }finally{
-      download.disabled=false;
-    }
-  };
-  refreshBoard();
-  form.addEventListener('submit',async event=>{
-    event.preventDefault();
-    if(submit.disabled)return;
-    const summary=form.elements.summary.value.trim();
-    const details=form.elements.details.value.trim();
-    if(!summary||!details){
-      status.textContent='Enter a summary and details before saving.';
-      form.elements[summary?'details':'summary'].focus();
-      return;
-    }
-    submit.disabled=true;
-    status.textContent='Submitting feedback…';
-    try{
-      const entry={kind:kind.value,summary,details};
-      if(localFeedback){
-        const entries=[{...entry,createdAt:new Date().toISOString()},...readLocalFeedback()];
-        localStorage.setItem(feedbackStorageKey,JSON.stringify(entries));
-        showBoard(entries);
-      }else{
-        const response=await fetch('/api/feedback',{
-          method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body:JSON.stringify(entry)
-        });
-        if(!response.ok)throw new Error();
-        refreshBoard();
-      }
-      form.reset();
-      kind.dispatchEvent(new Event('change'));
-      status.textContent=localFeedback?'Feedback saved in this browser.':'Feedback submitted.';
-    }catch{
-      status.textContent='Feedback could not be submitted. Your text is still in the form.';
-    }finally{
-      submit.disabled=false;
-    }
-  });
-}
-
 loadPresentationExample=function(skipConfirm=false){
   if(!skipConfirm&&!confirm('Load the illustrative manual-scheduling conflict scenario? This populates room overflows, wasted hall capacity, an unreachable building transition, a same-term cohort clash, and an unplaced high-capacity section. Undo restores your current workspace.'))return;
   checkpoint();data=clone(window.EXAMPLE_DATA);
@@ -524,10 +380,10 @@ loadPresentationExample=function(skipConfirm=false){
   const pc1=data.classrooms.find(r=>r.code==='DEMO-PC1');
   if(pc1)pc1.availability={'4-16':'Unavailable'};
   scheduleReview=null;
-  persist();
+  const saved=persist();
   if(!['planning','issues','timetable','occupancy'].includes(currentRoute().split('/')[0]))location.hash='planning';
   render();
-  notify('Conflict scenario loaded. Generate candidate placements in Schedule review.');
+  if(saved)notify('Conflict scenario loaded. Generate candidate placements in Schedule review.');
 };
 
 function addRelationshipConversions(){
@@ -596,7 +452,7 @@ document.addEventListener('change',event=>{
     const rule=data.softConstraints[Number(event.target.dataset.ruleImportance)],value=event.target.valueAsNumber;
     if(!rule)return;
     if(!Number.isInteger(value)||value<0||value>100){event.target.value=rule.importance;notify('Importance must be a whole number from 0 to 100.');return;}
-    if(value===rule.importance)return;checkpoint();rule.importance=value;persist();render();notify('Importance saved');
+    if(value===rule.importance)return;checkpoint();rule.importance=value;const saved=persist();render();if(saved)notify('Importance saved');
   }
 });
 document.addEventListener('input',event=>{
@@ -623,7 +479,7 @@ function showLegacyRestore(){
   if(!legacy)return;
   const note=document.createElement('div');note.className='notice';note.innerHTML='<strong>An earlier workspace is available.</strong> <button id="restore-earlier-demo">Restore the earlier workspace</button>';
   main.append(note);note.querySelector('button').onclick=()=>{
-    try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();data=restored;persist();render();notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
+    try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();data=restored;const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
   };
 }
 function showIntroCatalogueBackup(){

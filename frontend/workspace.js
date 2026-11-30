@@ -10,11 +10,11 @@ function checkpoint() {
 document.querySelector('#undo').onclick = () => {
   if (!undoHistory.length) return;
   data = undoHistory.pop();
-  persist();
+  const saved = persist();
   dialog.close();
   document.querySelector('#undo').disabled = !undoHistory.length;
   render();
-  notify('Previous change restored');
+  if(saved)notify('Previous change restored');
 };
 
 // Follow text references when their source record is renamed.
@@ -39,6 +39,7 @@ function referenceLinks(key, record, parent) {
   if (key === 'departments') add([...data.instructors,...data.courses,...data.buildingScores,...data.courses.flatMap(c=>c.distributions)], 'department', record.abbreviation, 'abbreviation');
   if (key === 'classroomTypes') {
     add(data.classrooms, 'type', record.name, 'name');
+    add(data.instructors,'accessRoomType',record.name,'name');
     add(data.exams||[], 'preferredClassroomType', record.name, 'name');
   }
   if (key === 'instructors') {
@@ -46,6 +47,7 @@ function referenceLinks(key, record, parent) {
     add(assignments, 'teachingAssistant', record.email, 'email');
     add(assignments, 'learningAssistant', record.email, 'email');
     add(data.exams||[], 'invigilator', record.email, 'email');
+    add((data.exams||[]).flatMap(e=>e.roomDetails||[]),'staff',record.email,'email');
     for(const rule of [...(data.hardConstraints||[]),...(data.softConstraints||[])]){
       if(Array.isArray(rule.staffEmails)&&rule.staffEmails.includes(record.email)){
         links.push({record:rule,prop:'staffEmails',member:record.email,toProp:'email'});
@@ -55,6 +57,8 @@ function referenceLinks(key, record, parent) {
   if (key === 'classrooms') {
     add(assignments.flatMap(session=>[session,...(session.additionalMeetings||[])]), 'classroom', record.code, 'code');
     add(data.exams||[], 'classroom', record.code, 'code');
+    add((data.exams||[]).flatMap(e=>e.roomDetails||[]),'room',record.code,'code');
+    for(const exam of data.exams||[])if(exam.extraRooms?.includes(record.code))links.push({record:exam,prop:'extraRooms',member:record.code,toProp:'code'});
   }
   if (key === 'courses') add(data.exams||[], 'course', record.code, 'code');
   if (key === 'sections'&&parent!==undefined) add(data.courses[parent].labs, 'linkedSection', record.name, 'name');
@@ -74,6 +78,12 @@ function renameReferences(key, old, next, parent) {
     link.record[link.prop]=link.token?link.record[link.prop].split(',').map(v=>v.trim()===link.token?value:v.trim()).join(', '):value;
   });
   if(key==='buildings') data.classrooms.filter(r=>r.building===next.name).forEach(r=>r.campus=next.campus);
+  if(key==='departments') data.instructors.filter(r=>r.department===next.abbreviation).forEach(r=>r.faculty=next.faculty);
+}
+function recordIdentity(key,record){
+  if(key==='instructors')return record.email;
+  if(key==='departments')return record.abbreviation;
+  return record.code||record.name;
 }
 function deletionBlock(key,index,parent) {
   const record=rowsFor(key,parent)[index];
@@ -109,16 +119,31 @@ validate = function(record,key,index,parent) {
   if(key==='classrooms'&&record.capacity<1)return 'Classroom capacity must be at least 1.';
   if(key==='distributions'&&record.term<1)return 'Term must be at least 1.';
   if(['sections','labs'].includes(key)){
+    for(const key of ['fromDate','toDate','weekAnchor'])if(record[key]){
+      const date=new Date(record[key]+'T00:00:00Z');
+      if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==record[key])return 'Enter valid teaching dates.';
+    }
+    if(record.fromDate&&record.toDate&&record.fromDate>record.toDate)return 'The first teaching date must precede the last.';
     const time=[record.day,record.start,record.end];
     if(time.some(Boolean)&&!time.every(Boolean))return 'Enter the day, start, and end together, or leave them blank.';
     if(time.every(Boolean)&&record.start>=record.end)return 'End time must be later than start time.';
     if((time.every(Boolean)||record.additionalMeetings?.length)&&!record.instructor)return 'Choose an instructor before assigning meeting times.';
-    if(time.every(Boolean)&&!record.classroom)return 'Choose a classroom for the first meeting.';
+    if(time.every(Boolean)&&!record.classroom&&!record.sourceType)return 'Choose a classroom for the first meeting.';
   }
   if(key==='exams'||key==='examWindows'){
     if(key==='exams'){
       if(!Number.isInteger(record.duration)||record.duration<1||record.duration>=1440)return 'Duration must be between 1 and 1,439 minutes.';
       if(record.demand<1)return 'Expected students must be at least 1.';
+      if(record.extraRooms!==undefined&&(!Array.isArray(record.extraRooms)||new Set(record.extraRooms).size!==record.extraRooms.length||record.extraRooms.some(code=>!record.classroom||code===record.classroom||!data.classrooms.some(room=>room.code===code))))return 'Choose distinct existing rooms for the sitting.';
+      if(record.roomDetails!==undefined){
+        if(!Array.isArray(record.roomDetails))return 'Room coverage must be a list.';
+        const seen=new Set(),staff=new Set([record.invigilator]);
+        for(const detail of record.roomDetails){
+          if(!detail||![record.classroom,...(record.extraRooms||[])].includes(detail.room)||seen.has(detail.room)||typeof detail.range!=='string'||detail.range.length>100)return 'Enter a single coverage entry for each assigned room.';
+          if(detail.staff&&(detail.room===record.classroom||staff.has(detail.staff)||!data.instructors.some(p=>p.email===detail.staff)))return 'Choose a different staff member for each exam room.';
+          seen.add(detail.room);if(detail.staff)staff.add(detail.staff);
+        }
+      }
       const assignment=[record.date,record.start,record.end,record.classroom];
       if(assignment.every(value=>!value))return '';
       if(!assignment.every(Boolean))return 'Enter the date, start, end, and classroom together, or leave them all blank for allocation.';
@@ -169,8 +194,10 @@ edit=function(key,index,parent){
       fields.insertAdjacentHTML('afterbegin','<p class="exam-form-hint">After saving, open Allocate rooms and times to place the exam. If the preferred classroom type is unavailable, the allocator can use another suitable room.</p>');
     }else{
       fields.insertAdjacentHTML('afterbegin','<p class="exam-form-hint">To return this exam to automatic allocation, clear the assigned date, times, and classroom.</p>');
+      fields.insertAdjacentHTML('beforeend',`<label>Additional exam rooms<select name="extraRooms" multiple>${data.classrooms.map(room=>`<option value="${esc(room.code)}" ${(data.exams[index].extraRooms||[]).includes(room.code)?'selected':''}>${esc(room.code)}</option>`).join('')}</select></label>`);
     }
   }
+  if(key==='exams'&&index!==undefined)examCoverageEditor(document.querySelector('#edit-form'),data.exams[index]);
   if(!['sections','labs'].includes(key))return;
   const fields=document.querySelector('#fields');
   fields.insertAdjacentHTML('beforeend',`<fieldset class="meeting-editor"><legend>Additional weekly meetings</legend><p>Use a separate meeting for each part of a split pattern such as 2 + 1 or 2 + 2. Each meeting can occupy one, two, or three consecutive teaching blocks.</p><div data-meetings></div><button type="button" data-add-meeting>Add meeting</button></fieldset>`);
@@ -183,6 +210,7 @@ edit=function(key,index,parent){
       <label>Room<select data-meeting-field="classroom">${options('classroomCodes').map(code=>`<option ${code===meeting.classroom?'selected':''}>${esc(code)}</option>`).join('')}</select></label>
       <button type="button">Remove meeting</button>`;
     row.querySelector('button').onclick=()=>row.remove();
+    row.meetingSource=meeting;
     if(meeting.fixedTime===true)row.dataset.fixedTime='true';
     container.append(row);
     return row;
@@ -197,11 +225,14 @@ edit=function(key,index,parent){
 const readBaseForm=readForm;
 readForm=function(form,key){
   const record=readBaseForm(form,key);
+  if(key==='exams'&&form.elements.extraRooms)record.roomDetails=[...form.querySelectorAll('[data-coverage-room]')].map(row=>({room:row.dataset.coverageRoom,staff:row.querySelector('select')?.value||'',range:row.querySelector('input').value.trim()})).filter(row=>row.staff||row.range);
+  if(key==='exams'&&form.elements.extraRooms)record.extraRooms=record.classroom?[...form.elements.extraRooms.selectedOptions].map(o=>o.value):[];
+  if(['sections','labs'].includes(key)&&activeEdit?.index!==undefined){const old=rowsFor(key,activeEdit.parent)[activeEdit.index];if(old?.sourceType){record.sourceType=old.sourceType;record.blocks=old.blocks;}}
   const meetings=form.querySelector('[data-meetings]');
   if(meetings)record.additionalMeetings=[...meetings.children].map(row=>{
     const meeting=Object.fromEntries([...row.querySelectorAll('[data-meeting-field]')].map(input=>[input.dataset.meetingField,input.value]));
     if(row.dataset.fixedTime==='true')meeting.fixedTime=true;
-    return meeting;
+    return {...row.meetingSource,...meeting};
   });
   return record;
 };
@@ -231,13 +262,14 @@ function allSessions({includeDisabled=false}={}) {
     if(!includeDisabled&&!courseIsEnabled(course))return [];
     const expand=(records,kind)=>records.flatMap((record,sessionIndex)=>{
       const session={...record,kind,course:course.code,courseIndex,sessionIndex};
-      return [session,...(record.additionalMeetings||[]).map(({day,start,end,classroom,fixedTime},index)=>
-        ({...session,day,start,end,classroom,fixedTime:fixedTime===true,meetingIndex:index+1}))];
+      return [session,...(record.additionalMeetings||[]).map((meeting,index)=>
+        ({...session,...meeting,fixedTime:meeting.fixedTime===true,meetingIndex:index+1}))];
     });
     return [...expand(course.sections,'Section'),...expand(course.labs,'Lab')];
   });
 }
 const minutes = time => Number(time.slice(0,2))*60+Number(time.slice(3));
+const clock = minute => String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
 function sessionRecord(workspace,session){
   const course=workspace.courses[session.courseIndex];
   const record=(session.kind==='Lab'?course.labs:course.sections)[session.sessionIndex];
@@ -251,6 +283,10 @@ function teachingBlockCount(start,end){
   return [50,110,170].includes(elapsed)?(elapsed+10)/60:0;
 }
 function usesSabanciBlocks(){return data.timeStructure.some(slot=>teachingBlockCount(slot.start,slot.end)===1);}
+function configuredTeachingStarts(){
+  return new Set(data.timeStructure.filter(slot=>teachingBlockCount(slot.start,slot.end)===1)
+    .map(slot=>slot.day.toUpperCase()+'-'+minutes(slot.start)));
+}
 function unavailableHours(entity,dayIndex,start,end){
   if(!entity?.availability)return [];
   const from=minutes(start),to=minutes(end),offset=usesSabanciBlocks()?40:0;
@@ -270,11 +306,12 @@ function meetingValidation(record, enforceBlocks){
   if(record.additionalMeetings!==undefined&&!Array.isArray(record.additionalMeetings))return 'Additional meetings must be a list.';
   const meetings=record.additionalMeetings||[];
   for(const meeting of meetings){
+    if(meeting?.blocks>0&&!meeting.day&&!meeting.start&&!meeting.end&&!meeting.classroom)continue;
     if(!meeting||!isScheduled(meeting)||!windowValid(meeting.start,meeting.end))return 'Each additional meeting needs a valid day, start time, and end time.';
-    if(!data.classrooms.some(room=>room.code===meeting.classroom))return 'Choose an existing classroom for each additional meeting.';
+    if(!(record.sourceType&&!meeting.classroom)&&!data.classrooms.some(room=>room.code===meeting.classroom))return 'Choose an existing classroom for each additional meeting.';
     if(meeting.fixedTime!==undefined&&typeof meeting.fixedTime!=='boolean')return 'A meeting time lock must be true or false.';
   }
-  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)))return 'Meetings must start at :40 and end at :30 after one, two, or three teaching blocks.';
+  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)&&!(record.sourceType&&meeting.blocks===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230)))return 'Meetings must follow the configured teaching blocks.';
   if(enforceBlocks){
     const scheduled=[record,...meetings].filter(isScheduled);
     if(scheduled.some((meeting,index)=>scheduled.slice(index+1).some(other=>
@@ -303,6 +340,7 @@ function minTravelMinutes(roomA, roomB) {
 }
 function scheduleIssues() {
   const sessions=allSessions(),issues=[],use40=usesSabanciBlocks();
+  const teachingSlots=configuredTeachingStarts();
   const add=(severity,title,description,s,category='capacity')=>issues.push({severity,title,description,courseIndex:s.courseIndex,category});
   for(const s of sessions) {
     const room=data.classrooms.find(r=>r.code===s.classroom),instructor=data.instructors.find(r=>r.name+' '+r.surname===s.instructor),course=data.courses[s.courseIndex];
@@ -314,7 +352,15 @@ function scheduleIssues() {
       add('warning','Technical room requirement mismatch',`${s.name} requests ${course.classRequirements} (Class Reqs) but is placed in ${room.code} (${room.type}).`,s,'capacity');
     }
     if(!isScheduled(s)){add('warning','Unplaced session (awaiting time block)',`${s.name} (${s.demand} students) needs an assigned day and time block.`,s,'waste');continue;}
-    if(use40&&!teachingBlockCount(s.start,s.end))add('warning','Meeting outside teaching block format',`${sessionLabel(s)} must start at :40 and end at :30 after one to three blocks.`,s,'capacity');
+    const blocks=teachingBlockCount(s.start,s.end)||(s.sourceType&&s.blocks===4&&s.start.endsWith(':40')&&minutes(s.end)-minutes(s.start)===230?4:0);
+    if(use40&&!blocks)add('warning','Meeting outside teaching block format',`${sessionLabel(s)} must match its approved teaching blocks.`,s,'capacity');
+    if(use40&&blocks){
+      for(let t=minutes(s.start);t<minutes(s.end);t+=60){
+        if(teachingSlots.has(s.day+'-'+t))continue;
+        add('error','Meeting outside configured teaching hours',`${sessionLabel(s)} uses a closed block on ${s.day} at ${clock(t)}.`,s,'capacity');
+        break;
+      }
+    }
     const dayIndex=days.map(d=>d.toUpperCase()).indexOf(s.day);
     for(const [entity,label] of [[room,'Classroom'],[instructor,'Instructor']]) {
       if(!entity)continue;
@@ -332,7 +378,7 @@ function scheduleIssues() {
         a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
         b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
       ))add('error','Linked lecture overlap',`${a.name} and ${b.name} overlap on ${a.day}.`,a,'cohort');
-      if(a.classroom===b.classroom)add('error','Classroom overlap',`${a.name} and ${b.name} overlap in ${a.classroom} on ${a.day} (${a.start}–${a.end}).`,a,'capacity');
+      if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap',`${a.name} and ${b.name} overlap in ${a.classroom} on ${a.day} (${a.start}–${a.end}).`,a,'capacity');
       if(a.instructor===b.instructor)add('error','Instructor overlap',`${a.name} and ${b.name} overlap for ${a.instructor} on ${a.day}.`,a,'capacity');
       const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
       if(ca&&cb&&ca!==cb){
@@ -488,7 +534,7 @@ function validateImport(candidate) {
         }
         const problem=validate(r,key,undefined,parent);
         if(problem)throw new Error(`${titles[key]}: ${problem}`);
-        const identity=key==='instructors'?r.email:key==='departments'?r.abbreviation:r.code||r.name;
+        const identity=recordIdentity(key,r);
         if(identity){if(unique.has(identity))throw new Error(`Duplicate ${key}: ${identity}`);unique.add(identity);}
         if(r.availability!==undefined){
           if(!r.availability||typeof r.availability!=='object'||Array.isArray(r.availability))throw new Error('Invalid availability calendar.');
@@ -503,6 +549,10 @@ function validateImport(candidate) {
     for(const key of expected)checkRows(key,candidate[key]);
     candidate.courses.forEach((c,parent)=>['sections','labs','distributions'].forEach(key=>checkRows(key,c[key],parent)));
   }finally{data=saved;}
+  if(candidate.modelInputs!==undefined){
+    if(!candidate.modelInputs||typeof candidate.modelInputs!=='object'||Array.isArray(candidate.modelInputs))throw Error('Invalid workbook inputs.');
+    expected.push('modelInputs');
+  }
   return Object.fromEntries(expected.map(key=>[key,candidate[key]]));
 }
 document.querySelector('#import').onclick=()=>document.querySelector('#import-file').click();
@@ -512,7 +562,7 @@ document.querySelector('#import-file').onchange=async e=>{
     if(file.size>5*1024*1024)throw new Error('Choose a JSON file smaller than 5 MB.');
     const next=validateImport(JSON.parse(await file.text()));
     if(!confirm('Replace this workspace with the imported data? You can undo this change.'))return;
-    checkpoint();data=clone(next);persist();location.hash='dashboard';render();notify('Workspace imported');
+    checkpoint();data=clone(next);const saved=persist();location.hash='dashboard';render();if(saved)notify('Workspace imported');
   }catch(error){notify('Import failed: '+error.message);}finally{e.target.value='';}
 };
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();main.focus({preventScroll:true});});

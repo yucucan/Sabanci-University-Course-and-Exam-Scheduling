@@ -12,6 +12,7 @@ Usage:
 """
 import argparse
 import csv
+import math
 import os
 from collections import defaultdict
 
@@ -30,23 +31,32 @@ def set_data_dir(path):
 
 
 def read(name):
-    with open(os.path.join(DATA, name), encoding="utf-8") as f:
+    with open(os.path.join(DATA, name), newline="", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
 
 def load():
     grid = read("time_grid.csv")
+    if not grid:
+        raise ValueError("time_grid.csv must define at least one teaching slot.")
     days = list(dict.fromkeys(r["day"] for r in grid))
     n_slots = max(int(r["slot"]) for r in grid) + 1
     labels = {(r["day"], int(r["slot"])): r["label"] for r in grid}
+    if len(labels) != len(grid) or any(slot < 0 for day, slot in labels):
+        raise ValueError("Day and slot pairs must be unique and slot numbers nonnegative.")
 
+    room_rows = read("rooms.csv")
     rooms = {r["room"]: {"cap": int(r["capacity"]),
                          "equip": set(filter(None, r["equipment"].split(";")))}
-             for r in read("rooms.csv")}
+             for r in room_rows}
+    if len(rooms) != len(room_rows) or any(room["cap"] < 1 for room in rooms.values()):
+        raise ValueError("rooms.csv requires distinct room IDs and positive capacities.")
 
     sections = {}
     for r in read("sections.csv"):
         sid = f'{r["course"]}-{r["section"]}'
+        if sid in sections:
+            raise ValueError(f"Duplicate section ID: {sid}")
         sections[sid] = {
             "course": r["course"],
             "instructor": r["instructor"],
@@ -54,6 +64,8 @@ def load():
             "enroll": int(r["expected_enrollment"]),
             "req": set(filter(None, r["class_req"].split(";"))),
         }
+        if min(sections[sid]["lengths"]) < 1 or sections[sid]["enroll"] < 0:
+            raise ValueError(f"{sid} needs positive meeting lengths and nonnegative enrollment.")
 
     blocks = defaultdict(set)
     for r in read("academic_blocks.csv"):
@@ -64,8 +76,15 @@ def load():
     pref = {(r["instructor"], r["day"], int(r["slot"])): int(r["penalty"])
             for r in read("instructor_preferences.csv")}
     common = {(r["day"], int(r["slot"])) for r in read("common_hours.csv")}
-    fixed = {(f'{r["course"]}-{r["section"]}', int(r["session"])):
-             (r["day"], int(r["start_slot"])) for r in read("fixed_times.csv")}
+    fixed = {}
+    for r in read("fixed_times.csv"):
+        key = sid, part = f'{r["course"]}-{r["section"]}', int(r["session"])
+        slot = r["day"], int(r["start_slot"])
+        if sid not in sections or not 0 <= part < len(sections[sid]["lengths"]) or slot not in labels:
+            raise ValueError(f"Unknown fixed session or slot: {key} at {slot}")
+        if key in fixed and fixed[key] != slot:
+            raise ValueError(f"Conflicting fixed times for {key}")
+        fixed[key] = slot
 
     return dict(days=days, n_slots=n_slots, labels=labels, rooms=rooms,
                 sections=sections, blocks=blocks, unavail=unavail, pref=pref,
@@ -73,7 +92,7 @@ def load():
 
 
 # ------------------------------------------------- preprocessing: allowed set A_sk
-def build_allowed(D, soft_capacity, relax=None):
+def build_allowed(D, soft_capacity, relax=None, limit=None):
     """A[(s,k)] = list of (day, start, room) pairs.
 
     Normal mode: only pairs that pass every rule.
@@ -83,12 +102,15 @@ def build_allowed(D, soft_capacity, relax=None):
     """
     relax = relax or {}
     A, V = {}, {}
+    count = 0
     for s, sec in D["sections"].items():
         for k, length in enumerate(sec["lengths"]):
             options = []
             for day in D["days"]:
                 for t in range(D["n_slots"] - length + 1):       # fits in the day
                     hours = [(day, h) for h in range(t, t + length)]
+                    if any(dh not in D["labels"] for dh in hours):
+                        continue
                     broken = []
                     bad = [h for d, h in hours if (sec["instructor"], d, h) in D["unavail"]]
                     if bad:                                       # R5
@@ -116,6 +138,10 @@ def build_allowed(D, soft_capacity, relax=None):
                             b.append(("R12", f'{sec["enroll"]} students in {r} '
                                       f'({room["cap"]} seats), short by {short}', short))
                         options.append((day, t, r))
+                        count += 1
+                        if limit is not None and count > limit:
+                            raise SystemExit(f"Stopped: more than {limit:,} feasible placement variables. "
+                                             "Use a smaller pilot or pass --force.")
                         if b:
                             V[(s, k, day, t, r)] = b
             A[(s, k)] = options
@@ -158,16 +184,11 @@ MAX_VARS = 1_000_000   # above this PuLP needs too much time/memory on a laptop
 def solve(objective="unplaced", soft_capacity=False, time_limit=120, relax=None, force=False):
     D = load()
     S, rooms = D["sections"], D["rooms"]
-    A = build_allowed(D, soft_capacity, relax)
+    if relax and any(not math.isfinite(weight) or weight < 0 for weight in relax.values()):
+        raise ValueError("Relaxation weights must be finite and nonnegative.")
+    A = build_allowed(D, soft_capacity, relax, limit=None if force else MAX_VARS)
     relax = relax or {}
-    n_x = sum(len(v) for v in A.values())
-    if n_x > MAX_VARS and not force:
-        raise SystemExit(
-            f"Stopped: this data gives {n_x:,} x variables after filtering "
-            f"(limit {MAX_VARS:,}). The single-stage model is too large for this computer.\n"
-            f"Use a smaller pilot or the two-stage (time first, rooms second) approach. "
-            f"Add --force to try anyway.")
-    T = [(d, h) for d in D["days"] for h in range(D["n_slots"])]
+    T = list(D["labels"])
 
     m = pulp.LpProblem("course_timetabling", pulp.LpMinimize)
     x = {(s, k, d, t, r): binvar(m, f"x_{s}_{k}_{d}_{t}_{r}")
@@ -246,24 +267,41 @@ def solve(objective="unplaced", soft_capacity=False, time_limit=120, relax=None,
     if relax:
         pass                                            # objective set below (diagnosis)
     elif objective == "unplaced":                       # Option A
-        W = 1000
-        m += pulp.lpSum(u.values()) + pref_term * (1.0 / W)
+        preference_range = sum(abs(value) for value in D["pref"].values())
+        m += (1 + preference_range) * pulp.lpSum(u.values()) + pref_term
     else:                                               # Option B (+ big penalty on unplaced)
         seats = pulp.lpSum(S[s]["lengths"][k] * max(rooms[r]["cap"] - S[s]["enroll"], 0) * v
                            for (s, k, d, t, r), v in x.items())
         over = pulp.lpSum(S[s]["lengths"][k] * max(S[s]["enroll"] - rooms[r]["cap"], 0) * v
                           for (s, k, d, t, r), v in x.items())
-        m += 100000 * pulp.lpSum(u.values()) + seats + 10 * over
+        seat_bound = sum(sum(sec["lengths"]) * max(
+            (max(room["cap"] - sec["enroll"], 10 * (sec["enroll"] - room["cap"])) for room in rooms.values()),
+            default=0) for sec in S.values())
+        m += (1 + seat_bound) * pulp.lpSum(u.values()) + seats + 10 * over
 
     if relax:   # diagnosis: place everything, breaking as few (weighted) rules as possible
-        viol_cost = pulp.lpSum(sum(relax[rule] * qty for rule, _, qty in D["viol"].get(key, [])) * v
-                               for key, v in x.items() if key in D["viol"])
+        costs = {key: sum(relax[rule] * qty for rule, _, qty in violations)
+                 for key, violations in D["viol"].items()}
+        viol_cost = pulp.lpSum(cost * x[key] for key, cost in costs.items())
         viol_cost += pulp.lpSum(relax["R3"] * y for y in m.slack_block.values())
         viol_cost += pulp.lpSum(relax["C5"] * y for y in m.slack_days.values())
-        m += 100000 * pulp.lpSum(u.values()) + viol_cost + pref_term * (1.0 / 1000)
+        # At most one option per session can be selected. Keeping a feasible section
+        # placed must take priority even when the planner chooses large weights.
+        session_max = defaultdict(float)
+        for (section, part, *_), cost in costs.items():
+            session_max[section, part] = max(session_max[section, part], cost)
+        bound = (sum(session_max.values()) + relax.get("R3", 0) * len(m.slack_block)
+                 + relax.get("C5", 0) * len(m.slack_days))
+        m += (1 + bound) * pulp.lpSum(u.values()) + viol_cost
 
     status = m.solve(make_solver(time_limit))
     m.status_name = status_text(m, status)
+    if hasattr(status, "has_solution"):
+        feasible = status.has_solution
+    else:
+        feasible = m.sol_status in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible)
+    if not feasible:
+        raise SystemExit(f"No feasible timetable returned ({m.status_name}). No results written.")
     return D, A, x, u, m
 
 
@@ -281,8 +319,8 @@ def report(D, A, x, u, m, objective):
                          L, r, rooms[r]["cap"], S[s]["enroll"],
                          rooms[r]["cap"] - S[s]["enroll"]])
     day_order = {d: i for i, d in enumerate(D["days"])}
-    rows.sort(key=lambda r: (day_order[r[4]], r[5], r[8]))
-    with open(os.path.join(RESULTS, "timetable.csv"), "w", newline="") as f:
+    rows.sort(key=lambda r: (day_order[r[4]], tuple(map(int, r[5].split(":"))), r[8]))
+    with open(os.path.join(RESULTS, "timetable.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["section", "course", "session", "instructor", "day", "start",
                     "end", "hours", "room", "room_capacity", "expected_enrollment",
@@ -290,18 +328,22 @@ def report(D, A, x, u, m, objective):
         w.writerows(rows)
 
     unplaced = [s for s in S if u[s].value() and u[s].value() > 0.5]
+    with open(os.path.join(RESULTS, "unplaced.csv"), "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(["section"])
+        writer.writerows([s] for s in unplaced)
     no_option = [f"{s} (session {k+1})" for (s, k), o in A.items() if not o]
 
     # room utilization: hours used / hours available, and seat fill when used
-    n_hours = len(D["days"]) * D["n_slots"] - len(D["common"])
+    n_hours = len(D["labels"].keys() - D["common"])
     util = []
     for r, room in rooms.items():
         used = [row for row in rows if row[8] == r]
         h = sum(row[7] for row in used)
         seat_hours = sum(row[7] * row[10] for row in used)
-        util.append((r, room["cap"], h, round(100 * h / n_hours, 1),
+        util.append((r, room["cap"], h, round(100 * h / n_hours, 1) if n_hours else 0.0,
                      round(100 * seat_hours / (h * room["cap"]), 1) if h else 0.0))
-    with open(os.path.join(RESULTS, "room_utilization.csv"), "w", newline="") as f:
+    with open(os.path.join(RESULTS, "room_utilization.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["room", "capacity", "hours_used", "frequency_rate_%", "occupancy_rate_%"])
         w.writerows(util)
@@ -331,18 +373,19 @@ def draw(D, rows, path):
 
     rooms = list(D["rooms"])
     days, n = D["days"], D["n_slots"]
-    fig, axes = plt.subplots(1, len(days), figsize=(3.2 * len(days), 0.6 * n + 1.5), sharey=True)
+    fig, axes = plt.subplots(1, len(days), figsize=(3.2 * len(days), 0.6 * n + 1.5), squeeze=False)
     courses = sorted({r[1] for r in rows})
     cmap = plt.get_cmap("tab20")
     color = {c: cmap(i % 20) for i, c in enumerate(courses)}
-    for ax, d in zip(axes, days):
+    starts = {(day, label.split("-")[0]): h for (day, h), label in D["labels"].items()}
+    for ax, d in zip(axes[0], days):
         ax.set_title(d)
         ax.set_xlim(0, len(rooms))
         ax.set_ylim(n, 0)
         ax.set_xticks([i + 0.5 for i in range(len(rooms))])
         ax.set_xticklabels(rooms, rotation=90, fontsize=7)
         ax.set_yticks(range(n))
-        ax.set_yticklabels([D["labels"][(d, h)].split("-")[0] for h in range(n)], fontsize=7)
+        ax.set_yticklabels([D["labels"].get((d, h), "").split("-")[0] for h in range(n)], fontsize=7)
         ax.grid(True, color="#ddd", linewidth=0.5)
         for (dd, h) in D["common"]:
             if dd == d:
@@ -351,7 +394,7 @@ def draw(D, rows, path):
             if row[4] != d:
                 continue
             i = rooms.index(row[8])
-            start = int(row[5].split(":")[0]) - 8
+            start = starts[(d, row[5])]
             ax.add_patch(plt.Rectangle((i + 0.05, start + 0.05), 0.9, row[7] - 0.1,
                                        color=color[row[1]], alpha=0.85))
             ax.text(i + 0.5, start + row[7] / 2, row[0].replace("-", "\n"),
@@ -359,6 +402,7 @@ def draw(D, rows, path):
     fig.suptitle("Synthetic instance — weekly timetable by room (grey = common activity hours)")
     fig.tight_layout()
     fig.savefig(path, dpi=150)
+    plt.close(fig)
     print(f"Grid image written to {path}")
 
 

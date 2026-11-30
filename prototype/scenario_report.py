@@ -1,0 +1,211 @@
+"""Measure the baseline and the generated placements in the same units."""
+
+from collections import Counter, defaultdict
+from datetime import date
+from semester import (
+    DAY,
+    context,
+    exam_rooms,
+    minutes,
+    parts,
+    sections,
+    tables,
+    section_info,
+    dates_overlap,
+    relationship_rules,
+    rule_broken,
+)
+
+
+def course_metrics(state, original, weights):
+    ctx = context(state)
+    rooms = ctx[3]
+    people = ctx[1]
+    pref = {
+        (p["instructor"], p["day"], p["slot"]): p["penalty"]
+        for p in tables(state, "course").get("instructor_preferences", [])
+    }
+    slots = {
+        (s["day"], s["label"].split("-")[0]): s["slot"]
+        for s in tables(state, "course").get("time_grid", [])
+    }
+    counts = Counter(unplaced=0, moved=0, room_change=0, morning_rec=0, instructor_pref=0, empty_seats=0)
+    preferred = {p["email"] for p in people.values() if "Preferred" in p.get("availability", {}).values()}
+    soft_rows = [
+        r for key in ("standardRules", "orderRules") for r in state[key] if r.get("enforcement") == "Soft"
+    ]
+    soft_rules = relationship_rules(
+        {
+            k: [{**r, "enforcement": "Hard"} for r in state[k] if r.get("enforcement") == "Soft"]
+            for k in ("standardRules", "orderRules")
+        }
+    )
+    events = []
+    changed = set()
+    used = available = placed = 0
+    for (c, k, r), (_, _, prior) in zip(sections(state), sections(original)):
+        if not all(p.get("day") and p.get("classroom") for p in parts(r)):
+            counts["unplaced"] += 1
+            if any(p.get("day") for p in parts(prior)):
+                changed.add(c["code"])
+            continue
+        placed += 1
+        info = section_info(c, k, r, ctx)
+        previous = parts(prior)
+        for i, p in enumerate(parts(r)):
+            old = previous[i] if i < len(previous) else {}
+            length = p.get("blocks") or max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+            moved = bool(old.get("day")) and any(p.get(f) != old.get(f) for f in ("day", "start", "end"))
+            room_change = bool(old.get("classroom")) and p["classroom"] != old["classroom"]
+            if moved or room_change or not old.get("classroom"):
+                changed.add(c["code"])
+            counts["moved"] += moved
+            counts["room_change"] += room_change
+            counts["morning_rec"] += k == "labs" and p["start"] < "12:40"
+            day = p["day"].title()[:3]
+            slot = slots.get((day, p["start"]))
+            if slot is not None:
+                counts["instructor_pref"] += sum(
+                    pref.get((r["instructor"].split()[0], day, slot + i), 0) for i in range(length)
+                )
+            room = rooms[p["classroom"]]
+            cap = room["capacity"]
+            used += length * r["demand"]
+            available += length * cap
+            counts["room_request"] += c.get("roomRequest") in rooms and c["roomRequest"] != room["code"]
+            counts["accessibility"] += sum(
+                bool(people[t].get("accessRoomType")) and people[t]["accessRoomType"] != room["type"]
+                for t in info["team"]
+            )
+            counts["preferred_calendar"] += sum(
+                people[t]
+                .get("availability", {})
+                .get(f"{DAY.index(p['day'])}-{minutes(p['start']) // 60 + j}")
+                != "Preferred"
+                for t in info["team"] & preferred
+                for j in range(length)
+            )
+            event = dict(info, day=p["day"], start=minutes(p["start"]), end=minutes(p["end"]))
+            for row, rule in zip(soft_rows, soft_rules):
+                counts["soft_rule"] += (
+                    sum(rule_broken(event, other, rule) for other in events if dates_overlap(event, other))
+                    * row.get("importance", 50)
+                    / 100
+                )
+            events.append(event)
+            counts["empty_seats"] += length * (cap - r["demand"])
+    return dict(
+        placed=placed,
+        changedCourses=len(changed),
+        seatUtilizationPercent=round(100 * used / available, 2) if available else 0,
+        **counts,
+        weightedCost=round(sum(weights.get(k, 0) * v for k, v in counts.items()), 3),
+    )
+
+
+def exam_metrics(state, subset=None):
+    t = tables(state, "exam")
+    entries = [
+        e for e in state["exams"] if subset is None or (e.get("sourceExam") or e["course"]) in subset
+    ]
+    dated = [(e, date.fromisoformat(e["date"])) for e in entries if e.get("date") and exam_rooms(e)]
+    first = min(
+        (date.fromisoformat(w["date"]) for w in state["examWindows"]),
+        default=min((d for _, d in dated), default=date.today()),
+    )
+    by_name = defaultdict(list)
+    for e, d in dated:
+        by_name[e.get("sourceExam") or e["course"]].append(d)
+    heavy = sorted(dated, key=lambda x: -x[0].get("gradingLoad", 0))[:30]
+    same = consecutive = 0
+    for row in t.get("shared_students", []):
+        for a in by_name[row["exam_a"]]:
+            for b in by_name[row["exam_b"]]:
+                gap = abs((a - b).days)
+                same += row["shared_students"] * (gap == 0)
+                consecutive += row["shared_students"] * (gap == 1)
+    return {
+        "placed": len(dated),
+        "unplaced": len(entries) - len(dated),
+        "shared students, same day": same,
+        "shared students, consecutive days": consecutive,
+        "avg day of 30 heaviest-grading exams": round(
+            sum(1 + (d - first).days for _, d in heavy) / len(heavy), 2
+        )
+        if heavy
+        else 0,
+        "last day used": max(((d - first).days for _, d in dated), default=-1) + 1,
+        "gradingDelayUnits": round(
+            sum(e.get("gradingLoad", 0) * (d - first).days / 40 for e, d in dated), 3
+        ),
+    }
+
+
+def add_report(kind, result, original):
+    state = result["candidate"]
+    w = result["weights"]
+    if kind == "courses":
+        baseline = course_metrics(original, original, w)
+        out = course_metrics(state, original, w)
+        result["comparisons"] = [
+            {"schedule": "Input revision", **baseline},
+            {"schedule": "Generated candidate", **out},
+        ]
+        result["metrics"].update(out)
+        return
+    rooms = context(state)[3]
+    allocations = []
+    for e in state["exams"]:
+        demand = e["demand"]
+        for i, code in enumerate(exam_rooms(e)):
+            r = rooms[code]
+            capacity = r["examCapacity"] if isinstance(r.get("examCapacity"), int) else r["capacity"]
+            seats = min(capacity, demand)
+            demand -= seats
+            detail = next((r for r in e.get("roomDetails", []) if r["room"] == code), {})
+            staff = (e.get("invigilator") if i == 0 else detail.get("staff")) or "Unassigned"
+            allocations.append(
+                dict(
+                    exam=e.get("sourceExam") or e["course"],
+                    date=e["date"],
+                    start=e["start"],
+                    room=code,
+                    students=seats,
+                    seats=capacity,
+                    proctor=staff,
+                    surnameRange=detail.get("range", ""),
+                )
+            )
+    result["metrics"]["roomBookings"] = len(allocations)
+    result["metrics"]["multiRoom"] = sum(len(exam_rooms(e)) > 1 for e in state["exams"])
+    result["allocations"] = allocations
+    t = tables(state, "exam")
+    metrics = exam_metrics(state)
+    preference = sum(
+        bool(e.get("preferredClassroomType")) and rooms[r]["type"] != e["preferredClassroomType"]
+        for e in state["exams"]
+        for r in exam_rooms(e)
+    )
+    result["metrics"].update(
+        gradingDelayUnits=metrics["gradingDelayUnits"],
+        unassignedProctors=sum(a["proctor"] == "Unassigned" for a in allocations),
+        unseatedStudents=sum(e["demand"] for e in state["exams"]) - sum(a["students"] for a in allocations),
+        roomPreferenceMisses=preference,
+        sameDayShared=metrics["shared students, same day"],
+        consecutiveDayShared=metrics["shared students, consecutive days"],
+        weightedCost=round(
+            w["unplaced"] * result["metrics"]["unplaced"]
+            + w["same_day"] * metrics["shared students, same day"] / 100
+            + w["next_day"] * metrics["shared students, consecutive days"] / 100
+            + w["grading"] * metrics["gradingDelayUnits"]
+            + w["room"] * len(allocations)
+            + preference,
+            3,
+        ),
+    )
+    result["comparisons"] = [{"schedule": "Generated candidate", **metrics}, *t.get("comparison", [])]
+    if t.get("real_2025_schedule"):
+        common = {r["course"] for r in t["real_2025_schedule"]}
+        result["comparisons"].append(
+            {"schedule": "Generated on common historical courses", **exam_metrics(state, common)}
+        )

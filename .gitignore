@@ -16,3 +16,14 @@ yarn-error.log*
 # Local environment files
 .env
 .env.*
+!.env.example
+/.feedback-data/
+/.venv/
+/.review-venv/
+**/__pycache__/
+/.vercel/
+/local-backups/
+/local-imports/
+/.local-runtime/
+/*.lock.sqlite*
+/local-restored*/
