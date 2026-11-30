@@ -8,6 +8,17 @@ The handoff branch is `codex/local-planner-handoff`. It descends from GitHub `ma
 
 In a checkout containing the handoff, run `git status --short --branch`, `git log -3 --oneline --decorate` and `git merge-base --is-ancestor 4cf64b6 HEAD`. A successful ancestry check exits with status 0. A checkout containing only the upstream upload will lack this guide and the local application backend. Create a working branch from the handoff commit before making the next change.
 
+**Receiving a Git bundle.** Save the supplied bundle as `defterdar.bundle` in a folder you can write to, then run the following commands there. The clone option enables long filenames for this checkout on Windows. A deep Windows temporary folder exceeded Git's default path limit in handoff testing; a short destination such as `C:\src\defterdar` is convenient. The bundle contains the branch's complete Git history.
+
+```powershell
+git clone -c core.longpaths=true --branch codex/local-planner-handoff ./defterdar.bundle defterdar
+cd defterdar
+git remote set-url origin https://github.com/yucucan/Sabanci-University-Course-and-Exam-Scheduling.git
+git switch -c course-placement-investigation
+```
+
+If the handoff branch is available on GitHub, substitute the repository URL for `./defterdar.bundle` in the clone command and skip the remote URL change.
+
 ## First hour on a new computer
 
 1. Install Node.js 24, Python 3.11 or newer with venv, and Google Chrome for the browser suite. The Windows acceptance run used Node 24.15.0 and Python 3.14.4. Run the following from the checkout root. Setup installs npm packages from the lockfile and Python dependencies into a project-local virtual environment.
