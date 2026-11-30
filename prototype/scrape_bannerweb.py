@@ -727,13 +727,21 @@ def _scrape_one_term(
         for c in result["courses"]
         for cls in c.get("classes", [])
     )
+    repo_root = Path(__file__).resolve().parent.parent
+
+    def _portable(p: Path) -> str:
+        try:
+            return p.resolve().relative_to(repo_root).as_posix()
+        except ValueError:
+            return p.as_posix()
+
     deft_file = None
     if export_defterdar and result["courses"]:
         if not (skip_existing_non_empty and deft_path.exists()):
             ws = suchedule_to_defterdar_workspace(result, term_code, term_label)
             deft_path.parent.mkdir(parents=True, exist_ok=True)
             deft_path.write_text(json.dumps(ws, ensure_ascii=False), encoding="utf-8")
-        deft_file = str(deft_path)
+        deft_file = _portable(deft_path)
     return {
         "term": term_code,
         "label": term_label,
@@ -741,7 +749,7 @@ def _scrape_one_term(
         "sections": total_sections,
         "instructors": len(result["instructors"]),
         "places": len(result["places"]),
-        "sucheduleFile": str(su_path),
+        "sucheduleFile": _portable(su_path),
         "defterdarFile": deft_file,
         "elapsedSeconds": round(time.monotonic() - t0, 2),
     }

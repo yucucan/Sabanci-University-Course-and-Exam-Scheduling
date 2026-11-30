@@ -23,7 +23,8 @@ yarn-error.log*
 **/__pycache__/
 /.vercel/
 /local-backups/
-/local-imports/
+/local-imports/*
+!/local-imports/past-semesters/
 /.local-runtime/
 /*.lock.sqlite*
 /local-restored*/

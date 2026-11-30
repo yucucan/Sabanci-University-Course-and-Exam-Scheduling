@@ -170,7 +170,7 @@ npm run test:browser
 
 ## Historical BannerWeb schedule archive (`prototype/scrape_bannerweb.py`)
 
-To fetch public historical Sabancı University BannerWeb schedules across all available terms (`199901` through `202602`) into gitignored `local-imports/past-semesters/`:
+To fetch public historical Sabancı University BannerWeb schedules across all available terms (`199901` through `202602`) into `local-imports/past-semesters/`:
 
 ```powershell
 .venv\Scripts\python.exe prototype/scrape_bannerweb.py --all
