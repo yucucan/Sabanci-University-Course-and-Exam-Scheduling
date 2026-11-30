@@ -93,7 +93,7 @@ def course_metrics(state, original, weights):
                     / 100
                 )
             events.append(event)
-            counts["empty_seats"] += length * (cap - r["demand"])
+            counts["empty_seats"] += length * max(0, cap - r["demand"])
     return dict(
         placed=placed,
         changedCourses=len(changed),

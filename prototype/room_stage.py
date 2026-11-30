@@ -5,6 +5,7 @@ from math import ceil, isfinite
 from itertools import groupby
 import time
 import pulp
+from relaxations import normalize_relaxations
 from semester import (
     active_on,
     context,
@@ -23,11 +24,12 @@ from datetime import date
 
 
 def course_items(state, original, settings, weights):
+    rel = normalize_relaxations(settings)
     ctx = context(state)
     rooms = ctx[3]
     people = ctx[1]
     types = {t["name"] for t in state["classroomTypes"]}
-    travel = bool(travel_times(state))
+    travel = bool(travel_times(state)) and not rel["hardRulesToSoft"]
     standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     for (c, k, r), (_, _, prior) in zip(sections(state), sections(original)):
         info = section_info(c, k, r, ctx)
@@ -42,17 +44,20 @@ def course_items(state, original, settings, weights):
             candidates = {}
             for code, room in rooms.items():
                 if (
-                    room["capacity"] < needed
+                    (room["capacity"] < needed and not rel["allowOverflow"])
                     or not equipment <= set(str(room.get("equipment", "")).split(";"))
                     or info["roomType"] in types
                     and room["type"] != info["roomType"]
                     or travel
                     and (room.get("campus"), room["building"])
                     != (rooms[incumbent].get("campus"), rooms[incumbent]["building"])
-                    or unavailable(room, p["day"], a, b, standard)
+                    or (unavailable(room, p["day"], a, b, standard) and not rel["ignoreUnavailability"])
                 ):
                     continue
-                cost = weights["empty_seats"] * p["blocks"] * (room["capacity"] - r["demand"])
+                overflow = max(0, needed - room["capacity"])
+                unavail_pen = 260.0 if unavailable(room, p["day"], a, b, standard) else 0.0
+                cost = weights["empty_seats"] * p["blocks"] * max(0, room["capacity"] - r["demand"])
+                cost += 240.0 * overflow + unavail_pen
                 cost += weights["room_change"] * bool(old and old != code)
                 cost += weights["room_request"] * bool(
                     c.get("roomRequest") in rooms and c["roomRequest"] != code
@@ -70,7 +75,7 @@ def course_items(state, original, settings, weights):
                 scope=info,
                 initial=[incumbent],
                 costs=candidates,
-                gap={code: room.get("gap", 0) for code, room in rooms.items()},
+                gap={code: 0 if rel["hardRulesToSoft"] else room.get("gap", 0) for code, room in rooms.items()},
             )
 
 
@@ -169,7 +174,10 @@ def refine(kind, state, original, settings, weights, deadline):
         if kind == "courses":
             model += pulp.lpSum(x.values()) == 1
         else:
-            model += pulp.lpSum(item["capacities"][c] * v for c, v in x.items()) >= item["demand"]
+            rel_e = normalize_relaxations(settings)
+            total_allowed_cap = sum(item["capacities"][c] for c in allowed)
+            req_demand = min(item["demand"], total_allowed_cap) if rel_e["examAllowOverflow"] else item["demand"]
+            model += pulp.lpSum(item["capacities"][c] * v for c, v in x.items()) >= req_demand
     if not choices:
         return report("No assigned sittings or meetings")
     model += pulp.lpSum(objective)
@@ -196,7 +204,7 @@ def refine(kind, state, original, settings, weights, deadline):
                 (other, v) for other, v in active if other["end"] + item["gap"].get(code, 0) > item["start"]
             ]
             for other, v in active:
-                if dates_overlap(other["scope"], item["scope"]):
+                if dates_overlap(other["scope"], item["scope"], item["day"]):
                     model += v + var <= 1
             active.append((item, var))
     remaining = deadline - time.monotonic()

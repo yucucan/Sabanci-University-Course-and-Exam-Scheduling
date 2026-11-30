@@ -35,6 +35,7 @@
   let refreshing = false,
     generation = 0,
     loginEmail = '',
+    inspectedSection = '',
     busy = false;
   const current = () => location.hash.split('/')[0] === '#semesters';
   const key = () => 'semester-draft:' + user.id + ':' + term;
@@ -205,6 +206,295 @@
   }
   const button = (action, label, attrs = '') =>
     '<button type="button" data-sem="' + action + '" ' + attrs + '>' + esc(label) + '</button>';
+  function sectionEvidenceInspector(run) {
+    const r = run.report || {},
+      diag = r.diagnostics,
+      cards = diag?.sectionEvidence || [],
+      cert = diag?.certifiedSummary,
+      stale = revision !== run.revision;
+    if (!cards.length && !cert?.minTotalOmitted) return '';
+    let out = '';
+    if (stale) {
+      out +=
+        '<div class="notice"><strong>Stale evidence warning:</strong> Semester inputs are now at revision ' +
+        esc(String(revision)) +
+        ', while these bounds and blockers were computed on revision ' +
+        esc(String(run.revision)) +
+        ' (input hash <code>' +
+        esc(diag?.inputHash || r.provenance?.inputHash || '') +
+        '</code>). Re-run preview to recompute after input or rule edits.</div>';
+    }
+    if (cert?.minTotalOmitted > 0) {
+      out +=
+        '<details open class="relax-details"><summary>Certified combinatorial capacity bounds (upper bound: ' +
+        esc(String(cert.upperBoundPlaced)) +
+        ' / ' +
+        esc(String(cert.totalSections)) +
+        ' sections, at least ' +
+        esc(String(cert.minTotalOmitted)) +
+        ' omitted)</summary>' +
+        '<p><strong>Proof scope (revision ' +
+        esc(String(run.revision)) +
+        ', input hash <code>' +
+        esc(diag?.inputHash || '') +
+        '</code>):</strong> Disjoint counting bounds establish that at least <strong>' +
+        esc(String(cert.minTotalOmitted)) +
+        '</strong> section(s) cannot fit simultaneously under the supplied inputs and strict rules' +
+        (cert.meetsCertifiedUpperBound
+          ? ' — this run achieved the exact certified upper bound of <strong>' +
+            esc(String(cert.placedSections)) +
+            '</strong> placed sections.'
+          : '.') +
+        ' Counting bounds do <strong>not</strong> select which specific named section must be omitted.</p>' +
+        (cert.disjointBounds?.length
+          ? '<ul>' +
+            cert.disjointBounds
+              .map(
+                (b) =>
+                  '<li><strong>' +
+                  esc(b.scope) +
+                  ' (at least ' +
+                  esc(String(b.minOmitted)) +
+                  ' omitted):</strong> ' +
+                  esc(b.arithmetic) +
+                  '</li>',
+              )
+              .join('') +
+            '</ul>'
+          : '') +
+        '</details>';
+    }
+    if (!cards.length) return out;
+    const preferred =
+      cards.find((c) => c.section === inspectedSection) ||
+      cards.find((c) => c.course.startsWith('SPS 101')) ||
+      cards[0];
+    inspectedSection = preferred.section;
+    const ruleSummary = Object.entries(preferred.eliminationCounts?.byRule || {})
+      .map(([rule, cnt]) => esc(rule) + ': ' + esc(String(cnt)))
+      .join(' · ');
+    const canAct = role !== 'viewer' && !stale && run.kind === 'courses';
+    out +=
+      '<details open class="relax-details evidence-inspector"><summary>Why wasn’t this section placed? · Section &amp; policy evidence (' +
+      esc(String(cards.length)) +
+      ' unplaced)</summary>' +
+      '<div class="evidence-picker"><label>Select unplaced section <select data-sem-inspect-section>' +
+      cards
+        .map(
+          (c) =>
+            '<option value="' +
+            esc(c.section) +
+            '"' +
+            (c.section === preferred.section ? ' selected' : '') +
+            '>' +
+            esc(c.section + ' · ' + c.course + ' (' + c.activityType + ') — ' + c.tierLabel.split('·')[0].trim()) +
+            '</option>',
+        )
+        .join('') +
+      '</select></label></div>' +
+      '<div class="evidence-card">' +
+      '<p><span class="tag">' +
+      esc(preferred.tierLabel) +
+      '</span> <span class="tag">' +
+      esc(
+        preferred.sectionInevitable
+          ? 'Individually impossible under current inputs'
+          : preferred.canFitWithoutMovingOthers
+            ? 'Semester can fit +1 section now'
+            : 'Could replace another placed section (not individually inevitable)',
+      ) +
+      '</span></p>' +
+      '<div class="table-wrap"><table><tbody>' +
+      '<tr><th>Section &amp; type</th><td>' +
+      esc(preferred.section + ' · ' + preferred.course + ' · ' + preferred.activityType) +
+      ' (demand ' +
+      esc(String(preferred.demand)) +
+      ', needs ' +
+      esc(String(preferred.neededSeats)) +
+      ' seats, parts: ' +
+      esc((preferred.partLengths || []).join('+') + ' block(s)') +
+      ', ' +
+      esc(preferred.dateRange) +
+      ')</td></tr>' +
+      '<tr><th>Linked activities</th><td>' +
+      esc(preferred.linkedActivities) +
+      '</td></tr>' +
+      '<tr><th>Imported instructor &amp; role</th><td><strong>' +
+      esc(preferred.instructor) +
+      '</strong> — ' +
+      esc(preferred.instructorRoleNote) +
+      '</td></tr>' +
+      '<tr><th>Academic blocks</th><td>' +
+      esc(preferred.academicBlocks?.length ? preferred.academicBlocks.join(', ') : 'None') +
+      '</td></tr>' +
+      '<tr><th>Eligible rooms</th><td>' +
+      esc(String(preferred.eligibleRooms?.count ?? 0)) +
+      ' compatible room(s) (max ' +
+      esc(String(preferred.eligibleRooms?.maxCompatibleCapacity ?? 0)) +
+      ' seats, type: ' +
+      esc(preferred.eligibleRooms?.requiredType || 'Any') +
+      (preferred.eligibleRooms?.sampleRooms?.length
+        ? ' · e.g. ' + preferred.eligibleRooms.sampleRooms.join(', ')
+        : '') +
+      ')</td></tr>' +
+      '<tr><th>What this establishes</th><td>' +
+      esc(preferred.verdict) +
+      ' <em>(' +
+      esc(preferred.proofScope) +
+      ')</em></td></tr>' +
+      '<tr><th>What this does NOT establish</th><td>' +
+      esc(preferred.whatItDoesNotEstablish) +
+      '</td></tr>' +
+      '<tr><th>Decision needed</th><td><strong>' +
+      esc(preferred.decisionNeeded) +
+      '</strong></td></tr>' +
+      '</tbody></table></div>' +
+      '<p><strong>Candidate time-window breakdown (Part ' +
+      esc(String((preferred.inspectedPartIndex ?? 0) + 1)) +
+      ', ' +
+      esc(String(preferred.inspectedPartBlocks ?? 1)) +
+      ' block(s)):</strong> ' +
+      esc(String(preferred.eliminationCounts?.totalGridWindows ?? 0)) +
+      ' grid windows · ' +
+      esc(String(preferred.eliminationCounts?.selfValidWindows ?? 0)) +
+      ' self-feasible · ' +
+      esc(String(preferred.eliminationCounts?.openWindows ?? 0)) +
+      ' open now' +
+      (ruleSummary ? ' (' + ruleSummary + ')' : '') +
+      '</p>' +
+      (preferred.candidateWindows?.length
+        ? '<details><summary>Inspect all ' +
+          esc(String(preferred.candidateWindows.length)) +
+          ' candidate time windows &amp; eliminating rules</summary><div class="table-wrap"><table><thead><tr><th>Window</th><th>Status</th><th>Rule</th><th>Blocking assignment or open rooms</th></tr></thead><tbody>' +
+          preferred.candidateWindows
+            .map(
+              (w) =>
+                '<tr><td>' +
+                esc(w.window) +
+                '</td><td>' +
+                esc(w.status) +
+                '</td><td>' +
+                esc(w.rule) +
+                '</td><td>' +
+                esc(w.detail) +
+                '</td></tr>',
+            )
+            .join('') +
+          '</tbody></table></div></details>'
+        : '') +
+      (canAct
+        ? '<p>' +
+          (preferred.instructorRoleStatus === 'uncertain_coordinator'
+            ? button(
+                'preview-scope',
+                'Preview hypothetical: non-lecture coordinator / TA role',
+                'data-id="' + esc(run.id + ':coordinator') + '"',
+              )
+            : '') +
+          (preferred.academicBlocks?.length
+            ? button(
+                'preview-scope',
+                'Preview hypothetical: multi-section block choice',
+                'data-id="' + esc(run.id + ':blocks_choice') + '"',
+              )
+            : '') +
+          '<a class="button" href="#courses">Verify course &amp; instructor records →</a></p>'
+        : '') +
+      '</div></details>';
+    return out;
+  }
+  function diagnosticsView(run) {
+    const r = run.report || {},
+      diag = r.diagnostics,
+      rel = r.relaxationReport,
+      totalItems = r.metrics?.sections ?? r.metrics?.exams ?? 0,
+      placedItems = r.metrics?.placed ?? 0,
+      budgetSec = r.provenance?.configuredBudgetSeconds ?? run.settings?.seconds ?? 30;
+    let out = '';
+    if (rel?.activeRelaxations?.length) {
+      const strictUnp = rel.strictBaselineUnplaced;
+      const startUnp = rel.unplacedWithStartingSettings;
+      const comparisonLine =
+        strictUnp !== null && strictUnp !== undefined
+          ? '<p><strong>Side-by-side comparison:</strong> Strict baseline placed <strong>' +
+            esc(String(totalItems - strictUnp)) +
+            '/' +
+            esc(String(totalItems)) +
+            '</strong> (' +
+            esc(String(strictUnp)) +
+            ' unplaced, 0 exceptions) vs. <strong>Best scenario found within ' +
+            esc(String(budgetSec)) +
+            ' seconds</strong> placing <strong>' +
+            esc(String(placedItems)) +
+            '/' +
+            esc(String(totalItems)) +
+            '</strong> (' +
+            esc(String(rel.totalExceptions ?? 0)) +
+            ' audited exceptions). <em>Hypothetical relaxation preview — not approved university policy.</em></p>'
+          : startUnp !== undefined
+            ? '<p><strong>Unplaced with your starting settings:</strong> <strong>' +
+              esc(String(startUnp)) +
+              '</strong> (no separate strict baseline was run because starting settings already relaxed rules). Final preview placed <strong>' +
+              esc(String(placedItems)) +
+              '/' +
+              esc(String(totalItems)) +
+              '</strong> within ' +
+              esc(String(budgetSec)) +
+              ' seconds. <em>Hypothetical relaxation preview — not approved university policy.</em></p>'
+            : '<p><em>Hypothetical relaxation preview — not approved university policy.</em></p>';
+      out +=
+        '<details open class="relax-details"><summary>Hypothetical constraint changes &amp; exceptions (' +
+        esc(String(rel.totalExceptions ?? 0)) +
+        ' exception(s))</summary>' +
+        comparisonLine +
+        '<h3>Rules changed in this preview</h3><ul>' +
+        rel.activeRelaxations.map((label) => '<li>' + esc(label) + '</li>').join('') +
+        '</ul><h3>Audited rule exceptions</h3>' +
+        (rel.exceptions?.length
+          ? rows(rel.exceptions)
+          : '<p>No rule exceptions were required in the final placement.</p>') +
+        (diag?.strictUnplacedGroups?.length
+          ? '<details><summary>Sessions unplaced under strict baseline (' +
+            esc(String(strictUnp ?? diag.strictUnplacedGroups.length)) +
+            ')</summary>' +
+            rows(diag.strictUnplacedGroups) +
+            '</details>'
+          : diag?.startingUnplacedGroups?.length
+            ? '<details><summary>Sessions unplaced with your starting settings (' +
+              esc(String(startUnp ?? diag.startingUnplacedGroups.length)) +
+              ')</summary>' +
+              rows(diag.startingUnplacedGroups) +
+              '</details>'
+            : '') +
+        '</details>';
+    }
+    out += sectionEvidenceInspector(run);
+    if (diag?.unplacedGroups?.length) {
+      out +=
+        '<details open class="relax-details"><summary>Grouped unplaced summary &amp; hypothetical ways to fit (' +
+        esc(String(diag.unplacedCount ?? diag.unplacedGroups.length)) +
+        ' unplaced)</summary><p>' +
+        esc(diag.summary || '') +
+        '</p>' +
+        rows(diag.unplacedGroups) +
+        (diag.waysToFitAll?.length
+          ? '<h3>Possible policy / input changes to preview</h3><ul>' +
+            diag.waysToFitAll.map((w) => '<li>' + esc(w) + '</li>').join('') +
+            '</ul>'
+          : '') +
+        (role !== 'viewer' && revision === run.revision && ['courses', 'exams'].includes(run.kind)
+          ? '<p>' +
+            button(
+              'fit-all',
+              'Best scenario within 30s (preview hypothetical relaxations)',
+              'class="primary" data-id="' + esc(run.id) + '"',
+            ) +
+            '</p>'
+          : '') +
+        '</details>';
+    }
+    return out;
+  }
   function reportView(run) {
     if (!run) return '';
     const r = run.report || {};
@@ -230,6 +520,19 @@
           .join(' · '),
       ) +
       '</p>' +
+      diagnosticsView(run) +
+      (r.provenance
+        ? '<details><summary>Run provenance &amp; input traceability (input hash ' +
+          esc(r.provenance.inputHash || '') +
+          ')</summary>' +
+          rows(
+            Object.entries(r.provenance).map(([field, value]) => ({
+              field,
+              value: value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''),
+            })),
+          ) +
+          '</details>'
+        : '') +
       (r.roomStage
         ? '<details><summary>Room optimization · ' +
           esc(r.roomStage.status) +
@@ -260,7 +563,11 @@
           '</details>'
         : '') +
       (r.findings?.length || r.violations?.length
-        ? '<details open><summary>Findings</summary><ul>' +
+        ? '<details' +
+          (r.violations?.length || !r.diagnostics?.unplacedGroups?.length ? ' open' : '') +
+          '><summary>Findings (' +
+          ((r.violations?.length || 0) + (r.findings?.length || 0)) +
+          ')</summary><ul>' +
           [...(r.violations || []), ...(r.findings || [])].map((f) => '<li>' + esc(f) + '</li>').join('') +
           '</ul></details>'
         : '') +
@@ -373,7 +680,19 @@
           '<form data-sem-form="import"><label>Fall 2026 workbook <input type="file" name="book" accept=".xlsx" required></label> <button>Preview workbook</button></form>' +
           '<form data-sem-form="run"><label>Schedule <select name="kind"><option value="courses">Courses</option><option value="exams">Exams</option></select></label> ' +
           '<label>Search seconds <input name="seconds" type="number" min="1" max="120" value="30" required></label> <label>Course seat margin (%) <input name="capacityMargin" type="number" min="0" max="100" value="0"></label> ' +
-          '<label><input name="freezeTimes" type="checkbox"> Freeze current course times</label> <label><input name="avoidTeaching" type="checkbox" checked> Avoid teaching during exams</label> <label><input name="reschedule" type="checkbox"> Reallocate assigned exams</label>' +
+          '<label><input name="freezeTimes" type="checkbox"> Freeze current course times</label> <label><input name="avoidTeaching" type="checkbox" checked> Avoid teaching during exams</label> <label><input name="reschedule" type="checkbox"> Reallocate assigned exams</label> ' +
+          '<label><input name="fitAll" type="checkbox"> Fit all sessions (find minimum constraint relaxations)</label>' +
+          '<details><summary>Constraint relaxations (to fit unplaced sessions)</summary><div class="relax-controls">' +
+          '<label>Academic blocks <select name="rel_academicBlocks"><option value="strict">Strict (all sections &amp; labs)</option><option value="lectures_single">Lectures only (keep ≥1 section free)</option><option value="soft">Soft (allow overlaps with penalty)</option></select></label> ' +
+          '<label><input name="rel_nonLectureStaff" type="checkbox"> TA-staffed labs, recitations &amp; discussions</label> ' +
+          '<label><input name="rel_teamLectures" type="checkbox"> Allow published team-taught parallel lectures</label> ' +
+          '<label><input name="rel_unlockFixedTimes" type="checkbox"> Unlock fixed/frozen times if needed</label> ' +
+          '<label><input name="rel_sameDayParts" type="checkbox"> Allow split meetings on same day</label> ' +
+          '<label><input name="rel_hardRulesToSoft" type="checkbox"> Treat hard relationship &amp; travel rules as soft</label> ' +
+          '<label><input name="rel_allowOverflow" type="checkbox"> Allow room capacity overflow</label> ' +
+          '<label><input name="rel_ignoreUnavailability" type="checkbox"> Override unavailable calendar slots as last resort</label> ' +
+          '<label><input name="rel_examSoftConflicts" type="checkbox"> Exams: allow shared-student or &gt;2/day group exceptions</label>' +
+          '</div></details>' +
           '<details><summary>Scenario weights</summary><label>Weight overrides (JSON) <textarea name="weights" rows="2" placeholder=\'{"unplaced":1000}\'></textarea></label><p>Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. Exams use unplaced, same_day, next_day, grading and room.</p></details> <button class="primary">Generate preview</button></form></div></section>';
       html +=
         '<section class="panel"><div class="panel-content"><h2>Scheduling runs</h2><div id="semester-jobs"></div>' +
@@ -415,7 +734,17 @@
           .map(
             (j) =>
               '<p>' +
-              esc(j.kind + ' · revision ' + j.revision + ' · ' + j.status) +
+              esc(
+                j.kind +
+                  ' · revision ' +
+                  j.revision +
+                  ' · ' +
+                  j.status +
+                  (j.metrics?.placed !== undefined && (j.metrics?.sections || j.metrics?.exams)
+                    ? ' · ' + j.metrics.placed + '/' + (j.metrics.sections || j.metrics.exams) + ' placed'
+                    : '') +
+                  (j.settings?.fitAll ? ' · fit-all' : ''),
+              ) +
               (j.error ? ' · ' + esc(j.error) : '') +
               ' ' +
               button('review', 'Review', 'data-id="' + esc(j.id) + '"') +
@@ -591,6 +920,48 @@
       await lists();
       return;
     }
+    if (action === 'preview-scope') {
+      const [jobId, scope] = String(id || '').split(':');
+      const source = jobs.find((j) => j.id === jobId) || report;
+      if (!source || source.kind !== 'courses') throw Error('Select a course run first.');
+      const baseSettings = source.settings || {};
+      const nextRelax = { ...(baseSettings.relaxations || {}) };
+      if (scope === 'coordinator') nextRelax.nonLectureStaff = true;
+      if (scope === 'blocks_choice') nextRelax.academicBlocks = 'lectures_single';
+      await api('enqueue', {
+        operation: feedbackKey(),
+        revision,
+        kind: 'courses',
+        settings: {
+          ...baseSettings,
+          seconds: Math.max(20, Number(baseSettings.seconds || 30)),
+          fitAll: false,
+          relaxations: nextRelax,
+        },
+      });
+      await lists();
+      message = 'Hypothetical policy preview queued for review.';
+      return;
+    }
+    if (action === 'fit-all') {
+      const source = jobs.find((j) => j.id === id) || report;
+      if (!source || !['courses', 'exams'].includes(source.kind))
+        throw Error('Select a course or exam run first.');
+      const baseSettings = source.settings || {};
+      await api('enqueue', {
+        operation: feedbackKey(),
+        revision,
+        kind: source.kind,
+        settings: {
+          ...baseSettings,
+          seconds: Math.max(20, Number(baseSettings.seconds || 30)),
+          fitAll: true,
+        },
+      });
+      await lists();
+      message = 'Run queued for review.';
+      return;
+    }
     if (action === 'import' || action === 'run') {
       let upload,
         settings = {};
@@ -603,15 +974,32 @@
           r.onerror = () => reject(Error('Could not read the workbook.'));
           r.readAsDataURL(file);
         });
-      } else
+      } else {
+        const relaxations = {};
+        const blockMode = form.get('rel_academicBlocks');
+        if (blockMode && blockMode !== 'strict') relaxations.academicBlocks = blockMode;
+        for (const k of [
+          'nonLectureStaff',
+          'teamLectures',
+          'unlockFixedTimes',
+          'sameDayParts',
+          'hardRulesToSoft',
+          'allowOverflow',
+          'ignoreUnavailability',
+          'examSoftConflicts',
+        ])
+          if (form.has('rel_' + k)) relaxations[k] = true;
         settings = {
           seconds: Number(form.get('seconds')),
           capacityMargin: Number(form.get('capacityMargin') || 0),
           freezeTimes: form.has('freezeTimes'),
           avoidTeaching: form.has('avoidTeaching'),
           reschedule: form.has('reschedule'),
+          fitAll: form.has('fitAll'),
           weights: JSON.parse(form.get('weights') || '{}'),
+          ...(Object.keys(relaxations).length ? { relaxations } : {}),
         };
+      }
       await api('enqueue', {
         operation: feedbackKey(),
         revision,
@@ -651,6 +1039,14 @@
   main.addEventListener('click', (event) => {
     const b = event.target.closest('[data-sem]');
     if (b) void handle(b.dataset.sem, null, b.dataset.id);
+  });
+  main.addEventListener('change', (event) => {
+    const sel = event.target.closest('[data-sem-inspect-section]');
+    if (sel) {
+      inspectedSection = sel.value;
+      render();
+      main.querySelector('[data-sem-inspect-section]')?.focus();
+    }
   });
   document.querySelector('#undo').onclick = function (event) {
     if (!term) return localUndo.call(this, event);
@@ -696,6 +1092,23 @@
             const form = new FormData();
             form.set('kind', exams ? 'exams' : 'courses');
             form.set('seconds', '30');
+            if (!exams || main.querySelector('#exam-avoid-classes')?.checked) form.set('avoidTeaching', 'on');
+            location.hash = 'semesters';
+            await handle('run', form);
+          };
+        }
+        const fitBtn = main.querySelector('[data-fit-all-schedule]');
+        if (fitBtn) {
+          fitBtn.removeAttribute('data-fit-all-schedule');
+          fitBtn.disabled = role === 'viewer' || Boolean(pending);
+          fitBtn.textContent = exams
+            ? 'Fit all shared exams (relax constraints)'
+            : 'Fit all shared sessions (relax constraints)';
+          fitBtn.onclick = async () => {
+            const form = new FormData();
+            form.set('kind', exams ? 'exams' : 'courses');
+            form.set('seconds', '30');
+            form.set('fitAll', 'on');
             if (!exams || main.querySelector('#exam-avoid-classes')?.checked) form.set('avoidTeaching', 'on');
             location.hash = 'semesters';
             await handle('run', form);

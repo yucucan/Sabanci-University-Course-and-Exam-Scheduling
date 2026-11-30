@@ -217,13 +217,42 @@ export function plannerHandler(
                   'freezeTimes',
                   'avoidTeaching',
                   'reschedule',
+                  'fitAll',
+                  'relaxations',
                 ].includes(k),
             ) ||
-            ['freezeTimes', 'avoidTeaching', 'reschedule'].some(
+            ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
             )
           )
             throw new Problem(400, 'Unknown or invalid scenario setting.');
+          if (b.settings.relaxations !== undefined) {
+            const r = b.settings.relaxations;
+            const boolKeys = [
+              'nonLectureStaff',
+              'teamLectures',
+              'unlockFixedTimes',
+              'sameDayParts',
+              'hardRulesToSoft',
+              'allowOverflow',
+              'ignoreUnavailability',
+              'examSoftConflicts',
+              'examAllowOverflow',
+              'softStudentLimits',
+            ];
+            if (
+              !r ||
+              typeof r !== 'object' ||
+              Array.isArray(r) ||
+              Object.entries(r).some(
+                ([k, v]) =>
+                  k === 'academicBlocks'
+                    ? !['strict', 'lectures_single', 'soft'].includes(v as string)
+                    : !boolKeys.includes(k) || typeof v !== 'boolean',
+              )
+            )
+              throw new Problem(400, 'Unknown or invalid constraint relaxation setting.');
+          }
           if (b.kind !== 'import') {
             const s = b.settings,
               valid =

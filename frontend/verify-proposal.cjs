@@ -651,6 +651,62 @@ try{
     return sessions.every(s=>{const next=sessionRecord(candidate,s);return next.day===s.day&&next.start===s.start&&next.end===s.end;});
   })()`),true);
 
+  // Diagnostics and Fit-All preview find minimum constraint changes without mutating live data until Apply.
+  evaluate(`(()=>{
+    const mathSec=data.courses.find(c=>c.code==='MATH101').sections[0];
+    mathSec.fixedTime=true;
+    const bigSec=data.courses.find(c=>c.code==='CS201').sections.find(s=>s.name==='CS201.B');
+    bigSec.demand=300;
+    data.standardRules.push({name:'Separate CS201 and MATH101',type:'Different Day',elements:'CS201,MATH101',enforcement:'Hard',importance:50});
+    data.standardRules.push({name:'Keep unrelated hard rule',type:'Different Time',elements:'IE311.A,ENS208.A',enforcement:'Hard',importance:50});
+  })()`);
+  const beforeFitAll=evaluate('JSON.stringify(data)');
+  route('issues');
+  assert.ok(document.querySelector('#fit-diagnostics-panel'));
+  assert.match(document.querySelector('#fit-diagnostics-panel').textContent,/CS201\.B/);
+  assert.match(document.querySelector('#fit-diagnostics-panel').textContent,/Capacity\/type shortfall/);
+  // Section inspector distinguishes individual impossibility from open/frozen cases and invalidates hash on input edit.
+  assert.equal(evaluate("inspectWorkspaceSection('CS201.B').tier"),'tier1_individual_impossible');
+  assert.equal(evaluate("inspectWorkspaceSection('CS201.B').sectionInevitable"),true);
+  const hashBeforeEdit=evaluate('workspaceInputHash()');
+  evaluate("data.classrooms[0].capacity+=1");
+  assert.notEqual(evaluate('workspaceInputHash()'),hashBeforeEdit);
+  evaluate("data.classrooms[0].capacity-=1");
+  assert.equal(evaluate('workspaceInputHash()'),hashBeforeEdit);
+  document.querySelector('[data-inspect-session="CS201.B"]').click();
+  assert.equal(document.querySelector('#workspace-inspect-section').value,'CS201.B');
+  document.querySelector('[data-open-fit-all]').click();
+  assert.equal(window.location.hash,'#planning');
+  assert.equal(evaluate('JSON.stringify(data)'),beforeFitAll);
+  assert.equal(evaluate('scheduleReview.fitAllMode'),true);
+  assert.equal(evaluate('scheduleReview.after.unplacedSessions'),0);
+  assert.ok(evaluate('scheduleReview.constraintChanges.length>0'));
+  assert.ok(document.querySelectorAll('#schedule-changes .constraint-changes-table tbody tr').length>0);
+  assert.equal(document.querySelector('[data-apply-schedule-review]').disabled,false);
+  document.querySelector('[data-apply-schedule-review]').click();
+  assert.equal(evaluate('computeScheduleMetrics().unplacedSessions'),0);
+  assert.equal(evaluate("data.standardRules.find(r=>r.name==='Keep unrelated hard rule').enforcement"),'Hard');
+  document.querySelector('#undo').click();
+  assert.equal(evaluate('JSON.stringify(data)'),beforeFitAll);
+
+  // Shared two-room duplicate-proctor fixture is rejected by both browser validation/findings and Python verify_exams.
+  const proctorFixture=JSON.parse(fs.readFileSync(path.join(__dirname,'..','prototype','fixtures','two_room_duplicate_proctor.json'),'utf8'));
+  assert.equal(evaluate(`(()=>{
+    const fx=${JSON.stringify(proctorFixture)};
+    const copy=clone(data);
+    return inspectWorkspace(copy,()=>{
+      data.examWindows=[fx.window];
+      data.exams=[fx.exam];
+      const vProblem=validate(fx.exam,'exams',0);
+      const findingsDup=examFindings(fx.exam,0,data.exams,[]);
+      const fixed={...fx.exam,roomDetails:[{...fx.exam.roomDetails[0],staff:fx.distinctProctor}]};
+      data.exams=[fixed];
+      const vOk=validate(fixed,'exams',0);
+      const findingsOk=examFindings(fixed,0,data.exams,[]);
+      return Boolean(vProblem)&&findingsDup.some(f=>f.includes('different staff member'))&&vOk===''&&findingsOk.length===0;
+    });
+  })()`),true);
+
   // Both equality rules honor Hard/Soft and return findings when schedules differ.
   evaluate('data=clone(window.EXAMPLE_DATA)');
   assert.equal(evaluate(`(()=>{

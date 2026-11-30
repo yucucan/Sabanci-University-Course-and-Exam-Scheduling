@@ -261,7 +261,7 @@ timetable=function(){
   main.querySelector('#print-timetable').onclick=()=>window.print();
 };
 
-const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:''};
+const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',relax:{unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false}};
 
 function computeScheduleMetrics(){
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues();
@@ -396,6 +396,23 @@ document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
   if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
   if(event.target.closest('[data-generate-schedule]')){generateScheduleCandidate();return;}
+  if(event.target.closest('[data-fit-all-schedule]')){generateFitAllCandidate();return;}
+  const inspectBtn=event.target.closest('[data-inspect-session]');
+  if(inspectBtn){
+    inspectedWorkspaceSession=inspectBtn.dataset.inspectSession;
+    render();
+    document.querySelector('#workspace-inspect-section')?.focus();
+    return;
+  }
+  if(event.target.closest('[data-open-fit-all]')){
+    location.hash='planning';
+    render();
+    const sharedFit=main.querySelector('button');
+    const sharedRedirect=[...main.querySelectorAll('button')].find(b=>b.textContent.includes('Fit all shared sessions'));
+    if(sharedRedirect){sharedRedirect.click();return;}
+    generateFitAllCandidate();
+    return;
+  }
   if(event.target.closest('[data-apply-schedule-review]')){applyScheduleReview();return;}
   if(event.target.closest('[data-discard-schedule-review]')){scheduleReview=null;render();return;}
   if(event.target.closest('[data-export-uni-csv]')){exportUniversitySpreadsheetCsv();return;}
@@ -432,6 +449,12 @@ document.addEventListener('click',event=>{
   }
 });
 document.addEventListener('change',event=>{
+  if(event.target.matches('#workspace-inspect-section')){
+    inspectedWorkspaceSession=event.target.value;
+    render();
+    document.querySelector('#workspace-inspect-section')?.focus();
+    return;
+  }
   const select=event.target.closest('[data-constraint-type]');
   if(select){
     const key=select.dataset.constraintType,index=Number(select.dataset.index),record=data[key]?.[index];

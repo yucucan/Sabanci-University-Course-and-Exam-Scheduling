@@ -1,0 +1,36 @@
+{
+  "classrooms": [
+    { "code": "DEMO-101", "capacity": 137, "examCapacity": 30, "type": "Lecture Hall", "building": "FENS" },
+    { "code": "DEMO-102", "capacity": 53, "examCapacity": 25, "type": "Classroom", "building": "FENS" }
+  ],
+  "instructors": [
+    { "name": "Deniz", "surname": "Demo", "email": "demo.staff.1@example.com", "max": 8 },
+    { "name": "Ece", "surname": "Demo", "email": "demo.staff.2@example.com", "max": 8 }
+  ],
+  "exam": {
+    "course": "CS201",
+    "type": "Final",
+    "duration": 120,
+    "demand": 45,
+    "date": "2026-12-19",
+    "start": "13:00",
+    "end": "15:00",
+    "classroom": "DEMO-101",
+    "extraRooms": ["DEMO-102"],
+    "invigilator": "demo.staff.1@example.com",
+    "roomDetails": [
+      {
+        "room": "DEMO-102",
+        "staff": "demo.staff.1@example.com",
+        "range": "K-Z"
+      }
+    ]
+  },
+  "distinctProctor": "demo.staff.2@example.com",
+  "window": {
+    "type": "Final",
+    "date": "2026-12-19",
+    "start": "13:00",
+    "end": "15:00"
+  }
+}

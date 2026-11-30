@@ -149,6 +149,122 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     await rpc('enqueue', { kind: 'exams', revision: before.revision + 1, operation: discard, settings: {} });
     await rpc('cancel', { job: discard });
     assert.equal(await runNext(db), false);
+    const revNow = (await rpc('open')).value.revision;
+    assert.equal(
+      (
+        await rpc('enqueue', {
+          kind: 'courses',
+          revision: revNow,
+          operation: randomUUID(),
+          settings: { relaxations: { unknownOption: true } },
+        })
+      ).code,
+      400,
+    );
+    assert.equal(
+      (
+        await rpc('enqueue', {
+          kind: 'courses',
+          revision: revNow,
+          operation: randomUUID(),
+          settings: { relaxations: { academicBlocks: 'invalid' } },
+        })
+      ).code,
+      400,
+    );
+    const fitTermCreate = await call(
+      'create',
+      {
+        operation: randomUUID(),
+        name: 'Fit relaxation test',
+        state: {
+          ...state,
+          campuses: [{ _id: randomUUID(), name: 'Tuzla' }],
+          buildings: [{ _id: randomUUID(), name: 'FENS', campus: 'Tuzla' }],
+          faculties: [{ _id: randomUUID(), name: 'Engineering' }],
+          departments: [{ _id: randomUUID(), name: 'Computer Science', abbreviation: 'CS', faculty: 'Engineering' }],
+          classroomTypes: [{ _id: randomUUID(), name: 'Classroom' }],
+          timeStructure: [{ _id: randomUUID(), day: 'Monday', start: '08:40', end: '09:30' }],
+          instructors: [
+            {
+              _id: randomUUID(),
+              name: 'Ada',
+              surname: 'Lovelace',
+              email: 'ada@su.edu',
+              faculty: 'Engineering',
+              department: 'CS',
+              min: 0,
+              max: 8,
+            },
+          ],
+          classrooms: [
+            {
+              _id: randomUUID(),
+              code: 'R1',
+              name: 'Room 1',
+              capacity: 40,
+              examCapacity: 20,
+              type: 'Classroom',
+              campus: 'Tuzla',
+              building: 'FENS',
+              gap: 0,
+            },
+          ],
+          courses: [
+            {
+              _id: randomUUID(),
+              code: 'CS999',
+              name: 'Large Seminar',
+              department: 'CS',
+              patterns: '1',
+              sections: [
+                {
+                  _id: randomUUID(),
+                  name: 'CS999-A',
+                  demand: 55,
+                  instructor: 'Ada Lovelace',
+                  day: '',
+                  start: '',
+                  end: '',
+                  classroom: '',
+                },
+              ],
+              labs: [],
+              distributions: [],
+            },
+          ],
+        },
+      },
+      owner,
+    );
+    assert.equal(fitTermCreate.code, 200, JSON.stringify(fitTermCreate.value));
+    const fitTerm = fitTermCreate.value.term;
+    const strictOp = randomUUID();
+    await call(
+      'enqueue',
+      { term: fitTerm, kind: 'courses', revision: 1, operation: strictOp, settings: { seconds: 5 } },
+      owner,
+    );
+    assert.ok(await runNext(db));
+    const strictRun = (await call('run', { term: fitTerm, job: strictOp }, owner)).value;
+    assert.equal(strictRun.status, 'ready');
+    assert.equal(strictRun.report.metrics.unplaced, 1);
+    assert.equal(strictRun.report.diagnostics.unplacedCount, 1);
+    const fitOp = randomUUID();
+    await call(
+      'enqueue',
+      { term: fitTerm, kind: 'courses', revision: 1, operation: fitOp, settings: { seconds: 5, fitAll: true } },
+      owner,
+    );
+    assert.ok(await runNext(db));
+    const fitRun = (await call('run', { term: fitTerm, job: fitOp }, owner)).value;
+    assert.equal(fitRun.status, 'ready');
+    assert.equal(fitRun.report.metrics.placed, 1);
+    assert.equal(fitRun.report.metrics.unplaced, 0);
+    assert.ok(fitRun.report.relaxationReport.totalExceptions >= 1);
+    assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, 1);
+    assert.equal((await call('apply', { term: fitTerm, job: fitOp, operation: randomUUID() }, owner)).code, 200);
+    assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, 2);
     if (process.env.WORKBOOK_DIR) {
       for (const [file, count, key] of [
         ['Course', 786, 'sections'],

@@ -73,6 +73,24 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
     await owner.getByRole('button', { name: 'Refresh semester' }).click();
     await owner.getByText('owner · revision 2', { exact: true }).waitFor();
     await owner.locator('select[name="kind"]').selectOption('exams');
+    await assert.doesNotReject(async () => {
+      await owner.getByText('Fit all sessions (find minimum constraint relaxations)').waitFor();
+      await owner.getByText('Constraint relaxations (to fit unplaced sessions)').click();
+    });
+    for (const [pg, label] of [
+      [editor, '390px'],
+      [owner, '1440px'],
+    ] as const) {
+      for (const hash of ['#semesters', '#issues', '#planning']) {
+        await pg.locator(`nav a[href="${hash}"]`).click();
+        const overflow = await pg.evaluate(
+          () => document.documentElement.scrollWidth > window.innerWidth,
+        );
+        assert.equal(overflow, false, `Horizontal overflow on ${hash} at ${label}`);
+      }
+      await pg.locator('nav a[href="#semesters"]').click();
+    }
+    await owner.locator('select[name="kind"]').selectOption('exams');
     await owner.getByRole('button', { name: 'Generate preview' }).click();
     await owner.getByText('Run queued for review.').waitFor();
     await owner
@@ -147,6 +165,30 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
       assert.equal(await owner.locator('[data-key="exams"] tbody tr').count(), 296);
     }
     assert.deepEqual(errors, []);
+    for (const [pg, label] of [
+      [editor, '390px'],
+      [owner, '1440px'],
+    ] as const) {
+      const semNav = pg.locator('nav a[href="#semesters"]');
+      await semNav.scrollIntoViewIfNeeded();
+      await semNav.click();
+      const semRelax = pg.locator('details.relax-details').first();
+      if (await semRelax.count()) await semRelax.locator('> summary').click();
+      const semOverflow = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert.equal(semOverflow, false, `Horizontal overflow on #semesters at ${label}`);
+      const issNav = pg.locator('nav a[href="#issues"]');
+      await issNav.scrollIntoViewIfNeeded();
+      await issNav.click();
+      const issuesOverflow = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert.equal(issuesOverflow, false, `Horizontal overflow on #issues at ${label}`);
+      const planNav = pg.locator('nav a[href="#planning"]');
+      await planNav.scrollIntoViewIfNeeded();
+      await planNav.click();
+      const planRelax = pg.locator('details.relax-details').first();
+      if (await planRelax.count()) await planRelax.locator('> summary').click();
+      const planOverflow = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert.equal(planOverflow, false, `Horizontal overflow on #planning at ${label}`);
+    }
     await owner.locator('nav a[href="#semesters"]').click();
     await owner.getByRole('button', { name: 'Sign out' }).click();
     await owner.getByRole('button', { name: 'Use a planner account' }).waitFor();

@@ -40,6 +40,41 @@ header a[href='#semesters'] {
 [data-sem] {
   margin: 0.15rem;
 }
+.relax-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+.relax-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.relax-details {
+  margin-block: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.relax-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.evidence-picker {
+  margin: 0.75rem 0;
+}
+.evidence-picker select {
+  max-width: 100%;
+  min-width: 0;
+}
+.evidence-card {
+  margin-top: 0.5rem;
+}
+.relax-details h3 {
+  font-size: 0.95rem;
+  margin: 0.75rem 0 0.35rem;
+}
 @media (max-width: 600px) {
   [data-sem-form] {
     align-items: stretch;

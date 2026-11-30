@@ -51,6 +51,7 @@ function examFindings(exam,index,exams,teaching=[]){
     window.start<=exam.start&&exam.end<=window.end))findings.push('Outside the allowed exam windows.');
   const dayIndex=examDayIndex(exam.date);
   const proctors=examProctors(exam);
+  if(new Set(proctors).size!==proctors.length||(exam.roomDetails||[]).some(d=>d?.staff&&d.room===exam.classroom))findings.push('Choose a different staff member for each exam room.');
   if(rooms.some(room=>unavailableHours(room,dayIndex,exam.start,exam.end).length))findings.push('Classroom is unavailable.');
   if(proctors.some(email=>unavailableHours(data.instructors.find(person=>person.email===email),dayIndex,exam.start,exam.end).length))findings.push('Invigilator is unavailable.');
   for(const session of teaching){

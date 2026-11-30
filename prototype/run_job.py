@@ -1,15 +1,113 @@
 """Private worker protocol. Read one revision, return a staged candidate or a diagnostic."""
 
-import json
 from copy import deepcopy
-from scenario_report import add_report
-import sys
+import json
 import os
-from room_stage import refine, changes
+import sys
 import time
+
+from relaxations import (
+    active_relaxation_labels,
+    audit_course_relaxations,
+    audit_exam_relaxations,
+    diagnose_course_gaps,
+    diagnose_exam_gaps,
+    normalize_relaxations,
+    published_team_caps,
+)
+from room_stage import changes, refine
+from scenario_report import add_report
+from section_evidence import compute_input_hash, compute_state_hash, solver_versions
 from semester import VERSION, course_run, exam_run, sections
 from semester_check import verify_courses, verify_exams
 from workbooks import import_book
+
+
+def solve_once(kind, original, settings, stage1_deadline, final_deadline):
+    generate, verify = (course_run, verify_courses) if kind == "courses" else (exam_run, verify_exams)
+    run_settings = deepcopy(settings)
+    if kind == "courses" and normalize_relaxations(run_settings)["teamLectures"]:
+        run_settings["_teamCap"] = published_team_caps(original, original)
+    attempt_start = time.monotonic()
+    result = generate(deepcopy(original), run_settings, stage1_deadline)
+    attempts = 1
+    if kind == "courses":
+        longest_attempt = time.monotonic() - attempt_start
+        for strategy in (
+            "block_pack",
+            "block_pack_lectures",
+            "constrained",
+            "room_scarcity",
+            "repair",
+            "small_first",
+            "repair_scarce",
+        ):
+            remaining = stage1_deadline - time.monotonic()
+            if not result["metrics"]["unplaced"] or remaining < longest_attempt * 1.1:
+                break
+            boosted = (
+                {
+                    (c["code"], k, r["name"])
+                    for c, k, r in sections(result["candidate"])
+                    if not r.get("classroom")
+                }
+                if strategy.startswith("repair")
+                else set()
+            )
+            sub_start = time.monotonic()
+            alternative = generate(
+                deepcopy(original),
+                dict(run_settings, _priority=strategy, _boost=boosted),
+                stage1_deadline,
+            )
+            attempts += 1
+            longest_attempt = max(longest_attempt, time.monotonic() - sub_start)
+            if alternative["metrics"]["weightedCost"] < result["metrics"]["weightedCost"]:
+                result = alternative
+    state = result["candidate"]
+    result["searchAttempts"] = attempts
+    candidate = deepcopy(state)
+    room_result = refine(kind, candidate, original, run_settings, result["weights"], final_deadline)
+    if room_result.get("improved"):
+        issues = verify(candidate, run_settings)
+        if issues:
+            room_result["status"] = "Retained first-stage rooms after validation"
+            room_result["findings"] = issues
+            errors = verify(state, run_settings)
+        else:
+            state = result["candidate"] = candidate
+            errors = []
+    else:
+        errors = verify(state, run_settings)
+    result["roomStage"] = room_result
+    return result, run_settings, errors
+
+
+def fit_all_steps(kind, base_settings):
+    base_rel = normalize_relaxations(base_settings)
+    if kind == "courses":
+        s1 = {**base_rel, "nonLectureStaff": True, "academicBlocks": "lectures_single", "teamLectures": True}
+        s2 = {**s1, "academicBlocks": "soft"}
+        s3 = {**s2, "sameDayParts": True, "unlockFixedTimes": True, "hardRulesToSoft": True}
+        s4 = {**s3, "allowOverflow": True, "ignoreUnavailability": True}
+        return [dict(base_settings, relaxations=r) for r in (s1, s2, s3, s4)]
+    steps = []
+    cur = deepcopy(base_settings)
+    if cur.get("avoidTeaching", True):
+        cur = {**cur, "avoidTeaching": False}
+        steps.append(cur)
+    if not cur.get("reschedule", False):
+        cur = {**cur, "reschedule": True}
+        steps.append(cur)
+    r1 = {**base_rel, "examSoftConflicts": True}
+    steps.append({**cur, "relaxations": r1})
+    r2 = {**r1, "examAllowOverflow": True, "ignoreUnavailability": True}
+    steps.append({**cur, "relaxations": r2})
+    return steps
+
+
+def _public_settings(s):
+    return {k: v for k, v in (s or {}).items() if not str(k).startswith("_")}
 
 
 def process(job):
@@ -18,70 +116,147 @@ def process(job):
     if kind == "import":
         result = import_book(state, job["upload"])
     else:
-        seconds = max(1, min(120, int(settings.get("seconds", 30))))
-        generate, verify = (course_run, verify_courses) if kind == "courses" else (exam_run, verify_exams)
+        seconds = max(0.0, min(120.0, float(settings.get("seconds", 30))))
+        budget_display = int(seconds) if seconds == int(seconds) else round(seconds, 3)
         original = deepcopy(state)
-        time_stage_deadline = start + seconds * 0.8
-        result = generate(state, settings, time_stage_deadline)
-        attempts = 1
-        if kind == "courses":
-            longest_attempt = time.monotonic() - start
-            for strategy in (
-                "block_pack",
-                "block_pack_lectures",
-                "constrained",
-                "room_scarcity",
-                "repair",
-                "small_first",
-                "repair_scarce",
-            ):
-                remaining = time_stage_deadline - time.monotonic()
-                if not result["metrics"]["unplaced"] or remaining < longest_attempt * 1.1:
+        fit_all = bool(settings.get("fitAll"))
+        starting_labels = active_relaxation_labels(kind, settings)
+        starting_was_strict = not bool(starting_labels)
+        first_budget = seconds * (0.35 if fit_all else 1.0)
+        result, effective_settings, errors = solve_once(
+            kind,
+            original,
+            settings,
+            start + first_budget * 0.8,
+            start + first_budget,
+        )
+        diagnose = diagnose_course_gaps if kind == "courses" else diagnose_exam_gaps
+        starting_unplaced = result["metrics"]["unplaced"]
+        strict_baseline_unplaced = starting_unplaced if starting_was_strict else None
+        first_elapsed = round(time.monotonic() - start, 3)
+        initial_diagnostics = diagnose(
+            result["candidate"],
+            original,
+            settings,
+            {"elapsedSeconds": first_elapsed, "configuredBudgetSeconds": budget_display, "stopReason": "starting_pass"},
+        )
+
+        if fit_all and result["metrics"]["unplaced"] > 0:
+            ladder = fit_all_steps(kind, settings)
+            for idx, step_settings in enumerate(ladder):
+                rem = (start + seconds) - time.monotonic()
+                if rem <= 0.4:
                     break
-                boosted = (
-                    {
-                        (c["code"], k, r["name"])
-                        for c, k, r in sections(result["candidate"])
-                        if not r.get("classroom")
-                    }
-                    if strategy.startswith("repair")
-                    else set()
+                steps_left = len(ladder) - idx
+                step_budget = max(0.4, rem / steps_left)
+                now = time.monotonic()
+                alt_res, alt_eff, alt_err = solve_once(
+                    kind,
+                    original,
+                    step_settings,
+                    now + step_budget * 0.8,
+                    now + step_budget,
                 )
-                attempt_start = time.monotonic()
-                alternative = generate(
-                    deepcopy(original),
-                    dict(settings, _priority=strategy, _boost=boosted),
-                    time_stage_deadline,
-                )
-                attempts += 1
-                longest_attempt = max(longest_attempt, time.monotonic() - attempt_start)
-                if alternative["metrics"]["weightedCost"] < result["metrics"]["weightedCost"]:
-                    result = alternative
+                result["searchAttempts"] += alt_res.get("searchAttempts", 1)
+                alt_cost = alt_res["metrics"].get("weightedCost", alt_res["metrics"].get("weightedPenalty", 0))
+                cur_cost = result["metrics"].get("weightedCost", result["metrics"].get("weightedPenalty", 0))
+                if not alt_err and (
+                    alt_res["metrics"]["placed"] > result["metrics"]["placed"]
+                    or (alt_res["metrics"]["placed"] == result["metrics"]["placed"] and alt_cost < cur_cost)
+                ):
+                    alt_res["searchAttempts"] = result["searchAttempts"]
+                    result, effective_settings, errors = alt_res, alt_eff, alt_err
+                if not result["metrics"]["unplaced"] and not errors:
+                    break
+
         state = result["candidate"]
-        result["searchAttempts"] = attempts
-        candidate = deepcopy(state)
-        room_result = refine(kind, candidate, original, settings, result["weights"], start + seconds)
-        if room_result.get("improved"):
-            issues = verify(candidate, settings)
-            if issues:
-                room_result["status"] = "Retained first-stage rooms after validation"
-                room_result["findings"] = issues
-                errors = verify(state, settings)
-            else:
-                state = result["candidate"] = candidate
-                errors = []
-        else:
-            errors = verify(state, settings)
-        result["roomStage"] = room_result
         result["changes"] = changes(kind, state, original)
         if kind == "courses":
             result["metrics"]["changedMeetings"] = len(result["changes"])
         if not errors:
             add_report(kind, result, original)
+
+        elapsed_now = round(time.monotonic() - start, 3)
+        active_labels = active_relaxation_labels(kind, effective_settings, settings)
+        pre_stop = (
+            "validation_failed"
+            if errors
+            else (
+                "fit_all_complete"
+                if (fit_all and active_labels and result["metrics"]["unplaced"] == 0)
+                else ("all_placed" if result["metrics"]["unplaced"] == 0 else "time_budget_or_search_limit")
+            )
+        )
+        search_meta = {
+            "elapsedSeconds": elapsed_now,
+            "configuredBudgetSeconds": budget_display,
+            "stopReason": pre_stop,
+        }
+
+        if active_labels:
+            audit_fn = audit_course_relaxations if kind == "courses" else audit_exam_relaxations
+            rel_report = audit_fn(state, original, effective_settings, settings)
+            rel_report["unplacedWithStartingSettings"] = starting_unplaced
+            rel_report["startingWasStrict"] = starting_was_strict
+            rel_report["strictBaselineUnplaced"] = strict_baseline_unplaced
+            rel_report["strictUnplacedBeforeRelaxation"] = strict_baseline_unplaced
+            rel_report["scenarioLabel"] = (
+                f"Best scenario found within {budget_display} seconds (hypothetical relaxation preview — not approved university policy)"
+                if fit_all
+                else "Hypothetical relaxation preview — not approved university policy"
+            )
+            result["relaxationReport"] = rel_report
+            final_diag = diagnose(state, original, effective_settings, search_meta)
+            final_diag["unplacedWithStartingSettings"] = starting_unplaced
+            final_diag["startingWasStrict"] = starting_was_strict
+            final_diag["strictBaselineUnplaced"] = strict_baseline_unplaced
+            if fit_all and starting_unplaced > 0:
+                if starting_was_strict:
+                    final_diag["strictSummary"] = initial_diagnostics["summary"]
+                    final_diag["strictUnplacedGroups"] = initial_diagnostics["unplacedGroups"]
+                else:
+                    final_diag["startingSummary"] = initial_diagnostics["summary"]
+                    final_diag["startingUnplacedGroups"] = initial_diagnostics["unplacedGroups"]
+            result["diagnostics"] = final_diag
+        else:
+            final_diag = (
+                initial_diagnostics
+                if not fit_all
+                else diagnose(state, original, effective_settings, search_meta)
+            )
+            final_diag["unplacedWithStartingSettings"] = starting_unplaced
+            final_diag["startingWasStrict"] = starting_was_strict
+            final_diag["strictBaselineUnplaced"] = strict_baseline_unplaced
+            result["diagnostics"] = final_diag
+
+        cert_sum = result["diagnostics"].get("certifiedSummary") or {}
+        if not errors and result["metrics"]["unplaced"] > 0 and cert_sum.get("meetsCertifiedUpperBound"):
+            pre_stop = "certified_upper_bound_reached"
+        in_short, in_full = compute_input_hash(original, settings)
+        st_short, st_full = compute_state_hash(original)
+        result["provenance"] = {
+            "schedulerVersion": VERSION,
+            "inputHash": in_short,
+            "inputSha256": in_full,
+            "stateHash": st_short,
+            "stateSha256": st_full,
+            "startingSettings": _public_settings(settings),
+            "effectiveSettings": _public_settings(effective_settings),
+            "startingWasStrict": starting_was_strict,
+            "unplacedWithStartingSettings": starting_unplaced,
+            "strictBaselineUnplaced": strict_baseline_unplaced,
+            "configuredBudgetSeconds": budget_display,
+            "elapsedSeconds": round(time.monotonic() - start, 3),
+            "stopReason": pre_stop,
+            "solverVersions": solver_versions(),
+        }
+
         result["violations"] = errors
         result["metrics"]["hardViolations"] = len(errors)
         result["method"] = (
-            "Bounded time-placement search, followed by fixed-time room optimization. Whole-schedule optimality is unproven."
+            f"Best scenario found within {budget_display} seconds using bounded time-placement search with hypothetical constraint relaxations, followed by fixed-time room optimization (not approved university policy)."
+            if active_labels
+            else "Bounded time-placement search, followed by fixed-time room optimization. Whole-schedule optimality is unproven."
         )
     result["version"] = VERSION
     result["elapsedSeconds"] = round(time.monotonic() - start, 3)

@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 from datetime import date
 from itertools import combinations
+from relaxations import effective_team, normalize_relaxations, published_team_caps
 from semester import (
     DAY,
     DAYS,
@@ -26,14 +27,19 @@ from semester import (
 
 
 def verify_courses(state, settings=None):
+    rel = normalize_relaxations(settings)
+    team_caps = (settings or {}).get("_teamCap") if rel["teamLectures"] else None
+    if rel["teamLectures"] and team_caps is None:
+        team_caps = published_team_caps(state)
     ctx = context(state)
-    _, people, _, rooms = ctx
+    _, people, names, rooms = ctx
     margin = (settings or {}).get("capacityMargin", 0) / 100
     types = {r["name"] for r in state["classroomTypes"]}
     grid = grid_options(state)
     standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
-    rules = relationship_rules(state)
-    travel = travel_times(state)
+    rules = [] if rel["hardRulesToSoft"] else relationship_rules(state)
+    travel = {} if rel["hardRulesToSoft"] else travel_times(state)
+    lec_counts = {c["code"]: len(c["sections"]) for c in state["courses"] if c.get("scheduleStatus") != "Off"}
     grid_labels = {
         (r["day"], r["slot"]): r["label"].split("-")
         for r in tables(state, "course").get("time_grid", [])
@@ -44,9 +50,11 @@ def verify_courses(state, settings=None):
         for r in tables(state, "course").get("fixed_times", [])
     }
     events = []
+    lec_events = defaultdict(lambda: defaultdict(list))
     errors = []
     for course, kind, section in sections(state):
         info = section_info(course, kind, section, ctx)
+        info["activeTeam"] = effective_team(course, kind, section, info, names, rel)
         meetings = parts(section)
         if not any(p.get("day") for p in meetings):
             continue
@@ -56,49 +64,80 @@ def verify_courses(state, settings=None):
                 errors.append(section["name"] + " has an incomplete placement")
                 continue
             d, a, b = p["day"], minutes(p["start"]), minutes(p["end"])
+            block_len = p.get("blocks") or max(1, round((b - a + 10) / 60))
             locked = p.get("lockedSlot")
             if locked is None and (section["name"], part_idx) in fixed_table:
                 fday, fslot = fixed_table[section["name"], part_idx]
-                end_slot = fslot + (p.get("blocks") or 1) - 1
+                end_slot = fslot + block_len - 1
                 if (fday, fslot) in grid_labels and (fday, end_slot) in grid_labels:
                     locked = [DAYS[fday].upper(), grid_labels[fday, fslot][0], grid_labels[fday, end_slot][1]]
             if (
-                (d, a, b) not in grid[p["blocks"]]
-                or room["capacity"] < section["demand"] * (1 + margin)
+                (d, a, b) not in grid[block_len]
+                or (not rel["allowOverflow"] and room["capacity"] < section["demand"] * (1 + margin))
                 or not set(filter(None, info["equipment"].split(";")))
                 <= set(str(room.get("equipment", "")).split(";"))
                 or info["roomType"] in types
                 and room["type"] != info["roomType"]
                 or not meets_within_term(info, d)
-                or p.get("fixedTime")
-                and locked != [d, p["start"], p["end"]]
-                or unavailable(room, d, a, b, standard)
+                or (
+                    not rel["unlockFixedTimes"]
+                    and p.get("fixedTime")
+                    and locked is not None
+                    and locked != [d, p["start"], p["end"]]
+                )
+                or (not rel["ignoreUnavailability"] and unavailable(room, d, a, b, standard))
                 or not info["team"]
-                or any(unavailable(people[t], d, a, b, standard) for t in info["team"])
+                or (
+                    not rel["ignoreUnavailability"]
+                    and any(unavailable(people[t], d, a, b, standard) for t in info["activeTeam"])
+                )
             ):
                 errors.append(section["name"] + " violates a time, staff or space requirement")
             event = dict(info, day=d, start=a, end=b, room=room["code"])
+            if kind == "sections":
+                lec_events[info["course"]][section["name"]].append(event)
             for other in events:
                 if not dates_overlap(event, other):
                     continue
                 same_day = d == other["day"]
                 same_course = info["course"] == other["course"]
                 same_room = event["room"] == other["room"]
-                team = info["team"] & other["team"]
+                team = info["activeTeam"] & other["activeTeam"]
                 overlap = same_day and a < other["end"] and other["start"] < b
-                linked = same_course and (
-                    info["linked"] == other["name"] or other["linked"] == info["name"]
+                linked = (
+                    not rel["hardRulesToSoft"]
+                    and same_course
+                    and (info["linked"] == other["name"] or other["linked"] == info["name"])
                 )
-                conflict = overlap and (
-                    same_room
-                    or team
-                    or linked
-                    or not same_course
-                    and (info["groups"] & other["groups"] or info["cohorts"] & other["cohorts"])
-                )
+                team_conflict = bool(team)
+                if (
+                    team_conflict
+                    and rel["teamLectures"]
+                    and event["kind"] == "sections"
+                    and other["kind"] == "sections"
+                    and same_course
+                ):
+                    team_conflict = False
+                block_conflict = False
+                if not same_course:
+                    if rel["academicBlocks"] == "strict":
+                        block_conflict = bool(
+                            info["groups"] & other["groups"] or info["cohorts"] & other["cohorts"]
+                        )
+                    elif (
+                        rel["academicBlocks"] == "lectures_single"
+                        and event["kind"] == "sections"
+                        and other["kind"] == "sections"
+                        and info["groups"] & other["groups"]
+                        and lec_counts.get(info["course"], 1) == 1
+                        and lec_counts.get(other["course"], 1) == 1
+                    ):
+                        block_conflict = True
+                conflict = overlap and (same_room or team_conflict or linked or block_conflict)
                 if same_day and same_course and event["name"] == other["name"]:
-                    conflict = True
-                if same_day and not overlap:
+                    if overlap or not rel["sameDayParts"]:
+                        conflict = True
+                if not rel["hardRulesToSoft"] and same_day and not overlap:
                     gap = max(other["start"] - b, a - other["end"])
                     if (
                         same_room
@@ -107,23 +146,23 @@ def verify_courses(state, settings=None):
                         and gap < travel.get((event["room"], other["room"]), 0)
                     ):
                         conflict = True
-                for rule, left, right in rules:
-                    names = {event["name"], event["course"]}
+                for rule, r_left, r_right in rules:
+                    ev_names = {event["name"], event["course"]}
                     others = {other["name"], other["course"]}
                     if rule == "Order":
                         if (
-                            names & left
-                            and others & right
+                            ev_names & r_left
+                            and others & r_right
                             and (DAY.index(d), b) > (DAY.index(other["day"]), other["start"])
                         ):
                             conflict = True
                         if (
-                            others & left
-                            and names & right
+                            others & r_left
+                            and ev_names & r_right
                             and (DAY.index(other["day"]), other["end"]) > (DAY.index(d), a)
                         ):
                             conflict = True
-                    elif left & names and left & others and len(left & (names | others)) > 1:
+                    elif r_left & ev_names and r_left & others and len(r_left & (ev_names | others)) > 1:
                         if (
                             rule == "Same Day"
                             and not same_day
@@ -138,21 +177,66 @@ def verify_courses(state, settings=None):
                 if conflict:
                     errors.append(f"{section['name']} conflicts with {other['name']}")
             events.append(event)
-    for event in events:
-        for member in event["team"]:
-            occupied = sum(
-                e["end"] - e["start"]
-                for e in events
-                if e["day"] == event["day"] and member in e["team"] and dates_overlap(e, event)
-            )
-            if occupied > people[member].get("max", 24) * 60:
-                errors.append(event["name"] + " exceeds the staff daily limit")
+    if rel["teamLectures"]:
+        for event in events:
+            if event["kind"] != "sections":
+                continue
+            for member in event["activeTeam"]:
+                cap_t = (team_caps or {}).get((event["course"], member), 1)
+                for slot_m in range(event["start"], event["end"], 60):
+                    simul = sum(
+                        e["day"] == event["day"]
+                        and e["kind"] == "sections"
+                        and e["course"] == event["course"]
+                        and member in e["activeTeam"]
+                        and e["start"] <= slot_m < e["end"]
+                        and dates_overlap(e, event)
+                        for e in events
+                    )
+                    if simul > cap_t:
+                        errors.append(f"{event['name']} exceeds team-taught lecture multiplicity")
+                        break
+    if rel["academicBlocks"] == "lectures_single":
+        block_map = ctx[0]
+        by_block = defaultdict(set)
+        for c_code in lec_events:
+            for g in block_map[c_code]:
+                by_block[g].add(c_code)
+        for g, c_codes in by_block.items():
+            singles = [c_code for c_code in c_codes if lec_counts.get(c_code, 0) == 1 and lec_events[c_code]]
+            multis = [c_code for c_code in c_codes if lec_counts.get(c_code, 0) > 1 and lec_events[c_code]]
+            for sa_code in singles:
+                sa_evs = next(iter(lec_events[sa_code].values()))
+                for mb_code in multis:
+                    if not any(
+                        not any(
+                            ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"]
+                            for ea in sa_evs
+                            for eb in sb_evs
+                        )
+                        for sb_evs in lec_events[mb_code].values()
+                    ):
+                        errors.append(f"{sa_code} conflicts with all sections of {mb_code} in {g}")
+    if not rel["hardRulesToSoft"] and not rel["ignoreUnavailability"]:
+        for event in events:
+            for member in event["activeTeam"]:
+                occupied = sum(
+                    e["end"] - e["start"]
+                    for e in events
+                    if e["day"] == event["day"] and member in e["activeTeam"] and dates_overlap(e, event)
+                )
+                if occupied > people[member].get("max", 24) * 60:
+                    errors.append(event["name"] + " exceeds the staff daily limit")
     return errors
 
 
 def verify_exams(state, settings):
+    rel = normalize_relaxations(settings)
     rooms = {r["code"]: r for r in state["classrooms"]}
-    label = lambda e: e.get("sourceExam") or e["course"]
+
+    def label(e):
+        return e.get("sourceExam") or e["course"]
+
     groups = confirmed_groups(state)
     pairs = {
         frozenset((r["exam_a"], r["exam_b"]))
@@ -163,7 +247,7 @@ def verify_exams(state, settings):
     errors = []
     ctx = context(state)
     teaching = []
-    if settings.get("avoidTeaching", True):
+    if (settings or {}).get("avoidTeaching", True):
         for c, k, r in sections(state):
             info = section_info(c, k, r, ctx)
             teaching.extend((p, info) for p in parts(r) if p.get("day"))
@@ -182,9 +266,13 @@ def verify_exams(state, settings):
             if r in rooms
         )
         if (
-            capacity < e["demand"]
+            (not rel["examAllowOverflow"] and capacity < e["demand"])
+            or not booked
             or len(booked) != len(set(booked))
-            or any(r not in rooms or unavailable(rooms[r], day, start, end) for r in booked)
+            or any(
+                r not in rooms or (not rel["ignoreUnavailability"] and unavailable(rooms[r], day, start, end))
+                for r in booked
+            )
         ):
             errors.append(label(e) + " has insufficient or unavailable rooms")
         if end - start != e["duration"] or not any(
@@ -195,8 +283,28 @@ def verify_exams(state, settings):
             for w in state["examWindows"]
         ):
             errors.append(label(e) + " is outside its allowed period")
+        room_details = e.get("roomDetails") or []
+        detail_rooms = [d.get("room") for d in room_details if isinstance(d, dict)]
+        duty_staff = [
+            v
+            for v in [
+                e.get("invigilator"),
+                *(d.get("staff") for d in room_details if isinstance(d, dict)),
+            ]
+            if v
+        ]
+        if (
+            not isinstance(e.get("roomDetails", []), list)
+            or any(not isinstance(d, dict) or d.get("room") not in booked for d in room_details)
+            or len(detail_rooms) != len(set(detail_rooms))
+            or any(d.get("staff") and d.get("room") == e.get("classroom") for d in room_details)
+            or len(duty_staff) != len(set(duty_staff))
+        ):
+            errors.append(label(e) + " assigns duplicate or invalid room proctors")
         team = proctors(e)
-        if any(unavailable(ctx[1].get(t, {}), day, start, end) for t in team):
+        if not rel["ignoreUnavailability"] and any(
+            unavailable(ctx[1].get(t, {}), day, start, end) for t in team
+        ):
             errors.append(label(e) + " has an unavailable invigilator")
         for p, info in teaching:
             if (
@@ -210,7 +318,7 @@ def verify_exams(state, settings):
         daily[d].append(e)
     for d, exams in daily.items():
         group_counts = Counter(g for e in exams for g in groups.get(label(e), []))
-        if any(n > 2 for n in group_counts.values()):
+        if not rel["examSoftConflicts"] and any(n > 2 for n in group_counts.values()):
             errors.append(d + " exceeds the daily limit for a confirmed group")
         for a, b in combinations(exams, 2):
             if a["start"] >= b["end"] or b["start"] >= a["end"]:
@@ -219,8 +327,13 @@ def verify_exams(state, settings):
                 a["course"] == b["course"]
                 or set(exam_rooms(a)) & set(exam_rooms(b))
                 or proctors(a) & proctors(b)
-                or frozenset((label(a), label(b))) in pairs
-                or set(groups.get(label(a), [])) & set(groups.get(label(b), []))
+                or (
+                    not rel["examSoftConflicts"]
+                    and (
+                        frozenset((label(a), label(b))) in pairs
+                        or set(groups.get(label(a), [])) & set(groups.get(label(b), []))
+                    )
+                )
             ):
                 errors.append(f"{label(a)} overlaps {label(b)} on {d}")
     return errors
