@@ -130,6 +130,13 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
         await owner.getByRole('button', { name: 'Apply reviewed result' }).click();
         await owner.getByText('owner · revision ' + ++revision, { exact: true }).waitFor();
       }
+      await owner.locator('select[name="kind"]').selectOption('courses');
+      await owner.getByRole('button', { name: 'Generate preview' }).click();
+      await owner.locator('#semester-jobs p').filter({ hasText: 'courses · revision ' + revision + ' · ready' })
+        .getByRole('button', { name: 'Review', exact: true }).click({ timeout: 90000 });
+      await owner.getByText('Course placement limit · at most 704 sections', { exact: true }).click();
+      await owner.getByText('PLAN_ALL_S1', { exact: true }).waitFor();
+      await owner.getByText('PLAN_EE_S3', { exact: true }).waitFor();
       await owner.locator('nav a[href="#exams"]').click();
       await owner.getByRole('heading', { name: 'Exam scheduling', exact: true }).waitFor();
       assert.deepEqual(errors, []);

@@ -7,7 +7,8 @@ import sys
 import os
 from room_stage import refine, changes
 import time
-from semester import VERSION, course_run, exam_run, sections
+from semester import VERSION, course_run, exam_run, sections, tables
+from course_limits import placement_limit
 from semester_check import verify_courses, verify_exams
 from workbooks import import_book
 
@@ -26,7 +27,10 @@ def process(job):
         attempts = 1
         if kind == "courses":
             longest_attempt = time.monotonic() - start
-            for strategy in ("constrained", "room_scarcity", "repair", "small_first", "repair_scarce"):
+            strategies = ["constrained", "room_scarcity", "repair", "small_first", "repair_scarce"]
+            if tables(original, "course").get("academic_blocks") or any(c.get("distributions") for c in original["courses"]):
+                strategies.insert(0, "pack_blocks")
+            for strategy in strategies:
                 remaining = time_stage_deadline - time.monotonic()
                 if not result["metrics"]["unplaced"] or remaining < longest_attempt * 1.1:
                     break
@@ -70,6 +74,10 @@ def process(job):
             result["metrics"]["changedMeetings"] = len(result["changes"])
         if not errors:
             add_report(kind, result, original)
+            if kind == "courses":
+                limit = placement_limit(original)
+                if limit:
+                    result["placementLimit"] = limit
         result["violations"] = errors
         result["metrics"]["hardViolations"] = len(errors)
         result["method"] = (

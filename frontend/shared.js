@@ -217,6 +217,12 @@
       esc(run.status) +
       '</p>' +
       rows(Object.entries(r.metrics || {}).map(([metric, value]) => ({ metric, value }))) +
+      (r.placementLimit
+        ? '<details><summary>Course placement limit · at most ' +
+          esc(r.placementLimit.maximumPlaced) + ' sections</summary><p>' +
+          'Different courses in one academic block need separate times. Within each course, sections taught by the same instructor also need separate times.</p>' +
+          rows(r.placementLimit.evidence) + '</details>'
+        : '') +
       '<p>' +
       esc(
         [

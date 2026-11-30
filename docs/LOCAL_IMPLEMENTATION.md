@@ -160,13 +160,26 @@ npm run test:browser
 .venv\Scripts\python.exe prototype/benchmark_semester.py prototype/scenario_full --seconds 120
 ```
 
+## Fall 2026 course placement limit
+
+On November 30 the 30-second course scenario placed **704 of 786 sections and 921 meetings**, an improvement of 11 sections over the earlier 693-section candidate. The independent checker found zero hard violations. With the workbook weights, the measured total cost fell from 96,046.84 to 85,817.32. The new candidate moved 260 meetings away from their published times, compared with 198 before. Generate a fresh course preview from the original Fall inputs and expand **Course placement limit** in **Review** to inspect the calculation.
+
+The search now tries scheduling independent teams of the same course in parallel. It protects contiguous time for longer meetings, places fixed and long meeting parts early in this search pass, and writes split meetings back in their original part order. It compares candidates using the planner's configured weights. Rooms, individual availability, time locks and academic-block conflicts still go through the independent checker.
+
+| Academic block | Why some sections cannot fit under the supplied inputs |
+| --- | --- |
+| `PLAN_ALL_S1` | Choose the most frequently assigned instructor in each of six courses. They account for 103 sections: 3 HIST 191, 21 IF 100, 24 MATH 101, 16 NS 101, 34 SPS 101 and 5 TLL 101. Each needs a two-block meeting. Same-instructor meetings cannot overlap, and different courses in this block cannot overlap. The grid fits 5 such windows on each day Monday through Thursday and 4 on Friday. At least **103 − 24 = 79** of these sections must be left out. |
+| `PLAN_EE_S3` | Each of its five courses assigns all its sections to one instructor per course. Their meeting patterns require **61** distinct blocks across **53** weekly slots. Dropping two sections frees at most six blocks, so at least **3** sections must be left out. |
+
+The two sets of sections are disjoint. This establishes an upper bound of **786 − 79 − 3 = 704**, attained by the new candidate. It establishes the maximum section count for this workbook under the current rules. Different rosters, teaching slots, or academic-block rules can change the number. Other schedules with 704 sections may have lower disruption or cost. The report recalculates its bounds for each run and excludes dated and biweekly sections from this weekly calculation.
+
 ## Follow-up work and policy decisions
 
 Production rollout now means installing the app on its intended computer and restoring or importing its academic data. Confirm the actual term dates, teaching closures, exam seating capacities and proctor rosters with the planning team before approving a final timetable. The workbook's shared-enrollment estimates and synthetic assistant counts have limited coverage. The shared worker checks structured rules. A policy typed as free text requires planner review.
 
 | Next planning task | Evidence or input needed | Acceptance criterion |
 | --- | --- | --- |
-| Triage the 93 unplaced Fall sections | Inspect the remaining time and room conflicts against academic blocks, resource calendars and the availability of other sections. The candidate lists each affected section. | Record a verified data correction, a faculty-approved relaxation, or a remaining conflict for each affected section. |
+| Review the inputs behind the 82 unplaced sections | Confirm the actual lead instructors for recitations and discussions, and the scope of the two academic blocks. | Preserve the original scenario, document approved changes and re-run the placement bound and independent check. |
 | Improve placement quality | Run alternative orderings, a time-assignment optimization, and bounded room-repair passes on the same saved inputs and weights. Use small exact instances as controls. | Compare placed sections, weighted cost, changed rooms, hard findings, runtime and peak memory. Keep the time limit explicit for each run. |
 | Validate finals against individual student limits | Supply authorized student or cohort membership, approved exam capacities, and proctor and surname-range information. | Re-run the two-exams-per-day check for each covered student, resolve the outstanding room coverage, and compare the reviewed result with the workbook reference. |
 | Accept the installation on its intended computer | A planning operator signs in, imports the intended term, invites a second profile, runs one scenario and restores a backup to a fresh folder. | The operator can reopen the same semester after restart, reproduce its inputs, and export its approved course and exam placements. |

@@ -18,13 +18,73 @@ def small():
         orderRules=[],
         timeStructure=[dict(day="Monday", start="08:40", end="09:30")],
         exams=[dict(course="C1", type="Final", duration=90, demand=45)],
-        examWindows=[
-            dict(date="2027-01-04", type="Final", start="09:00", end="11:30", workbookPeriod=True)
-        ],
+        examWindows=[dict(date="2027-01-04", type="Final", start="09:00", end="11:30", workbookPeriod=True)],
     )
 
 
 class SemesterTests(unittest.TestCase):
+    def test_independent_sections_share_a_block_to_make_room_for_another_course(self):
+        from semester import course_run
+        from time import monotonic
+
+        s = small()
+        s["timeStructure"].append(dict(day="Tuesday", start="08:40", end="09:30"))
+        s["modelInputs"] = {
+            "course": {
+                "tables": {"academic_blocks": [{"block": "Year 1", "course": code} for code in ("A", "B")]}
+            }
+        }
+        for code, count in [("A", 2), ("B", 1)]:
+            rows = []
+            for i in range(count):
+                name = code + str(i)
+                s["instructors"].append(dict(name=name, surname="Staff", email=name + "@example.test"))
+                rows.append(
+                    dict(
+                        name=name,
+                        demand=30 if code == "A" else 20,
+                        blocks=1,
+                        instructor=name + " Staff",
+                        classroom="A",
+                        start="08:40",
+                        end="09:30",
+                        day="TUESDAY" if i else "MONDAY",
+                    )
+                )
+            s["courses"].append(dict(code=code, sections=rows, labs=[], distributions=[]))
+        self.assertEqual(course_run(deepcopy(s), {}, monotonic() + 10)["metrics"]["placed"], 2)
+        result = process(dict(kind="courses", state=deepcopy(s), settings={}))
+        self.assertEqual(result["metrics"]["placed"], 3)
+        self.assertEqual(result["violations"], [])
+        a, b = result["candidate"]["courses"][0]["sections"]
+        self.assertEqual(a["day"], b["day"])
+        self.assertNotEqual(a["classroom"], b["classroom"])
+        frozen = process(dict(kind="courses", state=s, settings={"freezeTimes": True}))
+        self.assertEqual(frozen["metrics"]["placed"], 2)
+
+    def test_course_limit_excludes_dated_sections_and_shared_witnesses(self):
+        from course_limits import placement_limit
+
+        s = small()
+        s["timeStructure"].append(dict(day="Monday", start="09:40", end="10:30"))
+        s["instructors"] = [dict(name="A", surname="B", email="a@b.edu")]
+        rows = [dict(name=str(i), instructor="A B", demand=5, blocks=2) for i in range(5)]
+        rows[3]["weekAnchor"] = "2027-01-04"
+        rows[3]["scheduleType"] = "Biweekly"
+        rows[4]["fromDate"] = "2027-01-04"
+        s["courses"] = [dict(code="A", sections=rows, labs=[], distributions=[])]
+        s["modelInputs"] = {
+            "course": {
+                "tables": {
+                    "academic_blocks": [{"block": name, "course": "A"} for name in ("First", "Second")]
+                }
+            }
+        }
+        report = placement_limit(s)
+        self.assertEqual(report["maximumPlaced"], 3)
+        self.assertEqual(len(report["evidence"]), 1)
+        self.assertEqual(report["evidence"][0]["minimumUnplaced"], 2)
+
     def test_room_optimizer_swaps_competing_rooms(self):
         from room_stage import refine
         from time import monotonic

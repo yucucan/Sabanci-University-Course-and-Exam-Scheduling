@@ -3,12 +3,13 @@
 from collections import Counter, defaultdict
 from datetime import date
 from itertools import combinations
+from functools import lru_cache
 from math import ceil, isfinite
 import time
 
 from workbooks import clock, minutes, DAYS
 
-VERSION = "semester-1"
+VERSION = "semester-2"
 DAY = [v.upper() for v in DAYS.values()]
 
 
@@ -277,10 +278,41 @@ def course_run(state, settings, deadline):
     types = {t["name"] for t in state["classroomTypes"]}
     course_rows = list(sections(state))
     boosted = settings.get("_boost", set())
+    strategy = settings.get("_priority", "demand")
+    packing = strategy == "pack_blocks"
+    packing_priority = {}
+    if packing:
+        # Estimate how many sections of each course could share its next block.
+        # Rank each successive meeting load separately: a course can have several
+        # parallel teams for its lectures but a single instructor for all its labs.
+        loads = defaultdict(Counter)
+        peers = Counter()
+        waves = {}
+        for c, kind, row in course_rows:
+            team = section_info(c, kind, row, ctx)["team"]
+            # Longer requests cannot fit the grid; bound the ranking work as well.
+            hours = sum(min(p.get("blocks") or 1, max(options, default=1)) for p in parts(row))
+            wave = max((loads[c["code"]][member] for member in team), default=0)
+            waves[id(row)] = (c["code"], wave, hours)
+            for member in team:
+                loads[c["code"]][member] = wave + hours
+            for block in range(wave, wave + hours):
+                peers[c["code"], block] += 1
+        for key, (code, wave, hours) in waves.items():
+            packing_priority[key] = -sum(peers[code, b] for b in range(wave, wave + hours)) / hours**2
 
     def priority(item):
         c, k, r = item
-        strategy = settings.get("_priority", "demand")
+        if packing:
+            info = section_info(c, k, r, ctx)
+            return (
+                not any(p.get("fixedTime") for p in parts(r)),
+                not (info["groups"] or info["cohorts"]),
+                packing_priority[id(r)],
+                c["code"],
+                -r["demand"],
+                r["name"],
+            )
         difficulty = (
             len(ctx[0][c["code"]]) * 10
             + len(parts(r)) * 5
@@ -309,6 +341,31 @@ def course_run(state, settings, deadline):
     day_course = defaultdict(list)
     day_group = defaultdict(list)
     day_room = defaultdict(list)
+    occupied_blocks = defaultdict(int)
+    slot_masks = {}
+    adjacent = defaultdict(int)
+    if packing:
+        days = defaultdict(dict)
+        for day, start, _ in options[1]:
+            days[day][start] = 1 << len(days[day])
+        for length, entries in options.items():
+            for day, start, end in entries:
+                mask = sum(bit for t, bit in days[day].items() if start <= t < end)
+                slot_masks[day, start, end] = mask
+                if length == 2:
+                    adjacent[day] |= days[day][start]
+
+    @lru_cache(maxsize=2048)
+    def free_pairs(day, occupied):
+        # Maximum number of disjoint two-block meetings still possible that day.
+        starts = adjacent[day] & ~(occupied | (occupied >> 1))
+        count = 0
+        while starts:
+            first = starts & -starts
+            starts &= ~(first | (first << 1))
+            count += 1
+        return count
+
     book = []
     findings = []
     changes = []
@@ -338,16 +395,22 @@ def course_run(state, settings, deadline):
                     dict(blocks=n, day="", start="", end="", classroom="") for n in lengths[1:]
                 ]
         meetings = parts(r)
-        for i, p in enumerate(meetings):
+        for p in meetings:
+            if p.get("fixedTime") and p.get("day") and not p.get("lockedSlot"):
+                p["lockedSlot"] = [p["day"], p["start"], p["end"]]
+        order = list(range(len(meetings)))
+        if packing:
+            order.sort(key=lambda i: (not meetings[i].get("fixedTime"), -(meetings[i].get("blocks") or 1)))
+        for i in order:
+            p = meetings[i]
             length = p.get("blocks") or (
                 max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
                 if p.get("end") and p.get("start")
                 else (int(pattern[i]) if i < len(pattern) and pattern[i].strip().isdigit() else 1)
             )
             p["blocks"] = length
-            if p.get("fixedTime") and p.get("day") and not p.get("lockedSlot"):
-                p["lockedSlot"] = [p["day"], p["start"], p["end"]]
             ranked = []
+            groups = base["groups"] | base["cohorts"]
             for day, start, end in options[length] if time.monotonic() < deadline else ():
                 old = (p.get("day"), p.get("start"), p.get("end"))
                 moved = (day, clock(start), clock(end)) != old
@@ -383,7 +446,16 @@ def course_run(state, settings, deadline):
                         prefs.get((r["instructor"].split()[0], short, first + offset), 0)
                         for offset in range(length)
                     )
-                ranked.append((score, day, start, end))
+                # This lookahead ranks search choices only. Acceptance, reported cost,
+                # and comparison with other strategies use the planner's weights.
+                pressure = 0
+                if packing:
+                    mask = slot_masks[day, start, end]
+                    for group in groups:
+                        used = occupied_blocks[group, day]
+                        lost_pairs = free_pairs(day, used) - free_pairs(day, used | mask)
+                        pressure += ((mask & ~used).bit_count() + 2 * lost_pairs) * w["unplaced"] / 10
+                ranked.append((score + pressure, score, day, start, end))
             best = None
             # Room costs for a meeting do not depend on its day. Sort once and stop
             # each room search at the first feasible choice for that time.
@@ -402,8 +474,8 @@ def course_run(state, settings, deadline):
             ranked_rooms.sort(key=lambda entry: entry[0])
             if not ranked_rooms:
                 break
-            for score, day, start, end in sorted(ranked):
-                if time.monotonic() > deadline or best and score + ranked_rooms[0][0] >= best[0]:
+            for rank, score, day, start, end in sorted(ranked):
+                if time.monotonic() > deadline or best and rank + ranked_rooms[0][0] >= best[0]:
                     break
                 team_events = [b for t in base["team"] for b in day_team[day, t]]
                 check_with = (
@@ -446,7 +518,10 @@ def course_run(state, settings, deadline):
                     )
                 for room_cost, room in ranked_rooms:
                     total = score + w["soft_rule"] * soft_cost + room_cost
-                    if best and total >= best[0]:
+                    search_cost = rank + w["soft_rule"] * soft_cost + room_cost
+                    if best and search_cost >= best[0]:
+                        break
+                    if packing and total > w["unplaced"]:
                         break
                     if unavailable(room, day, start, end, standard):
                         continue
@@ -456,13 +531,15 @@ def course_run(state, settings, deadline):
                         for b in (*pending, *team_events, *day_room[day, room["code"]])
                     ):
                         continue
-                    best = total, event.copy()
+                    best = search_cost, total, event.copy()
                     break
             if not best:
                 break
-            pending.append(best[1])
-            pending[-1]["cost"] = best[0]
+            pending.append(best[2])
+            pending[-1]["cost"] = best[1]
         success = len(pending) == len(meetings) and sum(e["cost"] for e in pending) <= w["unplaced"]
+        if success and packing:
+            pending = [event for _, event in sorted(zip(order, pending))]
         if not success:
             reason = (
                 "Search time limit"
@@ -505,6 +582,9 @@ def course_run(state, settings, deadline):
                 book.append(event)
                 cost += event["cost"]
                 day = event["day"]
+                if packing:
+                    for group in base["groups"] | base["cohorts"]:
+                        occupied_blocks[group, day] |= slot_masks[day, event["start"], event["end"]]
                 day_room[day, event["room"]].append(event)
                 day_course[day, event["course"]].append(event)
                 for t in event["team"]:

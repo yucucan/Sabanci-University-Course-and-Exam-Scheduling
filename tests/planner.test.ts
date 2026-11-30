@@ -121,6 +121,13 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
       const applied = await rpc('apply', { job: operation, operation: randomUUID() }, editor);
       assert.equal(applied.code, 200, JSON.stringify(applied.value.error));
       console.log(kind, completed.report.metrics, completed.report.roomStage ?? '');
+      if (kind === 'courses' && process.env.WORKBOOK_DIR && settings.seconds === 30) {
+        const limit = completed.report.placementLimit;
+        assert.equal(limit.maximumPlaced, 704);
+        assert.equal(completed.report.metrics.placed, limit.maximumPlaced);
+        assert.equal(completed.report.metrics.hardViolations, 0);
+        assert.deepEqual(limit.evidence.map((row: { minimumUnplaced: number }) => row.minimumUnplaced), [79, 3]);
+      }
       return completed.report.metrics;
     }
     const before = (await rpc('open')).value;
