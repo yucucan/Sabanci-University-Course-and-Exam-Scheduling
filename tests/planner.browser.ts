@@ -188,6 +188,11 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
       if (await planRelax.count()) await planRelax.locator('> summary').click();
       const planOverflow = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
       assert.equal(planOverflow, false, `Horizontal overflow on #planning at ${label}`);
+      const examAllocNav = pg.locator('nav a[href="#exam-allocation"]');
+      await examAllocNav.scrollIntoViewIfNeeded();
+      await examAllocNav.click();
+      const examAllocOverflow = await pg.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert.equal(examAllocOverflow, false, `Horizontal overflow on #exam-allocation at ${label}`);
     }
     await owner.locator('nav a[href="#semesters"]').click();
     await owner.getByRole('button', { name: 'Sign out' }).click();

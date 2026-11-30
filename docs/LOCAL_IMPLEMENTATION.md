@@ -117,7 +117,7 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 
 | Location | What it owns |
 | --- | --- |
-| `frontend/shared.js`, `frontend/schedule-review.js`, `frontend/feedback.js` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, constraint-relaxation previews (`Fit all sessions`), revisions, and the feedback board. |
+| `frontend/shared.js`, `frontend/schedule-review.js`, `frontend/exams.js`, `frontend/feedback.js` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, multi-strategy ways-to-fit comparison, section splitting, course and exam constraint-relaxation previews (`Fit all`), revisions, and the feedback board. |
 | `scripts/dev.ts`, `scripts/site.ts` | Loopback server, same-origin static assets and JSON API, local sign-in delivery, integrated scheduling worker, startup and shutdown. |
 | `server/planner-auth.ts`, `server/planner.ts` | Code verification, session cookies, role checks, invitations, revision and job transactions. |
 | `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Courses and their nested activities are merged as one record when detecting a conflict. |

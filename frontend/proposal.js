@@ -255,13 +255,13 @@ timetable=function(){
   main.innerHTML=heading('Weekly timetable','See every teaching slot, including the gaps, and open a class to explore its plan.')+
     `<section class="panel timetable-filter-panel"><div class="panel-content filter-bar">${selectControl('timetable-course','Courses',data.courses.filter(courseIsEnabled).map(c=>[c.code,c.code+' · '+c.name]),timetableFilters.course,'All enabled courses')}${selectControl('timetable-instructor','Teaching staff',options('instructorNames'),timetableFilters.instructor,'All teaching staff')}${selectControl('timetable-classroom','Classroom',options('classroomCodes'),timetableFilters.classroom,'All classrooms')}</div></section>`+
     `<div class="timetable-summary"><span><b>${sessions.filter(isScheduled).length}</b> scheduled sessions</span><span><b>${sessions.filter(s=>!isScheduled(s)).length}</b> awaiting a time</span><label class="weekend-switch"><input id="show-weekends" type="checkbox" ${timetableView.weekends?'checked':''}> Show weekends</label><button id="print-timetable">Print timetable</button></div><section class="panel"><div class="section-heading"><h2>The teaching week</h2><small>08:40–19:30 · empty slots stay visible · weekend sessions appear automatically</small></div>${weeklyCalendar(sessions.filter(isScheduled),{weekends:timetableView.weekends})}</section>`+
-    panel('Awaiting a time',sessions.filter(s=>!isScheduled(s)).sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code')).map(s=>`<a class="unscheduled-row" href="#courses/edit/${s.courseIndex}"><strong>${esc(s.name)}</strong><small>${esc(s.instructor)} · ${esc(s.classroom)}</small><span class="tag">Assign time →</span></a>`).join('')||'<p>All created sessions have an assigned time. Catalogue entries without sections are not scheduled offerings.</p>',true);
+    panel('Awaiting a time',(sessions.some(s=>!isScheduled(s))?`<p><button type="button" class="primary" data-open-fit-all>Find ways to fit unplaced sessions →</button></p>`:'')+(sessions.filter(s=>!isScheduled(s)).sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code')).map(s=>`<a class="unscheduled-row" href="#courses/edit/${s.courseIndex}"><strong>${esc(s.name)}</strong><small>${esc(s.instructor)} · ${esc(s.classroom)}</small><span class="tag">Assign time →</span></a>`).join('')||'<p>All created sessions have an assigned time. Catalogue entries without sections are not scheduled offerings.</p>'),true);
   for(const key of ['course','instructor','classroom'])main.querySelector('#timetable-'+key).onchange=event=>{timetableFilters[key]=event.target.value;render();};
   main.querySelector('#show-weekends').onchange=event=>{timetableView.weekends=event.target.checked;render();};
   main.querySelector('#print-timetable').onclick=()=>window.print();
 };
 
-const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',relax:{unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false}};
+const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',relax:{splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false}};
 
 function computeScheduleMetrics(){
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues();
@@ -330,7 +330,7 @@ dashboard=function(){
       ['03','Faculty Intake (18 Columns)','Inspect department course submissions, double codes, corequisites, and Class Reqs.','courses'],
       ['04','Feasibility & Travel Checks','Verify capacity overflows, inter-building travel times, and cohort clashes.','issues']
     ].map(([n,title,text,href])=>`<a href="#${href}"><span>${n}</span><h3>${title} ↗</h3><p>${text}</p></a>`).join('')}</div></section>`+
-    `<div class="dashboard-columns"><section class="panel"><div class="section-heading"><h2>Schedule &amp; feasibility checks <span class="count-badge">${issues.length}</span></h2><a href="#issues">All checks →</a></div><div class="panel-content">${issueCards(issues.slice(0,4))}</div></section><section class="panel"><div class="section-heading"><h2>Spreadsheet import and export</h2><button type="button" class="text-link" data-open-spreadsheets>Open spreadsheets →</button></div><div class="panel-content"><p>Download inventory and intake CSVs, review imported rows, and export the current schedule.</p><div class="quick-actions"><button type="button" data-open-spreadsheets><strong>Review spreadsheet files</strong><small>University inventory and department intake CSV files</small></button></div></div></section></div>`;
+    `<div class="dashboard-columns"><section class="panel"><div class="section-heading"><h2>Schedule &amp; feasibility checks <span class="count-badge">${issues.length}</span></h2><a href="#issues">All checks →</a></div><div class="panel-content">${(m.unplacedSessions||m.hardErrors)?`<div class="notice"><strong>${m.unplacedSessions} unplaced session(s) · ${m.hardErrors} hard conflict(s).</strong> <button type="button" data-open-fit-all>Find ways to fit all sessions →</button></div>`:''}${issueCards(issues.slice(0,4))}</div></section><section class="panel"><div class="section-heading"><h2>Spreadsheet import and export</h2><button type="button" class="text-link" data-open-spreadsheets>Open spreadsheets →</button></div><div class="panel-content"><p>Download inventory and intake CSVs, review imported rows, and export the current schedule.</p><div class="quick-actions"><button type="button" data-open-spreadsheets><strong>Review spreadsheet files</strong><small>University inventory and department intake CSV files</small></button></div></div></section></div>`;
 };
 
 function guidePage(){
@@ -396,7 +396,34 @@ document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
   if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
   if(event.target.closest('[data-generate-schedule]')){generateScheduleCandidate();return;}
-  if(event.target.closest('[data-fit-all-schedule]')){generateFitAllCandidate();return;}
+  if(event.target.closest('[data-fit-all-schedule]')){
+    if(currentRoute()!=='exam-allocation'){generateFitAllCandidate();return;}
+  }
+  if(event.target.closest('[data-compare-fit-ways]')){
+    computeFitWaysComparison(scheduleSettings.stage,scheduleSettings.seatWeight);
+    render();
+    return;
+  }
+  const previewWayBtn=event.target.closest('[data-preview-fit-way]');
+  if(previewWayBtn){
+    const idx=Number(previewWayBtn.dataset.previewFitWay);
+    const chosen=fitWaysComparison?.options?.[idx];
+    if(chosen){
+      scheduleReview=chosen.review;
+      if(currentRoute()!=='planning')location.hash='planning';
+      render();
+      main.querySelector('#schedule-changes')?.focus();
+    }
+    return;
+  }
+  const quickRelaxBtn=event.target.closest('[data-quick-relax]');
+  if(quickRelaxBtn){
+    const key=quickRelaxBtn.dataset.quickRelax;
+    scheduleSettings.relax||={};
+    Object.keys(RELAX_OPTION_LABELS).forEach(k=>{scheduleSettings.relax[k]=(k===key);});
+    generateScheduleCandidate();
+    return;
+  }
   const inspectBtn=event.target.closest('[data-inspect-session]');
   if(inspectBtn){
     inspectedWorkspaceSession=inspectBtn.dataset.inspectSession;

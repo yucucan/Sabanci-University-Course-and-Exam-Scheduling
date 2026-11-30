@@ -172,6 +172,15 @@ try{
     ['2026-11-21','09:00','10:00'],['2026-11-21','10:00','11:00'],['2026-12-19','13:00','14:30']
   ]);
   assert.equal(evaluate('JSON.parse(localStorage.getItem(STORAGE_KEY)).exams.filter(examIsAssigned).length'),3);
+  // Fit all exams refuses to double-book a busy proctor, then splits a 500-student exam across multiple rooms once a free proctor is set.
+  assert.ok(document.querySelector('#exam-fit-diagnostics'));
+  document.querySelector('#fit-all-exams-btn').click();
+  assert.equal(evaluate('examReview.unallocated.length'),1);
+  assert.equal(evaluate(`inspectWorkspace(clone(data),()=>{
+    data.exams[3].invigilator='demo.staff.2@example.com';
+    const rev=buildFitAllExamReview(true);
+    return rev.unallocated.length===0&&rev.placements[0].assignment.extraRooms.length>0;
+  })`),true);
   route(document.querySelector('#main a[href="#exams"]').hash);
   assert.match(document.querySelector('[data-key="exams"] tbody').textContent,/2026-12-19.*13:00.*14:30/);
   assert.equal(evaluate('validateImport(clone(data)).examWindows.length'),2);
@@ -675,16 +684,25 @@ try{
   assert.equal(evaluate('workspaceInputHash()'),hashBeforeEdit);
   document.querySelector('[data-inspect-session="CS201.B"]').click();
   assert.equal(document.querySelector('#workspace-inspect-section').value,'CS201.B');
+  document.querySelector('[data-compare-fit-ways]').click();
+  assert.equal(document.querySelectorAll('.ways-comparison-table tbody tr').length,5);
+  route('dashboard');
+  assert.ok(document.querySelector('[data-open-fit-all]'));
+  route('timetable');
+  assert.ok(document.querySelector('[data-open-fit-all]'));
+  route('issues');
   document.querySelector('[data-open-fit-all]').click();
   assert.equal(window.location.hash,'#planning');
   assert.equal(evaluate('JSON.stringify(data)'),beforeFitAll);
   assert.equal(evaluate('scheduleReview.fitAllMode'),true);
   assert.equal(evaluate('scheduleReview.after.unplacedSessions'),0);
+  assert.equal(evaluate('scheduleReview.after.overflowSections'),0);
   assert.ok(evaluate('scheduleReview.constraintChanges.length>0'));
   assert.ok(document.querySelectorAll('#schedule-changes .constraint-changes-table tbody tr').length>0);
   assert.equal(document.querySelector('[data-apply-schedule-review]').disabled,false);
   document.querySelector('[data-apply-schedule-review]').click();
   assert.equal(evaluate('computeScheduleMetrics().unplacedSessions'),0);
+  assert.equal(evaluate('validateImport(clone(data)).courses.length'),40);
   assert.equal(evaluate("data.standardRules.find(r=>r.name==='Keep unrelated hard rule').enforcement"),'Hard');
   document.querySelector('#undo').click();
   assert.equal(evaluate('JSON.stringify(data)'),beforeFitAll);

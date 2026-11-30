@@ -2,6 +2,14 @@
 
 let examReview=null;
 let avoidExamTeachingConflicts=true;
+const examRelaxSettings={splitAcrossRooms:false,allowSameCourseParallel:false,rescheduleAssigned:false,allowSeatOverflow:false,ignoreUnavailability:false};
+const EXAM_RELAX_LABELS={
+  splitAcrossRooms:'Split large exams across multiple rooms (up to 4 rooms)',
+  allowSameCourseParallel:'Allow parallel exam sittings of the same course in separate rooms',
+  rescheduleAssigned:'Allow rescheduling already-assigned exams to free windows/rooms',
+  allowSeatOverflow:'Allow exam seat capacity overflow when total room seats fall short',
+  ignoreUnavailability:'Allow overriding classroom or invigilator unavailable slots'
+};
 const examStartStep=15;
 const examIsAssigned=exam=>Boolean(exam.date&&exam.start&&exam.end&&exam.classroom);
 const examRoomList=exam=>[exam.classroom,...(exam.extraRooms||[])].filter(Boolean);
@@ -70,34 +78,63 @@ function examFindings(exam,index,exams,teaching=[]){
   return findings;
 }
 
-function buildExamReview(avoidTeaching){
+function diagnoseExamFit(){
+  const unallocated=[];
+  const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
+  const totalCampusSeats=data.classrooms.reduce((s,r)=>s+examSeats(r),0);
+  const maxSingleRoom=Math.max(0,...data.classrooms.map(examSeats));
+  data.exams.forEach((exam,index)=>{
+    const assigned=examIsAssigned(exam);
+    const findings=assigned?examFindings(exam,index,data.exams,teaching):[];
+    if(assigned&&!findings.length)return;
+    const windows=data.examWindows.filter(w=>w.type===exam.type&&minutes(w.end)-minutes(w.start)>=exam.duration);
+    let way='';
+    if(!windows.length)way=`Add a ${exam.type} window at least ${exam.duration} min long under Exams.`;
+    else if(exam.demand>maxSingleRoom&&exam.demand<=totalCampusSeats)way=`Needs ${exam.demand} seats (largest single room: ${maxSingleRoom}; total rooms: ${totalCampusSeats}). Enable "Split large exams across multiple rooms" or click "Fit all exams".`;
+    else if(exam.demand>totalCampusSeats)way=`Needs ${exam.demand} seats (all classrooms combined hold ${totalCampusSeats}). Enable "Split large exams" + "Allow exam seat capacity overflow" or click "Fit all exams".`;
+    else if(avoidExamTeachingConflicts&&exam.type==='Final')way='Blocked by weekly class overlap or room/proctor contention. Clear "Avoid clashes with weekly classes" for finals or click "Fit all exams".';
+    else way='Use "Generate allocations" or "Fit all exams" to reassign open windows/rooms or relax unavailability.';
+    unallocated.push({
+      examLabel:`${exam.course} · ${exam.type} (${exam.demand} students)`,
+      problem:assigned?findings.join('; '):'Awaiting room and time',
+      way
+    });
+  });
+  return unallocated;
+}
+
+function buildExamReview(avoidTeaching, relaxOptions=null){
+  const relax=relaxOptions?{...relaxOptions}:{};
+  const anyRelax=Object.values(relax).some(Boolean);
+  const effAvoidTeaching=relax.disableAvoidTeaching?false:avoidTeaching;
   const windows=[...data.examWindows].sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
   const rooms=[...data.classrooms].sort((a,b)=>a.capacity-b.capacity||a.code.localeCompare(b.code));
   const staff=new Map(data.instructors.map(person=>[person.email,person]));
-  const teaching=avoidTeaching?examTeachingSessions():[];
+  const teaching=effAvoidTeaching?examTeachingSessions():[];
   const occupied=new Map();
   const reserve=exam=>{
     if(!occupied.has(exam.date))occupied.set(exam.date,[]);
     occupied.get(exam.date).push(exam);
   };
-  data.exams.filter(examIsAssigned).forEach(reserve);
-  const queue=data.exams.flatMap((exam,index)=>examIsAssigned(exam)?[]:[{
+  if(!relax.rescheduleAssigned)data.exams.filter(examIsAssigned).forEach(reserve);
+  const queue=data.exams.flatMap((exam,index)=>(examIsAssigned(exam)&&!relax.rescheduleAssigned)?[]:[{
     exam,index,
     windows:windows.filter(window=>window.type===exam.type&&minutes(window.end)-minutes(window.start)>=exam.duration),
     rooms:rooms.filter(room=>examSeats(room)>=exam.demand)
-  }]).sort((a,b)=>a.windows.length*a.rooms.length-b.windows.length*b.rooms.length||
+  }]).sort((a,b)=>a.windows.length*Math.max(1,a.rooms.length)-b.windows.length*Math.max(1,b.rooms.length)||
     b.exam.duration-a.exam.duration||b.exam.demand-a.exam.demand);
 
-  const placements=[],unallocated=[];
-  const deadline=performance.now()+1200;
+  const placements=[],unallocated=[],constraintChanges=[];
+  const deadline=performance.now()+1800;
   for(const item of queue){
     const {exam,index}=item;
     const preferredRooms=exam.preferredClassroomType
       ?item.rooms.filter(room=>room.type===exam.preferredClassroomType):[];
     const roomOrder=preferredRooms.length
       ?[...preferredRooms,...item.rooms.filter(room=>room.type!==exam.preferredClassroomType)]:item.rooms;
-    let assignment,roomType;
-    if(item.windows.length&&item.rooms.length){
+    let assignment,roomType,usedException=null;
+    const canTryMultiOrOverflow=Boolean(relax.splitAcrossRooms||relax.allowSeatOverflow);
+    if(item.windows.length&&(item.rooms.length||canTryMultiOrOverflow)){
       search: for(const window of item.windows){
         const dayIndex=examDayIndex(window.date);
         const dayTeaching=teaching.filter(session=>session.day===days[dayIndex].toUpperCase()&&teachingActiveOn(session,window.date));
@@ -107,35 +144,96 @@ function buildExamReview(avoidTeaching){
           if(performance.now()>=deadline)break search;
           const slot={date:window.date,start:clock(start),end:clock(start+exam.duration)};
           const overlappingExams=sameDate.filter(other=>examOverlap(slot,other));
-          if(overlappingExams.some(other=>other.course===exam.course||
-            (exam.invigilator&&examProctors(other).includes(exam.invigilator))))continue;
-          if(unavailableHours(staff.get(exam.invigilator),dayIndex,slot.start,slot.end).length)continue;
+          const sameCourseClash=overlappingExams.some(other=>other.course===exam.course);
+          if((sameCourseClash&&!relax.allowSameCourseParallel)||overlappingExams.some(other=>
+            exam.invigilator&&examProctors(other).includes(exam.invigilator)))continue;
+          const invigUnavail=unavailableHours(staff.get(exam.invigilator),dayIndex,slot.start,slot.end).length>0;
+          if(invigUnavail&&!relax.ignoreUnavailability)continue;
           const overlappingClasses=dayTeaching.filter(session=>examOverlap(slot,session));
           if(overlappingClasses.some(session=>session.course===exam.course||session.staffEmails.includes(exam.invigilator)))continue;
-          const room=(assignment?preferredRooms:roomOrder).find(room=>
+          const singleRoom=(assignment?preferredRooms:roomOrder).find(room=>
             !overlappingExams.some(other=>examRoomList(other).includes(room.code))&&
             !overlappingClasses.some(session=>session.classroom===room.code)&&
-            !unavailableHours(room,dayIndex,slot.start,slot.end).length);
-          if(room){
-            assignment={...slot,classroom:room.code};
-            roomType=room.type;
-            if(!preferredRooms.length||room.type===exam.preferredClassroomType)break search;
+            (relax.ignoreUnavailability||!unavailableHours(room,dayIndex,slot.start,slot.end).length));
+          if(singleRoom){
+            assignment={...slot,classroom:singleRoom.code,extraRooms:[],roomDetails:[]};
+            roomType=singleRoom.type;
+            if(invigUnavail||unavailableHours(singleRoom,dayIndex,slot.start,slot.end).length){
+              usedException={constraint:'Unavailable slot override',change:`Placed ${exam.course} ${exam.type} during unavailable window`,scope:`${slot.date} ${slot.start}–${slot.end} (${singleRoom.code})`};
+            }else usedException=null;
+            if(!preferredRooms.length||singleRoom.type===exam.preferredClassroomType)break search;
+          }else if(!assignment&&canTryMultiOrOverflow){
+            const freePool=[...rooms]
+              .filter(room=>
+                !overlappingExams.some(other=>examRoomList(other).includes(room.code))&&
+                !overlappingClasses.some(session=>session.classroom===room.code)&&
+                (relax.ignoreUnavailability||!unavailableHours(room,dayIndex,slot.start,slot.end).length))
+              .sort((a,b)=>(Number(b.type===exam.preferredClassroomType)-Number(a.type===exam.preferredClassroomType))||examSeats(b)-examSeats(a));
+            if(!freePool.length)continue;
+            const picked=[];
+            let covered=0;
+            const maxRooms=relax.splitAcrossRooms?4:1;
+            for(const rm of freePool.slice(0,maxRooms)){
+              picked.push(rm);
+              covered+=examSeats(rm);
+              if(covered>=exam.demand)break;
+            }
+            if(covered>=exam.demand||relax.allowSeatOverflow){
+              assignment={
+                ...slot,
+                classroom:picked[0].code,
+                extraRooms:picked.slice(1).map(r=>r.code),
+                roomDetails:picked.slice(1).map(r=>({room:r.code,staff:'',range:''}))
+              };
+              roomType=picked[0].type;
+              if(picked.length>1&&covered>=exam.demand){
+                usedException={constraint:'Multi-room exam split',change:`Split ${exam.demand} students across ${picked.length} rooms (${covered} exam seats)${sameCourseClash?' (parallel sitting)':''}`,scope:`${exam.course} ${exam.type}: ${picked.map(r=>r.code).join(', ')}`};
+              }else if(covered<exam.demand){
+                usedException={constraint:'Exam seat capacity overflow',change:`Seated ${exam.demand} students in ${covered} available exam seats (+${exam.demand-covered} overflow)`,scope:`${exam.course} ${exam.type}: ${picked.map(r=>r.code).join(', ')}`};
+              }
+              break search;
+            }
           }
         }
       }
     }
     if(assignment){
       placements.push({index,exam,assignment,roomType});
+      if(usedException)constraintChanges.push(usedException);
       reserve({...exam,...assignment});
     }else{
       const reason=!item.windows.length?`Add a ${exam.type.toLowerCase()} window at least ${exam.duration} minutes long.`:
-        !item.rooms.length?`No classroom seats ${exam.demand} students.`:
+        !item.rooms.length&&!canTryMultiOrOverflow?`No classroom seats ${exam.demand} students.`:
         performance.now()>=deadline?'The search reached its time limit. Narrow the allowed windows or apply the available allocations and try again.':
-        'No available room and time found. Try adding a window or changing the assigned invigilator.';
+        'No available room and time found. Try adding a window, splitting across rooms, or relaxing constraints.';
       unallocated.push({exam,reason});
     }
   }
-  return {baseline:JSON.stringify(data),placements,unallocated};
+  const activeRelaxLabels=[];
+  if(relax.disableAvoidTeaching&&avoidTeaching)activeRelaxLabels.push('Allow scheduling finals during weekly class hours');
+  for(const [k,lbl] of Object.entries(EXAM_RELAX_LABELS))if(relax[k])activeRelaxLabels.push(lbl);
+  return {baseline:JSON.stringify(data),placements,unallocated,constraintChanges,activeRelaxLabels,anyRelax};
+}
+
+function buildFitAllExamReview(avoidTeaching){
+  const ladder=[
+    null,
+    {splitAcrossRooms:true},
+    {splitAcrossRooms:true,allowSameCourseParallel:true},
+    {splitAcrossRooms:true,allowSameCourseParallel:true,disableAvoidTeaching:true,rescheduleAssigned:true},
+    {splitAcrossRooms:true,allowSameCourseParallel:true,disableAvoidTeaching:true,rescheduleAssigned:true,allowSeatOverflow:true},
+    {splitAcrossRooms:true,allowSameCourseParallel:true,disableAvoidTeaching:true,rescheduleAssigned:true,allowSeatOverflow:true,ignoreUnavailability:true}
+  ];
+  let best=null;
+  for(const step of ladder){
+    const rev=buildExamReview(avoidTeaching,step);
+    if(!best||rev.unallocated.length<best.unallocated.length||(rev.unallocated.length===best.unallocated.length&&rev.constraintChanges.length<best.constraintChanges.length)){
+      best=rev;
+    }
+    if(rev.unallocated.length===0)break;
+  }
+  best.fitAllMode=true;
+  return best;
 }
 
 function applyExamReview(){
@@ -156,11 +254,12 @@ function applyExamReview(){
 }
 
 function examReviewMarkup(review){
-  const {placements,unallocated}=review;
+  const {placements,unallocated,constraintChanges=[],activeRelaxLabels=[]}=review;
   return `<h3 tabindex="-1" id="exam-review-title">Allocation preview</h3>
     <p>${placements.length} proposed · ${unallocated.length} awaiting allocation</p>
+    ${activeRelaxLabels.length?`<div class="notice"><strong>Best exam scenario — hypothetical relaxation / multi-room preview (${activeRelaxLabels.length} option(s)):</strong><ul>${activeRelaxLabels.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>${constraintChanges.length?`<div class="table-wrap"><table class="exam-constraint-changes"><thead><tr><th>Rule / capacity option</th><th>Change</th><th>Scope</th></tr></thead><tbody>${constraintChanges.map(c=>`<tr><td>${esc(c.constraint)}</td><td>${esc(c.change)}</td><td>${esc(c.scope)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`:''}
     ${placements.length?`<div class="table-wrap"><table><thead><tr><th scope="col">Exam</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Classroom</th></tr></thead>
-      <tbody>${placements.map(({exam,assignment,roomType})=>`<tr><td>${esc(exam.course)} · ${esc(exam.type)}</td><td>${esc(assignment.date)}</td><td>${esc(assignment.start)}–${esc(assignment.end)}</td><td>${esc(assignment.classroom)}${exam.preferredClassroomType&&exam.preferredClassroomType!==roomType?`<small>Preferred ${esc(exam.preferredClassroomType)} · assigned ${esc(roomType)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
+      <tbody>${placements.map(({exam,assignment,roomType})=>`<tr><td>${esc(exam.course)} · ${esc(exam.type)}</td><td>${esc(assignment.date)}</td><td>${esc(assignment.start)}–${esc(assignment.end)}</td><td>${esc([assignment.classroom,...(assignment.extraRooms||[])].filter(Boolean).join(', '))}${exam.preferredClassroomType&&exam.preferredClassroomType!==roomType?`<small>Preferred ${esc(exam.preferredClassroomType)} · assigned ${esc(roomType)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
     ${unallocated.length?`<h4>Awaiting allocation</h4><ul class="exam-findings">${unallocated.map(({exam,reason})=>`<li><strong>${esc(exam.course)} · ${esc(exam.type)}</strong> — ${esc(reason)}</li>`).join('')}</ul>`:''}
     ${placements.length?'<div class="dialog-actions"><button type="button" class="primary" id="apply-exam-review">Apply allocations</button></div>':''}`;
 }
@@ -168,14 +267,16 @@ function examReviewMarkup(review){
 function examAllocationPage(){
   if(examReview&&examReview.baseline!==JSON.stringify(data))examReview=null;
   const unassigned=data.exams.filter(exam=>!examIsAssigned(exam)).length;
+  const examDiag=diagnoseExamFit();
   main.innerHTML=heading('Allocate rooms and times','Generate and review proposed placements for midterms and finals.')+
     `<a class="back" href="#exams">← Exam list and windows</a>
      <section class="panel"><div class="section-heading"><h2>Allocation review</h2><span>${unassigned} awaiting allocation</span></div><div class="panel-content">
        <p>The search fills unassigned exams using room capacity, room and invigilator availability, and conflicts with other exams.</p>
        ${unassigned&&!data.examWindows.length?'<p>Add allowed exam windows on the Exams page before generating allocations.</p>':''}
        <label class="weekend-switch"><input type="checkbox" id="exam-avoid-classes" ${avoidExamTeachingConflicts?'checked':''}> Avoid clashes with weekly classes</label>
-       <p><button type="button" class="primary" id="generate-exam-review" ${unassigned&&data.examWindows.length?'':'disabled'}>Generate allocations</button></p>
-       ${examReview?examReviewMarkup(examReview):''}
+       <details class="relax-details"><summary>Exam multi-room &amp; constraint relaxations (to fit all exams)</summary><div class="relax-controls">${Object.entries(EXAM_RELAX_LABELS).map(([k,lbl])=>`<label><input type="checkbox" data-exam-relax="${k}" ${examRelaxSettings[k]?'checked':''}> ${esc(lbl)}</label>`).join('')}</div></details>
+       <div class="toolbar"><button type="button" class="primary" id="generate-exam-review" ${(unassigned||examRelaxSettings.rescheduleAssigned)&&data.examWindows.length?'':'disabled'}>Generate allocations</button><button type="button" id="fit-all-exams-btn" data-fit-all-schedule ${examDiag.length&&data.examWindows.length?'':'disabled'}>Fit all exams (split rooms or relax constraints)</button></div>
+       ${examReview?examReviewMarkup(examReview):(examDiag.length?`<div id="exam-fit-diagnostics"><h3>Unallocated or conflicting exams &amp; ways to fit (${examDiag.length})</h3><div class="table-wrap"><table><thead><tr><th>Exam</th><th>Problem</th><th>Possible way to fit</th></tr></thead><tbody>${examDiag.slice(0,25).map(r=>`<tr><td>${esc(r.examLabel)}</td><td>${esc(r.problem)}</td><td>${esc(r.way)}</td></tr>`).join('')}</tbody></table></div></div>`:'')}
      </div></section>`;
   main.querySelector('#exam-avoid-classes').onchange=event=>{
     avoidExamTeachingConflicts=event.target.checked;
@@ -183,10 +284,24 @@ function examAllocationPage(){
     render();
     main.querySelector('#exam-avoid-classes').focus();
   };
+  main.querySelectorAll('[data-exam-relax]').forEach(box=>{
+    box.onchange=()=>{
+      examRelaxSettings[box.dataset.examRelax]=box.checked;
+      examReview=null;
+      render();
+    };
+  });
   main.querySelector('#generate-exam-review').onclick=()=>{
-    examReview=buildExamReview(avoidExamTeachingConflicts);
+    const activeRelax=Object.values(examRelaxSettings).some(Boolean)?{...examRelaxSettings}:null;
+    examReview=buildExamReview(avoidExamTeachingConflicts,activeRelax);
     render();
     main.querySelector('#exam-review-title').focus();
+  };
+  const fitAllBtn=main.querySelector('#fit-all-exams-btn');
+  if(fitAllBtn)fitAllBtn.onclick=()=>{
+    examReview=buildFitAllExamReview(avoidExamTeachingConflicts);
+    render();
+    main.querySelector('#exam-review-title')?.focus();
   };
   const apply=main.querySelector('#apply-exam-review');
   if(apply)apply.onclick=applyExamReview;

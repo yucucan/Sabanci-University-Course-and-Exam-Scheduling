@@ -62,6 +62,7 @@ const RELAXABLE_TITLES = {
 };
 
 const RELAX_OPTION_LABELS = {
+  splitOversizedSections: 'Split oversized sections into parallel sections (preserve room capacity)',
   unlockFixedTimes: 'Unlock fixed/frozen times when needed',
   softRulesAndCohorts: 'Relax hard academic-block, cohort & sequence rules to soft',
   relaxTravelAndGap: 'Relax inter-building travel & room turnaround gaps',
@@ -391,6 +392,55 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
 }
 
 let inspectedWorkspaceSession = '';
+let fitWaysComparison = null;
+
+function computeFitWaysComparison(stage = scheduleSettings.stage, seatWeight = scheduleSettings.seatWeight) {
+  const inHash = workspaceInputHash(data);
+  const strategies = [
+    {id: 'strict', title: 'Reassign open times & rooms only (strict rules)', relax: null},
+    {id: 'split', title: 'Split oversized sections into parallel sections (strict rules)', relax: {splitOversizedSections: true}},
+    {id: 'unlock_soft', title: 'Unlock fixed times & convert blocking Hard rules to Soft', relax: {unlockFixedTimes: true, softRulesAndCohorts: true}},
+    {id: 'split_unlock_travel', title: 'Split oversized + unlock fixed + soften rules & travel gaps', relax: {splitOversizedSections: true, unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true}},
+    {id: 'all_relax', title: 'Allow room capacity overflow & unavailability overrides (last resort)', relax: {unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true, ignoreUnavailability: true}}
+  ];
+  const options = strategies.map(item => {
+    const effStage = stage === 'postreg' && item.relax ? 'initial' : stage;
+    const rev = buildScheduleReview(effStage, seatWeight, item.relax);
+    const unrelaxedHard = rev.issues.filter(i => i.severity === 'error' && !isIssueRelaxed(i, item.relax || {})).length;
+    return {
+      ...item,
+      review: rev,
+      placed: rev.after.scheduledCount,
+      total: rev.after.totalSessions,
+      unplaced: rev.after.unplacedSessions,
+      unrelaxedHard,
+      totalHard: rev.issues.filter(i => i.severity === 'error').length,
+      moves: rev.changes.length,
+      ruleChanges: rev.constraintChanges.length
+    };
+  });
+  fitWaysComparison = {inputHash: inHash, options};
+  return fitWaysComparison;
+}
+
+function renderFitWaysComparisonBlock() {
+  const curHash = workspaceInputHash(data);
+  const freshWays = fitWaysComparison && fitWaysComparison.inputHash === curHash ? fitWaysComparison : null;
+  if (!freshWays) {
+    return `<div class="ways-finder"><p><button type="button" data-compare-fit-ways>Compare all ways to fit sessions &amp; relax constraints</button></p></div>`;
+  }
+  return `<div class="ways-finder"><h3>Compared ways to fit sessions (input hash ${esc(curHash)})</h3>
+    <div class="table-wrap"><table class="ways-comparison-table"><thead><tr><th>Possible way / constraint change</th><th>Placed</th><th>Unplaced</th><th>Unrelaxed errors</th><th>Changes</th><th>Action</th></tr></thead><tbody>
+      ${freshWays.options.map((opt, idx) => `<tr>
+        <td><strong>${esc(opt.title)}</strong></td>
+        <td>${opt.placed} / ${opt.total}${opt.unplaced === 0 && opt.unrelaxedHard === 0 ? ' <span class="tag">Fits all</span>' : ''}</td>
+        <td>${opt.unplaced}</td>
+        <td>${opt.unrelaxedHard}</td>
+        <td>${opt.moves} move(s) · ${opt.ruleChanges} rule/split change(s)</td>
+        <td><button type="button" data-preview-fit-way="${idx}">Preview way →</button></td>
+      </tr>`).join('')}
+    </tbody></table></div></div>`;
+}
 
 function workspaceInputHash(targetWorkspace = data) {
   const coursesNorm = (targetWorkspace.courses || []).map(c => ({
@@ -577,7 +627,8 @@ function renderFitDiagnosticsPanel(surface = 'planning') {
       </div>
     </details>` : ''}
     ${diag.waysToFitAll.length ? `<h3>Recommended ways to fit all sessions</h3><ul>${diag.waysToFitAll.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    <div class="toolbar">${actionButton}</div>
+    ${renderFitWaysComparisonBlock()}
+    <div class="toolbar">${actionButton}<button type="button" data-quick-relax="splitOversizedSections">Split oversized &amp; preview</button><button type="button" data-quick-relax="softRulesAndCohorts">Soften blocking rules &amp; preview</button><button type="button" data-quick-relax="allowRoomOverflow">Allow overflow &amp; preview</button></div>
   </div></section>`;
 }
 
@@ -588,8 +639,63 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
   const candidate = clone(data);
   const before = computeScheduleMetrics();
   const constraintChanges = [];
+  const splitAddedRecords = [];
+
+  if (relax.splitOversizedSections) {
+    const validTypes = new Set(candidate.classroomTypes.map(t => t.name));
+    candidate.courses.forEach((course, courseIndex) => {
+      if (!courseIsEnabled(course)) return;
+      for (const [listKey, kind] of [['sections', 'Section'], ['labs', 'Lab']]) {
+        const list = course[listKey] || [];
+        const additions = [];
+        const existingNames = new Set(list.map(item => item.name));
+        for (const rec of list) {
+          const curRoom = candidate.classrooms.find(r => r.code === rec.classroom);
+          const req = kind === 'Lab' ? curRoom?.type : course.classRequirements;
+          const reqType = validTypes.has(req) ? req : '';
+          const typeRooms = candidate.classrooms.filter(r => !reqType || r.type === reqType);
+          const maxCap = Math.max(0, ...typeRooms.map(r => r.capacity));
+          if (!maxCap || rec.demand <= maxCap) continue;
+          const partsCount = Math.ceil(rec.demand / maxCap);
+          if (partsCount > 4) continue;
+          const origDemand = rec.demand;
+          const baseShare = Math.floor(origDemand / partsCount);
+          let rem = origDemand - baseShare * partsCount;
+          rec.demand = baseShare + (rem > 0 ? (rem--, 1) : 0);
+          const createdNames = [rec.name];
+          for (let p = 2; p <= partsCount; p++) {
+            let newName = `${rec.name}-${p}`;
+            while (existingNames.has(newName)) newName += 'B';
+            existingNames.add(newName);
+            const share = baseShare + (rem > 0 ? (rem--, 1) : 0);
+            const cloneRec = {
+              ...clone(rec),
+              name: newName,
+              demand: share,
+              day: '',
+              start: '',
+              end: '',
+              fixedTime: false
+            };
+            delete cloneRec._id;
+            delete cloneRec.additionalMeetings;
+            additions.push(cloneRec);
+            createdNames.push(newName);
+            splitAddedRecords.push({courseIndex, course: course.code, listKey, name: newName});
+          }
+          constraintChanges.push({
+            constraint: 'Classroom capacity limit',
+            change: `Split ${origDemand}-student session into ${partsCount} parallel sections (≤ ${maxCap} seats each)`,
+            scope: `${createdNames[0]} → ${createdNames.join(', ')}`
+          });
+        }
+        if (additions.length) list.push(...additions);
+      }
+    });
+  }
 
   const originalSessions = allSessions();
+  const candidateSessionsToPlace = inspectWorkspace(candidate, allSessions);
   const changes = [];
   const evaluationLimit = anyRelax ? 9000 : 4500;
   const deadline = performance.now() + (anyRelax ? 4500 : 3000);
@@ -602,9 +708,9 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     const issuesBefore = scheduleIssues();
     const affected = new Set([
       ...issuesBefore.map(issue => issue.courseIndex),
-      ...originalSessions.filter(s => !isScheduled(s)).map(s => s.courseIndex)
+      ...candidateSessionsToPlace.filter(s => !isScheduled(s)).map(s => s.courseIndex)
     ]);
-    const orderedSessions = [...originalSessions].sort((a, b) =>
+    const orderedSessions = [...candidateSessionsToPlace].sort((a, b) =>
       Number(!isScheduled(b)) - Number(!isScheduled(a)) ||
       Number(affected.has(b.courseIndex)) - Number(affected.has(a.courseIndex)) ||
       b.demand - a.demand
@@ -741,8 +847,21 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
       session.day !== next.day || session.start !== next.start ? 'Reduce schedule conflicts' : 'Improve room fit or resolve a room conflict';
     changes.push({name:sessionLabel(session), course:session.course, before:placementText(session), after:placementText(next), reason});
   }
+  for (const added of splitAddedRecords) {
+    const rec = (candidate.courses[added.courseIndex]?.[added.listKey] || []).find(r => r.name === added.name);
+    if (rec) {
+      changes.push({
+        name: rec.name,
+        course: added.course,
+        before: `New split section (${rec.demand} students)`,
+        after: placementText(rec),
+        reason: 'Parallel split section to fit within classroom seat capacity'
+      });
+    }
+  }
   const after = inspectWorkspace(candidate, computeScheduleMetrics);
   const activeRelaxLabels = [];
+  if (relax.splitOversizedSections) activeRelaxLabels.push(RELAX_OPTION_LABELS.splitOversizedSections);
   if (relax.unlockFixedTimes) activeRelaxLabels.push('Unlock fixed/frozen times when needed');
   if (relax.softRulesAndCohorts) activeRelaxLabels.push('Relax hard academic-block, cohort & sequence rules to soft');
   if (relax.relaxTravelAndGap) activeRelaxLabels.push('Relax inter-building travel & room turnaround gaps');
@@ -766,10 +885,11 @@ function buildFitAllScheduleReview(stage, seatWeight) {
   const placeableSessions = allSessions().filter(s => s.instructor && data.instructors.some(p => p.name + ' ' + p.surname === s.instructor));
   const ladder = [
     null,
+    {splitOversizedSections: true},
     {unlockFixedTimes: true, softRulesAndCohorts: true},
-    {unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true},
+    {splitOversizedSections: true, unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true},
     {unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true},
-    {unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true, ignoreUnavailability: true}
+    {splitOversizedSections: true, unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true, ignoreUnavailability: true}
   ];
   let best = null;
   for (const step of ladder) {

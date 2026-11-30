@@ -691,7 +691,8 @@
           '<label><input name="rel_hardRulesToSoft" type="checkbox"> Treat hard relationship &amp; travel rules as soft</label> ' +
           '<label><input name="rel_allowOverflow" type="checkbox"> Allow room capacity overflow</label> ' +
           '<label><input name="rel_ignoreUnavailability" type="checkbox"> Override unavailable calendar slots as last resort</label> ' +
-          '<label><input name="rel_examSoftConflicts" type="checkbox"> Exams: allow shared-student or &gt;2/day group exceptions</label>' +
+          '<label><input name="rel_examSoftConflicts" type="checkbox"> Exams: allow shared-student or &gt;2/day group exceptions</label> ' +
+          '<label><input name="rel_examAllowOverflow" type="checkbox"> Exams: allow exam seat capacity overflow</label>' +
           '</div></details>' +
           '<details><summary>Scenario weights</summary><label>Weight overrides (JSON) <textarea name="weights" rows="2" placeholder=\'{"unplaced":1000}\'></textarea></label><p>Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. Exams use unplaced, same_day, next_day, grading and room.</p></details> <button class="primary">Generate preview</button></form></div></section>';
       html +=
@@ -987,6 +988,7 @@
           'allowOverflow',
           'ignoreUnavailability',
           'examSoftConflicts',
+          'examAllowOverflow',
         ])
           if (form.has('rel_' + k)) relaxations[k] = true;
         settings = {
