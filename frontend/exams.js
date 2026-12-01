@@ -307,6 +307,163 @@ function examAllocationPage(){
   if(apply)apply.onclick=applyExamReview;
 }
 
+const proctorBoardState={uncoveredOnly:true,date:'',roleFilter:''};
+
+function collectExamRoomBookings(){
+  const bookings=[];
+  data.exams.forEach((exam,examIndex)=>{
+    if(!examIsAssigned(exam))return;
+    const rooms=examRoomList(exam);
+    let remaining=exam.demand;
+    rooms.forEach((roomCode,roomIdx)=>{
+      const room=data.classrooms.find(r=>r.code===roomCode);
+      const cap=room?examSeats(room):0;
+      const seated=Math.min(remaining,cap||remaining);
+      remaining=Math.max(0,remaining-seated);
+      const isPrimary=roomIdx===0;
+      const detail=(exam.roomDetails||[]).find(d=>d.room===roomCode);
+      const assignedEmail=isPrimary?(exam.invigilator||''):(detail?.staff||'');
+      bookings.push({
+        examIndex,
+        exam,
+        roomCode,
+        building:room?.building||'',
+        seats:cap,
+        seated,
+        isPrimary,
+        assignedEmail,
+        range:detail?.range||''
+      });
+    });
+  });
+  return bookings.sort((a,b)=>a.exam.date.localeCompare(b.exam.date)||a.exam.start.localeCompare(b.exam.start)||a.exam.course.localeCompare(b.exam.course)||a.roomCode.localeCompare(b.roomCode));
+}
+
+function computeProctorWorkloadMap(){
+  const load=new Map(data.instructors.map(p=>[p.email,{duties:0,minutes:0}]));
+  for(const exam of data.exams){
+    if(!examIsAssigned(exam))continue;
+    const dur=minutes(exam.end)-minutes(exam.start);
+    for(const email of examProctors(exam)){
+      const entry=load.get(email);
+      if(entry){entry.duties++;entry.minutes+=dur;}
+    }
+  }
+  return load;
+}
+
+function eligibleProctorsForBooking(booking,teaching,workloadMap,roleFilter=''){
+  const {exam,examIndex,assignedEmail}=booking;
+  const dayIndex=examDayIndex(exam.date);
+  const sameTimeExams=data.exams.filter((other,idx)=>idx!==examIndex&&examIsAssigned(other)&&other.date===exam.date&&examOverlap(exam,other));
+  const busyInExams=new Set([
+    ...examProctors(exam).filter(e=>e!==assignedEmail),
+    ...sameTimeExams.flatMap(examProctors)
+  ]);
+  const dayClasses=teaching.filter(s=>s.day===days[dayIndex].toUpperCase()&&teachingActiveOn(s,exam.date)&&examOverlap(exam,s));
+  const busyInClasses=new Set(dayClasses.flatMap(s=>s.staffEmails));
+
+  return data.instructors
+    .filter(p=>!roleFilter||(roleFilter==='assistants'?staffRole(p)!=='Instructor':staffRole(p)==='Instructor'))
+    .map(person=>{
+      const unavail=unavailableHours(person,dayIndex,exam.start,exam.end).length>0;
+      const examClash=busyInExams.has(person.email);
+      const classClash=busyInClasses.has(person.email);
+      const w=workloadMap.get(person.email)||{duties:0,minutes:0};
+      return {
+        person,
+        duties:w.duties,
+        hours:w.minutes/60,
+        eligible:!unavail&&!examClash&&!classClash,
+        reason:examClash?'Overlapping exam duty':classClash?'Weekly class overlap':unavail?'Unavailable slot':''
+      };
+    })
+    .sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.duties-b.duties||a.hours-b.hours||staffName(a.person).localeCompare(staffName(b.person)));
+}
+
+function assignBookingProctor(examIndex,roomCode,staffEmail){
+  const exam=data.exams[examIndex];
+  if(!exam||!examIsAssigned(exam))return false;
+  if(roomCode===exam.classroom){
+    exam.invigilator=staffEmail||'';
+  }else{
+    exam.roomDetails=Array.isArray(exam.roomDetails)?[...exam.roomDetails]:[];
+    const idx=exam.roomDetails.findIndex(d=>d.room===roomCode);
+    if(idx>=0){
+      exam.roomDetails[idx]={...exam.roomDetails[idx],staff:staffEmail||''};
+      if(!exam.roomDetails[idx].staff&&!exam.roomDetails[idx].range)exam.roomDetails.splice(idx,1);
+    }else if(staffEmail){
+      exam.roomDetails.push({room:roomCode,staff:staffEmail,range:''});
+    }
+  }
+  return true;
+}
+
+function autoAssignUncoveredProctors(){
+  const bookings=collectExamRoomBookings().filter(b=>!b.assignedEmail&&(!proctorBoardState.date||b.exam.date===proctorBoardState.date));
+  if(!bookings.length){notify('No uncovered room bookings match the current filter.');return;}
+  const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
+  checkpoint();
+  let assignedCount=0;
+  for(const booking of bookings){
+    const workloadMap=computeProctorWorkloadMap();
+    const candidates=eligibleProctorsForBooking(booking,teaching,workloadMap,proctorBoardState.roleFilter).filter(c=>c.eligible);
+    if(!candidates.length)continue;
+    assignBookingProctor(booking.examIndex,booking.roomCode,candidates[0].person.email);
+    assignedCount++;
+  }
+  if(!assignedCount){
+    undoHistory.pop();
+    document.querySelector('#undo').disabled=!undoHistory.length;
+    notify('No conflict-free staff were available for the uncovered bookings.');
+    return;
+  }
+  const saved=persist();
+  render();
+  if(saved)notify(`Assigned proctors to ${assignedCount} room booking(s). Use Undo to restore.`);
+}
+
+function renderProctorCoverageBoard(){
+  const bookings=collectExamRoomBookings();
+  const uncoveredCount=bookings.filter(b=>!b.assignedEmail).length;
+  const coveredCount=bookings.length-uncoveredCount;
+  const workloadMap=computeProctorWorkloadMap();
+  const activeDuties=[...workloadMap.values()].filter(v=>v.duties>0);
+  const maxDuties=activeDuties.length?Math.max(...activeDuties.map(v=>v.duties)):0;
+  const totalProctorHours=(activeDuties.reduce((s,v)=>s+v.minutes,0)/60).toFixed(1);
+  const confirmedMap=data.modelInputs?.confirmedExamGroups||{};
+  const sharedPairsCount=data.modelInputs?.exam?.tables?.shared_students?.length||0;
+  const cohortCoveredExams=data.exams.filter(e=>Boolean((e.confirmedGroups&&e.confirmedGroups.trim())||(confirmedMap[e.sourceExam||e.course]?.length))).length;
+  const cohortPct=data.exams.length?Math.round(cohortCoveredExams/data.exams.length*100):100;
+  const dates=[...new Set(bookings.map(b=>b.exam.date))].sort();
+  if(proctorBoardState.date&&!dates.includes(proctorBoardState.date))proctorBoardState.date='';
+  const effectiveUncoveredOnly=proctorBoardState.uncoveredOnly&&uncoveredCount>0;
+  const filtered=bookings.filter(b=>(!effectiveUncoveredOnly||!b.assignedEmail)&&(!proctorBoardState.date||b.exam.date===proctorBoardState.date));
+  const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
+  const visible=filtered.slice(0,60);
+
+  return `<section class="panel" id="proctor-coverage-board"><div class="section-heading"><div><span class="eyebrow">PROCTORING &amp; READINESS</span><h2>Exam proctor coverage &amp; readiness board</h2></div><span class="tag" id="daily-limit-coverage-badge">Daily-limit student cohort data: ${cohortCoveredExams}/${data.exams.length} exams (${cohortPct}%)${sharedPairsCount?` · ${sharedPairsCount} shared-enrollment pairs`:''}</span></div><div class="panel-content">
+    <div class="stats">
+      <div class="stat"><span>Room bookings covered</span><strong>${coveredCount} / ${bookings.length}</strong><small>${uncoveredCount} room sitting(s) need a proctor</small></div>
+      <div class="stat"><span>Staff proctoring load</span><strong>${activeDuties.length} active</strong><small>${totalProctorHours} proctor-hrs · max ${maxDuties} sitting(s)/person</small></div>
+      <div class="stat"><span>2-exams/day cohort coverage</span><strong>${cohortPct}%</strong><small>${cohortCoveredExams===data.exams.length&&data.exams.length?'All exams carry student/cohort IDs':'Supply confirmedGroups for full individual student checks'}</small></div>
+    </div>
+    ${bookings.length?`<div class="toolbar">
+      <label class="weekend-switch"><input type="checkbox" id="proctor-uncovered-only" ${proctorBoardState.uncoveredOnly?'checked':''}> Uncovered room bookings only (${uncoveredCount})</label>
+      <label>Date <select id="proctor-date-filter"><option value="">All dates (${dates.length})</option>${dates.map(d=>`<option value="${esc(d)}" ${proctorBoardState.date===d?'selected':''}>${esc(d)}</option>`).join('')}</select></label>
+      <label>Staff pool <select id="proctor-role-filter"><option value="" ${proctorBoardState.roleFilter===''?'selected':''}>All teaching staff</option><option value="assistants" ${proctorBoardState.roleFilter==='assistants'?'selected':''}>Assistants (TA / LA) only</option><option value="instructors" ${proctorBoardState.roleFilter==='instructors'?'selected':''}>Instructors only</option></select></label>
+      <button type="button" class="primary" id="auto-assign-proctors" ${uncoveredCount?'':'disabled'}>Auto-assign uncovered proctors</button>
+    </div>
+    ${visible.length?`<p class="muted">Showing ${visible.length} of ${filtered.length} matching room sitting(s). Staff options are filtered by availability, class schedule, and overlapping exam duties, ordered from lowest to highest proctoring load.</p>
+    <div class="table-wrap"><table id="proctor-bookings-table"><thead><tr><th>Exam</th><th>Date &amp; time</th><th>Room &amp; seats</th><th>Assign proctor (conflict-free first)</th><th>Free staff</th></tr></thead><tbody>${visible.map(b=>{
+      const cands=eligibleProctorsForBooking(b,teaching,workloadMap,proctorBoardState.roleFilter);
+      const freeList=cands.filter(c=>c.eligible);
+      const curPerson=data.instructors.find(p=>p.email===b.assignedEmail);
+      return `<tr><td><strong>${esc(b.exam.course)}</strong> · ${esc(b.exam.type)}</td><td>${esc(b.exam.date)} · ${esc(b.exam.start)}–${esc(b.exam.end)}</td><td><strong>${esc(b.roomCode)}</strong> (${b.seated}/${b.seats} seats${b.isPrimary?' · primary':' · split'})</td><td><select data-proctor-booking="${b.examIndex}" data-proctor-room="${esc(b.roomCode)}" aria-label="Proctor for ${esc(b.exam.course)} in ${esc(b.roomCode)}"><option value="">Unassigned</option>${curPerson&&!freeList.some(c=>c.person.email===curPerson.email)?`<option value="${esc(curPerson.email)}" selected>${esc(staffName(curPerson))} (current)</option>`:''}${freeList.map(c=>`<option value="${esc(c.person.email)}" ${b.assignedEmail===c.person.email?'selected':''}>${esc(staffName(c.person))} · ${esc(staffRole(c.person))} (${c.duties} duty, ${c.hours.toFixed(1)}h)</option>`).join('')}</select></td><td>${freeList.length} available</td></tr>`;
+    }).join('')}</tbody></table></div>`:'<p>All room bookings in this filter have assigned proctors.</p>'}`:'<p>Allocate exam rooms and times first to assign room proctors here.</p>'}
+  </div></section>`;
+}
+
 function examsPage(){
   const exams=data.exams;
   const unassigned=exams.filter(exam=>!examIsAssigned(exam)).length;
@@ -314,7 +471,8 @@ function examsPage(){
     `<section class="panel"><div class="section-heading"><h2>Exams</h2><span>${unassigned} awaiting allocation</span></div><div class="panel-content">${table('exams')}</div></section>
      <section class="panel"><div class="section-heading"><h2>Allowed exam windows</h2><a href="#exam-allocation">Allocate rooms and times →</a></div><div class="panel-content">
        <p>Add a date and time window for each midterm or final exam period. The search tries starts every ${examStartStep} minutes from the beginning of each window.</p>
-       <button id="fall-final-periods">Add Fall 2026 final periods</button>${table('examWindows')}</div></section>`;
+       <button id="fall-final-periods">Add Fall 2026 final periods</button>${table('examWindows')}</div></section>`+
+    renderProctorCoverageBoard();
   main.querySelector('#fall-final-periods').onclick=()=>{
     const added=[];
     for(let day=4;day<=13;day++)for(const start of ['09:00','11:50','14:40','17:30']){
@@ -365,4 +523,22 @@ function examsPage(){
       examIsAssigned(exam)?'No findings':'Awaiting allocation';
     row.parentElement.append(row);
   }
+  const uncovBox=main.querySelector('#proctor-uncovered-only');
+  if(uncovBox)uncovBox.onchange=event=>{proctorBoardState.uncoveredOnly=event.target.checked;render();};
+  const dateSel=main.querySelector('#proctor-date-filter');
+  if(dateSel)dateSel.onchange=event=>{proctorBoardState.date=event.target.value;render();};
+  const roleSel=main.querySelector('#proctor-role-filter');
+  if(roleSel)roleSel.onchange=event=>{proctorBoardState.roleFilter=event.target.value;render();};
+  const autoBtn=main.querySelector('#auto-assign-proctors');
+  if(autoBtn)autoBtn.onclick=autoAssignUncoveredProctors;
+  main.querySelectorAll('[data-proctor-booking]').forEach(sel=>{
+    sel.onchange=event=>{
+      const examIdx=Number(sel.dataset.proctorBooking),roomCode=sel.dataset.proctorRoom;
+      checkpoint();
+      assignBookingProctor(examIdx,roomCode,event.target.value);
+      const saved=persist();
+      render();
+      if(saved)notify(event.target.value?`Assigned proctor for ${roomCode}.`:`Cleared proctor for ${roomCode}.`);
+    };
+  });
 }

@@ -811,3 +811,54 @@ class SemesterTests(unittest.TestCase):
         self.assertEqual(ws["courses"][0]["sections"][0]["end"], "12:30")
         self.assertEqual(len(ws["courses"][0]["sections"][0]["additionalMeetings"]), 1)
 
+    def test_role_aware_staff_block_policies_and_minimal_repair(self):
+        state = small()
+        state["timeStructure"] = [
+            dict(day="Monday", start="08:40", end="09:30"),
+            dict(day="Tuesday", start="08:40", end="09:30"),
+        ]
+        state["instructors"] = [
+            dict(name="Ada", surname="L", email="ada@su.edu", role="Instructor", min=0, max=8),
+        ]
+        # Two parallel Team-Taught Pool sections of C1 sharing Ada at Monday 08:40 in rooms A and B
+        state["courses"] = [
+            dict(
+                code="C1",
+                name="Course 1",
+                department="CS",
+                patterns="1",
+                sections=[
+                    dict(name="C1-A", demand=20, instructor="Ada L", staffPolicy="Team-Taught Pool", day="MONDAY", start="08:40", end="09:30", classroom="A"),
+                    dict(name="C1-B", demand=20, instructor="Ada L", staffPolicy="Team-Taught Pool", day="MONDAY", start="08:40", end="09:30", classroom="B"),
+                ],
+                labs=[],
+                distributions=[],
+            ),
+            dict(
+                code="C2",
+                name="Course 2",
+                department="CS",
+                patterns="1",
+                sections=[
+                    dict(name="C2-A", demand=20, instructor="Ada L", staffPolicy="Coordinator Only", day="MONDAY", start="08:40", end="09:30", classroom="A"),
+                ],
+                labs=[],
+                distributions=[],
+            ),
+        ]
+        state["standardRules"] = [
+            dict(name="B1", type="Different Time", elements="C1, C2", enforcement="Hard", importance=100, blockPolicy="Multi-Section Choice")
+        ]
+        # Currently C2-A shares room A with C1-A and blocks all C1 sections on Monday -> verify_courses catches both room + cohort infeasibility
+        errs_before = verify_courses(state)
+        self.assertTrue(any("conflicts with" in e for e in errs_before))
+        self.assertTrue(any("no conflict-free cohort" in e for e in errs_before))
+
+        # Run minimal-perturbation repairMode: C1-A and C1-B stay on Monday, C2-A moves to Tuesday (or C1-B moves), resolving all errors with disruption scorecard!
+        res = process(dict(kind="courses", state=state, settings=dict(seconds=5, repairMode=True)))
+        self.assertEqual(res["violations"], [])
+        self.assertEqual(res["metrics"]["placed"], 3)
+        self.assertIn("disruption", res)
+        self.assertGreaterEqual(res["disruption"]["unchangedMeetings"], 2)
+
+

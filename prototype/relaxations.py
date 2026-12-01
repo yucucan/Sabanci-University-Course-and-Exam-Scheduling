@@ -60,7 +60,7 @@ def normalize_relaxations(settings):
 
 
 def effective_team(c, kind, r, base_info, names, rel):
-    if kind == "labs" and rel["nonLectureStaff"]:
+    if r.get("staffPolicy") == "Coordinator Only" or (kind == "labs" and rel["nonLectureStaff"]):
         return {v for v in (r.get("teachingAssistant"), r.get("learningAssistant")) if v}
     return base_info["team"]
 

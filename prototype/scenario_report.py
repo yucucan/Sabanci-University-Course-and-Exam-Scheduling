@@ -141,6 +141,58 @@ def exam_metrics(state, subset=None):
     }
 
 
+def compute_disruption_scorecard(state, original):
+    unchanged = room_only = same_day_shift = day_change = newly_placed = displaced = 0
+    affected_instructors = set()
+    affected_departments = set()
+    for (c, k, r), (_, _, prior) in zip(sections(state), sections(original)):
+        prev_parts = parts(prior)
+        cur_parts = parts(r)
+        max_len = max(len(prev_parts), len(cur_parts))
+        for i in range(max_len):
+            old = prev_parts[i] if i < len(prev_parts) else {}
+            cur = cur_parts[i] if i < len(cur_parts) else {}
+            had_time = bool(old.get("day") and old.get("start") and old.get("end"))
+            has_time = bool(cur.get("day") and cur.get("start") and cur.get("end") and cur.get("classroom"))
+            if had_time and has_time:
+                same_d = cur["day"] == old["day"]
+                same_t = cur["start"] == old["start"] and cur["end"] == old["end"]
+                same_r = cur["classroom"] == old.get("classroom")
+                if same_d and same_t and same_r:
+                    unchanged += 1
+                elif same_d and same_t:
+                    room_only += 1
+                    affected_departments.add(c.get("department", ""))
+                elif same_d:
+                    same_day_shift += 1
+                    if r.get("instructor"):
+                        affected_instructors.add(r["instructor"])
+                    affected_departments.add(c.get("department", ""))
+                else:
+                    day_change += 1
+                    if r.get("instructor"):
+                        affected_instructors.add(r["instructor"])
+                    affected_departments.add(c.get("department", ""))
+            elif not had_time and has_time:
+                newly_placed += 1
+                affected_departments.add(c.get("department", ""))
+            elif had_time and not has_time:
+                displaced += 1
+                if r.get("instructor"):
+                    affected_instructors.add(r["instructor"])
+                affected_departments.add(c.get("department", ""))
+    return {
+        "unchangedMeetings": unchanged,
+        "roomOnlyChanges": room_only,
+        "sameDayTimeShifts": same_day_shift,
+        "dayChanges": day_change,
+        "newlyPlacedMeetings": newly_placed,
+        "displacedMeetings": displaced,
+        "affectedInstructors": sorted(filter(None, affected_instructors)),
+        "affectedDepartments": sorted(filter(None, affected_departments)),
+    }
+
+
 def add_report(kind, result, original):
     state = result["candidate"]
     w = result["weights"]
@@ -152,6 +204,7 @@ def add_report(kind, result, original):
             {"schedule": "Generated candidate", **out},
         ]
         result["metrics"].update(out)
+        result["disruption"] = compute_disruption_scorecard(state, original)
         return
     rooms = context(state)[3]
     allocations = []

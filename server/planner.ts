@@ -218,10 +218,11 @@ export function plannerHandler(
                   'avoidTeaching',
                   'reschedule',
                   'fitAll',
+                  'repairMode',
                   'relaxations',
                 ].includes(k),
             ) ||
-            ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll'].some(
+            ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
             )
           )

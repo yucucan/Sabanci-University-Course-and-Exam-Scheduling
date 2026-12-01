@@ -396,6 +396,17 @@ document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
   if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
   if(event.target.closest('[data-generate-schedule]')){generateScheduleCandidate();return;}
+  if(event.target.closest('[data-repair-schedule]')){
+    scheduleSettings.stage='repair';
+    generateScheduleCandidate();
+    return;
+  }
+  const disruptionFilterBtn=event.target.closest('[data-disruption-filter]');
+  if(disruptionFilterBtn){
+    scheduleSettings.disruptionFilter=disruptionFilterBtn.dataset.disruptionFilter;
+    render();
+    return;
+  }
   if(event.target.closest('[data-fit-all-schedule]')){
     if(currentRoute()!=='exam-allocation'){generateFitAllCandidate();return;}
   }

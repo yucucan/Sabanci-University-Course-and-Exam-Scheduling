@@ -758,6 +758,78 @@ try{
   assert.equal(evaluate('JSON.stringify(data)'),beforeCsv);
   console.log('PASS: candidate review and Apply, fixed and post-registration times, measured comparison, equality rules, and CSV validation, preview, import, and Undo.');
 
+  // Verify standalone WorkspaceSchema, role-aware staff & multi-section block policies, minimal-perturbation repair, and exam proctor board.
+  assert.equal(evaluate('typeof window.WorkspaceSchema.validateWorkspaceImport'),'function');
+  assert.equal(evaluate(`inspectWorkspace(clone(data),()=>{
+    const cs=data.courses.find(c=>c.code==='CS201');
+    cs.sections.push({...clone(cs.sections[0]),name:'CS201.B',classroom:'DEMO-201'});
+    // Same instructor overlapping without Team-Taught Pool triggers Instructor overlap
+    const errsBefore=scheduleIssues().filter(i=>i.title==='Instructor overlap').length;
+    cs.sections[0].staffPolicy='Team-Taught Pool';
+    cs.sections[1].staffPolicy='Team-Taught Pool';
+    const errsTeam=scheduleIssues().filter(i=>i.title==='Instructor overlap').length;
+    // Coordinator Only on a lab skips lead-instructor overlap
+    const cs202=data.courses.find(c=>c.code==='CS202');
+    cs202.labs[0].day=cs202.sections[0].day;
+    cs202.labs[0].start=cs202.sections[0].start;
+    cs202.labs[0].end=cs202.sections[0].end;
+    const errsCoordBefore=scheduleIssues().filter(i=>i.title==='Instructor overlap').length;
+    cs202.labs[0].staffPolicy='Coordinator Only';
+    const errsCoordAfter=scheduleIssues().filter(i=>i.title==='Instructor overlap').length;
+    // Multi-section block cohort feasibility check
+    const math=data.courses.find(c=>c.code==='MATH101');
+    math.sections[0].day=cs.sections[0].day;
+    math.sections[0].start=cs.sections[0].start;
+    math.sections[0].end=cs.sections[0].end;
+    const rule=data.standardRules.find(r=>r.elements.includes('CS201')&&r.elements.includes('MATH101'));
+    rule.blockPolicy='Multi-Section Choice';
+    const infeasibleErr=scheduleIssues().some(i=>i.title.startsWith('Academic block cohort infeasibility:'));
+    cs.sections[1].day='THURSDAY';
+    const feasibleNow=!scheduleIssues().some(i=>i.title.startsWith('Academic block cohort infeasibility:'));
+    const validated=validateImport(data);
+    return errsBefore>=1&&errsTeam===0&&errsCoordBefore>=1&&errsCoordAfter===0&&infeasibleErr&&feasibleNow&&validated.standardRules.some(r=>r.blockPolicy==='Multi-Section Choice');
+  })`),true);
+
+  route('rules');
+  assert.ok(document.querySelector('#role-block-policy-panel'));
+  assert.ok(document.querySelector('#block-policy-table'));
+
+  // Minimal-perturbation repair & disruption scorecard
+  assert.equal(evaluate(`(()=>{
+    const snap=clone(data);
+    try{
+      // Create a room-only conflict between CS201.A (Deniz Demo) and IE311.A (Ece Demo) so repair fixes it via a room-only swap without shifting times
+      const cs201=data.courses.find(c=>c.code==='CS201').sections[0];
+      const ie311=data.courses.find(c=>c.code==='IE311').sections[0];
+      Object.assign(ie311,{day:cs201.day,start:cs201.start,end:cs201.end,classroom:cs201.classroom});
+      location.hash='planning';render();
+      document.querySelector('[data-repair-schedule]').click();
+      const sc=document.querySelector('#disruption-scorecard');
+      const ok=Boolean(sc&&scheduleReview?.disruption&&scheduleReview.disruption.roomOnlyCount>=1&&scheduleReview.disruption.sameDayTimeCount===0&&scheduleReview.disruption.dayChangeCount===0);
+      scheduleReview=null;
+      return ok;
+    }finally{data=snap;render();}
+  })()`),true);
+
+  // Exam proctor coverage & readiness board
+  assert.equal(evaluate(`(()=>{
+    const snap=clone(data);
+    try{
+      data.examWindows.push({type:'Final',date:'2027-01-05',start:'09:00',end:'12:00'});
+      data.exams.push({course:'CS201',type:'Final',duration:120,demand:200,date:'2027-01-05',start:'09:00',end:'11:00',classroom:'DEMO-201',extraRooms:['DEMO-101'],roomDetails:[{room:'DEMO-101',staff:'',range:'M-Z'}],invigilator:'',confirmedGroups:'G1'});
+      location.hash='exams';render();
+      const board=document.querySelector('#proctor-coverage-board');
+      const badge=document.querySelector('#daily-limit-coverage-badge');
+      const rowsBefore=document.querySelectorAll('#proctor-bookings-table tbody tr').length;
+      document.querySelector('#auto-assign-proctors').click();
+      const examAfter=data.exams[data.exams.length-1];
+      const bothCovered=Boolean(examAfter.invigilator&&examAfter.roomDetails?.[0]?.staff&&examAfter.invigilator!==examAfter.roomDetails[0].staff);
+      document.querySelector('#undo').click();
+      return Boolean(board&&badge&&rowsBefore>=2&&bothCovered);
+    }finally{data=snap;render();}
+  })()`),true);
+  console.log('PASS: standalone workspace schema, role-aware staff & multi-section block policies, minimal-perturbation repair scorecard, and exam proctor readiness board.');
+
   // Upgrade the earlier full catalogue once, preserving retained edits and a recoverable backup.
   const fullCatalogueFixture=evaluate(`JSON.stringify((()=>{
     const earlier=clone(window.EXAMPLE_DATA);

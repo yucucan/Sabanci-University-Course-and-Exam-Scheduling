@@ -265,6 +265,17 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, 1);
     assert.equal((await call('apply', { term: fitTerm, job: fitOp, operation: randomUUID() }, owner)).code, 200);
     assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, 2);
+    const repairOp = randomUUID();
+    const repairEnq = await call(
+      'enqueue',
+      { term: fitTerm, kind: 'courses', revision: 2, operation: repairOp, settings: { seconds: 5, repairMode: true } },
+      owner,
+    );
+    assert.equal(repairEnq.code, 200);
+    assert.ok(await runNext(db));
+    const repairRun = (await call('run', { term: fitTerm, job: repairOp }, owner)).value;
+    assert.equal(repairRun.status, 'ready');
+    assert.ok(repairRun.report.disruption);
     if (process.env.WORKBOOK_DIR) {
       for (const [file, count, key] of [
         ['Course', 786, 'sections'],

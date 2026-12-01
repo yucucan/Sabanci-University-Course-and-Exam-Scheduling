@@ -122,10 +122,14 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
   const sameDay = (idx.byDay.get(slot.day) || []).filter(o => o.key !== selfKey);
   const selfCohorts = idx.cohortsByCourse[s.courseIndex] || [];
   const selfBlocks = idx.blocksByCourse.get(s.course) || new Set();
+  const sPol = s.staffPolicy || 'Check Conflicts';
+  const wbPolicies = data.modelInputs?.course?.blockPolicies || {};
 
   for (const o of sameDay) {
     if (startMin < o.endMin && o.startMin < endMin) {
-      if (s.instructor && o.instructor === s.instructor) {
+      const oPol = o.staffPolicy || 'Check Conflicts';
+      const skipLead = sPol === 'Coordinator Only' || oPol === 'Coordinator Only' || (s.course === o.course && sPol === 'Team-Taught Pool' && oPol === 'Team-Taught Pool');
+      if (s.instructor && o.instructor === s.instructor && !skipLead) {
         return {freeRooms: [], rule: 'Instructor overlap', detail: `${s.name} and ${o.name} overlap for ${s.instructor}.`};
       }
       if (o.courseIndex === s.courseIndex && (
@@ -137,6 +141,9 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
       if (o.courseIndex !== s.courseIndex) {
         for (const blk of selfBlocks) {
           if (o.blocks.has(blk)) {
+            const bp = wbPolicies[blk] || 'All-Pairs';
+            if (bp === 'Lectures Only' && (s.kind !== 'Section' || o.kind !== 'Section')) continue;
+            if (bp === 'Multi-Section Choice' && !(s.kind === 'Section' && o.kind === 'Section' && data.courses[s.courseIndex]?.sections.length <= 1 && data.courses[o.courseIndex]?.sections.length <= 1)) continue;
             return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: `${s.name} overlaps ${o.name} in ${blk}.`};
           }
         }
@@ -149,9 +156,12 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
 
   for (const rule of idx.hardStdRules) {
     if (!rule.tokens.includes(s.course) && !rule.tokens.includes(s.name)) continue;
+    const bp = rule.blockPolicy || 'All-Pairs';
     for (const o of idx.scheduled) {
       if (o.key === selfKey) continue;
       if (!rule.tokens.some(t => (t === s.course || t === s.name) && rule.tokens.some(ot => ot !== t && (ot === o.course || ot === o.name)))) continue;
+      if (rule.type === 'Different Time' && bp === 'Lectures Only' && (s.kind !== 'Section' || o.kind !== 'Section')) continue;
+      if (rule.type === 'Different Time' && bp === 'Multi-Section Choice') continue;
       const ov = slot.day === o.day && startMin < minutes(o.end) && minutes(o.start) < endMin;
       if (
         (rule.type === 'Same Time' && (slot.day !== o.day || slot.start !== o.start)) ||
@@ -752,8 +762,16 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
         const existingUnrelaxedHard = new Set(
           findings.filter(i => i.severity === 'error' && !isIssueRelaxed(i, relax)).map(issueIdentity)
         );
+        const sessionInHardError = isPlaced && findings.some(i =>
+          i.severity === 'error' && (i.description.includes(session.name) || i.courseIndex === session.courseIndex)
+        );
+        const slotsToTry = (stage === 'repair' && isPlaced && !sessionInHardError)
+          ? [{day: previous.day, start: previous.start, end: previous.end}]
+          : slots;
         const score = (candPlacement, selectedRoom, checks) => {
           const movedTime = candPlacement.day !== session.day || candPlacement.start !== session.start || candPlacement.end !== session.end;
+          const movedDay = Number(Boolean(session.day && candPlacement.day && candPlacement.day !== session.day));
+          const sameDayShift = Number(Boolean(session.day && candPlacement.day === session.day && (candPlacement.start !== session.start || candPlacement.end !== session.end)));
           const brokeLock = Number(lockedByStageOrPin && movedTime);
           const unrelaxedErrors = checks.filter(i => i.severity === 'error' && !isIssueRelaxed(i, relax)).length;
           const relaxedErrors = checks.filter(i => i.severity === 'error' && isIssueRelaxed(i, relax)).length;
@@ -762,15 +780,20 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
           const overflowSeats = selectedRoom ? Math.max(0, session.demand - selectedRoom.capacity) : session.demand;
           const ranking = -(seatFit * seatWeight + affinity * (100 - seatWeight));
           const movedRoom = Number(candPlacement.classroom !== session.classroom);
-          const preferences = stage === 'review'
-            ? [brokeLock, overflowSeats, Number(movedTime), movedRoom, ranking]
-            : [brokeLock, overflowSeats, ranking, Number(movedTime), movedRoom];
+          const disruptionTier = !isPlaced ? 0 : movedDay ? 3 : sameDayShift ? 2 : movedRoom ? 1 : 0;
+          const preferences = stage === 'repair'
+            ? [brokeLock, overflowSeats, disruptionTier, movedDay, sameDayShift, movedRoom, ranking]
+            : stage === 'review'
+              ? [brokeLock, overflowSeats, Number(movedTime), movedRoom, ranking]
+              : [brokeLock, overflowSeats, ranking, Number(movedTime), movedRoom];
           return anyRelax
             ? [unrelaxedErrors, Number(!isScheduled(candPlacement)), relaxedErrors, checks.length, ...preferences]
-            : [checks.filter(i => i.severity === 'error').length, Number(!isScheduled(candPlacement)), checks.length, Number(movedTime), movedRoom, ranking];
+            : stage === 'repair'
+              ? [checks.filter(i => i.severity === 'error').length, Number(!isScheduled(candPlacement)), disruptionTier, checks.length, ranking]
+              : [checks.filter(i => i.severity === 'error').length, Number(!isScheduled(candPlacement)), checks.length, Number(movedTime), movedRoom, ranking];
         };
         let best = previous, bestFindings = findings, bestScore = score(previous, room, findings);
-        for (const slot of slots) {
+        for (const slot of slotsToTry) {
           for (const candidateRoom of allowedRooms) {
             if (limitReached()) break;
             const next = {...slot, classroom:candidateRoom.code};
@@ -837,28 +860,75 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     }
   }
 
+  let unchangedCount = 0, roomOnlyCount = 0, sameDayTimeCount = 0, dayChangeCount = 0, newlyPlacedCount = 0, displacedCount = 0;
+  const affectedInstructorsSet = new Set();
+  const affectedDepartmentsSet = new Set();
+
   for (const session of originalSessions) {
     const next = sessionRecord(candidate, session);
-    if (JSON.stringify(placement(session)) === JSON.stringify(placement(next))) continue;
+    const wasPlaced = isScheduled(session);
+    const nowPlaced = isScheduled(next);
+    const dept = candidate.courses[session.courseIndex]?.department || '';
+    if (JSON.stringify(placement(session)) === JSON.stringify(placement(next))) {
+      if (wasPlaced) unchangedCount++;
+      continue;
+    }
+    let changeType = 'Changed';
+    if (!wasPlaced && nowPlaced) {
+      changeType = 'Newly placed';
+      newlyPlacedCount++;
+      if (dept) affectedDepartmentsSet.add(dept);
+    } else if (wasPlaced && !nowPlaced) {
+      changeType = 'Displaced';
+      displacedCount++;
+      if (session.instructor) affectedInstructorsSet.add(session.instructor);
+      if (dept) affectedDepartmentsSet.add(dept);
+    } else if (session.day === next.day && session.start === next.start && session.end === next.end) {
+      changeType = 'Room only';
+      roomOnlyCount++;
+      if (dept) affectedDepartmentsSet.add(dept);
+    } else if (session.day === next.day) {
+      changeType = 'Same-day shift';
+      sameDayTimeCount++;
+      if (session.instructor) affectedInstructorsSet.add(session.instructor);
+      if (dept) affectedDepartmentsSet.add(dept);
+    } else {
+      changeType = 'Day change';
+      dayChangeCount++;
+      if (session.instructor) affectedInstructorsSet.add(session.instructor);
+      if (dept) affectedDepartmentsSet.add(dept);
+    }
     const oldRoom = baseline.classrooms.find(room => room.code === session.classroom);
     const newRoom = candidate.classrooms.find(room => room.code === next.classroom);
-    const reason = !isScheduled(session) ? (newRoom && newRoom.capacity < session.demand ? 'Fit unplaced session (with capacity exception)' : 'Assign an open time and room') :
+    const reason = !wasPlaced ? (newRoom && newRoom.capacity < session.demand ? 'Fit unplaced session (with capacity exception)' : 'Assign an open time and room') :
       oldRoom && oldRoom.capacity < session.demand ? 'Meet section capacity' :
       session.day !== next.day || session.start !== next.start ? 'Reduce schedule conflicts' : 'Improve room fit or resolve a room conflict';
-    changes.push({name:sessionLabel(session), course:session.course, before:placementText(session), after:placementText(next), reason});
+    changes.push({name:sessionLabel(session), course:session.course, changeType, before:placementText(session), after:placementText(next), reason});
   }
   for (const added of splitAddedRecords) {
     const rec = (candidate.courses[added.courseIndex]?.[added.listKey] || []).find(r => r.name === added.name);
     if (rec) {
+      newlyPlacedCount++;
       changes.push({
         name: rec.name,
         course: added.course,
+        changeType: 'Newly placed',
         before: `New split section (${rec.demand} students)`,
         after: placementText(rec),
         reason: 'Parallel split section to fit within classroom seat capacity'
       });
     }
   }
+  const disruption = {
+    unchangedCount,
+    roomOnlyCount,
+    sameDayTimeCount,
+    dayChangeCount,
+    newlyPlacedCount,
+    displacedCount,
+    affectedInstructors: [...affectedInstructorsSet].sort(),
+    affectedDepartments: [...affectedDepartmentsSet].sort()
+  };
   const after = inspectWorkspace(candidate, computeScheduleMetrics);
   const activeRelaxLabels = [];
   if (relax.splitOversizedSections) activeRelaxLabels.push(RELAX_OPTION_LABELS.splitOversizedSections);
@@ -872,6 +942,7 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     baseline: JSON.stringify(baseline),
     candidate,
     changes,
+    disruption,
     constraintChanges,
     activeRelaxLabels,
     issues,
@@ -918,15 +989,30 @@ function applyScheduleReview() {
     notify('The schedule changed since this review. Generate a new candidate.');
     return;
   }
-  const {candidate, before, after, changes} = scheduleReview;
+  const {candidate, before, after, changes, disruption} = scheduleReview;
   checkpoint();
   data = candidate;
   const saved = persist();
-  scheduleComparison = {before, after, changes, appliedAt:new Date().toISOString()};
+  scheduleComparison = {before, after, changes, disruption, appliedAt:new Date().toISOString()};
   if (saved) try { localStorage.setItem(scheduleComparisonKey, JSON.stringify(scheduleComparison)); } catch (_) {}
   scheduleReview = null;
   render();
   notify(saved ? 'Schedule changes applied. Use Undo to restore the previous schedule.' : 'Schedule changes applied for this session. Export data to keep them.');
+}
+
+function renderDisruptionScorecard(disruption, filterValue = '', interactive = false) {
+  if (!disruption) return '';
+  const pills = [
+    ['', `All moved (${disruption.roomOnlyCount + disruption.sameDayTimeCount + disruption.dayChangeCount + disruption.newlyPlacedCount + disruption.displacedCount})`],
+    ['Room only', `Room only (${disruption.roomOnlyCount})`],
+    ['Same-day shift', `Same-day shift (${disruption.sameDayTimeCount})`],
+    ['Day change', `Day change (${disruption.dayChangeCount})`],
+    ['Newly placed', `Newly placed (${disruption.newlyPlacedCount})`]
+  ];
+  return `<div class="disruption-scorecard" id="disruption-scorecard">
+    <p><strong>Minimal-perturbation disruption scorecard:</strong> <strong>${disruption.unchangedCount}</strong> unchanged · <strong>${disruption.roomOnlyCount}</strong> room-only · <strong>${disruption.sameDayTimeCount}</strong> same-day shift · <strong>${disruption.dayChangeCount}</strong> day change · <strong>${disruption.newlyPlacedCount}</strong> newly placed${disruption.displacedCount ? ` · <strong>${disruption.displacedCount}</strong> displaced` : ''} · <strong>${disruption.affectedInstructors.length}</strong> instructor(s) &amp; <strong>${disruption.affectedDepartments.length}</strong> dept(s) affected.</p>
+    ${interactive ? `<div class="actions">${pills.map(([val, lbl]) => `<button type="button" class="${filterValue === val ? 'primary' : ''}" data-disruption-filter="${esc(val)}">${esc(lbl)}</button>`).join('')}</div>` : ''}
+  </div>`;
 }
 
 function planningSubnav(active) {
@@ -943,6 +1029,10 @@ function scheduleReviewPage() {
   const fresh = review?.baseline === JSON.stringify(data);
   const issueCount = review?.issues.length ?? 0;
   const relaxState = scheduleSettings.relax ||= {};
+  const activeDisruptionFilter = scheduleSettings.disruptionFilter || '';
+  const visibleChanges = review?.changes
+    ? (activeDisruptionFilter ? review.changes.filter(c => c.changeType === activeDisruptionFilter) : review.changes)
+    : [];
   const canApply = Boolean(fresh && (review?.changes.length || review?.constraintChanges?.length));
   const reviewUnplaced = review?.after?.unplacedSessions ?? 0;
   const reviewHard = review ? review.issues.filter(i => i.severity === 'error').length : 0;
@@ -954,18 +1044,19 @@ function scheduleReviewPage() {
     ]) +
     `<section class="panel"><div class="section-heading"><h2>Placement settings</h2><button type="button" data-open-spreadsheets>Spreadsheet import and export</button></div><div class="panel-content">
       <div class="form-grid"><label>Planning stage<select id="schedule-stage">${[
-        ['initial','Initial placement'],['review','Faculty review'],['postreg','Room changes after registration']
+        ['initial','Initial placement'],['review','Faculty review'],['repair','Published schedule repair (minimal disruption)'],['postreg','Room changes after registration']
       ].map(([value,label])=>`<option value="${value}" ${scheduleSettings.stage===value?'selected':''}>${label}</option>`).join('')}</select></label>
       <label>Seat fit weight (%)<input id="schedule-seat-weight" type="number" min="0" max="100" step="1" value="${scheduleSettings.seatWeight}"></label></div>
       <details class="relax-details"><summary>Constraint relaxations (to fit unplaced or conflicting sessions)</summary><div class="relax-controls">${Object.entries(RELAX_OPTION_LABELS).map(([key, label]) => `<label><input type="checkbox" data-relax-option="${key}" ${relaxState[key] ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div></details>
-      <p>Fixed times stay in place unless unlocked above. Room changes after registration preserve every meeting time. The search preserves meeting lengths and uses the first part of an available pattern for an unplaced meeting. Add the remaining meetings in the section editor.</p>
+      <p>Fixed times stay in place unless unlocked above. Published schedule repair locks conflict-free sessions to their published times and prioritizes room-only swaps before same-day or weekday shifts. Room changes after registration preserve every meeting time.</p>
       <p>Seat fit and building preference rank suitable rooms. The search evaluates individual session moves within the configured teaching blocks.</p>
-      <div class="toolbar"><button class="primary" type="button" data-generate-schedule>Generate candidate schedule</button><button type="button" data-fit-all-schedule>Fit all sessions (find constraint changes)</button><button type="button" data-export-schedule-csv>Export current schedule CSV</button></div>
+      <div class="toolbar"><button class="primary" type="button" data-generate-schedule>Generate candidate schedule</button><button type="button" data-repair-schedule>Repair schedule (minimal disruption)</button><button type="button" data-fit-all-schedule>Fit all sessions (find constraint changes)</button><button type="button" data-export-schedule-csv>Export current schedule CSV</button></div>
     </div></section>` +
     (review ? `<section class="panel" id="schedule-changes" tabindex="-1"><div class="section-heading"><h2>Review schedule changes</h2><span>${review.changes.length} changed · ${reviewUnplaced} unplaced · ${issueCount} findings remain</span></div><div class="panel-content">
       <p>${fresh?'Review the candidate against your current schedule.':'The current schedule has changed. Generate a new candidate to continue.'} ${review.limitReached?'The search reached its evaluation limit.':''}</p>
+      ${renderDisruptionScorecard(review.disruption, activeDisruptionFilter, review.changes.length > 0)}
       ${review.activeRelaxLabels?.length ? `<div class="notice"><strong>Best scenario found within search budget — hypothetical relaxation preview (${review.activeRelaxLabels.length} rule change(s), not approved university policy):</strong><p>Starting schedule had <strong>${review.before.unplacedSessions}</strong> unplaced session(s) and <strong>${review.before.hardErrors}</strong> hard error(s) → Preview places <strong>${review.after.scheduledCount}/${review.after.totalSessions}</strong> session(s) (${review.after.unplacedSessions} unplaced).</p><ul>${review.activeRelaxLabels.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${review.constraintChanges?.length ? `<p><strong>Constraint changes &amp; audited exceptions (${review.constraintChanges.length}):</strong></p><div class="table-wrap"><table class="constraint-changes-table"><thead><tr><th>Constraint</th><th>Change</th><th>Affected sessions / scope</th></tr></thead><tbody>${review.constraintChanges.map(c => `<tr><td>${esc(c.constraint)}</td><td>${esc(c.change)}</td><td>${esc(c.scope)}</td></tr>`).join('')}</tbody></table></div>` : '<p>All sessions fit without needing any rule or lock exceptions.</p>'}</div>` : ''}
-      ${review.changes.length ? `<div class="table-wrap"><table><thead><tr><th>Section</th><th>Current placement</th><th>Candidate placement</th><th>Reason</th></tr></thead><tbody>${review.changes.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.before)}</td><td>${esc(c.after)}</td><td>${esc(c.reason)}</td></tr>`).join('')}</tbody></table></div>` : (review.constraintChanges?.length ? '<p>Existing session times and rooms stay in place; review the constraint changes above to resolve blocking rules.</p>' : '<p>No improving placements were found within the current settings.</p>')}
+      ${review.changes.length ? (visibleChanges.length ? `<div class="table-wrap"><table><thead><tr><th>Section</th><th>Disruption tier</th><th>Current placement</th><th>Candidate placement</th><th>Reason</th></tr></thead><tbody>${visibleChanges.map(c=>`<tr><td>${esc(c.name)}</td><td><span class="tag">${esc(c.changeType || 'Changed')}</span></td><td>${esc(c.before)}</td><td>${esc(c.after)}</td><td>${esc(c.reason)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No changes in this disruption tier.</p>') : (review.constraintChanges?.length ? '<p>Existing session times and rooms stay in place; review the constraint changes above to resolve blocking rules.</p>' : '<p>No improving placements were found within the current settings.</p>')}
       ${!review.activeRelaxLabels?.length && (reviewUnplaced > 0 || reviewHard > 0) ? `<p><button type="button" data-fit-all-schedule>Find constraint changes to fit remaining sessions</button></p>` : ''}
       <h3>Remaining findings</h3>${issueCount ? issueCards(review.issues) : '<p>The candidate passes the schedule checks.</p>'}
       <div class="toolbar"><button class="primary" type="button" data-apply-schedule-review ${canApply?'':'disabled'}>Apply reviewed changes</button><button type="button" data-discard-schedule-review>Discard candidate</button></div>
@@ -1057,7 +1148,7 @@ function counterfactualPage() {
   const capacities = roomTypeCapacity(slots);
   main.innerHTML = heading('Capacity comparison','Review saved schedule results and room availability for the current timetable.') + planningSubnav('counterfactual') +
     `<section class="panel"><div class="section-heading"><h2>Schedule measurements</h2></div><div class="panel-content">
-      ${comparison?`<p>Last applied comparison · ${esc(new Date(comparison.appliedAt).toLocaleDateString())}. The current column reflects subsequent edits and Undo.</p>`:'<p>Apply a reviewed schedule to save its before and after measurements here.</p>'}
+      ${comparison?`<p>Last applied comparison · ${esc(new Date(comparison.appliedAt).toLocaleDateString())}. The current column reflects subsequent edits and Undo.</p>${renderDisruptionScorecard(comparison.disruption,'',false)}`:'<p>Apply a reviewed schedule to save its before and after measurements here.</p>'}
       <div class="table-wrap"><table><thead><tr><th>Measure</th>${comparison?'<th>Before changes</th><th>After changes</th>':''}<th>Current schedule</th></tr></thead><tbody>${metrics.map(([label,key,unit])=>`<tr><th scope="row">${label}</th>${comparison?`<td>${esc(comparison.before[key])}${unit}</td><td>${esc(comparison.after[key])}${unit}</td>`:''}<td>${current[key]}${unit}</td></tr>`).join('')}</tbody></table></div></div></section>` +
     `<section class="panel"><div class="section-heading"><h2>Available capacity by room type</h2></div><div class="panel-content"><p>Counts configured time blocks that are free of bookings and room unavailability. Seat-hours measure seat capacity over time.</p>
       <div class="form-grid">${selectControl('capacity-day','Day',days,scheduleSettings.capacityDay,'All days')}${selectControl('capacity-slot','Time block',slotOptions,scheduleSettings.capacitySlot,'All configured blocks')}</div>

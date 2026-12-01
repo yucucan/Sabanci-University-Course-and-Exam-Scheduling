@@ -520,6 +520,30 @@
           .join(' · '),
       ) +
       '</p>' +
+      (r.disruption
+        ? '<details open class="relax-details"><summary>Disruption scorecard (' +
+          esc(String(r.disruption.unchangedMeetings)) +
+          ' unchanged · ' +
+          esc(String(r.disruption.roomOnlyChanges)) +
+          ' room-only · ' +
+          esc(String(r.disruption.sameDayTimeShifts)) +
+          ' same-day shift · ' +
+          esc(String(r.disruption.dayChanges)) +
+          ' day change · ' +
+          esc(String(r.disruption.newlyPlacedMeetings)) +
+          ' newly placed)</summary>' +
+          rows([
+            { category: 'Unchanged meetings (exact day, time & room)', count: r.disruption.unchangedMeetings },
+            { category: 'Room-only swaps (same day & time, different room)', count: r.disruption.roomOnlyChanges },
+            { category: 'Same-day time shifts (same day, shifted hours)', count: r.disruption.sameDayTimeShifts },
+            { category: 'Day changes (moved to another weekday)', count: r.disruption.dayChanges },
+            { category: 'Newly placed meetings', count: r.disruption.newlyPlacedMeetings },
+            { category: 'Displaced meetings', count: r.disruption.displacedMeetings },
+            { category: 'Affected teaching staff', count: (r.disruption.affectedInstructors || []).length },
+            { category: 'Affected departments', count: (r.disruption.affectedDepartments || []).join(', ') || 'None' },
+          ]) +
+          '</details>'
+        : '') +
       diagnosticsView(run) +
       (r.provenance
         ? '<details><summary>Run provenance &amp; input traceability (input hash ' +
@@ -680,7 +704,7 @@
           '<form data-sem-form="import"><label>Fall 2026 workbook <input type="file" name="book" accept=".xlsx" required></label> <button>Preview workbook</button></form>' +
           '<form data-sem-form="run"><label>Schedule <select name="kind"><option value="courses">Courses</option><option value="exams">Exams</option></select></label> ' +
           '<label>Search seconds <input name="seconds" type="number" min="1" max="120" value="30" required></label> <label>Course seat margin (%) <input name="capacityMargin" type="number" min="0" max="100" value="0"></label> ' +
-          '<label><input name="freezeTimes" type="checkbox"> Freeze current course times</label> <label><input name="avoidTeaching" type="checkbox" checked> Avoid teaching during exams</label> <label><input name="reschedule" type="checkbox"> Reallocate assigned exams</label> ' +
+          '<label><input name="freezeTimes" type="checkbox"> Freeze current course times</label> <label><input name="repairMode" type="checkbox"> Repair published schedule (minimal disruption)</label> <label><input name="avoidTeaching" type="checkbox" checked> Avoid teaching during exams</label> <label><input name="reschedule" type="checkbox"> Reallocate assigned exams</label> ' +
           '<label><input name="fitAll" type="checkbox"> Fit all sessions (find minimum constraint relaxations)</label>' +
           '<details><summary>Constraint relaxations (to fit unplaced sessions)</summary><div class="relax-controls">' +
           '<label>Academic blocks <select name="rel_academicBlocks"><option value="strict">Strict (all sections &amp; labs)</option><option value="lectures_single">Lectures only (keep ≥1 section free)</option><option value="soft">Soft (allow overlaps with penalty)</option></select></label> ' +
@@ -995,6 +1019,7 @@
           seconds: Number(form.get('seconds')),
           capacityMargin: Number(form.get('capacityMargin') || 0),
           freezeTimes: form.has('freezeTimes'),
+          repairMode: form.has('repairMode'),
           avoidTeaching: form.has('avoidTeaching'),
           reschedule: form.has('reschedule'),
           fitAll: form.has('fitAll'),

@@ -26,8 +26,75 @@ from semester import (
 )
 
 
+def check_block_cohort_feasibility(state, course_codes):
+    code_set = set(course_codes)
+    matched = [
+        c for c in state["courses"] if c.get("scheduleStatus") != "Off" and c["code"] in code_set
+    ]
+    bundles_by_course = []
+    for c in matched:
+        lecs = [s for s in c["sections"] if any(p.get("day") for p in parts(s))]
+        labs = [l for l in c["labs"] if any(p.get("day") for p in parts(l))]
+        if not lecs and not labs:
+            continue
+
+        def ivs(rec):
+            return [
+                (p["day"], minutes(p["start"]), minutes(p["end"]))
+                for p in parts(rec)
+                if p.get("day") and p.get("start") and p.get("end")
+            ]
+
+        def ov(la, lb):
+            return any(da == db and sa < eb and sb < ea for da, sa, ea in la for db, sb, eb in lb)
+
+        bundles = []
+        if lecs and labs:
+            for lec in lecs:
+                li = ivs(lec)
+                for lab in labs:
+                    if (not lab.get("linkedSection") or lab["linkedSection"] == lec["name"]) and not ov(li, ivs(lab)):
+                        bundles.append(li + ivs(lab))
+                        if len(bundles) >= 24:
+                            break
+                if len(bundles) >= 24:
+                    break
+        elif lecs:
+            bundles = [ivs(lec) for lec in lecs[:24]]
+        else:
+            bundles = [ivs(lab) for lab in labs[:24]]
+        bundles_by_course.append((c["code"], bundles))
+
+    if len(bundles_by_course) <= 1:
+        return True
+    if any(not b for _, b in bundles_by_course):
+        return False
+    bundles_by_course.sort(key=lambda item: len(item[1]))
+    chosen = []
+
+    def dfs(idx):
+        if idx == len(bundles_by_course):
+            return True
+        for b in bundles_by_course[idx][1]:
+            if any(
+                da == db and sa < eb and sb < ea
+                for prev in chosen
+                for da, sa, ea in prev
+                for db, sb, eb in b
+            ):
+                continue
+            chosen.append(b)
+            if dfs(idx + 1):
+                return True
+            chosen.pop()
+        return False
+
+    return dfs(0)
+
+
 def verify_courses(state, settings=None):
     rel = normalize_relaxations(settings)
+    block_policies = state.get("modelInputs", {}).get("course", {}).get("blockPolicies") or {}
     team_caps = (settings or {}).get("_teamCap") if rel["teamLectures"] else None
     if rel["teamLectures"] and team_caps is None:
         team_caps = published_team_caps(state)
@@ -112,6 +179,13 @@ def verify_courses(state, settings=None):
                 team_conflict = bool(team)
                 if (
                     team_conflict
+                    and same_course
+                    and event.get("staffPolicy") == "Team-Taught Pool"
+                    and other.get("staffPolicy") == "Team-Taught Pool"
+                ):
+                    team_conflict = False
+                if (
+                    team_conflict
                     and rel["teamLectures"]
                     and event["kind"] == "sections"
                     and other["kind"] == "sections"
@@ -119,20 +193,25 @@ def verify_courses(state, settings=None):
                 ):
                     team_conflict = False
                 block_conflict = False
-                if not same_course:
-                    if rel["academicBlocks"] == "strict":
-                        block_conflict = bool(
-                            info["groups"] & other["groups"] or info["cohorts"] & other["cohorts"]
-                        )
-                    elif (
-                        rel["academicBlocks"] == "lectures_single"
-                        and event["kind"] == "sections"
-                        and other["kind"] == "sections"
-                        and info["groups"] & other["groups"]
-                        and lec_counts.get(info["course"], 1) == 1
-                        and lec_counts.get(other["course"], 1) == 1
-                    ):
+                if not same_course and rel["academicBlocks"] != "soft":
+                    if rel["academicBlocks"] == "strict" and (info["cohorts"] & other["cohorts"]):
                         block_conflict = True
+                    shared_groups = info["groups"] & other["groups"]
+                    for g in shared_groups:
+                        g_pol = block_policies.get(g, "All-Pairs")
+                        if rel["academicBlocks"] == "lectures_single" or g_pol == "Multi-Section Choice":
+                            if (
+                                event["kind"] == "sections"
+                                and other["kind"] == "sections"
+                                and lec_counts.get(info["course"], 1) == 1
+                                and lec_counts.get(other["course"], 1) == 1
+                            ):
+                                block_conflict = True
+                        elif g_pol == "Lectures Only":
+                            if event["kind"] == "sections" and other["kind"] == "sections":
+                                block_conflict = True
+                        else:
+                            block_conflict = True
                 conflict = overlap and (same_room or team_conflict or linked or block_conflict)
                 if same_day and same_course and event["name"] == other["name"]:
                     if overlap or not rel["sameDayParts"]:
@@ -163,6 +242,12 @@ def verify_courses(state, settings=None):
                         ):
                             conflict = True
                     elif r_left & ev_names and r_left & others and len(r_left & (ev_names | others)) > 1:
+                        bpol = next(iter(r_right), "All-Pairs") if r_right else "All-Pairs"
+                        if rule == "Different Time":
+                            if bpol == "Lectures Only" and (event["kind"] != "sections" or other["kind"] != "sections"):
+                                continue
+                            if bpol == "Multi-Section Choice":
+                                continue
                         if (
                             rule == "Same Day"
                             and not same_day
@@ -177,6 +262,24 @@ def verify_courses(state, settings=None):
                 if conflict:
                     errors.append(f"{section['name']} conflicts with {other['name']}")
             events.append(event)
+    if not rel["hardRulesToSoft"]:
+        for r in state["standardRules"]:
+            if (
+                r.get("enforcement", "Hard") == "Hard"
+                and r["type"] == "Different Time"
+                and r.get("blockPolicy") == "Multi-Section Choice"
+            ):
+                tokens = [t.strip() for t in r["elements"].split(",") if t.strip()]
+                if not check_block_cohort_feasibility(state, tokens):
+                    errors.append(f"Block {r['name']} has no conflict-free cohort section combination")
+        if block_policies and rel["academicBlocks"] == "strict":
+            by_wb = defaultdict(set)
+            for row in tables(state, "course").get("academic_blocks", []):
+                by_wb[row["block"]].add(row["course"])
+            for blk_id, pol in block_policies.items():
+                if pol == "Multi-Section Choice" and blk_id in by_wb:
+                    if not check_block_cohort_feasibility(state, by_wb[blk_id]):
+                        errors.append(f"Block {blk_id} has no conflict-free cohort section combination")
     if rel["teamLectures"]:
         for event in events:
             if event["kind"] != "sections":

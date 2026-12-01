@@ -362,7 +362,8 @@ function scheduleIssues() {
       }
     }
     const dayIndex=days.map(d=>d.toUpperCase()).indexOf(s.day);
-    for(const [entity,label] of [[room,'Classroom'],[instructor,'Instructor']]) {
+    const skipLead=(s.staffPolicy||'Check Conflicts')==='Coordinator Only';
+    for(const [entity,label] of [[room,'Classroom'],...(skipLead?[]:[[instructor,'Instructor']])]) {
       if(!entity)continue;
       const [hour]=unavailableHours(entity,dayIndex,s.start,s.end);
       if(hour!==undefined){
@@ -379,7 +380,9 @@ function scheduleIssues() {
         b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
       ))add('error','Linked lecture overlap',`${a.name} and ${b.name} overlap on ${a.day}.`,a,'cohort');
       if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap',`${a.name} and ${b.name} overlap in ${a.classroom} on ${a.day} (${a.start}–${a.end}).`,a,'capacity');
-      if(a.instructor===b.instructor)add('error','Instructor overlap',`${a.name} and ${b.name} overlap for ${a.instructor} on ${a.day}.`,a,'capacity');
+      const polA=a.staffPolicy||'Check Conflicts',polB=b.staffPolicy||'Check Conflicts';
+      const skipLeadPair=polA==='Coordinator Only'||polB==='Coordinator Only'||(a.course===b.course&&polA==='Team-Taught Pool'&&polB==='Team-Taught Pool');
+      if(a.instructor===b.instructor&&!skipLeadPair)add('error','Instructor overlap',`${a.name} and ${b.name} overlap for ${a.instructor} on ${a.day}.`,a,'capacity');
       const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
       if(ca&&cb&&ca!==cb){
         for(const da of ca.distributions||[])for(const db of cb.distributions||[]){
@@ -396,7 +399,8 @@ function scheduleIssues() {
       if(first.classroom===second.classroom&&roomA&&gapMin<roomA.gap){
         add('error','Classroom turnaround gap violation',`${roomA.code} has ${gapMin} min between ${first.name} (${first.end}) and ${second.name} (${second.start}); requires ${roomA.gap} min turnaround.`,first,'travel');
       }
-      if(first.instructor===second.instructor&&roomA&&roomB){
+      const skipTravel=(first.staffPolicy||'Check Conflicts')==='Coordinator Only'||(second.staffPolicy||'Check Conflicts')==='Coordinator Only';
+      if(first.instructor===second.instructor&&!skipTravel&&roomA&&roomB){
         const travel=minTravelMinutes(roomA,roomB);
         if(travel>0&&gapMin<travel){
           add('error','Unreachable consecutive buildings (travel time)',`${first.instructor} has ${gapMin} min between ${first.name} (${roomA.code}, ${roomA.building}) and ${second.name} (${roomB.code}, ${roomB.building}); requires ${travel} min travel.`,first,'travel');
@@ -407,11 +411,21 @@ function scheduleIssues() {
   for(const rule of data.standardRules||[]){
     const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
     const matched=scheduled.filter(s=>tokens.includes(s.course)||tokens.includes(s.name));
+    const bPolicy=rule.blockPolicy||'All-Pairs';
+    const sev=rule.enforcement==='Soft'?'warning':'error';
+    if(rule.type==='Different Time'&&bPolicy==='Multi-Section Choice'&&typeof checkBlockCohortFeasibility==='function'){
+      const cohortCheck=checkBlockCohortFeasibility(data,tokens);
+      if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
+        const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
+        add(sev,`Academic block cohort infeasibility: ${rule.name}`,`No conflict-free section combination exists across ${cohortCheck.coursesChecked.join(', ')}${cohortCheck.bottleneckCourses.length?` (bottleneck: ${cohortCheck.bottleneckCourses.join(', ')})`:''}.`,{courseIndex:firstIdx},'cohort');
+      }
+      continue;
+    }
     for(let i=0;i<matched.length;i++)for(let j=i+1;j<matched.length;j++){
       const a=matched[i],b=matched[j];
       if(!tokens.some(token=>(token===a.course||token===a.name)&&
         tokens.some(other=>other!==token&&(other===b.course||other===b.name))))continue;
-      const sev=rule.enforcement==='Soft'?'warning':'error';
+      if(rule.type==='Different Time'&&bPolicy==='Lectures Only'&&(a.kind!=='Section'||b.kind!=='Section'))continue;
       if(rule.type==='Same Time'&&(a.day!==b.day||a.start!==b.start)){
         add(sev,`Rule violation: ${rule.name}`,`${a.name} and ${b.name} must start on the same day and at the same time.`,a,'cohort');
       }
@@ -423,6 +437,33 @@ function scheduleIssues() {
       }
       if(rule.type==='Different Day'&&a.day===b.day){
         add(sev,`Rule violation: ${rule.name}`,`${a.name} and ${b.name} are both scheduled on ${a.day}.`,a,'cohort');
+      }
+    }
+  }
+  if(data.modelInputs?.course?.tables?.academic_blocks?.length){
+    const byBlock=new Map();
+    for(const row of data.modelInputs.course.tables.academic_blocks){
+      if(!byBlock.has(row.block))byBlock.set(row.block,new Set());
+      byBlock.get(row.block).add(row.course);
+    }
+    const blockPolicies=data.modelInputs.course.blockPolicies||{};
+    for(const [blockId,courseSet] of byBlock.entries()){
+      const codes=[...courseSet];
+      const bPolicy=blockPolicies[blockId]||'All-Pairs';
+      if(bPolicy==='Multi-Section Choice'&&typeof checkBlockCohortFeasibility==='function'){
+        const cohortCheck=checkBlockCohortFeasibility(data,codes);
+        if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
+          const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
+          add('error',`Academic block cohort infeasibility: ${blockId}`,`No conflict-free section combination exists across ${cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')}.`,{courseIndex:firstIdx},'cohort');
+        }
+        continue;
+      }
+      const inBlock=scheduled.filter(s=>courseSet.has(s.course)&&(bPolicy!=='Lectures Only'||s.kind==='Section'));
+      for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
+        const a=inBlock[i],b=inBlock[j];
+        if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end){
+          add('error',`Academic block violation: ${blockId}`,`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}) in ${blockId}.`,a,'cohort');
+        }
       }
     }
   }
@@ -508,6 +549,9 @@ render=function() {
 
 // Import uses a strict shape check before replacing any existing browser data.
 function validateImport(candidate) {
+  if(window.WorkspaceSchema?.validateWorkspaceImport){
+    return window.WorkspaceSchema.validateWorkspaceImport(candidate,{exampleCourses:window.EXAMPLE_DATA?.courses||[]});
+  }
   if(!candidate||typeof candidate!=='object'||Array.isArray(candidate))throw new Error('Expected a JSON workspace object.');
   if(typeof normalizeStaffData==='function')candidate=normalizeStaffData(clone(candidate));
   if(typeof normalizePlanningData==='function')candidate=normalizePlanningData(clone(candidate));

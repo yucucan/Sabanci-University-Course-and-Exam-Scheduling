@@ -2,6 +2,12 @@
 'use strict';
 
 const staffRoles = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];
+const staffPolicies = ['Check Conflicts', 'Coordinator Only', 'Team-Taught Pool'];
+const effectiveStaffPolicy = session => session?.staffPolicy || 'Check Conflicts';
+const leadConflictsChecked = session => effectiveStaffPolicy(session) !== 'Coordinator Only';
+const leadPairConflictsChecked = (a, b) =>
+  leadConflictsChecked(a) && leadConflictsChecked(b) &&
+  !(a.course === b.course && effectiveStaffPolicy(a) === 'Team-Taught Pool' && effectiveStaffPolicy(b) === 'Team-Taught Pool');
 const staffView = {roles: [], faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '', slot: null};
 const staffName = person => person.name + ' ' + person.surname;
 const staffRole = person => person.role || 'Instructor';
@@ -26,7 +32,9 @@ normalizeStaffData(window.EXAMPLE_DATA);
 titles.instructors = 'Teaching staff';
 schemas.instructors.splice(3, 0, {...f('role', 'Staff role', 'select', staffRoles), default: 'Instructor'});
 for (const key of ['sections', 'labs']) {
-  schemas[key].find(spec => spec.key === 'instructor').label = 'Lead instructor';
+  const leadIdx = schemas[key].findIndex(spec => spec.key === 'instructor');
+  schemas[key][leadIdx].label = 'Lead instructor';
+  schemas[key].splice(leadIdx + 1, 0, {...f('staffPolicy', 'Staff conflict policy', 'select', staffPolicies), optional: true, default: 'Check Conflicts', emptyLabel: 'Check Conflicts (default)'});
   schemas[key].splice(2, 0,
     {...f('teachingAssistant', 'Teaching assistant', 'select', 'teachingAssistantEmails'), optional: true},
     {...f('learningAssistant', 'Learning assistant', 'select', 'learningAssistantEmails'), optional: true});
@@ -79,9 +87,9 @@ function staffWindow(person, day, start, end, excludeKey = '') {
     const states=dayCodes().map(d=>staffWindow(person,d,start,end,excludeKey));
     return {sessions:states.flatMap(s=>s.sessions),busy:states.some(s=>s.busy),blocked:states.some(s=>s.blocked),free:states.every(s=>s.free),collision:states.some(s=>s.collision||s.busy&&s.blocked)};
   }
-  const sessions = sessionsForStaff(person, true).filter(s => sessionKey(s) !== excludeKey && s.day === day && overlaps(minutes(start), minutes(end), minutes(s.start), minutes(s.end)));
+  const sessions = sessionsForStaff(person, true).filter(s => sessionKey(s) !== excludeKey && s.day === day && overlaps(minutes(start), minutes(end), minutes(s.start), minutes(s.end)) && !(staffAssignment(person, s) === 'Lead instructor' && !leadConflictsChecked(s)));
   const unavailable = unavailableHours(person,dayCodes().indexOf(day),start,end);
-  const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end))));
+  const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && !(staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b))));
   return {sessions, busy: sessions.length > 0, blocked: unavailable.length > 0, free: !sessions.length && !unavailable.length, collision};
 }
 function staffStatus(state) {
@@ -238,7 +246,9 @@ scheduleIssues=function(){
     assigned.forEach((a,i)=>{
       if(staffAssignment(person,a)!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',description:`${staffName(person)} is unavailable during ${a.name}.`,courseIndex:a.courseIndex});
       assigned.slice(i+1).forEach(b=>{
-        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&!(staffAssignment(person,a)==='Lead instructor'&&staffAssignment(person,b)==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',description:`${staffName(person)} is assigned to ${a.name} and ${b.name} at the same time.`,courseIndex:a.courseIndex});
+        const roleA=staffAssignment(person,a),roleB=staffAssignment(person,b);
+        if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
+        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',description:`${staffName(person)} is assigned to ${a.name} and ${b.name} at the same time.`,courseIndex:a.courseIndex});
       });
     });
     for(const day of dayCodes()){

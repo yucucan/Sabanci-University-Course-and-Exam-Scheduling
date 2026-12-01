@@ -179,6 +179,7 @@ def section_info(c, kind, r, ctx):
         kind=kind,
         linked=r.get("linkedSection"),
         demand=r["demand"],
+        staffPolicy=r.get("staffPolicy") or "Check Conflicts",
         team={
             v
             for v in (
@@ -202,7 +203,8 @@ def relationship_rules(state):
     rules = []
     for r in state["standardRules"]:
         if r.get("enforcement", "Hard") == "Hard":
-            rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), set()))
+            bpol = r.get("blockPolicy") or "All-Pairs"
+            rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), {bpol}))
     for r in state["orderRules"]:
         if r.get("enforcement", "Hard") == "Hard":
             rules.append(
@@ -252,6 +254,17 @@ def rule_broken(a, b, rule):
         )
     if not at & x or not bt & x or len((at & x) | (bt & x)) < 2:
         return False
+    bpol = next(iter(y), "All-Pairs") if y else "All-Pairs"
+    if name == "Different Time":
+        if bpol == "Lectures Only" and (a["kind"] != "sections" or b["kind"] != "sections"):
+            return False
+        if bpol == "Multi-Section Choice" and not (
+            a["kind"] == "sections"
+            and b["kind"] == "sections"
+            and a.get("_lecCount", 1) == 1
+            and b.get("_lecCount", 1) == 1
+        ):
+            return False
     same = a["day"] == b["day"]
     overlap = same and a["start"] < b["end"] and b["start"] < a["end"]
     return (
@@ -266,7 +279,33 @@ def rule_broken(a, b, rule):
     )
 
 
-def clashes(a, b, rules, travel, rooms, rel=None):
+def _pair_block_conflict(a, b, block_mode, block_policies=None):
+    if a["cohorts"] & b["cohorts"] and block_mode == "strict":
+        return True
+    shared = a["groups"] & b["groups"]
+    if not shared:
+        return False
+    for g in shared:
+        pol = (block_policies or {}).get(g, "All-Pairs")
+        if block_mode == "soft":
+            continue
+        if block_mode == "lectures_single" or pol == "Multi-Section Choice":
+            if (
+                a["kind"] == "sections"
+                and b["kind"] == "sections"
+                and a.get("_lecCount", 1) == 1
+                and b.get("_lecCount", 1) == 1
+            ):
+                return True
+        elif pol == "Lectures Only":
+            if a["kind"] == "sections" and b["kind"] == "sections":
+                return True
+        else:
+            return True
+    return False
+
+
+def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
     if not dates_overlap(a, b):
         return False
     same = a["day"] == b["day"]
@@ -281,7 +320,12 @@ def clashes(a, b, rules, travel, rooms, rel=None):
     if overlap and same_room:
         return True
     if overlap and common_staff:
-        if not (
+        both_team_pool = (
+            a["course"] == b["course"]
+            and a.get("staffPolicy") == "Team-Taught Pool"
+            and b.get("staffPolicy") == "Team-Taught Pool"
+        )
+        if not both_team_pool and not (
             rel
             and rel.get("teamLectures")
             and a["kind"] == "sections"
@@ -291,16 +335,7 @@ def clashes(a, b, rules, travel, rooms, rel=None):
             return True
     block_mode = rel.get("academicBlocks", "strict") if rel else "strict"
     if overlap and a["course"] != b["course"]:
-        if block_mode == "strict" and (a["groups"] & b["groups"] or a["cohorts"] & b["cohorts"]):
-            return True
-        if (
-            block_mode == "lectures_single"
-            and a["kind"] == "sections"
-            and b["kind"] == "sections"
-            and a["groups"] & b["groups"]
-            and a.get("_lecCount", 1) == 1
-            and b.get("_lecCount", 1) == 1
-        ):
+        if _pair_block_conflict(a, b, block_mode, block_policies):
             return True
     if (
         overlap
@@ -377,6 +412,8 @@ def course_run(state, settings, deadline):
     }
     margin = max(0, min(100, float(settings.get("capacityMargin", 0)))) / 100
     rel = normalize_relaxations(settings)
+    block_policies = state.get("modelInputs", {}).get("course", {}).get("blockPolicies") or {}
+    repair_mode = bool(settings.get("repairMode"))
     team_caps = settings.get("_teamCap") if rel["teamLectures"] else None
     if rel["teamLectures"] and team_caps is None:
         team_caps = published_team_caps(state)
@@ -454,6 +491,16 @@ def course_run(state, settings, deadline):
         c, k, r = item
         inf = infos[id(r)]
         has_fixed = any(p.get("fixedTime") for p in parts(r))
+        if repair_mode:
+            already_placed = all(p.get("day") and p.get("classroom") for p in parts(r))
+            return (
+                not has_fixed,
+                not already_placed,
+                (c["code"], k, r["name"]) not in boosted,
+                -len(inf["groups"]),
+                -r["demand"],
+                r["name"],
+            )
         if pack_mode:
             in_tight_block = bool(inf["groups"] & tight_blocks)
             has_tight_staff = bool(inf["team"] & tight_staff)
@@ -602,6 +649,9 @@ def course_run(state, settings, deadline):
                         for offset in range(length)
                     )
                 guide = 0.0
+                if repair_mode and bool(old[0]):
+                    if moved:
+                        guide += 95.0 if day == old[0] else 210.0
                 if broke_lock:
                     guide += 180.0
                 if hard_unavail:
@@ -660,7 +710,8 @@ def course_run(state, settings, deadline):
                     bool(people[t].get("accessRoomType")) and people[t]["accessRoomType"] != room["type"]
                     for t in base["team"]
                 )
-                ranked_rooms.append((room_cost + 240.0 * overflow, room_cost, room))
+                rm_repair_pen = 18.0 if (repair_mode and p.get("classroom") and room["code"] != p["classroom"]) else 0.0
+                ranked_rooms.append((room_cost + rm_repair_pen + 240.0 * overflow, room_cost, room))
             ranked_rooms.sort(key=lambda entry: entry[0])
             if not ranked_rooms:
                 break
@@ -691,7 +742,7 @@ def course_run(state, settings, deadline):
                     continue
                 event = dict(base, day=day, start=start, end=end, room=None)
                 if any(
-                    clashes(event, b, rules, travel, rooms, rel)
+                    clashes(event, b, rules, travel, rooms, rel, block_policies)
                     for b in (*pending, *check_with)
                     if (rules and not rel["hardRulesToSoft"])
                     or b["team"] & base["team"]
@@ -812,7 +863,7 @@ def course_run(state, settings, deadline):
                         total_guide += 260.0
                     event["room"] = room["code"]
                     if any(
-                        clashes(event, b, [], travel, rooms, rel)
+                        clashes(event, b, [], travel, rooms, rel, block_policies)
                         for b in (*pending, *team_events, *day_room[day, room["code"]])
                     ):
                         continue

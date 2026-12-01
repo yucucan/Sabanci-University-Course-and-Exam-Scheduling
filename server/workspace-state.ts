@@ -1,37 +1,45 @@
 import fs from 'node:fs';
-import { runInContext } from 'node:vm';
+import { createContext, runInContext } from 'node:vm';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { Problem } from './planner-auth';
 
 type Row = Record<string, any>;
-let check: ((state: unknown) => Row) | undefined;
-let tableNames: string[] = [];
-function initializeSchema() {
-  if (!check) {
+
+const workspaceSchema = require(path.resolve(process.cwd(), 'frontend/workspace-schema.js')) as {
+  WORKSPACE_TABLE_KEYS: string[];
+  validateWorkspaceImport: (input: unknown, options?: { exampleCourses?: Row[] }) => Row;
+};
+
+let cachedExampleCourses: Row[] | undefined;
+function getExampleCourses(): Row[] {
+  if (!cachedExampleCourses) {
     const root = path.resolve(process.cwd(), 'frontend');
-    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-    const { JSDOM } = require('jsdom');
-    const dom = new JSDOM(html, { url: 'http://localhost/#help', runScripts: 'outside-only' });
-    for (const [, name] of html.matchAll(/<script src="([\w.-]+\.js)"/g)) {
-      if (name !== 'shared.js')
-        runInContext(fs.readFileSync(path.join(root, name), 'utf8'), dom.getInternalVMContext(), {
-          filename: name,
-        });
+    const sandbox: Record<string, any> = { window: {} };
+    sandbox.globalThis = sandbox;
+    const ctx = createContext(sandbox);
+    for (const name of ['catalog.js', 'sabanci.js']) {
+      runInContext(fs.readFileSync(path.join(root, name), 'utf8'), ctx, { filename: name });
     }
-    check = runInContext('(candidate)=>validateImport(candidate)', dom.getInternalVMContext());
-    tableNames = Array.from(runInContext('Object.keys(window.EXAMPLE_DATA)', dom.getInternalVMContext()));
+    cachedExampleCourses = Array.isArray(sandbox.window?.EXAMPLE_DATA?.courses)
+      ? sandbox.window.EXAMPLE_DATA.courses
+      : [];
   }
+  return cachedExampleCourses!;
 }
+
 export function emptyWorkspace(): Row {
-  initializeSchema();
-  return Object.fromEntries(tableNames.map((k) => [k, []]));
+  return Object.fromEntries(workspaceSchema.WORKSPACE_TABLE_KEYS.map((k) => [k, []]));
 }
+
 export function checked(input: unknown): Row {
-  initializeSchema();
   try {
-    const state = JSON.parse(JSON.stringify(check!(input)));
+    const state = JSON.parse(
+      JSON.stringify(
+        workspaceSchema.validateWorkspaceImport(input, { exampleCourses: getExampleCourses() }),
+      ),
+    );
     const used = new Set<string>();
     function identify(rows: Row[]) {
       for (const row of rows) {

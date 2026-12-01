@@ -51,6 +51,72 @@ for (const key of ['hardConstraints','softConstraints']) {
   if(key==='softConstraints')schemas[key].push({...f('importance','Importance (0–100)','number'),max:100,default:50});
 }
 for(const key of ['standardRules','orderRules'])schemas[key].push({...f('enforcement','Constraint strength','select',['Hard','Soft']),default:'Hard'},{...f('importance','Soft importance (0–100)','number'),max:100,default:50});
+schemas.standardRules.push({...f('blockPolicy','Block overlap policy','select',['All-Pairs','Multi-Section Choice','Lectures Only']),optional:true,default:'All-Pairs',emptyLabel:'All-Pairs (default)'});
+
+function checkBlockCohortFeasibility(workspace, tokens) {
+  const tokenSet = new Set((tokens || []).map(t => String(t).trim()).filter(Boolean));
+  const matchedCourses = (workspace.courses || []).filter(c =>
+    courseIsEnabled(c) && (tokenSet.has(c.code) || c.sections.some(s => tokenSet.has(s.name)) || c.labs.some(l => tokenSet.has(l.name)))
+  );
+  const intervalsOf = rec => [rec, ...(rec.additionalMeetings || [])]
+    .filter(isScheduled)
+    .map(m => ({day: m.day, start: minutes(m.start), end: minutes(m.end)}));
+  const intervalsOverlap = (listA, listB) =>
+    listA.some(a => listB.some(b => a.day === b.day && a.start < b.end && b.start < a.end));
+
+  const courseBundles = [];
+  for (const c of matchedCourses) {
+    const lecs = c.sections.filter(s => isScheduled(s) || (s.additionalMeetings || []).some(isScheduled));
+    const labs = c.labs.filter(l => isScheduled(l) || (l.additionalMeetings || []).some(isScheduled));
+    if (!lecs.length && !labs.length) continue;
+    const bundles = [];
+    if (lecs.length && labs.length) {
+      for (const lec of lecs) {
+        const lecInts = intervalsOf(lec);
+        const compatLabs = labs.filter(l => (!l.linkedSection || l.linkedSection === lec.name) && !intervalsOverlap(lecInts, intervalsOf(l)));
+        for (const lab of compatLabs) {
+          bundles.push({label: `${lec.name}+${lab.name}`, intervals: [...lecInts, ...intervalsOf(lab)]});
+          if (bundles.length >= 24) break;
+        }
+        if (bundles.length >= 24) break;
+      }
+    } else if (lecs.length) {
+      for (const lec of lecs.slice(0, 24)) bundles.push({label: lec.name, intervals: intervalsOf(lec)});
+    } else {
+      for (const lab of labs.slice(0, 24)) bundles.push({label: lab.name, intervals: intervalsOf(lab)});
+    }
+    courseBundles.push({code: c.code, bundles});
+  }
+  const coursesChecked = courseBundles.map(x => x.code);
+  if (courseBundles.length <= 1) return {feasible: true, validPathsCount: courseBundles[0]?.bundles.length || 1, coursesChecked, bottleneckCourses: []};
+  const emptyCourse = courseBundles.find(x => !x.bundles.length);
+  if (emptyCourse) return {feasible: false, validPathsCount: 0, coursesChecked, bottleneckCourses: [emptyCourse.code]};
+
+  courseBundles.sort((a, b) => a.bundles.length - b.bundles.length);
+  let validPathsCount = 0;
+  let deepestReached = 0;
+  const maxPaths = 25;
+  const chosenIntervals = [];
+  function dfs(idx) {
+    if (idx > deepestReached) deepestReached = idx;
+    if (idx === courseBundles.length) {
+      validPathsCount++;
+      return;
+    }
+    for (const bundle of courseBundles[idx].bundles) {
+      if (chosenIntervals.some(prev => intervalsOverlap(prev, bundle.intervals))) continue;
+      chosenIntervals.push(bundle.intervals);
+      dfs(idx + 1);
+      chosenIntervals.pop();
+      if (validPathsCount >= maxPaths) return;
+    }
+  }
+  dfs(0);
+  const bottleneckCourses = validPathsCount === 0 && deepestReached < courseBundles.length
+    ? courseBundles.slice(0, deepestReached + 1).map(x => x.code)
+    : [];
+  return {feasible: validPathsCount > 0, validPathsCount, coursesChecked, bottleneckCourses};
+}
 
 function normalizePlanningData(workspace) {
   if(workspace.exams===undefined)workspace.exams=[];
@@ -194,12 +260,69 @@ function constraintSection(key,description){
   const hard=key==='hardConstraints';
   return `<section class="panel constraint-section ${hard?'hard':'soft'}" aria-labelledby="${key}-heading"><div class="section-heading"><div><span class="constraint-kind">${hard?'MANDATORY RESTRICTIONS':'WEIGHTED PREFERENCES'}</span><h2 id="${key}-heading">${titles[key]} <span class="count-badge">${data[key].length}</span></h2></div><button class="${hard?'primary':''}" data-action="add" data-key="${key}">+ Add ${hard?'hard':'soft'} constraint</button></div><div class="panel-content"><p>${description}</p><div class="constraint-grid">${data[key].map((rule,index)=>`<article class="constraint-card" data-constraint-index="${index}" data-constraint-key="${key}"><h3>${esc(rule.name)}</h3><small class="constraint-scope">${esc(rule.scope)}</small><p>${esc(rule.requirement)}</p>${constraintStaffLinks(rule)}${hard?'':`<label class="importance-editor">Priority <input type="number" min="0" max="100" step="1" value="${rule.importance}" data-rule-importance="${index}" aria-label="Importance of ${esc(rule.name)}"><span class="priority-scale">/ 100</span></label>`}<div class="constraint-card-bottom"><label class="constraint-strength">Constraint type<select data-constraint-type="${key}" data-index="${index}" aria-label="Constraint type for ${esc(rule.name)}"><option ${hard?'selected':''}>Hard</option><option ${hard?'':'selected'}>Soft</option></select></label><div class="actions"><button data-action="edit" data-key="${key}" data-index="${index}" aria-label="Edit ${esc(rule.name)}">Edit</button><button class="danger" data-action="delete" data-key="${key}" data-index="${index}" aria-label="Delete ${esc(rule.name)}">Delete</button></div></div></article>`).join('')||'<p class="empty">No constraints in this group. Add one above.</p>'}</div></div></section>`;
 }
+function renderBlockAndStaffPolicyPanel(){
+  const blockRows=[];
+  (data.standardRules||[]).forEach((rule,idx)=>{
+    if(rule.type!=='Different Time')return;
+    const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
+    const check=checkBlockCohortFeasibility(data,tokens);
+    blockRows.push({
+      kind:'standardRule',
+      index:idx,
+      id:rule.name,
+      courses:tokens.join(', '),
+      policy:rule.blockPolicy||'All-Pairs',
+      check
+    });
+  });
+  if(data.modelInputs?.course?.tables?.academic_blocks?.length){
+    const byBlock=new Map();
+    for(const row of data.modelInputs.course.tables.academic_blocks){
+      if(!byBlock.has(row.block))byBlock.set(row.block,[]);
+      if(!byBlock.get(row.block).includes(row.course))byBlock.get(row.block).push(row.course);
+    }
+    const blockPolicies=data.modelInputs.course.blockPolicies||{};
+    for(const [blockId,codes] of byBlock.entries()){
+      blockRows.push({
+        kind:'workbookBlock',
+        id:blockId,
+        courses:codes.join(', '),
+        policy:blockPolicies[blockId]||'All-Pairs',
+        check:checkBlockCohortFeasibility(data,codes)
+      });
+    }
+  }
+  const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only'];
+  const multiCourses=data.courses
+    .map((c,idx)=>({c,idx}))
+    .filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0));
+
+  return `<section class="panel" id="role-block-policy-panel"><div class="section-heading"><div><span class="eyebrow">POLICY &amp; COHORT STUDIO</span><h2>Multi-section academic blocks &amp; role-aware staff policies</h2></div><span class="tag">${blockRows.length} block(s)</span></div><div class="panel-content">
+    <p class="muted">Configure whether each academic conflict block enforces strict <strong>All-Pairs</strong> separation, <strong>Lectures Only</strong>, or <strong>Multi-Section Choice</strong> (allowing parallel sections to overlap when a synthetic student cohort can still form a complete conflict-free timetable). Configure per-course <strong>Coordinator Only</strong> or <strong>Team-Taught Pool</strong> staff modes below or inside any section editor.</p>
+    ${blockRows.length?`<div class="table-wrap"><table id="block-policy-table"><thead><tr><th>Academic block</th><th>Courses / elements</th><th>Block overlap policy</th><th>Synthetic cohort check</th></tr></thead><tbody>${blockRows.map(b=>{
+      const statusText=b.check.coursesChecked.length<=1
+        ?`Single scheduled course (${b.check.coursesChecked[0]||'none scheduled'})`
+        :b.check.feasible
+          ?`Feasible (${b.check.validPathsCount>=25?'25+':b.check.validPathsCount} conflict-free cohort path${b.check.validPathsCount===1?'':'s'})`
+          :`Infeasible${b.check.bottleneckCourses.length?' · bottleneck: '+b.check.bottleneckCourses.join(', '):''}`;
+      const attr=b.kind==='standardRule'?`data-std-block-policy="${b.index}"`:`data-wb-block-policy="${esc(b.id)}"`;
+      return `<tr><td><strong>${esc(b.id)}</strong></td><td>${esc(b.courses)}</td><td><select ${attr} aria-label="Block overlap policy for ${esc(b.id)}">${policyOpts.map(opt=>`<option value="${opt}" ${b.policy===opt?'selected':''}>${opt}</option>`).join('')}</select></td><td><span class="tag">${esc(statusText)}</span></td></tr>`;
+    }).join('')}</tbody></table></div>`:'<p class="empty">No Different Time academic blocks configured yet.</p>'}
+    ${multiCourses.length?`<details class="relax-details"><summary>Role-aware teaching staff policy batch controls (${multiCourses.length} course(s) with labs or multiple sections)</summary><div class="table-wrap"><table id="staff-policy-batch-table"><thead><tr><th>Course</th><th>Lectures</th><th>Labs / recitations</th><th>Batch staff conflict policy</th></tr></thead><tbody>${multiCourses.slice(0,40).map(({c,idx})=>{
+      const lecPols=[...new Set(c.sections.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
+      const labPols=[...new Set(c.labs.map(l=>l.staffPolicy||'Check Conflicts'))].join(', ')||'—';
+      return `<tr><td><a class="text-link" href="#courses/edit/${idx}">${esc(c.code)}</a></td><td>${c.sections.length} (${esc(lecPols)})</td><td>${c.labs.length} (${esc(labPols)})</td><td><div class="actions">${c.labs.length?`<button type="button" data-batch-staff-policy="labs-coordinator" data-course-idx="${idx}">Labs → Coordinator Only</button>`:''}${c.sections.length>1?`<button type="button" data-batch-staff-policy="lecs-team" data-course-idx="${idx}">Lectures → Team-Taught Pool</button>`:''}<button type="button" data-batch-staff-policy="reset" data-course-idx="${idx}">Reset to Check Conflicts</button></div></td></tr>`;
+    }).join('')}</tbody></table></div></details>`:''}
+  </div></section>`;
+}
+
 function rulesPage(){
   main.innerHTML=heading('Scheduling rules','Record mandatory restrictions and weighted preferences.')+
     `<div class="constraint-intro"><div><span class="eyebrow">UNIVERSITY-WIDE SCHEDULING</span><h2>Requirements and preferences</h2><p>Hard restrictions describe requirements for a schedule. Soft restrictions record preferences for faculty review.</p></div><div class="constraint-totals"><button data-constraint-jump="hardConstraints-heading"><strong>${data.hardConstraints.length}</strong><span>Hard constraints</span></button><button data-constraint-jump="softConstraints-heading"><strong>${data.softConstraints.length}</strong><span>Soft objectives</span></button></div></div>`+
     `<div class="notice"><strong>Manage constraints.</strong> Choose Hard or Soft on each constraint. By default, soft constraints are listed from highest to lowest priority.</div>`+
     constraintSection('hardConstraints','Review institutional and physical restrictions before publishing the timetable.')+
     constraintSection('softConstraints','Use these priorities during faculty review. Schedule review ranks rooms using its seat fit and building preference settings.')+
+    renderBlockAndStaffPolicyPanel()+
     panel('Course & academic block relationships',`<p class="muted">Define cross-faculty academic conflict blocks (Same/Different Time or Day) and lecture-before-lab ordering constraints.</p>`+panel('Standard relationships (Academic blocks)',table('standardRules'),true)+panel('Order relationships (Prerequisite sequence in week)',table('orderRules'),true))+
     `<section class="panel"><div class="panel-content"><h2>Schedule checks</h2><p><a class="text-link" href="#issues">Schedule checks</a> evaluates room capacity, availability, resource overlaps, travel, turnaround gaps, cohort overlaps, and structured course relationships. Review other policy requirements with faculty before publishing.</p></div></section>`;
 }
@@ -248,5 +371,49 @@ render=function(){
 document.addEventListener('click',event=>{
   const target=event.target.closest('[data-constraint-jump]');
   if(target)document.getElementById(target.dataset.constraintJump)?.scrollIntoView({behavior:'smooth',block:'start'});
+  const batchBtn=event.target.closest('[data-batch-staff-policy]');
+  if(batchBtn){
+    const idx=Number(batchBtn.dataset.courseIdx),mode=batchBtn.dataset.batchStaffPolicy,course=data.courses[idx];
+    if(!course)return;
+    checkpoint();
+    if(mode==='labs-coordinator'){
+      course.labs.forEach(l=>{l.staffPolicy='Coordinator Only';});
+    }else if(mode==='lecs-team'){
+      course.sections.forEach(s=>{s.staffPolicy='Team-Taught Pool';});
+    }else if(mode==='reset'){
+      course.sections.forEach(s=>{delete s.staffPolicy;});
+      course.labs.forEach(l=>{delete l.staffPolicy;});
+    }
+    const saved=persist();
+    render();
+    if(saved)notify(`Updated staff conflict policies for ${course.code}.`);
+  }
+});
+document.addEventListener('change',event=>{
+  const stdSel=event.target.closest('[data-std-block-policy]');
+  if(stdSel){
+    const idx=Number(stdSel.dataset.stdBlockPolicy),rule=data.standardRules?.[idx];
+    if(!rule)return;
+    checkpoint();
+    if(stdSel.value==='All-Pairs')delete rule.blockPolicy;
+    else rule.blockPolicy=stdSel.value;
+    const saved=persist();
+    render();
+    if(saved)notify(`Updated block policy for "${rule.name}".`);
+    return;
+  }
+  const wbSel=event.target.closest('[data-wb-block-policy]');
+  if(wbSel){
+    const blockId=wbSel.dataset.wbBlockPolicy;
+    checkpoint();
+    data.modelInputs||={};
+    data.modelInputs.course||={};
+    data.modelInputs.course.blockPolicies||={};
+    if(wbSel.value==='All-Pairs')delete data.modelInputs.course.blockPolicies[blockId];
+    else data.modelInputs.course.blockPolicies[blockId]=wbSel.value;
+    const saved=persist();
+    render();
+    if(saved)notify(`Updated block policy for ${blockId}.`);
+  }
 });
 render();
