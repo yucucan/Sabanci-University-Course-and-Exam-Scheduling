@@ -645,7 +645,7 @@ function renderFitDiagnosticsPanel(surface = 'planning') {
     </details>` : ''}
     ${diag.waysToFitAll.length ? `<h3>Recommended ways to fit all sessions</h3><ul>${diag.waysToFitAll.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${renderFitWaysComparisonBlock()}
-    <div class="toolbar">${actionButton}<button type="button" data-quick-relax="splitOversizedSections">Split oversized &amp; preview</button><button type="button" data-quick-relax="softRulesAndCohorts">Soften blocking rules &amp; preview</button><button type="button" data-quick-relax="allowRoomOverflow">Allow overflow &amp; preview</button></div>
+    <div class="toolbar">${actionButton}<button type="button" data-quick-relax="splitOversizedSections">Split oversized</button><button type="button" data-quick-relax="softRulesAndCohorts">Soften blocking rules</button><button type="button" data-quick-relax="allowRoomOverflow">Allow overflow</button></div>
   </div></section>`;
 }
 
@@ -1095,7 +1095,7 @@ function scheduleReviewPage() {
       <details class="relax-details"><summary>Constraint relaxations (to fit unplaced or conflicting sessions)</summary><div class="relax-controls">${Object.entries(RELAX_OPTION_LABELS).map(([key, label]) => `<label><input type="checkbox" data-relax-option="${key}" ${relaxState[key] ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div></details>
       <p>Fixed times stay in place unless unlocked above. Published schedule repair locks conflict-free sessions to their published times and prioritizes room-only swaps before same-day or weekday shifts. Room changes after registration preserve every meeting time.</p>
       <p>Seat fit and building preference rank suitable rooms. The search evaluates individual session moves within the configured teaching blocks.</p>
-      <div class="toolbar"><button class="primary" type="button" data-generate-schedule>Generate candidate schedule</button><button type="button" data-repair-schedule>Repair schedule (minimal disruption)</button><button type="button" data-fit-all-schedule>Fit all sessions (find constraint changes)</button><button type="button" data-export-schedule-csv>Export current schedule CSV</button></div>
+      <div class="toolbar"><button class="primary" type="button" data-generate-schedule>Generate schedule</button><button type="button" data-repair-schedule>Minimal-disruption repair</button><button type="button" data-fit-all-schedule>Fit all sessions</button><button type="button" data-export-schedule-csv>Export CSV</button></div>
     </div></section>` +
     (review ? `<section class="panel" id="schedule-changes" tabindex="-1"><div class="section-heading"><h2>Review schedule changes</h2><span>${review.changes.length} changed · ${reviewUnplaced} unplaced · ${issueCount} findings remain</span></div><div class="panel-content">
       <p>${fresh?'Review the candidate against your current schedule.':'The current schedule has changed. Generate a new candidate to continue.'} ${review.limitReached?'The search reached its evaluation limit.':''}</p>

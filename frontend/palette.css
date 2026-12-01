@@ -33,7 +33,7 @@
 
 :root[data-theme="dark"] {
   --ink: #e8ecf2;
-  --navy: #0c121c;
+  --navy: #dce6f7;
   --sidebar-bg: #0a1019;
   --sidebar-bg-end: #101928;
   --blue: #5f8fe8;
@@ -412,8 +412,8 @@ button, .button {
   color: var(--ink);
   border: 1px solid var(--border-strong);
   border-radius: 8px;
-  padding: 7.5px 13px;
-  font-size: 13px;
+  padding: 6.5px 12px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.25;
   transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
@@ -476,7 +476,22 @@ input:focus, select:focus, textarea:focus {
   outline-offset: 2px;
 }
 
-input[type=checkbox], input[type=range] {
+input[type=checkbox], input[type=radio] {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 4px;
+  accent-color: var(--blue);
+}
+
+input[type=range] {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
   accent-color: var(--blue);
 }
 
@@ -510,6 +525,25 @@ details.panel > summary {
   font-weight: 600;
   color: var(--ink);
   background: var(--card-subtle);
+}
+
+.panel details:not(.panel) > summary,
+.relax-details > summary,
+[data-sem-form] details > summary {
+  background: transparent;
+  color: var(--ink);
+  padding: 4px 2px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 0;
+}
+
+[data-sem-form] details {
+  background: var(--card-subtle);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 14px;
+  color: var(--ink);
 }
 
 .welcome, .proposal-welcome {
@@ -973,8 +1007,155 @@ tbody tr:hover td {
 :root[data-theme="dark"] .timetable-summary b,
 :root[data-theme="dark"] .guide-definitions dt,
 :root[data-theme="dark"] .issue-card strong,
-:root[data-theme="dark"] .room-name strong {
+:root[data-theme="dark"] .room-name strong,
+:root[data-theme="dark"] .room-shortcuts > a > strong,
+:root[data-theme="dark"] .proposal-time-axis > span,
+:root[data-theme="dark"] .class-link,
+:root[data-theme="dark"] .department-row,
+:root[data-theme="dark"] .course-schedule-switch.is-on,
+:root[data-theme="dark"] .constraint-totals button,
+:root[data-theme="dark"] .skip-link {
   color: var(--ink);
+}
+
+.department-row,
+.class-link,
+.proposal-time-axis > span,
+.room-shortcuts > a > strong,
+.constraint-totals button {
+  color: var(--ink);
+}
+
+.type-filters legend > span,
+.heat-legend,
+.slot-hint,
+.room-time-axis span,
+.proposal-time-axis small,
+.proposal-calendar .room-day-heading small,
+.unavailable-block span,
+.constraint-card-bottom small,
+.constraint-card .priority-scale,
+.sort-panel small,
+.importance-editor small,
+.course-schedule-switch {
+  color: var(--muted);
+}
+
+.calendar button.unavailable {
+  background: var(--pink-tint);
+  color: var(--pink);
+  border: 1px solid rgba(185, 56, 44, 0.35);
+}
+
+.room-status.occupied,
+.view-control-buttons button[aria-expanded=true] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #ffffff;
+}
+
+.panel-content > .toolbar {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.panel-content > .toolbar [data-export-schedule-csv] {
+  margin-left: auto;
+}
+
+.room-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.room-shortcuts > a {
+  padding: 13px 14px;
+  border-radius: 9px;
+}
+
+.room-switcher-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.room-switcher-bar label {
+  flex: 1;
+  min-width: 240px;
+  max-width: 420px;
+}
+
+/* Compact, Full-Fit Weekly & Room Calendar */
+.proposal-calendar-scroll {
+  padding: 0;
+  overflow-x: auto;
+}
+
+.proposal-calendar {
+  display: grid;
+  grid-template-columns: 56px repeat(var(--display-days), minmax(108px, 1fr));
+  min-width: calc(56px + var(--display-days) * 108px);
+}
+
+.proposal-calendar .room-day-heading {
+  padding: 9px 6px;
+  font-size: 12px;
+}
+
+.proposal-time-axis > span {
+  padding: 5px 6px;
+  font-size: 11px;
+  line-height: 1.15;
+}
+
+.proposal-time-axis small {
+  font-size: 9.5px;
+  margin-top: 2px;
+}
+
+.proposal-event {
+  padding: 2px 0;
+  min-height: 26px;
+}
+
+.proposal-event .session-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 1.5px;
+  padding: 5px 7px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.proposal-event .session-card .session-time {
+  font-size: 9.5px;
+  line-height: 1.15;
+}
+
+.proposal-event .session-card strong {
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+.proposal-event .session-card > span:not(.session-time),
+.proposal-event .session-card small {
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* Interactive Classroom & Instructor Timetable Studio */
@@ -1071,8 +1252,8 @@ tbody tr:hover td {
 
 .timetable-studio-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 14px;
   align-items: start;
 }
 
@@ -1209,7 +1390,7 @@ dialog::backdrop {
 }
 
 #toast {
-  background: var(--navy);
+  background: #182334;
   color: #ffffff;
   border-radius: 10px;
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);

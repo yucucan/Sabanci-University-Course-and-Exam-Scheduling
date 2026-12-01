@@ -279,15 +279,21 @@ function studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffse
   return map;
 }
 
-function sessionCard(s){
+function sessionCard(s,{hideClassroom=false,hideInstructor=false,roomCapacity=0}={}){
   const key=sessionKey(s),selected=timetableStudio.selectedKey===key;
-  return `<a class="session-card ${s.kind==='Lab'?'lab':''} ${selected?'is-selected':''}" data-session-key="${esc(key)}" href="#courses/edit/${s.courseIndex}"><span class="session-time">${esc(s.start)} – ${esc(s.end)}${s.kind==='Lab'?' · '+esc(sessionType(s)):''}</span><strong>${esc(sessionLabel(s))}</strong><span>${esc(data.courses[s.courseIndex].name)}</span><small>${esc(s.classroom||'No room')} · ${s.demand} students</small><small>${esc(s.instructor||'Unassigned')}</small></a>`;
+  const line1=hideClassroom
+    ?`${s.demand}${roomCapacity?'/'+roomCapacity:''} seats${!hideInstructor&&s.instructor?' · '+s.instructor:''}`
+    :hideInstructor
+      ?`${s.classroom||'No room'} · ${s.demand} students`
+      :`${s.classroom||'No room'} · ${s.demand} students`;
+  const line2=(hideClassroom||hideInstructor)?'':`<small>${esc(s.instructor||'Unassigned')}</small>`;
+  return `<a class="session-card ${s.kind==='Lab'?'lab':''} ${selected?'is-selected':''}" data-session-key="${esc(key)}" href="#courses/edit/${s.courseIndex}"><span class="session-time">${esc(s.start)} – ${esc(s.end)}${s.kind==='Lab'?' · '+esc(sessionType(s)):''}</span><strong>${esc(sessionLabel(s))}</strong><span>${esc(data.courses[s.courseIndex].name)}</span><small>${esc(line1)}</small>${line2}</a>`;
 }
 function weeklyCalendar(sessions,{entity=null,card=sessionCard,weekends=true,label='Weekly timetable',selectedSession=null,paintMode=false}={}){
   const displayedDays=weekends||sessions.some(s=>['SATURDAY','SUNDAY'].includes(s.day))?days:days.slice(0,5);
   const bounds=timeBounds(sessions),slots=[],availabilityOffset=usesSabanciBlocks()?40:0;
   for(let time=bounds.start;time<bounds.end;time+=60)slots.push(time);
-  const rowHeight=148,height=(bounds.end-bounds.start)/60*rowHeight;
+  const rowHeight=64,height=(bounds.end-bounds.start)/60*rowHeight;
   const configured=availabilityOffset?configuredTeachingStarts():null;
   const dropMap=selectedSession&&!paintMode?studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset):null;
   function slotMarkup(day,time){
@@ -378,7 +384,7 @@ timetable=function(){
     (timetableStudio.mode==='instructor'&&data.departments.length>1?`<div class="studio-building-pills"><label style="min-width:210px">Department<select id="studio-dept-filter"><option value="">All departments (${data.instructors.length})</option>${data.departments.map(d=>`<option value="${esc(d.abbreviation)}" ${timetableStudio.department===d.abbreviation?'selected':''}>${esc(d.abbreviation)} · ${esc(d.name)}</option>`).join('')}</select></label></div>`:'')+
     `<div class="filter-bar studio-selectors"><div class="studio-stepper-wrap">${selectControl('timetable-classroom','Classroom',roomList.map(r=>[r.code,`${r.code} (${r.capacity} seats · ${r.building})`]),timetableFilters.classroom,'All classrooms')}${timetableStudio.mode==='classroom'&&roomList.length>1?'<div class="studio-step-btns"><button type="button" data-studio-step="-1" title="Previous classroom">◀</button><button type="button" data-studio-step="1" title="Next classroom">▶</button></div>':''}</div><div class="studio-stepper-wrap">${selectControl('timetable-instructor','Teaching staff',instList.map(p=>[staffName(p),`${staffName(p)} · ${p.department}`]),timetableFilters.instructor,'All teaching staff')}${timetableStudio.mode==='instructor'&&instList.length>1?'<div class="studio-step-btns"><button type="button" data-studio-step="-1" title="Previous instructor">◀</button><button type="button" data-studio-step="1" title="Next instructor">▶</button></div>':''}</div><div class="studio-stepper-wrap">${selectControl('timetable-course','Courses',courseList.map(c=>[c.code,c.code+' · '+c.name]),timetableFilters.course,'All enabled courses')}${timetableStudio.mode==='course'&&courseList.length>1?'<div class="studio-step-btns"><button type="button" data-studio-step="-1" title="Previous course">◀</button><button type="button" data-studio-step="1" title="Next course">▶</button></div>':''}</div></div></div></section>`+
     `<div class="timetable-summary"><span><b>${sessions.filter(isScheduled).length}</b> scheduled sessions</span><span><b>${sessions.filter(s=>!isScheduled(s)).length}</b> awaiting a time</span><label class="weekend-switch"><input id="show-weekends" type="checkbox" ${timetableView.weekends?'checked':''}> Show weekends</label><button id="clear-timetable-focus" type="button">Clear filters</button><button id="print-timetable">Print timetable</button></div>`+
-    `<div class="timetable-studio-grid"><section class="panel"><div class="section-heading"><h2>${esc(activeRoom?activeRoom.code+' · Classroom Schedule':activePerson?staffName(activePerson)+' · Instructor Schedule':timetableFilters.course?timetableFilters.course+' · Course Schedule':'The teaching week')}</h2><small>${timetableStudio.paintMode?'Click any :40 slot to cycle Available → Preferred → Unavailable':'08:40–19:30 · click a block to edit or click an empty slot to assign'}</small></div>${weeklyCalendar(sessions.filter(isScheduled),{entity:activeEntity,weekends:timetableView.weekends,selectedSession,paintMode:timetableStudio.paintMode})}</section>${renderTimetableEditorPanel(allPool,activeRoom,activePerson,activeEntity)}</div>`+
+    `<div class="timetable-studio-grid"><section class="panel"><div class="section-heading"><h2>${esc(activeRoom?activeRoom.code+' · Classroom Schedule':activePerson?staffName(activePerson)+' · Instructor Schedule':timetableFilters.course?timetableFilters.course+' · Course Schedule':'The teaching week')}</h2><small>${timetableStudio.paintMode?'Click any :40 slot to cycle Available → Preferred → Unavailable':'08:40–19:30 · click a block to edit or click an empty slot to assign'}</small></div>${weeklyCalendar(sessions.filter(isScheduled),{entity:activeEntity,card:s=>sessionCard(s,{hideClassroom:Boolean(activeRoom),hideInstructor:Boolean(activePerson),roomCapacity:activeRoom?.capacity||0}),weekends:timetableView.weekends,selectedSession,paintMode:timetableStudio.paintMode})}</section>${renderTimetableEditorPanel(allPool,activeRoom,activePerson,activeEntity)}</div>`+
     panel('Awaiting a time',(sessions.some(s=>!isScheduled(s))?`<p><button type="button" class="primary" data-open-fit-all>Find ways to fit unplaced sessions →</button></p>`:'')+(sessions.filter(s=>!isScheduled(s)).sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code')).map(s=>`<div class="unscheduled-row"><div><strong>${esc(s.name)}</strong><small>${esc(s.instructor)} · ${esc(s.classroom||'No room')} · ${s.demand} students</small></div><div class="actions"><button type="button" class="tag" data-studio-pick="${esc(sessionKey(s))}">Place in studio</button><a class="tag" href="#courses/edit/${s.courseIndex}">Edit course →</a></div></div>`).join('')||'<p>All created sessions have an assigned time. Catalogue entries without sections are not scheduled offerings.</p>'),true);
 
   main.querySelector('#timetable-classroom').onchange=event=>{
@@ -824,14 +830,44 @@ function replacePersonalCalendar(page,action,reference){
   if(page==='occupancy'&&action==='room'){
     let code;try{code=decodeURIComponent(reference);}catch(_){return;}
     entity=data.classrooms.find(r=>r.code===code);if(!entity)return;
-    sessions=scheduledSessions().filter(s=>s.classroom===code);card=sessionCard;
+    sessions=scheduledSessions().filter(s=>s.classroom===code);
+    card=s=>sessionCard(s,{hideClassroom:true,roomCapacity:entity.capacity});
+    const switcher=main.querySelector('#room-switcher');
+    if(switcher){
+      const panelBody=switcher.closest('.panel-content');
+      if(panelBody){
+        panelBody.classList.add('room-switcher-bar');
+        const idx=data.classrooms.indexOf(entity);
+        const prevRoom=data.classrooms[(idx-1+data.classrooms.length)%data.classrooms.length];
+        const nextRoom=data.classrooms[(idx+1)%data.classrooms.length];
+        panelBody.insertAdjacentHTML('beforeend',
+          `<div class="studio-step-btns"><button type="button" id="room-prev-btn" title="Previous classroom">◀ Prev</button><button type="button" id="room-next-btn" title="Next classroom">Next ▶</button></div>`+
+          `<label class="weekend-switch"><input id="room-weekends-toggle" type="checkbox" ${roomView.weekends?'checked':''}> Show weekends</label>`+
+          `<button type="button" class="primary" id="room-edit-studio-btn">Edit in Timetable Studio →</button>`
+        );
+        panelBody.querySelector('#room-prev-btn').onclick=()=>{location.hash=roomHref(prevRoom.code);};
+        panelBody.querySelector('#room-next-btn').onclick=()=>{location.hash=roomHref(nextRoom.code);};
+        panelBody.querySelector('#room-weekends-toggle').onchange=e=>{roomView.weekends=e.target.checked;render();};
+        panelBody.querySelector('#room-edit-studio-btn').onclick=()=>{
+          timetableStudio.mode='classroom';
+          timetableStudio.showAllCampus=false;
+          timetableStudio.selectedKey='';
+          timetableStudio.targetSlot=null;
+          timetableFilters={course:'',instructor:'',classroom:entity.code};
+          location.hash='timetable';
+        };
+      }
+    }
+    old.outerHTML=weeklyCalendar(sessions,{entity,card,weekends:Boolean(roomView.weekends),label:'Personal weekly timetable'});
+    return;
   }else if(page==='instructors'&&action==='schedule'){
     let email;try{email=decodeURIComponent(reference);}catch(_){return;}
     entity=data.instructors.find(p=>p.email===email);if(!entity)return;
     sessions=sessionsForStaff(entity,true);
-    card=s=>sessionCard(s).replace('</a>',`<small class="assignment-role">${esc(staffAssignment(entity,s))}</small></a>`);
-  }else return;
-  old.outerHTML=weeklyCalendar(sessions,{entity,card,weekends:true,label:'Personal weekly timetable'});
+    card=s=>sessionCard(s,{hideInstructor:true}).replace('</a>',`<small class="assignment-role">${esc(staffAssignment(entity,s))}</small></a>`);
+    old.outerHTML=weeklyCalendar(sessions,{entity,card,weekends:Boolean(staffView.weekends),label:'Personal weekly timetable'});
+    return;
+  }
 }
 function showLegacyRestore(){
   let legacy;try{legacy=localStorage.getItem('kitai-static-demo-v1');}catch(_){return;}
