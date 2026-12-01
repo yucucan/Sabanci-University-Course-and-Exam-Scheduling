@@ -115,7 +115,7 @@ function applyViewSort(page){
   rows.sort((a,b)=>compareRecords(record(a),record(b),sort)).forEach(row=>parent.append(row));
 }
 function addViewControls(page,route){
-  const selectors=page==='courses'?'.course-filter-panel':page==='timetable'?'.timetable-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':page==='occupancy'?'.scope-panel':route==='planning/session'?'label:has(#planning-type)':'';
+  const selectors=page==='courses'?'.course-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':page==='occupancy'?'.scope-panel':route==='planning/session'?'label:has(#planning-type)':'';
   const parts=selectors?[...main.querySelectorAll(selectors)]:[];
   const choices=sortOptions(page);
   if(!parts.length&&!choices.length)return;
@@ -230,41 +230,312 @@ function updateFilterCount(page){
   }
 }
 
-function sessionCard(s){
-  return `<a class="session-card ${s.kind==='Lab'?'lab':''}" href="#courses/edit/${s.courseIndex}"><span class="session-time">${esc(s.start)} – ${esc(s.end)}${s.kind==='Lab'?' · '+esc(sessionType(s)):''}</span><strong>${esc(sessionLabel(s))}</strong><span>${esc(data.courses[s.courseIndex].name)}</span><small>${esc(s.classroom)} · ${s.demand} students</small><small>${esc(s.instructor)}</small></a>`;
+const timetableStudio={mode:'classroom',building:'',department:'',selectedKey:'',paintMode:false,targetSlot:null,showAllCampus:false};
+
+function studioBrowserAutoFocus(){
+  if(timetableStudio.showAllCampus)return;
+  const isJsdom=typeof navigator!=='undefined'&&/jsdom/i.test(navigator.userAgent||'');
+  if(isJsdom||allSessions().length<=35)return;
+  if(timetableFilters.course||timetableFilters.instructor||timetableFilters.classroom)return;
+  const scheduled=scheduledSessions();
+  if(timetableStudio.mode==='classroom'){
+    const rooms=data.classrooms.filter(r=>!timetableStudio.building||r.building===timetableStudio.building);
+    const active=rooms.find(r=>scheduled.some(s=>s.classroom===r.code))||rooms[0]||data.classrooms[0];
+    if(active)timetableFilters.classroom=active.code;
+  }else if(timetableStudio.mode==='instructor'){
+    const people=data.instructors.filter(p=>!timetableStudio.department||p.department===timetableStudio.department);
+    const active=people.find(p=>scheduled.some(s=>s.instructor===staffName(p)))||people[0]||data.instructors[0];
+    if(active)timetableFilters.instructor=staffName(active);
+  }else if(timetableStudio.mode==='course'){
+    const active=data.courses.find(c=>courseIsEnabled(c)&&[...c.sections,...c.labs].some(isScheduled))||data.courses.find(courseIsEnabled);
+    if(active)timetableFilters.course=active.code;
+  }
 }
-function weeklyCalendar(sessions,{entity=null,card=sessionCard,weekends=true,label='Weekly timetable'}={}){
+
+function studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset){
+  const map=new Map();
+  if(!selectedSession)return map;
+  const dur=isScheduled(selectedSession)?(minutes(selectedSession.end)-minutes(selectedSession.start)):unplacedMeetingDuration(selectedSession);
+  const selfKey=sessionKey(selectedSession);
+  const room=data.classrooms.find(r=>r.code===selectedSession.classroom);
+  const inst=data.instructors.find(p=>staffName(p)===selectedSession.instructor);
+  for(const day of displayedDays){
+    const dayUpper=day.toUpperCase();
+    for(const time of slots){
+      const start=clock(time),end=clock(time+dur);
+      let ok=true;
+      if(usesSabanciBlocks()&&!teachingBlockCount(start,end))ok=false;
+      if(ok&&room){
+        const rw=roomWindow(room,dayUpper,start,end,selfKey);
+        if(!rw.free)ok=false;
+      }
+      if(ok&&inst&&leadConflictsChecked(selectedSession)){
+        const sw=staffWindow(inst,dayUpper,start,end,selfKey);
+        if(!sw.free)ok=false;
+      }
+      map.set(`${dayUpper}-${time}`,ok?'slot-drop-ok':'slot-drop-busy');
+    }
+  }
+  return map;
+}
+
+function sessionCard(s){
+  const key=sessionKey(s),selected=timetableStudio.selectedKey===key;
+  return `<a class="session-card ${s.kind==='Lab'?'lab':''} ${selected?'is-selected':''}" data-session-key="${esc(key)}" href="#courses/edit/${s.courseIndex}"><span class="session-time">${esc(s.start)} – ${esc(s.end)}${s.kind==='Lab'?' · '+esc(sessionType(s)):''}</span><strong>${esc(sessionLabel(s))}</strong><span>${esc(data.courses[s.courseIndex].name)}</span><small>${esc(s.classroom||'No room')} · ${s.demand} students</small><small>${esc(s.instructor||'Unassigned')}</small></a>`;
+}
+function weeklyCalendar(sessions,{entity=null,card=sessionCard,weekends=true,label='Weekly timetable',selectedSession=null,paintMode=false}={}){
   const displayedDays=weekends||sessions.some(s=>['SATURDAY','SUNDAY'].includes(s.day))?days:days.slice(0,5);
   const bounds=timeBounds(sessions),slots=[],availabilityOffset=usesSabanciBlocks()?40:0;
   for(let time=bounds.start;time<bounds.end;time+=60)slots.push(time);
   const rowHeight=148,height=(bounds.end-bounds.start)/60*rowHeight;
   const configured=availabilityOffset?configuredTeachingStarts():null;
+  const dropMap=selectedSession&&!paintMode?studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset):null;
   function slotMarkup(day,time){
-    const closed=configured&&!configured.has(day.toUpperCase()+'-'+time);
-    const label=closed?'Closed to teaching':'Teaching slot';
-    return `<div class="proposal-empty-slot" data-slot-start="${clock(time)}" style="top:${(time-bounds.start)/60*rowHeight}px;height:${Math.min(60,bounds.end-time)/60*rowHeight}px" aria-label="${day} ${clock(time)} ${label}">${closed?'<small>Closed to teaching</small>':''}</div>`;
+    const dayUpper=day.toUpperCase();
+    const closed=configured&&!configured.has(dayUpper+'-'+time);
+    const labelText=closed?'Closed to teaching':'Teaching slot';
+    const hour=Math.floor((time-availabilityOffset)/60);
+    const dayIndex=days.indexOf(day);
+    const prefState=entity?.availability?.[`${dayIndex}-${hour}`]||'';
+    const dropCls=dropMap&&!closed?(dropMap.get(`${dayUpper}-${time}`)||''):'';
+    const prefCls=prefState==='Preferred'?'is-preferred-slot':'';
+    return `<div class="proposal-empty-slot ${dropCls} ${prefCls}" data-slot-day="${dayUpper}" data-slot-start="${clock(time)}" data-slot-hour="${hour}" style="top:${(time-bounds.start)/60*rowHeight}px;height:${Math.min(60,bounds.end-time)/60*rowHeight}px" aria-label="${day} ${clock(time)} ${labelText}">${closed?'<small>Closed to teaching</small>':prefState==='Preferred'?'<small class="slot-pref-tag">Preferred</small>':''}</div>`;
   }
   return `<div class="proposal-calendar-scroll" tabindex="0" role="region" aria-label="${esc(label)}; scroll horizontally to view all days"><div class="proposal-calendar" style="--display-days:${displayedDays.length};--slot-height:${rowHeight}px"><div class="calendar-corner">Time</div>${displayedDays.map(day=>`<div class="room-day-heading">${day}${['Saturday','Sunday'].includes(day)?'<small>Substitute classes</small>':''}</div>`).join('')}<div class="proposal-time-axis" style="height:${height}px">${slots.map(time=>`<span style="top:${(time-bounds.start)/60*rowHeight}px">${clock(time)}<small>${clock(Math.min(time+50,bounds.end))}</small></span>`).join('')}</div>${displayedDays.map(day=>{
     const dayIndex=days.indexOf(day),daySessions=sessions.filter(s=>s.day===day.toUpperCase());
     return `<div class="proposal-day-track" data-calendar-day="${day.toUpperCase()}" style="height:${height}px">${slots.map(time=>slotMarkup(day,time)).join('')}${entity?Object.entries(entity.availability||{}).filter(([key,value])=>value==='Unavailable'&&Number(key.split('-')[0])===dayIndex).map(([key])=>{const start=Number(key.split('-')[1])*60+availabilityOffset;const top=Math.max(bounds.start,start),end=Math.min(bounds.end,start+(availabilityOffset?50:60));return end>top?`<div class="unavailable-block" style="top:${(top-bounds.start)/60*rowHeight}px;height:${(end-top)/60*rowHeight}px"><span>Unavailable</span></div>`:'';}).join(''):''}${layoutEvents([...daySessions].sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code'))).map(({session:s,lane,columns})=>`<div class="proposal-event ${columns>1?'has-overlap':''}" style="top:${(minutes(s.start)-bounds.start)/60*rowHeight}px;height:${(minutes(s.end)-minutes(s.start))/60*rowHeight}px;left:calc(${lane/columns*100}% + 5px);width:calc(${100/columns}% - 10px)" ${columns>1?'title="Overlapping sessions are shown side by side"':''}>${card(s)}</div>`).join('')}</div>`;
   }).join('')}</div></div>`;
 }
+
+function renderTimetableEditorPanel(allPool,activeRoom,activePerson,activeEntity){
+  const selected=timetableStudio.selectedKey?allPool.find(s=>sessionKey(s)===timetableStudio.selectedKey):null;
+  if(selected){
+    const dur=isScheduled(selected)?(minutes(selected.end)-minutes(selected.start)):unplacedMeetingDuration(selected);
+    const selfKey=sessionKey(selected);
+    const blocks=configuredBlocks(dur);
+    const selDay=selected.day||'MONDAY';
+    const selStart=selected.start||blocks[0]?.start||'08:40';
+    const selEnd=selected.end||clock(minutes(selStart)+dur);
+    const curRoom=data.classrooms.find(r=>r.code===selected.classroom);
+    const curInst=data.instructors.find(p=>staffName(p)===selected.instructor);
+    const dayBlocks=blocks.filter(b=>b.day===selDay);
+    const slotOpts=(dayBlocks.length?dayBlocks:blocks).map(b=>{
+      const rOk=!curRoom||roomWindow(curRoom,b.day,b.start,b.end,selfKey).free;
+      const iOk=!curInst||!leadConflictsChecked(selected)||staffWindow(curInst,b.day,b.start,b.end,selfKey).free;
+      const val=`${b.start}|${b.end}`;
+      const tag=rOk&&iOk?'✓ Free':'⚠ Busy';
+      return `<option value="${val}" ${b.start===selStart?'selected':''}>${b.start}–${b.end} (${tag})</option>`;
+    }).join('');
+    const fitRooms=data.classrooms.filter(r=>r.capacity>=selected.demand).sort((a,b)=>a.capacity-b.capacity);
+    const smallRooms=data.classrooms.filter(r=>r.capacity<selected.demand).sort((a,b)=>b.capacity-a.capacity);
+    const roomOption=r=>{
+      const free=isScheduled(selected)?roomWindow(r,selDay,selStart,selEnd,selfKey).free:true;
+      return `<option value="${esc(r.code)}" ${selected.classroom===r.code?'selected':''}>${esc(r.code)} (${r.capacity} seats · ${esc(r.building)})${free?'':' · Busy'}</option>`;
+    };
+    return `<aside class="panel timetable-editor-card" aria-label="Edit selected session"><div class="section-heading"><h2>Edit Placement</h2><button type="button" class="text-link" data-studio-deselect>Close ×</button></div><div class="panel-content"><div class="editor-session-meta"><strong>${esc(sessionLabel(selected))}</strong><span>${esc(data.courses[selected.courseIndex]?.name||'')}</span><div class="editor-badges"><span class="tag">${selected.demand} students</span>${curRoom?`<span class="tag">${esc(curRoom.code)} · ${curRoom.capacity} seats</span>`:'<span class="tag">No room</span>'}</div></div><form id="studio-edit-form" class="studio-form"><label>Day<select name="day">${days.map(d=>`<option value="${d.toUpperCase()}" ${selDay===d.toUpperCase()?'selected':''}>${d}</option>`).join('')}</select></label><label>Time slot<select name="slot">${slotOpts||`<option value="${esc(selStart)}|${esc(selEnd)}">${esc(selStart)}–${esc(selEnd)}</option>`}</select></label><label>Classroom<select name="classroom"><option value="">Unassigned</option><optgroup label="Fits ${selected.demand} students">${fitRooms.map(roomOption).join('')}</optgroup>${smallRooms.length?`<optgroup label="Smaller rooms">${smallRooms.map(roomOption).join('')}</optgroup>`:''}</select></label><label>Lead instructor<select name="instructor"><option value="">Unassigned</option>${data.instructors.map(p=>`<option value="${esc(staffName(p))}" ${selected.instructor===staffName(p)?'selected':''}>${esc(staffName(p))} · ${esc(p.department)}</option>`).join('')}</select></label><label class="weekend-switch"><input type="checkbox" name="fixedTime" ${selected.fixedTime?'checked':''}> Lock meeting time</label><div class="studio-form-actions"><button type="submit" class="primary">Save placement</button><button type="button" data-studio-unplace>Unplace time</button></div></form><p class="studio-tip">Tip: Click any highlighted green slot on the calendar to move this class in one click.</p><a class="text-link" href="#courses/edit/${selected.courseIndex}">Open full course record ↗</a></div></aside>`;
+  }
+
+  if(timetableStudio.targetSlot){
+    const {day,start}=timetableStudio.targetSlot;
+    const end=clock(minutes(start)+110);
+    const unplaced=allPool.filter(s=>!isScheduled(s)).slice(0,40);
+    const candidates=unplaced.length?unplaced:allPool.slice(0,30);
+    return `<aside class="panel timetable-editor-card"><div class="section-heading"><h2>Assign ${esc(day)} ${esc(start)}</h2><button type="button" class="text-link" data-studio-clear-slot>Close ×</button></div><div class="panel-content"><p class="muted">Place a section into <strong>${esc(activeRoom?activeRoom.code:activePerson?staffName(activePerson):'this slot')}</strong> (${esc(day)} ${esc(start)}–${esc(end)}).</p><form id="studio-place-slot-form" class="studio-form"><label>Session<select name="sessionKey">${candidates.map(s=>`<option value="${esc(sessionKey(s))}">${esc(sessionLabel(s))} (${s.demand} students)</option>`).join('')}</select></label><button type="submit" class="primary">Assign here</button></form></div></aside>`;
+  }
+
+  if(activeRoom){
+    const roomSessions=allPool.filter(s=>s.classroom===activeRoom.code&&isScheduled(s)).sort((a,b)=>a.day.localeCompare(b.day)||a.start.localeCompare(b.start));
+    const hrs=(occupiedMinutes(roomSessions)/60).toFixed(1);
+    return `<aside class="panel timetable-editor-card"><div class="section-heading"><h2>${esc(activeRoom.code)}</h2><a href="${esc(roomHref(activeRoom.code))}">Full room view ↗</a></div><div class="panel-content"><div class="editor-badges" style="margin-bottom:10px"><span class="tag">${activeRoom.capacity} seats</span><span class="tag">${esc(activeRoom.type)}</span><span class="tag">${esc(activeRoom.building)}</span></div><p class="muted"><strong>${hrs} hrs/week</strong> booked across ${roomSessions.length} session(s). Click any class block to move its time or room, or turn on Paint Availability.</p><div class="studio-session-list">${roomSessions.map(s=>`<button type="button" class="studio-session-item" data-studio-pick="${esc(sessionKey(s))}"><strong>${esc(sessionLabel(s))}</strong><span>${esc(s.day.slice(0,3))} ${esc(s.start)}–${esc(s.end)} · ${s.demand} seats</span></button>`).join('')||'<p class="muted">No scheduled classes in this classroom.</p>'}</div></div></aside>`;
+  }
+
+  if(activePerson){
+    const personSessions=sessionsForStaff(activePerson,true).sort((a,b)=>a.day.localeCompare(b.day)||a.start.localeCompare(b.start));
+    const hrs=(occupiedMinutes(personSessions)/60).toFixed(1);
+    return `<aside class="panel timetable-editor-card"><div class="section-heading"><h2>${esc(staffName(activePerson))}</h2><a href="${esc(staffHref(activePerson))}">Full staff view ↗</a></div><div class="panel-content"><div class="editor-badges" style="margin-bottom:10px"><span class="tag">${esc(staffRole(activePerson))}</span><span class="tag">${esc(activePerson.department)}</span><span class="tag">${hrs} hrs/wk</span></div><p class="muted">Target: ${activePerson.min}–${activePerson.max} hrs/day. Click any class block to edit its slot, or toggle Paint Availability to mark preferred/unavailable hours.</p><div class="studio-session-list">${personSessions.map(s=>`<button type="button" class="studio-session-item" data-studio-pick="${esc(sessionKey(s))}"><strong>${esc(sessionLabel(s))}</strong><span>${esc(s.day.slice(0,3))} ${esc(s.start)}–${esc(s.end)} · ${esc(s.classroom||'No room')}</span></button>`).join('')||'<p class="muted">No scheduled classes for this person.</p>'}</div></div></aside>`;
+  }
+
+  return `<aside class="panel timetable-editor-card"><div class="section-heading"><h2>Timetable Editor</h2></div><div class="panel-content"><p class="muted">Select a <strong>Classroom</strong>, <strong>Instructor</strong>, or click any class block on the calendar to edit its day, time slot, room, or instructor directly.</p></div></aside>`;
+}
+
 timetable=function(){
   if(timetableFilters.course&&!data.courses.some(c=>c.code===timetableFilters.course&&courseIsEnabled(c)))timetableFilters.course='';
-  const sessions=allSessions().filter(s=>(!timetableFilters.course||s.course===timetableFilters.course)&&(!timetableFilters.instructor||sessionStaff(s).some(p=>staffName(p)===timetableFilters.instructor))&&(!timetableFilters.classroom||s.classroom===timetableFilters.classroom));
-  main.innerHTML=heading('Weekly timetable','See every teaching slot, including the gaps, and open a class to explore its plan.')+
-    `<section class="panel timetable-filter-panel"><div class="panel-content filter-bar">${selectControl('timetable-course','Courses',data.courses.filter(courseIsEnabled).map(c=>[c.code,c.code+' · '+c.name]),timetableFilters.course,'All enabled courses')}${selectControl('timetable-instructor','Teaching staff',options('instructorNames'),timetableFilters.instructor,'All teaching staff')}${selectControl('timetable-classroom','Classroom',options('classroomCodes'),timetableFilters.classroom,'All classrooms')}</div></section>`+
-    `<div class="timetable-summary"><span><b>${sessions.filter(isScheduled).length}</b> scheduled sessions</span><span><b>${sessions.filter(s=>!isScheduled(s)).length}</b> awaiting a time</span><label class="weekend-switch"><input id="show-weekends" type="checkbox" ${timetableView.weekends?'checked':''}> Show weekends</label><button id="print-timetable">Print timetable</button></div><section class="panel"><div class="section-heading"><h2>The teaching week</h2><small>08:40–19:30 · empty slots stay visible · weekend sessions appear automatically</small></div>${weeklyCalendar(sessions.filter(isScheduled),{weekends:timetableView.weekends})}</section>`+
-    panel('Awaiting a time',(sessions.some(s=>!isScheduled(s))?`<p><button type="button" class="primary" data-open-fit-all>Find ways to fit unplaced sessions →</button></p>`:'')+(sessions.filter(s=>!isScheduled(s)).sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code')).map(s=>`<a class="unscheduled-row" href="#courses/edit/${s.courseIndex}"><strong>${esc(s.name)}</strong><small>${esc(s.instructor)} · ${esc(s.classroom)}</small><span class="tag">Assign time →</span></a>`).join('')||'<p>All created sessions have an assigned time. Catalogue entries without sections are not scheduled offerings.</p>'),true);
-  for(const key of ['course','instructor','classroom'])main.querySelector('#timetable-'+key).onchange=event=>{timetableFilters[key]=event.target.value;render();};
+  studioBrowserAutoFocus();
+  const allPool=allSessions();
+  const sessions=allPool.filter(s=>(!timetableFilters.course||s.course===timetableFilters.course)&&(!timetableFilters.instructor||sessionStaff(s).some(p=>staffName(p)===timetableFilters.instructor))&&(!timetableFilters.classroom||s.classroom===timetableFilters.classroom));
+  const activeRoom=timetableFilters.classroom?data.classrooms.find(r=>r.code===timetableFilters.classroom):null;
+  const activePerson=timetableFilters.instructor?data.instructors.find(p=>staffName(p)===timetableFilters.instructor):null;
+  const activeEntity=activeRoom||activePerson||null;
+  if(!activeEntity)timetableStudio.paintMode=false;
+  const selectedSession=timetableStudio.selectedKey?allPool.find(s=>sessionKey(s)===timetableStudio.selectedKey)||null:null;
+  const roomList=data.classrooms.filter(r=>!timetableStudio.building||r.building===timetableStudio.building);
+  const instList=data.instructors.filter(p=>!timetableStudio.department||p.department===timetableStudio.department);
+  const courseList=data.courses.filter(courseIsEnabled);
+
+  main.innerHTML=heading('Weekly timetable','Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.')+
+    `<section class="panel timetable-studio-bar"><div class="panel-content"><div class="studio-mode-row"><div class="studio-mode-tabs" role="tablist" aria-label="Timetable focus mode"><button type="button" class="${timetableStudio.mode==='classroom'&&!timetableStudio.showAllCampus?'is-active':''}" data-studio-mode="classroom">Classroom Timetable</button><button type="button" class="${timetableStudio.mode==='instructor'&&!timetableStudio.showAllCampus?'is-active':''}" data-studio-mode="instructor">Instructor Timetable</button><button type="button" class="${timetableStudio.mode==='course'&&!timetableStudio.showAllCampus?'is-active':''}" data-studio-mode="course">Course Timetable</button>${allPool.length>35?`<button type="button" class="${timetableStudio.showAllCampus?'is-active':''}" data-studio-mode="all">All-Campus</button>`:''}</div>${activeEntity?`<button type="button" id="studio-paint-btn" class="${timetableStudio.paintMode?'primary':''}">✎ Paint Availability${timetableStudio.paintMode?' (ON)':''}</button>`:''}</div>`+
+    (timetableStudio.mode==='classroom'&&data.buildings.length>1?`<div class="studio-building-pills"><button type="button" class="chip ${!timetableStudio.building?'is-active':''}" data-studio-bldg="">All Buildings (${data.classrooms.length})</button>${data.buildings.map(b=>`<button type="button" class="chip ${timetableStudio.building===b.name?'is-active':''}" data-studio-bldg="${esc(b.name)}">${esc(b.name)}</button>`).join('')}</div>`:'')+
+    (timetableStudio.mode==='instructor'&&data.departments.length>1?`<div class="studio-building-pills"><label style="min-width:210px">Department<select id="studio-dept-filter"><option value="">All departments (${data.instructors.length})</option>${data.departments.map(d=>`<option value="${esc(d.abbreviation)}" ${timetableStudio.department===d.abbreviation?'selected':''}>${esc(d.abbreviation)} · ${esc(d.name)}</option>`).join('')}</select></label></div>`:'')+
+    `<div class="filter-bar studio-selectors"><div class="studio-stepper-wrap">${selectControl('timetable-classroom','Classroom',roomList.map(r=>[r.code,`${r.code} (${r.capacity} seats · ${r.building})`]),timetableFilters.classroom,'All classrooms')}${timetableStudio.mode==='classroom'&&roomList.length>1?'<div class="studio-step-btns"><button type="button" data-studio-step="-1" title="Previous classroom">◀</button><button type="button" data-studio-step="1" title="Next classroom">▶</button></div>':''}</div><div class="studio-stepper-wrap">${selectControl('timetable-instructor','Teaching staff',instList.map(p=>[staffName(p),`${staffName(p)} · ${p.department}`]),timetableFilters.instructor,'All teaching staff')}${timetableStudio.mode==='instructor'&&instList.length>1?'<div class="studio-step-btns"><button type="button" data-studio-step="-1" title="Previous instructor">◀</button><button type="button" data-studio-step="1" title="Next instructor">▶</button></div>':''}</div><div class="studio-stepper-wrap">${selectControl('timetable-course','Courses',courseList.map(c=>[c.code,c.code+' · '+c.name]),timetableFilters.course,'All enabled courses')}${timetableStudio.mode==='course'&&courseList.length>1?'<div class="studio-step-btns"><button type="button" data-studio-step="-1" title="Previous course">◀</button><button type="button" data-studio-step="1" title="Next course">▶</button></div>':''}</div></div></div></section>`+
+    `<div class="timetable-summary"><span><b>${sessions.filter(isScheduled).length}</b> scheduled sessions</span><span><b>${sessions.filter(s=>!isScheduled(s)).length}</b> awaiting a time</span><label class="weekend-switch"><input id="show-weekends" type="checkbox" ${timetableView.weekends?'checked':''}> Show weekends</label><button id="clear-timetable-focus" type="button">Clear filters</button><button id="print-timetable">Print timetable</button></div>`+
+    `<div class="timetable-studio-grid"><section class="panel"><div class="section-heading"><h2>${esc(activeRoom?activeRoom.code+' · Classroom Schedule':activePerson?staffName(activePerson)+' · Instructor Schedule':timetableFilters.course?timetableFilters.course+' · Course Schedule':'The teaching week')}</h2><small>${timetableStudio.paintMode?'Click any :40 slot to cycle Available → Preferred → Unavailable':'08:40–19:30 · click a block to edit or click an empty slot to assign'}</small></div>${weeklyCalendar(sessions.filter(isScheduled),{entity:activeEntity,weekends:timetableView.weekends,selectedSession,paintMode:timetableStudio.paintMode})}</section>${renderTimetableEditorPanel(allPool,activeRoom,activePerson,activeEntity)}</div>`+
+    panel('Awaiting a time',(sessions.some(s=>!isScheduled(s))?`<p><button type="button" class="primary" data-open-fit-all>Find ways to fit unplaced sessions →</button></p>`:'')+(sessions.filter(s=>!isScheduled(s)).sort((a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code')).map(s=>`<div class="unscheduled-row"><div><strong>${esc(s.name)}</strong><small>${esc(s.instructor)} · ${esc(s.classroom||'No room')} · ${s.demand} students</small></div><div class="actions"><button type="button" class="tag" data-studio-pick="${esc(sessionKey(s))}">Place in studio</button><a class="tag" href="#courses/edit/${s.courseIndex}">Edit course →</a></div></div>`).join('')||'<p>All created sessions have an assigned time. Catalogue entries without sections are not scheduled offerings.</p>'),true);
+
+  main.querySelector('#timetable-classroom').onchange=event=>{
+    timetableFilters.classroom=event.target.value;
+    if(event.target.value){timetableStudio.mode='classroom';timetableStudio.showAllCampus=false;timetableFilters.instructor='';timetableFilters.course='';}
+    timetableStudio.selectedKey='';timetableStudio.targetSlot=null;render();
+  };
+  main.querySelector('#timetable-instructor').onchange=event=>{
+    timetableFilters.instructor=event.target.value;
+    if(event.target.value){timetableStudio.mode='instructor';timetableStudio.showAllCampus=false;timetableFilters.classroom='';timetableFilters.course='';}
+    timetableStudio.selectedKey='';timetableStudio.targetSlot=null;render();
+  };
+  main.querySelector('#timetable-course').onchange=event=>{
+    timetableFilters.course=event.target.value;
+    if(event.target.value){timetableStudio.mode='course';timetableStudio.showAllCampus=false;timetableFilters.classroom='';timetableFilters.instructor='';}
+    timetableStudio.selectedKey='';timetableStudio.targetSlot=null;render();
+  };
   main.querySelector('#show-weekends').onchange=event=>{timetableView.weekends=event.target.checked;render();};
   main.querySelector('#print-timetable').onclick=()=>window.print();
+  main.querySelector('#clear-timetable-focus').onclick=()=>{
+    timetableFilters={course:'',instructor:'',classroom:''};
+    timetableStudio.showAllCampus=true;timetableStudio.selectedKey='';timetableStudio.targetSlot=null;timetableStudio.paintMode=false;render();
+  };
+  main.querySelector('#studio-dept-filter')?.addEventListener('change',e=>{
+    timetableStudio.department=e.target.value;
+    const match=data.instructors.filter(p=>!timetableStudio.department||p.department===timetableStudio.department);
+    if(match.length)timetableFilters.instructor=staffName(match[0]);
+    render();
+  });
+  main.querySelector('#studio-paint-btn')?.addEventListener('click',()=>{
+    timetableStudio.paintMode=!timetableStudio.paintMode;
+    timetableStudio.targetSlot=null;
+    render();
+  });
+  main.querySelectorAll('[data-studio-mode]').forEach(btn=>btn.onclick=()=>{
+    const m=btn.dataset.studioMode;
+    timetableStudio.selectedKey='';timetableStudio.targetSlot=null;timetableStudio.paintMode=false;
+    if(m==='all'){timetableStudio.showAllCampus=true;timetableFilters={course:'',instructor:'',classroom:''};render();return;}
+    timetableStudio.showAllCampus=false;timetableStudio.mode=m;timetableFilters={course:'',instructor:'',classroom:''};
+    if(m==='classroom'&&roomList.length)timetableFilters.classroom=(roomList.find(r=>allPool.some(s=>s.classroom===r.code))||roomList[0]).code;
+    if(m==='instructor'&&instList.length)timetableFilters.instructor=staffName(instList.find(p=>allPool.some(s=>s.instructor===staffName(p)))||instList[0]);
+    if(m==='course'&&courseList.length)timetableFilters.course=(courseList.find(c=>[...c.sections,...c.labs].some(isScheduled))||courseList[0]).code;
+    render();
+  });
+  main.querySelectorAll('[data-studio-bldg]').forEach(btn=>btn.onclick=()=>{
+    timetableStudio.building=btn.dataset.studioBldg;
+    const rooms=data.classrooms.filter(r=>!timetableStudio.building||r.building===timetableStudio.building);
+    if(rooms.length){timetableFilters.classroom=(rooms.find(r=>allPool.some(s=>s.classroom===r.code))||rooms[0]).code;timetableFilters.instructor='';timetableFilters.course='';}
+    render();
+  });
+  main.querySelectorAll('[data-studio-step]').forEach(btn=>btn.onclick=()=>{
+    const dir=Number(btn.dataset.studioStep);
+    if(timetableStudio.mode==='classroom'&&roomList.length){
+      const i=Math.max(0,roomList.findIndex(r=>r.code===timetableFilters.classroom));
+      timetableFilters.classroom=roomList[(i+dir+roomList.length)%roomList.length].code;
+    }else if(timetableStudio.mode==='instructor'&&instList.length){
+      const i=Math.max(0,instList.findIndex(p=>staffName(p)===timetableFilters.instructor));
+      timetableFilters.instructor=staffName(instList[(i+dir+instList.length)%instList.length]);
+    }else if(timetableStudio.mode==='course'&&courseList.length){
+      const i=Math.max(0,courseList.findIndex(c=>c.code===timetableFilters.course));
+      timetableFilters.course=courseList[(i+dir+courseList.length)%courseList.length].code;
+    }
+    timetableStudio.selectedKey='';timetableStudio.targetSlot=null;render();
+  });
+  main.querySelectorAll('[data-session-key]').forEach(card=>card.onclick=e=>{
+    e.preventDefault();
+    timetableStudio.selectedKey=card.dataset.sessionKey;
+    timetableStudio.targetSlot=null;
+    timetableStudio.paintMode=false;
+    render();
+  });
+  main.querySelectorAll('[data-studio-pick]').forEach(btn=>btn.onclick=()=>{
+    timetableStudio.selectedKey=btn.dataset.studioPick;
+    timetableStudio.targetSlot=null;
+    render();
+  });
+  main.querySelector('[data-studio-deselect]')?.addEventListener('click',()=>{timetableStudio.selectedKey='';render();});
+  main.querySelector('[data-studio-clear-slot]')?.addEventListener('click',()=>{timetableStudio.targetSlot=null;render();});
+  main.querySelector('[data-studio-unplace]')?.addEventListener('click',()=>{
+    if(!selectedSession)return;
+    checkpoint();
+    const rec=sessionRecord(data,selectedSession);
+    Object.assign(rec,{day:'',start:'',end:''});
+    const saved=persist();timetableStudio.selectedKey='';render();
+    if(saved)notify(`Unplaced ${sessionLabel(selectedSession)}. Undo is available.`);
+  });
+  main.querySelector('#studio-edit-form')?.addEventListener('submit',e=>{
+    e.preventDefault();
+    if(!selectedSession)return;
+    const fd=new FormData(e.target);
+    const [start,end]=String(fd.get('slot')||'').split('|');
+    const day=String(fd.get('day')||'');
+    const classroom=String(fd.get('classroom')||'');
+    const instructor=String(fd.get('instructor')||'');
+    const fixedTime=fd.has('fixedTime');
+    checkpoint();
+    const rec=sessionRecord(data,selectedSession);
+    Object.assign(rec,{day,start,end,classroom,fixedTime});
+    if(!selectedSession.meetingIndex){rec.instructor=instructor;}
+    else{
+      const parent=sessionRecord(data,{...selectedSession,meetingIndex:0});
+      if(parent)parent.instructor=instructor;
+    }
+    const saved=persist();render();
+    if(saved)notify(`Saved ${sessionLabel(selectedSession)} → ${day.slice(0,3)} ${start}–${end}${classroom?' · '+classroom:''}.`);
+  });
+  main.querySelector('#studio-place-slot-form')?.addEventListener('submit',e=>{
+    e.preventDefault();
+    if(!timetableStudio.targetSlot)return;
+    const key=new FormData(e.target).get('sessionKey');
+    const target=allPool.find(s=>sessionKey(s)===key);
+    if(!target)return;
+    const dur=unplacedMeetingDuration(target);
+    const {day,start}=timetableStudio.targetSlot;
+    const end=clock(minutes(start)+dur);
+    checkpoint();
+    const rec=sessionRecord(data,target);
+    rec.day=day;rec.start=start;rec.end=end;
+    if(activeRoom)rec.classroom=activeRoom.code;
+    if(activePerson&&!target.meetingIndex)rec.instructor=staffName(activePerson);
+    const saved=persist();timetableStudio.targetSlot=null;timetableStudio.selectedKey=sessionKey(target);render();
+    if(saved)notify(`Placed ${sessionLabel(target)} on ${day} ${start}–${end}.`);
+  });
+  main.querySelectorAll('.proposal-empty-slot').forEach(slot=>slot.onclick=()=>{
+    const day=slot.dataset.slotDay,start=slot.dataset.slotStart,hour=Number(slot.dataset.slotHour);
+    if(timetableStudio.paintMode&&activeEntity){
+      const dayIndex=days.map(d=>d.toUpperCase()).indexOf(day);
+      if(dayIndex<0||Number.isNaN(hour))return;
+      checkpoint();
+      const states=['Available','Preferred','Unavailable'];
+      activeEntity.availability||={};
+      const k=`${dayIndex}-${hour}`;
+      activeEntity.availability[k]=states[(states.indexOf(activeEntity.availability[k]||'Available')+1)%3];
+      const saved=persist();render();
+      if(saved)notify(`${day.slice(0,3)} ${start}: ${activeEntity.availability[k]}`);
+      return;
+    }
+    if(selectedSession&&slot.classList.contains('slot-drop-ok')){
+      const dur=isScheduled(selectedSession)?(minutes(selectedSession.end)-minutes(selectedSession.start)):unplacedMeetingDuration(selectedSession);
+      const end=clock(minutes(start)+dur);
+      checkpoint();
+      const rec=sessionRecord(data,selectedSession);
+      Object.assign(rec,{day,start,end});
+      const saved=persist();render();
+      if(saved)notify(`Moved ${sessionLabel(selectedSession)} to ${day.slice(0,3)} ${start}–${end}.`);
+      return;
+    }
+    if(!selectedSession&&!slot.querySelector('small:not(.slot-pref-tag)')){
+      timetableStudio.targetSlot={day,start};render();
+    }
+  });
 };
 
 const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',relax:{splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false}};
 
-function computeScheduleMetrics(){
-  const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues();
+function computeScheduleMetrics(precomputedIssues=null){
+  const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=precomputedIssues||scheduleIssues();
   let bookedSeatHours=0,usedSeatHours=0,overflowStudents=0,overflowSections=0,wastedLargeRooms=0,buildingScoreSum=0,buildingScoreCount=0;
   for(const s of scheduled){
     const room=data.classrooms.find(r=>r.code===s.classroom);
@@ -273,7 +544,7 @@ function computeScheduleMetrics(){
       bookedSeatHours+=room.capacity*hrs;
       usedSeatHours+=Math.min(s.demand,room.capacity)*hrs;
       if(s.demand>room.capacity){overflowSections++;overflowStudents+=s.demand-room.capacity;}
-      if(room.capacity>=80&&s.demand/room.capacity<=0.35)wastedLargeRooms++;
+      if(room.capacity>=180&&s.demand>0&&s.demand<=50&&s.demand/room.capacity<=0.22)wastedLargeRooms++;
       const dept=data.courses[s.courseIndex]?.department;
       const bScore=data.buildingScores.find(b=>b.department===dept&&b.building===room.building)?.score??75;
       buildingScoreSum+=bScore;buildingScoreCount++;
@@ -319,18 +590,45 @@ planningPage=function(){
   scheduleReviewPage();
 };
 
+function dashboardMiniHeatmap(){
+  const miniDays=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];
+  const miniSlots=[['08:40','10:30'],['10:40','12:30'],['13:40','15:30'],['15:40','17:30']];
+  let peakPct=0;
+  const rows=miniSlots.map(([start,end])=>{
+    const cells=miniDays.map(([day,shortDay])=>{
+      const occ=slotOccupancy(data.classrooms,day,start,end);
+      if(occ.percent>peakPct)peakPct=occ.percent;
+      const lvl=occ.collisions?'warn':occ.percent>=65?'l3':occ.percent>=35?'l2':occ.percent>0?'l1':'';
+      return `<a class="mini-cell ${lvl}" href="#occupancy" title="${shortDay} ${start}–${end}: ${occ.occupied}/${occ.total} rooms (${occ.percent}%)${occ.collisions?' · '+occ.collisions+' conflict(s)':''}" aria-label="${shortDay} ${start} ${occ.percent}% occupied"></a>`;
+    }).join('');
+    return `<div class="mini-time">${start}</div>${cells}`;
+  }).join('');
+  return `<div class="hero-mini-load"><div class="hero-mini-head"><span data-i18n="hero.miniTitle">WEEKLY ROOM LOAD (:40 GRID)</span><strong>${peakPct}% <span data-i18n="hero.peak">peak</span></strong></div><div class="mini-grid"><div></div>${miniDays.map(([,d])=>`<div class="mini-day">${d}</div>`).join('')}${rows}</div></div>`;
+}
+
 dashboard=function(){
-  const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues(),m=computeScheduleMetrics();
-  main.innerHTML=heading('Scheduling and capacity overview','Manage teaching schedules and classrooms for Sabancı University.')+
-    `<section class="welcome proposal-welcome"><div><span class="eyebrow">ACADEMIC SCHEDULING</span><h2>Plan teaching schedules and room assignments</h2><p>Review course placements, compare classroom capacity, and check conflicts before applying changes.</p><div class="welcome-actions"><a class="button primary" href="#planning">Review schedule →</a><a class="button welcome-secondary" href="#planning/counterfactual">Capacity comparison</a></div></div><div class="proposal-notebook" aria-hidden="true"><span>THE TEACHING WEEK</span><div>${['M','T','W','T','F'].map(d=>`<b>${d}</b>`).join('')}${Array.from({length:20},(_,i)=>`<i class="${[0,3,7,12,16].includes(i)?'filled':''}"></i>`).join('')}</div></div></section>`+
-    `<div class="stats">${[['Catalogue courses',data.courses.length,'courses','18-column Sabancı faculty intake'],['Booked seat fill',m.seatFillPct+'%','planning/counterfactual',m.wastedSeatHours+' unused seat-hrs in booked rooms'],['Classrooms & labs',data.classrooms.length,'classrooms',data.classrooms.reduce((n,r)=>n+r.capacity,0)+' total seats across buildings'],['Schedule checks',issues.length,'issues',m.hardErrors?m.hardErrors+' hard conflicts detected':'No schedule errors reported']].map(([label,count,href,note])=>`<a class="stat" href="#${href}"><span>${label}</span><strong>${count}</strong><small>${note} ↗</small></a>`).join('')}</div>`+
-    `<section class="panel"><div class="section-heading"><h2>Scheduling tools</h2></div><div class="proposal-feature-links">${[
-      ['01','Schedule review','Review candidate changes and conflicts before applying placements.','planning'],
-      ['02','Capacity comparison','Compare saved results and check available room hours.','planning/counterfactual'],
-      ['03','Faculty Intake (18 Columns)','Inspect department course submissions, double codes, corequisites, and Class Reqs.','courses'],
-      ['04','Feasibility & Travel Checks','Verify capacity overflows, inter-building travel times, and cohort clashes.','issues']
-    ].map(([n,title,text,href])=>`<a href="#${href}"><span>${n}</span><h3>${title} ↗</h3><p>${text}</p></a>`).join('')}</div></section>`+
-    `<div class="dashboard-columns"><section class="panel"><div class="section-heading"><h2>Schedule &amp; feasibility checks <span class="count-badge">${issues.length}</span></h2><a href="#issues">All checks →</a></div><div class="panel-content">${(m.unplacedSessions||m.hardErrors)?`<div class="notice"><strong>${m.unplacedSessions} unplaced session(s) · ${m.hardErrors} hard conflict(s).</strong> <button type="button" data-open-fit-all>Find ways to fit all sessions →</button></div>`:''}${issueCards(issues.slice(0,4))}</div></section><section class="panel"><div class="section-heading"><h2>Spreadsheet import and export</h2><button type="button" class="text-link" data-open-spreadsheets>Open spreadsheets →</button></div><div class="panel-content"><p>Download inventory and intake CSVs, review imported rows, and export the current schedule.</p><div class="quick-actions"><button type="button" data-open-spreadsheets><strong>Review spreadsheet files</strong><small>University inventory and department intake CSV files</small></button></div></div></section></div>`;
+  const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues(),m=computeScheduleMetrics(issues);
+  window.__lastIssuesSummary={len:issues.length,hard:m.hardErrors};
+  const totalSeats=data.classrooms.reduce((n,r)=>n+r.capacity,0);
+  const enabledCourses=data.courses.filter(courseIsEnabled).length;
+  const coursePct=data.courses.length?Math.round(enabledCourses/data.courses.length*100):0;
+  const placedPct=sessions.length?Math.round(scheduled.length/sessions.length*100):0;
+  const checkBarPct=Math.min(100,issues.length?Math.max(14,issues.length*8):0);
+  const allocatedExams=data.exams.filter(examIsAssigned).length;
+  main.innerHTML=`<div class="page-heading overview-page-head"><div><h1 data-i18n="overview.heading">Scheduling and capacity overview</h1><p data-i18n="overview.sub">Live academic timetable, classroom inventory, and exam readiness for Sabancı University.</p></div><div class="overview-view-tabs" role="tablist" aria-label="Overview switch"><a href="#dashboard" class="is-active" data-i18n="overview.tabOverview">Overview</a><a href="#timetable" data-i18n="overview.tabTimetable">Weekly Timetable (:40)</a></div></div>`+
+    `<section class="welcome proposal-welcome"><div><span class="eyebrow">SABANCI UNIVERSITY · DEFTERDAR</span><h2 data-i18n="hero.title">Course, Classroom &amp; Exam Scheduling</h2><p>${scheduled.length} of ${sessions.length} teaching sessions placed across ${data.classrooms.length} rooms (${totalSeats.toLocaleString('en')} seats)${data.exams.length?` · ${allocatedExams}/${data.exams.length} exams allocated`:''}.</p><div class="welcome-actions"><a class="button primary" href="#timetable" data-i18n="hero.ctaTimetable">Open Weekly Timetable →</a><a class="button welcome-secondary" href="#planning" data-i18n="hero.ctaPlanning">Schedule &amp; Repair (HiGHS)</a><a class="button welcome-secondary" href="#exams" data-i18n="hero.ctaExams">Exams &amp; Proctors</a></div></div>${dashboardMiniHeatmap()}</section>`+
+    `<div class="stats">${[
+      ['Active courses',enabledCourses+' / '+data.courses.length,'courses',sessions.length+' total sections & labs',coursePct,''],
+      ['Booked seat fill',m.seatFillPct+'%','planning/counterfactual',m.wastedSeatHours+' unused seat-hrs',Math.min(100,Math.max(0,m.seatFillPct)),'is-emerald'],
+      ['Classrooms & labs',data.classrooms.length,'classrooms',totalSeats.toLocaleString('en')+' total seats',placedPct,''],
+      ['Schedule checks',issues.length,'issues',m.hardErrors?m.hardErrors+' hard conflict(s)':'0 hard errors',checkBarPct,m.hardErrors?'is-crimson':'is-emerald']
+    ].map(([label,count,href,note,pct,tone])=>`<a class="stat ${tone}" href="#${href}"><span>${label}</span><strong>${count}</strong><small>${note} ↗</small><div class="stat-progress"><i style="width:${pct}%"></i></div></a>`).join('')}</div>`+
+    `<div class="dashboard-columns"><section class="panel"><div class="section-heading"><h2><span data-i18n="overview.checksTitle">Schedule &amp; feasibility checks</span> <span class="count-badge">${issues.length}</span></h2><a href="#issues" data-i18n="overview.allChecks">All checks →</a></div><div class="panel-content">${(m.unplacedSessions||m.hardErrors)?`<div class="notice"><strong>${m.unplacedSessions} unplaced session(s) · ${m.hardErrors} hard conflict(s).</strong> <button type="button" class="primary" data-open-fit-all>Find ways to fit all sessions →</button></div>`:''}${issueCards(issues.slice(0,5))}</div></section><section class="panel"><div class="section-heading"><h2 data-i18n="overview.quickTitle">Quick workspace actions</h2><a href="#semesters" data-i18n="overview.sharedDb">HiGHS + PostgreSQL →</a></div><div class="panel-content"><div class="overview-action-grid">${[
+      ['01','Schedule & Repair','Generate placements, run minimal-disruption repair, or compare ways to fit all sessions.','planning'],
+      ['02','Exams & Proctors','Allocate exam windows, split large rooms, and balance proctor coverage.','exams'],
+      ['03','Role & Block Studio','Configure Coordinator / Team-Taught staff modes and Multi-Section Choice blocks.','rules'],
+      ['04','Historical Archive','Load any of the 83 Sabancı BannerWeb semesters (1999–2026) into PostgreSQL.','semesters']
+    ].map(([n,title,text,href])=>`<a class="overview-action-card" href="#${href}"><span>${n}</span><h3>${title} ↗</h3><p>${text}</p></a>`).join('')}</div></div></section></div>`;
 };
 
 function guidePage(){

@@ -1,13 +1,42 @@
 import { openLocal } from './local-database';
-import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { operatorFile } from './local-code';
 
-import { postgres } from '../server/database';
+import { postgres, type Database } from '../server/database';
+import { getLocalPlanner } from '../server/planner-auth';
+import { checked } from '../server/workspace-state';
 import { migrate } from './migrations';
 import { site } from './site';
 import { workLoop } from './worker';
+
+async function seedDefaultDatabaseSemester(db: Database) {
+  try {
+    const countRes = await db.query('SELECT count(*)::int AS n FROM defterdar.terms');
+    if (Number((countRes.rows[0] as { n?: number } | undefined)?.n ?? 0) > 0) return;
+    const candidates = [
+      [path.resolve('local-imports/semester-874cb788d0b0.json'), 'Fall 2026 · Sabancı University'],
+      [path.resolve('local-imports/past-semesters/defterdar/semester-202601.json'), 'Fall 2026-2027 (BannerWeb)'],
+    ] as const;
+    for (const [filePath, semesterName] of candidates) {
+      try {
+        const raw = JSON.parse(await readFile(filePath, 'utf8'));
+        const state = checked(raw);
+        const planner = await getLocalPlanner(db);
+        const termId = randomUUID();
+        await db.query('INSERT INTO defterdar.terms(id,name) VALUES($1,$2)', [termId, semesterName]);
+        await db.query("INSERT INTO defterdar.members VALUES($1,$2,'owner')", [termId, planner.id]);
+        await db.query(
+          "INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,1,$2,$3,'Initial database workspace',$4)",
+          [termId, randomUUID(), planner.id, JSON.stringify(state)],
+        );
+        console.log(`Seeded default PostgreSQL semester: ${semesterName}`);
+        return;
+      } catch {}
+    }
+  } catch {}
+}
 
 async function main() {
   const port = Number(process.env.PORT ?? 3000);
@@ -23,6 +52,7 @@ async function main() {
       client.release();
     }
   }
+  if (signInSetting !== '1') await seedDefaultDatabaseSemester(db);
   const secret = process.env.FEEDBACK_RATE_SECRET || 'local-loopback';
   const operatorKey = randomBytes(32).toString('hex');
   const server = site(

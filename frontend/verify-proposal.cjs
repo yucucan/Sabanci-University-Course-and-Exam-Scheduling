@@ -828,6 +828,11 @@ try{
       return Boolean(board&&badge&&rowsBefore>=2&&bothCovered);
     }finally{data=snap;render();}
   })()`),true);
+  assert.equal(evaluate(`(()=>{
+    const r=splitSurnameRanges([{examCapacity:50},{examCapacity:50}]);
+    const p=unplacedPatternParts({kind:'Section',courseIndex:data.courses.findIndex(c=>c.code==='CS201'),pattern:'2+1'});
+    return r.length===2&&r[1].endsWith('Z')&&p.length===2&&p[0]===110&&p[1]===50;
+  })()`),true);
   console.log('PASS: standalone workspace schema, role-aware staff & multi-section block policies, minimal-perturbation repair scorecard, and exam proctor readiness board.');
 
   // Upgrade the earlier full catalogue once, preserving retained edits and a recoverable backup.

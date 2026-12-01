@@ -3,11 +3,19 @@
 
 const staffRoles = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];
 const staffPolicies = ['Check Conflicts', 'Coordinator Only', 'Team-Taught Pool'];
-const effectiveStaffPolicy = session => session?.staffPolicy || 'Check Conflicts';
+const effectiveStaffPolicy = session => session?.staffPolicy || (session?.sourceType && session.sourceType !== 'lecture' ? 'Coordinator Only' : 'Check Conflicts');
 const leadConflictsChecked = session => effectiveStaffPolicy(session) !== 'Coordinator Only';
 const leadPairConflictsChecked = (a, b) =>
   leadConflictsChecked(a) && leadConflictsChecked(b) &&
-  !(a.course === b.course && effectiveStaffPolicy(a) === 'Team-Taught Pool' && effectiveStaffPolicy(b) === 'Team-Taught Pool');
+  !(a.course === b.course && (
+    (effectiveStaffPolicy(a) === 'Team-Taught Pool' && effectiveStaffPolicy(b) === 'Team-Taught Pool') ||
+    (!a.staffPolicy && !b.staffPolicy && a.sourceType === 'lecture' && b.sourceType === 'lecture')
+  ));
+if (typeof window !== 'undefined') {
+  window.effectiveStaffPolicy = effectiveStaffPolicy;
+  window.leadConflictsChecked = leadConflictsChecked;
+  window.leadPairConflictsChecked = leadPairConflictsChecked;
+}
 const staffView = {roles: [], faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '', slot: null};
 const staffName = person => person.name + ' ' + person.surname;
 const staffRole = person => person.role || 'Instructor';
@@ -67,6 +75,27 @@ function sessionStaff(session) {
   });
   return people;
 }
+function staffSessionMap(scheduledOnly = false) {
+  const byEmail = new Map();
+  const byName = new Map(data.instructors.map(p => [staffName(p), p.email]));
+  const emailSet = new Set(data.instructors.map(p => p.email));
+  const add = (email, s) => {
+    if (!email) return;
+    let list = byEmail.get(email);
+    if (!list) { list = []; byEmail.set(email, list); }
+    list.push(s);
+  };
+  for (const s of (scheduledOnly ? scheduledSessions() : allSessions())) {
+    const leadEmail = s.instructor ? byName.get(s.instructor) : '';
+    if (leadEmail) add(leadEmail, s);
+    for (const [field] of assistantFields) {
+      const em = s[field];
+      if (em && em !== leadEmail && emailSet.has(em)) add(em, s);
+    }
+  }
+  return byEmail;
+}
+
 function sessionsForStaff(person, scheduledOnly = false) {
   return (scheduledOnly ? scheduledSessions() : allSessions()).filter(session => sessionStaff(session).some(p => p.email === person.email));
 }
@@ -82,12 +111,13 @@ function occupiedMinutes(sessions) {
     return sum + total;
   }, 0);
 }
-function staffWindow(person, day, start, end, excludeKey = '') {
+function staffWindow(person, day, start, end, excludeKey = '', preloaded = null) {
   if(!day){
-    const states=dayCodes().map(d=>staffWindow(person,d,start,end,excludeKey));
+    const states=dayCodes().map(d=>staffWindow(person,d,start,end,excludeKey,preloaded));
     return {sessions:states.flatMap(s=>s.sessions),busy:states.some(s=>s.busy),blocked:states.some(s=>s.blocked),free:states.every(s=>s.free),collision:states.some(s=>s.collision||s.busy&&s.blocked)};
   }
-  const sessions = sessionsForStaff(person, true).filter(s => sessionKey(s) !== excludeKey && s.day === day && overlaps(minutes(start), minutes(end), minutes(s.start), minutes(s.end)) && !(staffAssignment(person, s) === 'Lead instructor' && !leadConflictsChecked(s)));
+  const pool = preloaded || sessionsForStaff(person, true);
+  const sessions = pool.filter(s => sessionKey(s) !== excludeKey && s.day === day && overlaps(minutes(start), minutes(end), minutes(s.start), minutes(s.end)) && !(staffAssignment(person, s) === 'Lead instructor' && !leadConflictsChecked(s)));
   const unavailable = unavailableHours(person,dayCodes().indexOf(day),start,end);
   const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && !(staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b))));
   return {sessions, busy: sessions.length > 0, blocked: unavailable.length > 0, free: !sessions.length && !unavailable.length, collision};
@@ -128,7 +158,8 @@ function staffUnscheduledNotice(people) {
 
 function staffFinder() {
   const valid = (!staffView.day||dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope();
-  const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end)})) : [];
+  const schedMap = valid ? staffSessionMap(true) : new Map();
+  const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end, '', schedMap.get(person.email) || [])})) : [];
   const visible = states.filter(state => !staffView.status || (staffView.status === 'free' ? state.free : staffView.status === 'busy' ? state.busy : staffView.status === 'conflict' ? state.collision || state.busy && state.blocked : state.blocked));
   const searchText = person => foldSearch(`${staffName(person)} ${person.email} ${staffRole(person)} ${person.faculty} ${person.department}`);
   const matches = person => searchText(person).includes(foldSearch(staffView.query));
@@ -144,7 +175,7 @@ function staffFinder() {
     (!data.instructors.some(p=>staffRole(p)!=='Instructor') ? '<div class="notice">Add a staff member with the Teaching Assistant or Learning Assistant role to assign assistants to sessions.</div>' : '') +
     `<section class="panel"><div class="section-heading"><h2>Teaching team</h2><span id="staff-count">${count} people shown</span></div><div class="panel-content"><label class="room-search">Search teaching staff<input id="staff-search" type="search" value="${esc(staffView.query)}" placeholder="Name, email, role, or department"></label>
     <div class="table-wrap"><table class="staff-results"><thead><tr><th scope="col">Staff member</th><th scope="col">Role / department</th><th scope="col">Status</th><th scope="col">Teaching hours${staffView.day?' · selected day':' · weekly'}</th><th scope="col">Classes in this interval</th><th scope="col">Actions</th></tr></thead><tbody>${visible.map(state=>{
-      const person=state.person,[style,label]=staffStatus(state),index=data.instructors.indexOf(person),hours=occupiedMinutes(sessionsForStaff(person,true).filter(s=>!staffView.day||s.day===staffView.day))/60;
+      const person=state.person,[style,label]=staffStatus(state),index=data.instructors.indexOf(person),hours=occupiedMinutes((schedMap.get(person.email)||[]).filter(s=>!staffView.day||s.day===staffView.day))/60;
       return `<tr class="staff-result" data-staff-search="${esc(searchText(person))}" ${matches(person)?'':'hidden'}><td><a class="room-name" href="${esc(staffHref(person))}"><strong>${esc(staffName(person))} ↗</strong><span>${esc(person.email)}</span></a></td><td><strong>${esc(staffRole(person))}</strong><small>${esc(person.department)} · ${esc(person.faculty)}</small></td><td><span class="room-status ${style}">${label}</span></td><td>${hours.toFixed(1)} hours<small>${person.min}–${person.max} hours/day target${hours>person.max?' · Above maximum':''}</small></td><td>${state.sessions.map(s=>`<a class="class-link" href="#courses/edit/${s.courseIndex}">${esc(s.name)}<small>${esc(s.day)} · ${s.start}–${s.end} · ${esc(s.classroom)} · ${esc(staffAssignment(person,s))}</small></a>`).join('')||'<span class="muted">No assigned class in this interval</span>'}</td><td><div class="actions"><a class="tag" href="${esc(staffHref(person))}">Schedule</a><a class="tag" href="#instructors/edit/${index}">Details</a><button data-action="edit" data-key="instructors" data-index="${index}">Edit</button><button class="danger" data-action="delete" data-key="instructors" data-index="${index}">Delete</button></div></td></tr>`;
     }).join('')}</tbody></table></div><p id="staff-empty" class="empty" ${count?'hidden':''}>${valid?'No staff match these filters. Try another role, department, or time.':'Select a valid day and time window.'}</p></div></section>`;
   bindStaffFilters();
@@ -236,23 +267,40 @@ roomCandidates=function(session,...args){
 const issuesBeforeStaff=scheduleIssues;
 scheduleIssues=function(){
   const issues=issuesBeforeStaff(),sessions=allSessions();
-  for(const session of sessions)for(const [field,role]of assistantFields){
-    if(!session[field])continue;
-    const person=data.instructors.find(p=>p.email===session[field]);
-    if(!person||staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,description:`${session.name} needs an existing staff member with this role.`,courseIndex:session.courseIndex});
+  const byEmail=new Map(data.instructors.map(p=>[p.email,p]));
+  const byName=new Map(data.instructors.map(p=>[staffName(p),p]));
+  const scheduledByEmail=new Map();
+  const pushFor=(p,s)=>{if(!p)return;let l=scheduledByEmail.get(p.email);if(!l){l=[];scheduledByEmail.set(p.email,l);}l.push(s);};
+  for(const session of sessions){
+    for(const [field,role]of assistantFields){
+      if(!session[field])continue;
+      const person=byEmail.get(session[field]);
+      if(!person||staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,description:`${session.name} needs an existing staff member with this role.`,courseIndex:session.courseIndex});
+    }
+    if(isScheduled(session)){
+      const lead=byName.get(session.instructor);
+      if(lead)pushFor(lead,session);
+      for(const [field]of assistantFields){
+        const p=session[field]?byEmail.get(session[field]):null;
+        if(p&&p!==lead)pushFor(p,session);
+      }
+    }
   }
+  const dayList=dayCodes();
   for(const person of data.instructors){
-    const assigned=sessionsForStaff(person,true);
+    const assigned=scheduledByEmail.get(person.email)||[];
+    if(!assigned.length)continue;
     assigned.forEach((a,i)=>{
-      if(staffAssignment(person,a)!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',description:`${staffName(person)} is unavailable during ${a.name}.`,courseIndex:a.courseIndex});
+      const roleA=staffAssignment(person,a);
+      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',description:`${staffName(person)} is unavailable during ${a.name}.`,courseIndex:a.courseIndex});
       assigned.slice(i+1).forEach(b=>{
-        const roleA=staffAssignment(person,a),roleB=staffAssignment(person,b);
+        const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
         if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',description:`${staffName(person)} is assigned to ${a.name} and ${b.name} at the same time.`,courseIndex:a.courseIndex});
       });
     });
-    for(const day of dayCodes()){
-      const daily=assigned.filter(s=>s.day===day),hours=occupiedMinutes(daily)/60;
+    for(const day of dayList){
+      const daily=assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s))),hours=occupiedMinutes(daily)/60;
       if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',description:`${staffName(person)}: ${hours.toFixed(1)} scheduled hours on ${day}; maximum ${person.max}.`,courseIndex:daily[0].courseIndex});
     }
   }

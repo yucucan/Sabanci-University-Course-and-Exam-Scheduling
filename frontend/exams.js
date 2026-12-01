@@ -103,6 +103,24 @@ function diagnoseExamFit(){
   return unallocated;
 }
 
+function splitSurnameRanges(picked){
+  if(!picked||picked.length<=1)return [];
+  const totalSeats=Math.max(1,picked.reduce((s,r)=>s+Math.max(1,examSeats(r)),0));
+  const letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  let cursor=0;
+  return picked.map((rm,idx)=>{
+    const startIdx=Math.min(25,cursor);
+    if(idx===picked.length-1){
+      cursor=26;
+      return `${letters[startIdx]}–Z`;
+    }
+    const share=Math.max(1,Math.round(Math.max(1,examSeats(rm))/totalSeats*26));
+    const endIdx=Math.min(25-(picked.length-1-idx),Math.max(startIdx,startIdx+share-1));
+    cursor=endIdx+1;
+    return startIdx===endIdx?letters[startIdx]:`${letters[startIdx]}–${letters[endIdx]}`;
+  });
+}
+
 function buildExamReview(avoidTeaching, relaxOptions=null){
   const relax=relaxOptions?{...relaxOptions}:{};
   const anyRelax=Object.values(relax).some(Boolean);
@@ -179,11 +197,14 @@ function buildExamReview(avoidTeaching, relaxOptions=null){
               if(covered>=exam.demand)break;
             }
             if(covered>=exam.demand||relax.allowSeatOverflow){
+              const ranges=splitSurnameRanges(picked);
               assignment={
                 ...slot,
                 classroom:picked[0].code,
                 extraRooms:picked.slice(1).map(r=>r.code),
-                roomDetails:picked.slice(1).map(r=>({room:r.code,staff:'',range:''}))
+                roomDetails:picked.length>1
+                  ?picked.map((r,rIdx)=>({room:r.code,staff:'',range:ranges[rIdx]||''}))
+                  :[]
               };
               roomType=picked[0].type;
               if(picked.length>1&&covered>=exam.demand){

@@ -292,6 +292,13 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     }
     await run('courses', { seconds: Number(process.env.COURSE_SECONDS || 8) });
     await run('exams', { seconds: 10, avoidTeaching: false });
+    const baseOrigin = new URL(url).origin;
+    const histRes = await fetch(baseOrigin + '/api/historical-semesters');
+    assert.equal(histRes.status, 200);
+    assert.equal(((await histRes.json()) as { totalTermsDiscovered: number }).totalTermsDiscovered, 83);
+    const term1999Res = await fetch(baseOrigin + '/api/historical-semesters?term=199901');
+    assert.equal(term1999Res.status, 200);
+    assert.ok(Array.isArray(((await term1999Res.json()) as { classrooms: unknown[] }).classrooms));
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));

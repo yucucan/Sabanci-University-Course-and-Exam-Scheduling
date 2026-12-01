@@ -27,6 +27,7 @@
     terms = [],
     jobs = [],
     revisions = [],
+    historicalArchive = null,
     report,
     comparison,
     message = '',
@@ -37,6 +38,17 @@
     loginEmail = '',
     inspectedSection = '',
     busy = false;
+  const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+  const isHttpHost =
+    !isJsdomEnv &&
+    typeof fetch === 'function' &&
+    typeof location !== 'undefined' &&
+    /^https?:$/i.test(location.protocol || '');
+  const dbHeaderBar = document.createElement('div');
+  dbHeaderBar.id = 'db-header-bar';
+  dbHeaderBar.className = 'db-header-bar';
+  dbHeaderBar.hidden = true;
+  document.querySelector('header > div')?.append(dbHeaderBar);
   const current = () => location.hash.split('/')[0] === '#semesters';
   const key = () => 'semester-draft:' + user.id + ':' + term;
   function status(value) {
@@ -170,13 +182,69 @@
     }
   }
   async function initialize() {
-    const s = await api('session');
+    const [s, hist] = await Promise.all([
+      api('session'),
+      fetch('/api/historical-semesters')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]);
+    historicalArchive = hist;
     user = s.user;
     if (user) {
       terms = (await api('list')).terms;
-      const id = sessionStorage.getItem('active-semester');
-      if (id && terms.some((t) => t.id === id)) await open(id);
-      else sessionStorage.removeItem('active-semester');
+      let id = null;
+      try {
+        id = sessionStorage.getItem('active-semester');
+      } catch {}
+      if (id && terms.some((t) => t.id === id)) {
+        await open(id);
+      } else {
+        try {
+          sessionStorage.removeItem('active-semester');
+        } catch {}
+        if (!current() && terms.length > 0) {
+          await open(terms[0].id);
+        }
+      }
+    }
+  }
+  function updateHeaderBar() {
+    if (!isHttpHost || !initialized || !dbHeaderBar) return;
+    if (error && !user) {
+      dbHeaderBar.hidden = true;
+      return;
+    }
+    dbHeaderBar.hidden = false;
+    const statusDot = term ? '<span class="db-dot is-live" aria-hidden="true"></span>PostgreSQL Live' : '<span class="db-dot" aria-hidden="true"></span>PostgreSQL Ready';
+    const switcher =
+      terms.length > 0
+        ? '<select id="header-db-semester" aria-label="Switch database semester">' +
+          (!term ? '<option value="">Local browser workspace</option>' : '') +
+          terms
+            .map(
+              (t) =>
+                '<option value="' +
+                esc(t.id) +
+                '" ' +
+                (t.id === term ? 'selected' : '') +
+                '>' +
+                esc(t.name) +
+                '</option>',
+            )
+            .join('') +
+          '</select>'
+        : '';
+    const archiveLink =
+      !current() && historicalArchive?.terms?.length
+        ? '<a class="db-archive-pill" href="#semesters">83 BannerWeb terms →</a>'
+        : '';
+    dbHeaderBar.innerHTML = '<span class="db-pill">' + statusDot + '</span>' + switcher + archiveLink;
+    const sel = dbHeaderBar.querySelector('#header-db-semester');
+    if (sel) {
+      sel.onchange = (ev) => {
+        const nextId = ev.target.value;
+        if (nextId && nextId !== term) void handle('open-id', null, nextId);
+      };
     }
   }
   function init() {
@@ -187,6 +255,7 @@
         })
         .finally(() => {
           initialized = true;
+          updateHeaderBar();
           if (current() || term) render();
         });
     }
@@ -678,6 +747,30 @@
             '</select></label> <button>Open semester</button></form>'
           : '') +
         '<form data-sem-form="create"><label>New semester <input name="name" required maxlength="120"></label> <label><input type="checkbox" name="copy"> Copy current workspace</label> <label>Or choose workspace JSON <input type="file" name="starter" accept=".json,application/json"></label> <button>Create semester</button></form>' +
+        (historicalArchive?.terms?.length
+          ? '<form data-sem-form="import-historical" class="historical-import-form"><label>Historical BannerWeb archive (1999–2026) <select name="termCode">' +
+            historicalArchive.terms
+              .map(
+                (ht) =>
+                  '<option value="' +
+                  esc(ht.term) +
+                  '">' +
+                  esc(ht.term + ' · ' + ht.label.replace(' (View only)', '') + ' (' + ht.courses + ' courses, ' + ht.sections + ' sections)') +
+                  '</option>',
+              )
+              .join('') +
+            '</select></label> <button class="primary">Load historical semester into database</button>' +
+            (historicalArchive.benchmarkSummary
+              ? '<small class="muted">Verified across ' +
+                esc(String(historicalArchive.benchmarkSummary.filesVerified)) +
+                ' historical files · ' +
+                esc(String(historicalArchive.classroomCapacitiesSummary?.totalUniqueClassrooms || 233)) +
+                ' classrooms sized to peak course capacity · avg solver time ' +
+                esc(String(historicalArchive.benchmarkSummary.avgStrictSolveMsPerSemester)) +
+                ' ms/term.</small>'
+              : '') +
+            '</form>'
+          : '') +
         '<form data-sem-form="join"><label>Invitation code <input name="invite" required></label> <button>Join semester</button></form></div></section>';
     }
     if (term && !choosingAccount) {
@@ -892,8 +985,22 @@
       leave();
       return;
     }
-    if (action === 'open' || action === 'reload') {
-      await open(action === 'open' ? form.get('id') : term);
+    if (action === 'open' || action === 'reload' || action === 'open-id') {
+      await open(action === 'open' ? form.get('id') : action === 'open-id' ? id : term);
+      return;
+    }
+    if (action === 'import-historical') {
+      const termCode = String(form.get('termCode') || '').trim();
+      if (!/^\d{6}$/.test(termCode)) throw Error('Choose a valid historical BannerWeb semester.');
+      const res = await fetch('/api/historical-semesters?term=' + encodeURIComponent(termCode));
+      if (!res.ok) throw Error('Could not load historical BannerWeb semester ' + termCode + '.');
+      const state = validateImport(await res.json());
+      const entry = historicalArchive?.terms?.find((t) => t.term === termCode);
+      const name = entry ? `${entry.term} · ${entry.label.replace(' (View only)', '')}` : `BannerWeb ${termCode}`;
+      const created = await api('create', { name: name.slice(0, 120), operation: feedbackKey(), state });
+      terms = (await api('list')).terms;
+      await open(created.term);
+      message = `Loaded ${name} into PostgreSQL with real course-derived classroom capacities.`;
       return;
     }
     if (action === 'create' || action === 'join') {
@@ -904,7 +1011,12 @@
               operation: feedbackKey(),
               state: form.has('copy')
                 ? data
-                : Object.fromEntries(Object.keys(window.EXAMPLE_DATA).map((k) => [k, []])),
+                : Object.fromEntries(
+                    (
+                      window.WorkspaceSchema?.WORKSPACE_TABLE_KEYS ||
+                      Object.keys(window.EXAMPLE_DATA).filter((k) => Array.isArray(window.EXAMPLE_DATA[k]))
+                    ).map((k) => [k, []]),
+                  ),
             }
           : { invite: form.get('invite').trim() };
       if (action === 'create' && form.get('starter')?.size) {
@@ -1095,6 +1207,7 @@
   };
   render = function () {
     localRender();
+    updateHeaderBar();
     if (current()) {
       document.title = 'Defterdar · Shared semesters';
       page();
@@ -1104,7 +1217,7 @@
         .querySelector('.page-heading')
         ?.insertAdjacentHTML(
           'afterend',
-          '<p><a href="#semesters">Open shared scheduling runs and workbook imports →</a></p>',
+          '<p class="backend-solver-link"><a href="#semesters">Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →</a></p>',
         );
       if (term) {
         const exams = location.hash === '#exam-allocation';
@@ -1113,13 +1226,27 @@
           generate.removeAttribute('data-generate-schedule');
           generate.disabled = role === 'viewer' || Boolean(pending);
           generate.textContent = exams
-            ? 'Generate shared exam allocation'
-            : 'Generate shared course schedule';
+            ? 'Generate shared exam allocation (HiGHS)'
+            : 'Generate shared course schedule (HiGHS)';
           generate.onclick = async () => {
             const form = new FormData();
             form.set('kind', exams ? 'exams' : 'courses');
             form.set('seconds', '30');
             if (!exams || main.querySelector('#exam-avoid-classes')?.checked) form.set('avoidTeaching', 'on');
+            location.hash = 'semesters';
+            await handle('run', form);
+          };
+        }
+        const repairBtn = !exams ? main.querySelector('[data-repair-schedule]') : null;
+        if (repairBtn) {
+          repairBtn.removeAttribute('data-repair-schedule');
+          repairBtn.disabled = role === 'viewer' || Boolean(pending);
+          repairBtn.textContent = 'Repair shared schedule (minimal disruption)';
+          repairBtn.onclick = async () => {
+            const form = new FormData();
+            form.set('kind', 'courses');
+            form.set('seconds', '30');
+            form.set('repairMode', 'on');
             location.hash = 'semesters';
             await handle('run', form);
           };
@@ -1167,6 +1294,8 @@
     session.finally(() => {
       document.querySelector('#workspace').inert = false;
     });
+  } else if (isHttpHost) {
+    init();
   }
   render();
 })();

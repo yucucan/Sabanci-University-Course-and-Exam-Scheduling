@@ -134,11 +134,15 @@ def process(job):
         starting_unplaced = result["metrics"]["unplaced"]
         strict_baseline_unplaced = starting_unplaced if starting_was_strict else None
         first_elapsed = round(time.monotonic() - start, 3)
-        initial_diagnostics = diagnose(
-            result["candidate"],
-            original,
-            settings,
-            {"elapsedSeconds": first_elapsed, "configuredBudgetSeconds": budget_display, "stopReason": "starting_pass"},
+        initial_diagnostics = (
+            diagnose(
+                result["candidate"],
+                original,
+                settings,
+                {"elapsedSeconds": first_elapsed, "configuredBudgetSeconds": budget_display, "stopReason": "starting_pass"},
+            )
+            if fit_all and starting_unplaced > 0
+            else None
         )
 
         if fit_all and result["metrics"]["unplaced"] > 0:
@@ -219,11 +223,7 @@ def process(job):
                     final_diag["startingUnplacedGroups"] = initial_diagnostics["unplacedGroups"]
             result["diagnostics"] = final_diag
         else:
-            final_diag = (
-                initial_diagnostics
-                if not fit_all
-                else diagnose(state, original, effective_settings, search_meta)
-            )
+            final_diag = initial_diagnostics or diagnose(state, original, effective_settings, search_meta)
             final_diag["unplacedWithStartingSettings"] = starting_unplaced
             final_diag["startingWasStrict"] = starting_was_strict
             final_diag["strictBaselineUnplaced"] = strict_baseline_unplaced

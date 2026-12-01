@@ -1,0 +1,307 @@
+/* Defterdar UI Enhancements: Light/Dark theme toggle, EN/TR localization, and live sidebar badges. */
+'use strict';
+(function () {
+  const THEME_KEY = 'defterdar-theme';
+  const LANG_KEY = 'defterdar-lang';
+
+  const TR = {
+    skip: 'İçeriğe geç',
+    'nav.group.overview': 'Genel Bakış & Veritabanı',
+    'nav.group.timetable': 'Ders Programı & Derslikler',
+    'nav.group.exams': 'Sınavlar',
+    'nav.group.catalog': 'Katalog & Kurallar',
+    'nav.group.support': 'Destek',
+    'nav.overview': 'Genel Bakış',
+    'nav.general': 'Genel Ayarlar',
+    'nav.semesters': 'Paylaşılan dönemler',
+    'nav.timetable': 'Haftalık ders programı',
+    'nav.planning': 'Planlama & Onarım',
+    'nav.occupancy': 'Derslik doluluğu',
+    'nav.issues': 'Program kontrolleri',
+    'nav.exams': 'Sınavlar & Gözetmenler',
+    'nav.examAlloc': 'Sınav yeri ve saati ata',
+    'nav.courses': 'Dersler',
+    'nav.classrooms': 'Derslikler',
+    'nav.instructors': 'Öğretim elemanları',
+    'nav.rules': 'Rol & Blok Kuralları',
+    'nav.feedback': 'İyileştirmeler ve hatalar',
+    'nav.help': 'Kılavuz',
+    'sidebar.guideLink': 'İlk kez mi buradasınız? Kılavuzu açın →',
+    'header.subtitle': 'Ders, derslik ve sınav planlama',
+    'header.undo': 'Geri Al',
+    'header.spreadsheets': 'E-Tablolar',
+    'header.data': 'Veri ▾',
+    'header.importJson': 'JSON İçe Aktar',
+    'header.exportJson': 'JSON Dışa Aktar',
+    'header.reset': 'Varsayılan veriyi geri yükle',
+    'footer.sub': 'Ders, derslik ve sınav planlama',
+    'overview.heading': 'Planlama ve kapasite özeti',
+    'overview.sub': 'Sabancı Üniversitesi için güncel akademik ders programı, derslik envanteri ve sınav hazırlığı.',
+    'overview.tabOverview': 'Genel Bakış',
+    'overview.tabTimetable': 'Haftalık Program (:40)',
+    'hero.title': 'Ders, Derslik ve Sınav Planlama',
+    'hero.ctaTimetable': 'Haftalık Programı Aç →',
+    'hero.ctaPlanning': 'Planlama & Onarım (HiGHS)',
+    'hero.ctaExams': 'Sınavlar & Gözetmenler',
+    'hero.miniTitle': 'HAFTALIK DERSLİK YOĞUNLUĞU (:40)',
+    'hero.peak': 'zirve',
+    'overview.checksTitle': 'Program ve fizibilite kontrolleri',
+    'overview.allChecks': 'Tüm kontroller →',
+    'overview.quickTitle': 'Hızlı çalışma alanı işlemleri',
+    'overview.sharedDb': 'HiGHS + PostgreSQL →'
+  };
+
+  const EXACT_TR = {
+    // Page headings & subtitles
+    'General': 'Genel Ayarlar',
+    'Weekly timetable': 'Haftalık ders programı',
+    'Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.': 'Haftalık programını doğrudan incelemek ve düzenlemek için bir derslik, öğretim elemanı veya ders seçin.',
+    'Room occupancy': 'Derslik doluluğu',
+    'Classrooms': 'Derslikler',
+    'Courses': 'Dersler',
+    'Teaching staff': 'Öğretim elemanları',
+    'Scheduling rules': 'Planlama kuralları',
+    'Schedule checks & feasibility verification': 'Program kontrolleri ve fizibilite doğrulaması',
+    'Schedule review': 'Program inceleme ve onarım',
+    'Exams': 'Sınavlar',
+    'Allocate rooms and times': 'Sınav yeri ve saati ata',
+    'Improvements and bugs': 'İyileştirmeler ve hatalar',
+    'Defterdar guide': 'Defterdar kılavuzu',
+    'Shared semesters': 'Paylaşılan dönemler',
+    // Timetable Studio & Common Buttons
+    'Classroom Timetable': 'Derslik Programı',
+    'Instructor Timetable': 'Öğretim Elemanı Programı',
+    'Course Timetable': 'Ders Programı',
+    'All-Campus': 'Tüm Kampüs',
+    'Clear filters': 'Filtreleri temizle',
+    'Print timetable': 'Programı yazdır',
+    'Print view': 'Görünümü yazdır',
+    'Show weekends': 'Hafta sonlarını göster',
+    'Edit Placement': 'Yerleşimi Düzenle',
+    'Save placement': 'Yerleşimi kaydet',
+    'Unplace time': 'Saati kaldır',
+    'Close ×': 'Kapat ×',
+    'Save changes': 'Değişiklikleri kaydet',
+    'Cancel': 'İptal',
+    'Edit': 'Düzenle',
+    'Delete': 'Sil',
+    'Open': 'Aç',
+    'Schedule': 'Program',
+    'Details': 'Detaylar',
+    'Review schedule →': 'Programı incele →',
+    'Compare capacity →': 'Kapasite karşılaştır →',
+    'All checks →': 'Tüm kontroller →',
+    'Open full course record ↗': 'Tam ders kaydını aç ↗',
+    'Full room view ↗': 'Tam derslik görünümü ↗',
+    'Full staff view ↗': 'Tam öğretim elemanı görünümü ↗',
+    'Find rooms': 'Derslik bul',
+    'Weekly occupancy': 'Haftalık doluluk',
+    'Find teaching staff': 'Öğretim elemanı bul',
+    'Weekly staff availability': 'Haftalık personel uygunluğu',
+    '+ Add classroom': '+ Derslik ekle',
+    '+ Add staff member': '+ Personel ekle',
+    'PostgreSQL Live': 'PostgreSQL Canlı',
+    'PostgreSQL Ready': 'PostgreSQL Hazır',
+    '83 BannerWeb terms →': '83 BannerWeb dönemi →',
+    'Local browser workspace': 'Yerel tarayıcı çalışma alanı',
+    'Unavailable': 'Uygun değil',
+    'Available': 'Uygun',
+    'Preferred': 'Tercih edilen',
+    'Closed to teaching': 'Derse kapalı',
+    'Free': 'Boş',
+    'Occupied': 'Dolu',
+    'Teaching': 'Derste',
+    'Time': 'Saat'
+  };
+
+  const DAY_TR = {
+    Monday: 'Pazartesi', Tuesday: 'Salı', Wednesday: 'Çarşamba', Thursday: 'Perşembe',
+    Friday: 'Cuma', Saturday: 'Cumartesi', Sunday: 'Pazar',
+    Mon: 'Pzt', Tue: 'Sal', Wed: 'Çar', Thu: 'Per', Fri: 'Cum', Sat: 'Cmt', Sun: 'Paz'
+  };
+
+  let currentTheme = 'light';
+  let currentLang = 'en';
+
+  try {
+    const savedTheme = localStorage.getItem(THEME_KEY);
+    if (savedTheme === 'dark' || savedTheme === 'light') currentTheme = savedTheme;
+    const savedLang = localStorage.getItem(LANG_KEY);
+    if (savedLang === 'tr' || savedLang === 'en') currentLang = savedLang;
+  } catch (_) {}
+
+  window.getDefterdarLang = () => currentLang;
+  window.trText = (en, tr) => (currentLang === 'tr' ? tr : en);
+
+  function applyTheme(theme) {
+    currentTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.dataset.theme = currentTheme;
+    try { localStorage.setItem(THEME_KEY, currentTheme); } catch (_) {}
+    const btn = document.getElementById('theme-toggle');
+    if (btn) {
+      btn.textContent = currentLang === 'tr'
+        ? (currentTheme === 'dark' ? '☀ Açık' : '☾ Koyu')
+        : (currentTheme === 'dark' ? '☀ Light' : '☾ Dark');
+      btn.setAttribute('aria-pressed', String(currentTheme === 'dark'));
+    }
+  }
+
+  function swapText(el, trValue) {
+    if (!el) return;
+    if (el.dataset.enOrig === undefined) el.dataset.enOrig = el.textContent;
+    el.textContent = currentLang === 'tr' ? trValue : el.dataset.enOrig;
+  }
+
+  function translatePageChrome() {
+    document.documentElement.lang = currentLang;
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      swapText(el, TR[key] || el.dataset.enOrig || el.textContent);
+    });
+    document.querySelectorAll('#lang-toggle button').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.lang === currentLang);
+    });
+    applyTheme(currentTheme);
+
+    if (currentLang !== 'tr') {
+      document.querySelectorAll('[data-en-orig]').forEach((el) => {
+        el.textContent = el.dataset.enOrig;
+      });
+      return;
+    }
+
+    // Translate exact UI labels across all pages
+    const exactSelectors = [
+      'h1', '.page-heading p', '.section-heading h2', '.section-heading a',
+      '.view-switch a', '.view-switch button', '.studio-mode-tabs button',
+      '.filter-bar button', '.timetable-summary button', '.actions button',
+      '.actions a', '.studio-form-actions button', '.calendar-corner',
+      '.db-archive-pill', '.db-pill', 'th'
+    ];
+    document.querySelectorAll(exactSelectors.join(',')).forEach((el) => {
+      if (el.children.length > 0 && !el.classList.contains('db-pill')) return;
+      const txt = el.textContent.trim();
+      if (EXACT_TR[txt]) swapText(el, EXACT_TR[txt]);
+      else if (DAY_TR[txt]) swapText(el, DAY_TR[txt]);
+    });
+
+    // Day headings
+    document.querySelectorAll('.mini-day, .room-day-heading').forEach((el) => {
+      const txt = el.textContent.trim();
+      if (DAY_TR[txt]) swapText(el, DAY_TR[txt]);
+    });
+
+    // Filter/Sort toggle buttons
+    document.querySelectorAll('[data-toggle-controls="filters"]').forEach((btn) => {
+      swapText(btn, btn.textContent.replace('Filters', 'Filtreler').replace('active', 'etkin'));
+    });
+    document.querySelectorAll('[data-toggle-controls="sort"]').forEach((btn) => {
+      swapText(btn, btn.textContent.replace('Sort', 'Sırala'));
+    });
+    document.querySelectorAll('.weekend-switch').forEach((lbl) => {
+      const textNode = [...lbl.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (textNode && EXACT_TR[textNode.textContent.trim()]) {
+        textNode.textContent = ' ' + EXACT_TR[textNode.textContent.trim()];
+      }
+    });
+
+    // Overview KPI cards & Quick actions
+    const statTitles = {
+      'Active courses': 'Aktif dersler',
+      'Booked seat fill': 'Doluluk oranı',
+      'Classrooms & labs': 'Derslik & lab',
+      'Schedule checks': 'Program kontrolü'
+    };
+    document.querySelectorAll('.stat > span').forEach((el) => {
+      const t = el.textContent.trim();
+      if (statTitles[t]) swapText(el, statTitles[t]);
+    });
+    const actionMap = {
+      'Schedule & Repair': ['Planlama & Onarım', 'Yerleşim oluşturun, en az bozulmayla onarım yapın veya sığdırma yollarını karşılaştırın.'],
+      'Exams & Proctors': ['Sınavlar & Gözetmenler', 'Sınav pencerelerini atayın, büyük salonları bölün ve gözetmen dağılımını dengeleyin.'],
+      'Role & Block Studio': ['Rol & Blok Stüdyosu', 'Koordinatör / Ortak Ders öğretim modlarını ve Çok Şubeli Seçim bloklarını yönetin.'],
+      'Historical Archive': ['Geçmiş Dönem Arşivi', '83 Sabancı BannerWeb döneminden (1999–2026) istediğinizi PostgreSQL veritabanına yükleyin.']
+    };
+    document.querySelectorAll('.overview-action-card').forEach((card) => {
+      const h = card.querySelector('h3');
+      const p = card.querySelector('p');
+      if (!h) return;
+      const rawTitle = h.textContent.replace(' ↗', '').trim();
+      if (actionMap[rawTitle]) {
+        swapText(h, actionMap[rawTitle][0] + ' ↗');
+        if (p) swapText(p, actionMap[rawTitle][1]);
+      }
+    });
+  }
+
+  function updateSidebarBadges() {
+    if (typeof data === 'undefined') return;
+    const setBadge = (id, text, warn) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      el.hidden = text === '' || text === '0';
+      el.classList.toggle('is-warn', Boolean(warn));
+    };
+    setBadge('badge-courses', String(data.courses?.length || 0), false);
+    setBadge('badge-classrooms', String(data.classrooms?.length || 0), false);
+    setBadge('badge-staff', String(data.instructors?.length || 0), false);
+    if (Array.isArray(data.exams) && data.exams.length && typeof examIsAssigned === 'function') {
+      const assigned = data.exams.filter(examIsAssigned).length;
+      setBadge('badge-exams', `${assigned}/${data.exams.length}`, false);
+    } else {
+      setBadge('badge-exams', '', false);
+    }
+    if (window.__lastIssuesSummary) {
+      setBadge('badge-issues', window.__lastIssuesSummary.len ? String(window.__lastIssuesSummary.len) : '', window.__lastIssuesSummary.hard > 0);
+    } else if (typeof scheduleIssues === 'function') {
+      const issues = scheduleIssues();
+      const hard = issues.filter((i) => i.severity === 'error').length;
+      window.__lastIssuesSummary = { len: issues.length, hard };
+      setBadge('badge-issues', issues.length ? String(issues.length) : '', hard > 0);
+    }
+  }
+
+  const themeBtn = document.getElementById('theme-toggle');
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    });
+  }
+
+  const langToggle = document.getElementById('lang-toggle');
+  if (langToggle) {
+    langToggle.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button[data-lang]');
+      if (!btn || btn.dataset.lang === currentLang) return;
+      currentLang = btn.dataset.lang;
+      try { localStorage.setItem(LANG_KEY, currentLang); } catch (_) {}
+      if (typeof render === 'function') render();
+      else translatePageChrome();
+    });
+  }
+
+  document.addEventListener('click', (ev) => {
+    const menu = document.getElementById('header-data-menu');
+    if (menu && menu.open && !menu.contains(ev.target)) {
+      menu.open = false;
+    }
+    if (menu && ev.target.closest('#header-data-menu button')) {
+      menu.open = false;
+    }
+  });
+
+  if (typeof render === 'function') {
+    const prevRender = render;
+    render = function () {
+      window.__lastIssuesSummary = null;
+      prevRender();
+      updateSidebarBadges();
+      translatePageChrome();
+    };
+  }
+
+  applyTheme(currentTheme);
+  updateSidebarBadges();
+  translatePageChrome();
+})();

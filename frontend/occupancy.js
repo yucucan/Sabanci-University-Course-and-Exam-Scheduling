@@ -56,7 +56,41 @@ function roomWindow(room, day, start, end, excludeKey = '') {
 }
 
 function slotOccupancy(rooms, day, start, end) {
-  const states = rooms.map(room => ({room, ...roomWindow(room, day, start, end)}));
+  if (!day) {
+    const states = rooms.map(room => ({room, ...roomWindow(room, day, start, end)}));
+    const occupied = states.filter(state => state.occupied).length;
+    return {states, occupied, free: states.filter(state => state.free).length,
+      blocked: states.filter(state => state.blocked && !state.occupied).length,
+      percent: percentage(occupied, rooms.length)};
+  }
+  const from = minutes(start), to = minutes(end), dayIndex = dayCodes().indexOf(day);
+  const byRoom = new Map();
+  for (const s of scheduledSessions()) {
+    if (s.day === day && s.classroom && overlaps(from, to, minutes(s.start), minutes(s.end))) {
+      let list = byRoom.get(s.classroom);
+      if (!list) { list = []; byRoom.set(s.classroom, list); }
+      list.push(s);
+    }
+  }
+  const states = rooms.map(room => {
+    const sessions = byRoom.get(room.code) || [];
+    const unavailable = unavailableHours(room, dayIndex, start, end);
+    let peakDemand = 0;
+    if (sessions.length === 1) {
+      peakDemand = sessions[0].demand;
+    } else if (sessions.length > 1) {
+      const events = sessions.flatMap(session => [
+        [Math.max(from, minutes(session.start)), session.demand],
+        [Math.min(to, minutes(session.end)), -session.demand]
+      ]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      let current = 0;
+      events.forEach(([, delta]) => { current += delta; peakDemand = Math.max(peakDemand, current); });
+    }
+    const collision = sessions.length > 1 && sessions.some((a, i) => sessions.slice(i + 1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end))));
+    return {room, sessions, unavailable, occupied: sessions.length > 0, blocked: unavailable.length > 0,
+      free: sessions.length === 0 && unavailable.length === 0, peakDemand,
+      seatFill: percentage(peakDemand, room.capacity), collision};
+  });
   const occupied = states.filter(state => state.occupied).length;
   return {states, occupied, free: states.filter(state => state.free).length,
     blocked: states.filter(state => state.blocked && !state.occupied).length,

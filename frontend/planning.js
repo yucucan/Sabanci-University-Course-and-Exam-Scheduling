@@ -287,7 +287,7 @@ function renderBlockAndStaffPolicyPanel(){
         kind:'workbookBlock',
         id:blockId,
         courses:codes.join(', '),
-        policy:blockPolicies[blockId]||'All-Pairs',
+        policy:blockPolicies[blockId]||'Multi-Section Choice',
         check:checkBlockCohortFeasibility(data,codes)
       });
     }
@@ -336,7 +336,7 @@ const intakeColumns=[
   ['Correction status',c=>c.correctionStatus],['Room',c=>c.roomRequest],['In schedule',c=>c.scheduleStatus||'On']
 ];
 function facultyIntakeRegister(){
-  return panel('Faculty intake register · Department spreadsheet (#2) columns',`<p class="muted">Mirrors the 18 columns collected from faculties via the internal intake system alongside catalogue ECTS. Instructor and Room columns record initial faculty requests; review placements in Schedule review or edit them per section.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Faculty intake register; scroll horizontally for all columns"><table class="intake-register"><thead><tr>${intakeColumns.map(([label])=>`<th scope="col">${esc(label)}</th>`).join('')}</tr></thead><tbody>${data.courses.map((course,index)=>`<tr data-intake-index="${index}">${intakeColumns.map(([,value],column)=>`<td>${column===0?`<a class="text-link" href="#courses/edit/${index}">${esc(value(course))}</a>`:value(course)!==''&&value(course)!==undefined?esc(value(course)):'<span class="muted">Not supplied</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,true);
+  return panel('Faculty intake register · Department spreadsheet (#2) columns',`<p class="muted">Mirrors the 18 columns collected from faculties via the internal intake system alongside catalogue ECTS. Instructor and Room columns record initial faculty requests; review placements in Schedule review or edit them per section.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Faculty intake register; scroll horizontally for all columns"><table class="intake-register"><thead><tr>${intakeColumns.map(([label])=>`<th scope="col">${esc(label)}</th>`).join('')}</tr></thead><tbody>${data.courses.map((course,index)=>`<tr data-intake-index="${index}">${intakeColumns.map(([,value],column)=>`<td>${column===0?`<a class="text-link" href="#courses/edit/${index}">${esc(value(course))}</a>`:value(course)!==''&&value(course)!==undefined?esc(value(course)):'<span class="muted">Not supplied</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,false);
 }
 function coursesPage(){
   const visible=['code','name','department','openStatus','patterns','weeklyHours','capacity','plannedSections'];

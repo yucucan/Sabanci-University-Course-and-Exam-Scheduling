@@ -861,4 +861,21 @@ class SemesterTests(unittest.TestCase):
         self.assertIn("disruption", res)
         self.assertGreaterEqual(res["disruption"]["unchangedMeetings"], 2)
 
+    def test_twelve_part_section_fast_day_matching(self):
+        from time import perf_counter
+        from section_evidence import _can_place_all_parts
+
+        days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]
+        slots = [
+            (d, 520 + h * 60, 570 + h * 60, ["A"])
+            for d in days
+            for h in range(4)
+        ]
+        twelve_parts = [list(slots) for _ in range(12)]
+        t0 = perf_counter()
+        self.assertFalse(_can_place_all_parts(twelve_parts, same_day_ok=False))
+        self.assertTrue(_can_place_all_parts(twelve_parts, same_day_ok=True))
+        self.assertLess((perf_counter() - t0) * 1000.0, 100.0)
+
+
 

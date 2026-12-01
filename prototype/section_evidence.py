@@ -431,16 +431,21 @@ def compute_group_bounds(original, settings=None):
                 pool_rooms[elig] = elig
 
         # Check closed room pools (all sections whose eligible room set is a subset of elig)
-        distinct_pools = sorted(pool_groups.keys(), key=len)
-        for pool in distinct_pools:
-            pool_set = set(pool)
+        pool_sets = [
+            (p, set(p), s_list, sum(s["totalBlocks"] for s in s_list))
+            for p, s_list in pool_groups.items()
+        ]
+        total_pool_blocks = sum(b for _, _, _, b in pool_sets)
+        for pool, pool_set, _, _ in sorted(pool_sets, key=lambda x: len(x[0])):
+            cap_slots = sum(room_avail_slots[code] for code in pool)
+            if total_pool_blocks <= cap_slots:
+                continue
             contained = [
                 s
-                for p_other, s_list in pool_groups.items()
-                if set(p_other) <= pool_set
+                for _, p_other_set, s_list, _ in pool_sets
+                if p_other_set <= pool_set
                 for s in s_list
             ]
-            cap_slots = sum(room_avail_slots[code] for code in pool)
             req_blocks = sum(s["totalBlocks"] for s in contained)
             if req_blocks > cap_slots:
                 omit_r = _min_omitted_by_blocks([s["totalBlocks"] for s in contained], cap_slots)
@@ -496,21 +501,43 @@ def _can_place_all_parts(part_open_days_and_intervals, same_day_ok):
     n = len(part_open_days_and_intervals)
     if n == 1:
         return True
+    if not same_day_ok:
+        day_sets = sorted(({d for d, _, _, _ in opts} for opts in part_open_days_and_intervals), key=len)
+        all_days = set().union(*day_sets)
+        if len(all_days) < n:
+            return False
+        used_days = set()
+
+        def match_days(idx):
+            if idx == n:
+                return True
+            for d in day_sets[idx]:
+                if d not in used_days:
+                    used_days.add(d)
+                    if match_days(idx + 1):
+                        return True
+                    used_days.remove(d)
+            return False
+
+        return match_days(0)
+
+    steps = 0
+    ordered_parts = sorted(part_open_days_and_intervals, key=len)
 
     def backtrack(idx, chosen):
+        nonlocal steps
         if idx == n:
             return True
-        for cand in part_open_days_and_intervals[idx]:
+        for cand in ordered_parts[idx]:
+            steps += 1
+            if steps > 4000:
+                return False
             d, a, b, rm_codes = cand
             conflict = False
             for cd, ca, cb, crm in chosen:
-                if d == cd:
-                    if not same_day_ok or (a < cb and ca < b):
-                        conflict = True
-                        break
-                    if a < cb and ca < b and len(set(rm_codes) | set(crm)) < 2:
-                        conflict = True
-                        break
+                if d == cd and a < cb and ca < b:
+                    conflict = True
+                    break
             if not conflict and backtrack(idx + 1, [*chosen, cand]):
                 return True
         return False
@@ -566,6 +593,8 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
     # Index all currently placed meetings in candidate
     placed_events = []
     by_day = defaultdict(list)
+    by_day_room = defaultdict(list)
+    by_day_member = defaultdict(list)
     placed_lecs = defaultdict(lambda: defaultdict(list))
     for c, kind, r in all_rows:
         inf = section_info(c, kind, r, ctx)
@@ -582,6 +611,9 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                 )
                 placed_events.append(ev)
                 by_day[ev["day"]].append(ev)
+                by_day_room[ev["day"], ev["room"]].append(ev)
+                for m_em in ev["activeTeam"]:
+                    by_day_member[ev["day"], m_em].append(ev)
                 if kind == "sections":
                     placed_lecs[c["code"]][r["name"]].append(ev)
 
@@ -775,7 +807,6 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                         self_valid_for_part += 1
                         # Check conflicts against currently placed meetings (excluding self if partially placed)
                         probe_ev = dict(inf, day=d, start=a, end=b, room=None)
-                        other_placed = [ev for ev in placed_events if not (ev["name"] == r["name"] and ev["course"] == c["code"])]
                         same_day_placed = [ev for ev in by_day[d] if not (ev["name"] == r["name"] and ev["course"] == c["code"])]
 
                         staff_blockers = []
@@ -787,8 +818,9 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                             for t in inf["activeTeam"]:
                                 used_m = sum(
                                     ev["end"] - ev["start"]
-                                    for ev in same_day_placed
-                                    if t in ev["activeTeam"] and dates_overlap(probe_ev, ev, d)
+                                    for ev in by_day_member[d, t]
+                                    if not (ev["name"] == r["name"] and ev["course"] == c["code"])
+                                    and dates_overlap(probe_ev, ev, d)
                                 )
                                 if used_m + (b - a) > people[t].get("max", 24) * 60:
                                     staff_blockers.append(f"daily max ({people[t].get('max', 24)}h) for {inst_name}")
@@ -836,16 +868,17 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                                     simul = 1 + sum(
                                         ev["kind"] == "sections"
                                         and ev["course"] == c["code"]
-                                        and t in ev["activeTeam"]
                                         and ev["start"] <= slot_m < ev["end"]
                                         and dates_overlap(probe_ev, ev, d)
-                                        for ev in same_day_placed
+                                        for ev in by_day_member[d, t]
+                                        if not (ev["name"] == r["name"] and ev["course"] == c["code"])
                                     )
                                     if simul > cap_t:
                                         staff_blockers.append(f"team-lecture cap ({cap_t}) on {c['code']}")
                                         break
 
                         if rules:
+                            other_placed = [ev for ev in placed_events if not (ev["name"] == r["name"] and ev["course"] == c["code"])]
                             for rl in rules:
                                 for ev in other_placed:
                                     if dates_overlap(probe_ev, ev) and rule_broken(probe_ev, ev, rl):
@@ -875,16 +908,22 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                             rule = "R12 Relationship / linked rule"
                             detail = "Blocked by: " + ", ".join(dict.fromkeys(rule_blockers[:3])) + "."
                         else:
-                            # Check room availability & travel/turnaround on this window
+                            # Check room availability & travel/turnaround on this window using O(1) day/room + day/member indexes
                             free_rooms = []
                             room_blockers = []
+                            member_evs = [
+                                ev
+                                for t in inf["activeTeam"]
+                                for ev in by_day_member[d, t]
+                                if not (ev["name"] == r["name"] and ev["course"] == c["code"])
+                            ]
                             for rm in avail_rooms:
                                 probe_ev["room"] = rm["code"]
                                 clash_ev = next(
                                     (
                                         ev
-                                        for ev in same_day_placed
-                                        if (ev["room"] == rm["code"] or (inf["activeTeam"] & ev["activeTeam"]))
+                                        for ev in (*by_day_room[d, rm["code"]], *member_evs)
+                                        if not (ev["name"] == r["name"] and ev["course"] == c["code"])
                                         and clashes(probe_ev, ev, [], travel, rooms, rel)
                                     ),
                                     None,

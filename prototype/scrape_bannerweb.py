@@ -478,11 +478,17 @@ class SUcheduleCourseScraper:
         out.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
-def suchedule_to_defterdar_workspace(su_data: Dict, term_code: str, term_label: str = "") -> Dict:
+def suchedule_to_defterdar_workspace(
+    su_data: Dict,
+    term_code: str,
+    term_label: str = "",
+    room_capacities: Optional[Dict[str, int]] = None,
+) -> Dict:
     """Convert a scraped SUchedule JSON dict into a valid Defterdar workspace JSON object."""
     campus = "Sabancı University"
     buildings_known = ["FENS", "FASS", "FMAN", "SL", "UC", "Other"]
     faculty = "Sabancı University"
+    place_caps = su_data.get("placeCapacities") or {}
 
     # Extract subjects
     subjects = sorted(
@@ -507,12 +513,15 @@ def suchedule_to_defterdar_workspace(su_data: Dict, term_code: str, term_label: 
             continue
         valid_room_codes.add(code)
         bldg = next((b for b in buildings_known[:-1] if place.startswith(b)), "Other")
+        cap = int((room_capacities or {}).get(place) or place_caps.get(place) or 0)
+        if cap <= 0:
+            cap = 80
         classrooms.append(
             {
                 "code": code,
                 "name": place,
-                "capacity": 80,
-                "examCapacity": 40,
+                "capacity": cap,
+                "examCapacity": max(10, round(cap * 0.5)),
                 "type": "Laboratory" if "LAB" in code.upper() else "Classroom",
                 "campus": campus,
                 "building": bldg,
@@ -632,12 +641,16 @@ def suchedule_to_defterdar_workspace(su_data: Dict, term_code: str, term_label: 
                                     "blocks": dur,
                                 }
                             )
+                raw_inst_list = su_data.get("instructors", [])
+                raw_inst_name = raw_inst_list[inst_idx] if 0 <= inst_idx < len(raw_inst_list) else ""
+                is_placeholder_inst = raw_inst_name.strip().upper() in ("TBA", "STAFF", "")
                 first_m = valid_meetings[0] if valid_meetings else {"day": "", "start": "", "end": "", "classroom": ""}
                 extra_m = valid_meetings[1:] if len(valid_meetings) > 1 else []
                 pat = "+".join(str(vm["blocks"]) for vm in valid_meetings) if valid_meetings else "1"
+                sec_demand = max(1, int(sec.get("capacity") or 35))
                 row_obj = {
                     "name": sec_name,
-                    "demand": 35,
+                    "demand": sec_demand,
                     "instructor": inst_str,
                     "teachingAssistant": "",
                     "learningAssistant": "",
@@ -647,6 +660,8 @@ def suchedule_to_defterdar_workspace(su_data: Dict, term_code: str, term_label: 
                     "end": first_m["end"],
                     "pattern": pat,
                 }
+                if is_placeholder_inst:
+                    row_obj["staffPolicy"] = "Coordinator Only"
                 if extra_m:
                     row_obj["additionalMeetings"] = extra_m
                 if is_lec:
@@ -657,18 +672,35 @@ def suchedule_to_defterdar_workspace(su_data: Dict, term_code: str, term_label: 
                     row_obj["linkedSection"] = ""
                     labs_out.append(row_obj)
 
+        has_any_scheduled = any(bool(s.get("day")) for s in (*secs_out, *labs_out))
+        total_cap = sum(s["demand"] for s in secs_out) or sum(l["demand"] for l in labs_out) or 35
+        planned_secs = len(secs_out) or len(labs_out) or 1
+        sec_cap = max([s["demand"] for s in secs_out] or [l["demand"] for l in labs_out] or [35])
         courses_out.append(
             {
                 "code": code,
                 "name": c.get("name") or code,
                 "department": dept,
-                "scheduleStatus": "On",
-                "patterns": "2+1",
+                "scheduleStatus": "On" if (has_any_scheduled or len(su_data.get("courses", [])) <= 5) else "Off",
+                "patterns": secs_out[0]["pattern"] if secs_out else (labs_out[0]["pattern"] if labs_out else "2+1"),
+                "capacity": total_cap,
+                "plannedSections": planned_secs,
+                "sectionCapacity": sec_cap,
                 "sections": secs_out,
                 "labs": labs_out,
                 "distributions": [],
             }
         )
+
+    # Guarantee every classroom capacity >= largest section assigned to it in this semester too
+    room_by_code = {r["code"]: r for r in classrooms}
+    for c_obj in courses_out:
+        for s_obj in (*c_obj["sections"], *c_obj["labs"]):
+            for m_obj in [s_obj, *s_obj.get("additionalMeetings", [])]:
+                rc = m_obj.get("classroom")
+                if rc and rc in room_by_code and s_obj["demand"] > room_by_code[rc]["capacity"]:
+                    room_by_code[rc]["capacity"] = s_obj["demand"]
+                    room_by_code[rc]["examCapacity"] = max(10, round(s_obj["demand"] * 0.5))
 
     time_structure = []
     for day_title in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]:

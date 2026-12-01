@@ -922,5 +922,11 @@
       "defterdarFile": "local-imports/past-semesters/defterdar/semester-199901.json",
       "elapsedSeconds": 1.04
     }
-  ]
+  ],
+  "classroomCapacitiesSummary": {
+    "totalUniqueClassrooms": 233,
+    "empiricallyObservedClassrooms": 233,
+    "minCapacity": 10,
+    "maxCapacity": 384
+  }
 }

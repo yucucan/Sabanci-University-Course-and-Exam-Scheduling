@@ -38,16 +38,23 @@ function configuredBlocks(duration) {
   return blocks;
 }
 
-function unplacedMeetingDuration(session) {
-  const pattern=session.kind==='Lab'?session.pattern:data.courses[session.courseIndex].patterns;
+function unplacedPatternParts(session) {
+  const pattern=session.kind==='Lab'?session.pattern:(session.pattern||data.courses[session.courseIndex]?.patterns);
   for(const alternative of String(pattern||'').split(',')){
     const parts=alternative.trim().split('+');
     if(parts.every(part=>/^[0-3]$/.test(part.trim()))){
-      const first=parts.map(Number).find(Boolean);
-      if(first)return first*60-10;
+      const nums=parts.map(Number).filter(Boolean);
+      if(nums.length)return nums.map(n=>n*60-10);
     }
   }
-  return 110;
+  return [110];
+}
+
+function unplacedMeetingDuration(session) {
+  if (session.blocks && Number.isInteger(session.blocks) && session.blocks >= 1 && session.blocks <= 3) {
+    return session.blocks * 60 - 10;
+  }
+  return unplacedPatternParts(session)[0] || 110;
 }
 
 function issueIdentity(issue) {
@@ -141,7 +148,7 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
       if (o.courseIndex !== s.courseIndex) {
         for (const blk of selfBlocks) {
           if (o.blocks.has(blk)) {
-            const bp = wbPolicies[blk] || 'All-Pairs';
+            const bp = wbPolicies[blk] || 'Multi-Section Choice';
             if (bp === 'Lectures Only' && (s.kind !== 'Section' || o.kind !== 'Section')) continue;
             if (bp === 'Multi-Section Choice' && !(s.kind === 'Section' && o.kind === 'Section' && data.courses[s.courseIndex]?.sections.length <= 1 && data.courses[o.courseIndex]?.sections.length <= 1)) continue;
             return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: `${s.name} overlaps ${o.name} in ${blk}.`};
@@ -704,6 +711,33 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     });
   }
 
+  const seededMeetings = [];
+  if (stage !== 'postreg') {
+    candidate.courses.forEach(course => {
+      if (!courseIsEnabled(course)) return;
+      for (const [listKey, kind] of [['sections', 'Section'], ['labs', 'Lab']]) {
+        (course[listKey] || []).forEach((rec, sessionIndex) => {
+          if (isScheduled(rec) || rec.additionalMeetings?.length || !rec.instructor) return;
+          if (!rec.pattern || !String(rec.pattern).includes('+')) return;
+          const partsDurations = inspectWorkspace(candidate, () =>
+            unplacedPatternParts({...rec, kind, course: course.code, courseIndex: candidate.courses.indexOf(course), sessionIndex})
+          );
+          if (partsDurations.length > 1) {
+            rec.blocks = Math.round((partsDurations[0] + 10) / 60);
+            rec.additionalMeetings = partsDurations.slice(1).map(dur => ({
+              blocks: Math.round((dur + 10) / 60),
+              day: '',
+              start: '',
+              end: '',
+              classroom: ''
+            }));
+            seededMeetings.push(rec);
+          }
+        });
+      }
+    });
+  }
+
   const originalSessions = allSessions();
   const candidateSessionsToPlace = inspectWorkspace(candidate, allSessions);
   const changes = [];
@@ -857,6 +891,17 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
         change: 'Allowed as a reviewed constraint exception',
         scope: issue.description
       });
+    }
+  }
+
+  for (const rec of seededMeetings) {
+    if (Array.isArray(rec.additionalMeetings)) {
+      const kept = rec.additionalMeetings.filter(isScheduled);
+      if (kept.length) rec.additionalMeetings = kept;
+      else {
+        delete rec.additionalMeetings;
+        delete rec.blocks;
+      }
     }
   }
 

@@ -341,13 +341,16 @@ function minTravelMinutes(roomA, roomB) {
 function scheduleIssues() {
   const sessions=allSessions(),issues=[],use40=usesSabanciBlocks();
   const teachingSlots=configuredTeachingStarts();
+  const roomByCode=new Map(data.classrooms.map(r=>[r.code,r]));
+  const instByName=new Map(data.instructors.map(p=>[p.name+' '+p.surname,p]));
+  const dayNamesUpper=days.map(d=>d.toUpperCase());
   const add=(severity,title,description,s,category='capacity')=>issues.push({severity,title,description,courseIndex:s.courseIndex,category});
   for(const s of sessions) {
-    const room=data.classrooms.find(r=>r.code===s.classroom),instructor=data.instructors.find(r=>r.name+' '+r.surname===s.instructor),course=data.courses[s.courseIndex];
-    if(!room)add('error','Missing classroom',s.classroom?`${s.name} refers to ${s.classroom}.`:`${s.name} needs a classroom.`,s,'capacity');
+    const room=s.classroom?roomByCode.get(s.classroom):null,instructor=s.instructor?instByName.get(s.instructor):null,course=data.courses[s.courseIndex];
+    if(!room&&!(s.sourceType&&!s.classroom))add('error','Missing classroom',s.classroom?`${s.name} refers to ${s.classroom}.`:`${s.name} needs a classroom.`,s,'capacity');
     if(!instructor)add('error','Missing instructor',s.instructor?`${s.name} refers to ${s.instructor}.`:`${s.name} needs an instructor.`,s,'capacity');
     if(room&&s.demand>room.capacity)add('error','Room capacity overflow',`${s.name}: ${s.demand} students assigned to ${room.capacity} seats in ${room.code} (+${s.demand-room.capacity} overflow).`,s,'capacity');
-    if(room&&room.capacity>=80&&s.demand>0&&s.demand/room.capacity<=0.35)add('warning','Under-utilized large classroom (wasted capacity)',`${s.name} fills only ${s.demand} of ${room.capacity} seats (${Math.round(s.demand/room.capacity*100)}%) in ${room.code}, leaving ${room.capacity-s.demand} seats unused.`,s,'waste');
+    if(room&&room.capacity>=180&&s.demand>0&&s.demand<=50&&s.demand/room.capacity<=0.22)add('warning','Under-utilized large classroom (wasted capacity)',`${s.name} fills only ${s.demand} of ${room.capacity} seats (${Math.round(s.demand/room.capacity*100)}%) in ${room.code}, leaving ${room.capacity-s.demand} seats unused.`,s,'waste');
     if(room&&course?.classRequirements&&s.kind==='Section'&&['Computer Laboratory','Science Lab'].includes(course.classRequirements)&&room.type!==course.classRequirements){
       add('warning','Technical room requirement mismatch',`${s.name} requests ${course.classRequirements} (Class Reqs) but is placed in ${room.code} (${room.type}).`,s,'capacity');
     }
@@ -361,8 +364,8 @@ function scheduleIssues() {
         break;
       }
     }
-    const dayIndex=days.map(d=>d.toUpperCase()).indexOf(s.day);
-    const skipLead=(s.staffPolicy||'Check Conflicts')==='Coordinator Only';
+    const dayIndex=dayNamesUpper.indexOf(s.day);
+    const skipLead=typeof leadConflictsChecked==='function'?!leadConflictsChecked(s):(s.staffPolicy||'Check Conflicts')==='Coordinator Only';
     for(const [entity,label] of [[room,'Classroom'],...(skipLead?[]:[[instructor,'Instructor']])]) {
       if(!entity)continue;
       const [hour]=unavailableHours(entity,dayIndex,s.start,s.end);
@@ -373,41 +376,54 @@ function scheduleIssues() {
     }
   }
   const scheduled=sessions.filter(isScheduled);
-  scheduled.forEach((a,i)=>scheduled.slice(i+1).forEach(b=>{
-    if(a.day===b.day&&a.start<b.end&&b.start<a.end){
-      if(a.courseIndex===b.courseIndex&&(
-        a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
-        b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
-      ))add('error','Linked lecture overlap',`${a.name} and ${b.name} overlap on ${a.day}.`,a,'cohort');
-      if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap',`${a.name} and ${b.name} overlap in ${a.classroom} on ${a.day} (${a.start}–${a.end}).`,a,'capacity');
-      const polA=a.staffPolicy||'Check Conflicts',polB=b.staffPolicy||'Check Conflicts';
-      const skipLeadPair=polA==='Coordinator Only'||polB==='Coordinator Only'||(a.course===b.course&&polA==='Team-Taught Pool'&&polB==='Team-Taught Pool');
-      if(a.instructor===b.instructor&&!skipLeadPair)add('error','Instructor overlap',`${a.name} and ${b.name} overlap for ${a.instructor} on ${a.day}.`,a,'capacity');
-      const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
-      if(ca&&cb&&ca!==cb){
-        for(const da of ca.distributions||[])for(const db of cb.distributions||[]){
-          if(da.department===db.department&&da.term===db.term&&da.percentage>=50&&db.percentage>=50){
-            add('error','Student cohort clash (same department & term)',`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}) for ${da.department} Term ${da.term} students.`,a,'cohort');
+  const byDay=new Map();
+  for(const s of scheduled){
+    let list=byDay.get(s.day);
+    if(!list){list=[];byDay.set(s.day,list);}
+    list.push(s);
+  }
+  for(const dayList of byDay.values()){
+    for(let i=0;i<dayList.length;i++)for(let j=i+1;j<dayList.length;j++){
+      const a=dayList[i],b=dayList[j];
+      if(a.start<b.end&&b.start<a.end){
+        if(a.courseIndex===b.courseIndex&&(
+          a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
+          b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
+        ))add('error','Linked lecture overlap',`${a.name} and ${b.name} overlap on ${a.day}.`,a,'cohort');
+        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap',`${a.name} and ${b.name} overlap in ${a.classroom} on ${a.day} (${a.start}–${a.end}).`,a,'capacity');
+        const effA=a.staffPolicy||(a.sourceType&&a.sourceType!=='lecture'?'Coordinator Only':'Check Conflicts');
+        const effB=b.staffPolicy||(b.sourceType&&b.sourceType!=='lecture'?'Coordinator Only':'Check Conflicts');
+        const pairChecked=typeof window!=='undefined'&&typeof window.leadPairConflictsChecked==='function'
+          ?window.leadPairConflictsChecked(a,b)
+          :(effA!=='Coordinator Only'&&effB!=='Coordinator Only'&&!(a.course===b.course&&((effA==='Team-Taught Pool'&&effB==='Team-Taught Pool')||(!a.staffPolicy&&!b.staffPolicy&&a.sourceType==='lecture'&&b.sourceType==='lecture'))));
+        if(a.instructor&&a.instructor===b.instructor&&pairChecked)add('error','Instructor overlap',`${a.name} and ${b.name} overlap for ${a.instructor} on ${a.day}.`,a,'capacity');
+        const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
+        if(ca&&cb&&ca!==cb){
+          for(const da of ca.distributions||[])for(const db of cb.distributions||[]){
+            if(da.department===db.department&&da.term===db.term&&da.percentage>=50&&db.percentage>=50){
+              add('error','Student cohort clash (same department & term)',`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}) for ${da.department} Term ${da.term} students.`,a,'cohort');
+            }
+          }
+        }
+      }else{
+        const first=minutes(a.end)<=minutes(b.start)?a:b,second=first===a?b:a;
+        const gapMin=minutes(second.start)-minutes(first.end);
+        const roomA=first.classroom?roomByCode.get(first.classroom):null,roomB=second.classroom?roomByCode.get(second.classroom):null;
+        if(first.classroom&&first.classroom===second.classroom&&roomA&&gapMin<roomA.gap){
+          add('error','Classroom turnaround gap violation',`${roomA.code} has ${gapMin} min between ${first.name} (${first.end}) and ${second.name} (${second.start}); requires ${roomA.gap} min turnaround.`,first,'travel');
+        }
+        const skipTravel=typeof leadConflictsChecked==='function'
+          ?(!leadConflictsChecked(first)||!leadConflictsChecked(second))
+          :((first.staffPolicy||'Check Conflicts')==='Coordinator Only'||(second.staffPolicy||'Check Conflicts')==='Coordinator Only');
+        if(first.instructor&&first.instructor===second.instructor&&!skipTravel&&roomA&&roomB){
+          const travel=minTravelMinutes(roomA,roomB);
+          if(travel>0&&gapMin<travel){
+            add('error','Unreachable consecutive buildings (travel time)',`${first.instructor} has ${gapMin} min between ${first.name} (${roomA.code}, ${roomA.building}) and ${second.name} (${roomB.code}, ${roomB.building}); requires ${travel} min travel.`,first,'travel');
           }
         }
       }
     }
-    if(a.day===b.day&&!(a.start<b.end&&b.start<a.end)){
-      const first=minutes(a.end)<=minutes(b.start)?a:b,second=first===a?b:a;
-      const gapMin=minutes(second.start)-minutes(first.end);
-      const roomA=data.classrooms.find(r=>r.code===first.classroom),roomB=data.classrooms.find(r=>r.code===second.classroom);
-      if(first.classroom===second.classroom&&roomA&&gapMin<roomA.gap){
-        add('error','Classroom turnaround gap violation',`${roomA.code} has ${gapMin} min between ${first.name} (${first.end}) and ${second.name} (${second.start}); requires ${roomA.gap} min turnaround.`,first,'travel');
-      }
-      const skipTravel=(first.staffPolicy||'Check Conflicts')==='Coordinator Only'||(second.staffPolicy||'Check Conflicts')==='Coordinator Only';
-      if(first.instructor===second.instructor&&!skipTravel&&roomA&&roomB){
-        const travel=minTravelMinutes(roomA,roomB);
-        if(travel>0&&gapMin<travel){
-          add('error','Unreachable consecutive buildings (travel time)',`${first.instructor} has ${gapMin} min between ${first.name} (${roomA.code}, ${roomA.building}) and ${second.name} (${roomB.code}, ${roomB.building}); requires ${travel} min travel.`,first,'travel');
-        }
-      }
-    }
-  }));
+  }
   for(const rule of data.standardRules||[]){
     const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
     const matched=scheduled.filter(s=>tokens.includes(s.course)||tokens.includes(s.name));
@@ -449,7 +465,7 @@ function scheduleIssues() {
     const blockPolicies=data.modelInputs.course.blockPolicies||{};
     for(const [blockId,courseSet] of byBlock.entries()){
       const codes=[...courseSet];
-      const bPolicy=blockPolicies[blockId]||'All-Pairs';
+      const bPolicy=blockPolicies[blockId]||'Multi-Section Choice';
       if(bPolicy==='Multi-Section Choice'&&typeof checkBlockCohortFeasibility==='function'){
         const cohortCheck=checkBlockCohortFeasibility(data,codes);
         if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
@@ -523,15 +539,25 @@ render=function() {
   if(page==='timetable')timetable();
   if(page==='issues'){
     const issues=scheduleIssues();
+    window.__lastIssuesSummary={len:issues.length,hard:issues.filter(i=>i.severity==='error').length};
     const capCount=issues.filter(i=>i.category==='capacity'||!i.category).length;
     const travelCount=issues.filter(i=>i.category==='travel').length;
     const cohortCount=issues.filter(i=>i.category==='cohort').length;
     const wasteCount=issues.filter(i=>i.category==='waste').length;
+    const errCount=issues.filter(i=>i.severity==='error').length;
+    const warnCount=issues.length-errCount;
     main.innerHTML=heading('Schedule checks & feasibility verification','Detect room overflows, wasted classroom capacity, unreachable consecutive buildings, and same-term student cohort clashes.')+
       `<div class="view-switch"><a class="button primary" href="#planning">Review schedule →</a><a href="#planning/counterfactual">Compare capacity →</a></div>`+
       `<div class="stats"><div class="stat"><span>Capacity &amp; overlaps</span><strong>${capCount}</strong><small>Room overflows, double-bookings &amp; unavailability</small></div><div class="stat"><span>Travel &amp; turnaround</span><strong>${travelCount}</strong><small>Unreachable back-to-back buildings &amp; room gaps</small></div><div class="stat"><span>Cohort &amp; rule clashes</span><strong>${cohortCount}</strong><small>Same-dept/term clashes &amp; academic blocks</small></div><div class="stat"><span>Wasted seats &amp; unplaced</span><strong>${wasteCount}</strong><small>Half-empty large halls &amp; unplaced sections</small></div></div><div class="notice"><strong>Schedule checks.</strong> Checks evaluate classroom capacity overflow, severe seat under-utilization, room &amp; teaching-team overlaps, inter-building travel times, room turnaround gaps, unavailable calendar windows, cross-faculty academic blocks, same-department/term student cohort clashes, and daily teaching limits.</div>`+
       (typeof renderFitDiagnosticsPanel==='function'?renderFitDiagnosticsPanel('issues'):'')+
-      `<section class="panel"><div class="panel-content">${issueCards(issues)}</div></section>`;
+      `<section class="panel"><div class="section-heading"><h2>All findings <span class="count-badge">${issues.length}</span></h2><div class="view-switch" id="issue-severity-filter" style="margin:0"><button type="button" class="selected" data-issue-sev="all">All (${issues.length})</button><button type="button" data-issue-sev="error">Hard conflicts (${errCount})</button><button type="button" data-issue-sev="warning">Advisories (${warnCount})</button></div></div><div class="panel-content" id="issues-list-body">${issueCards(issues)}</div></section>`;
+    document.querySelectorAll('[data-issue-sev]').forEach(btn=>btn.onclick=()=>{
+      const sev=btn.dataset.issueSev;
+      document.querySelectorAll('[data-issue-sev]').forEach(b=>b.classList.toggle('selected',b===btn));
+      document.querySelectorAll('#issues-list-body .issue-card').forEach(card=>{
+        card.hidden=sev!=='all'&&!card.classList.contains(sev);
+      });
+    });
   }
   if(page==='help')main.innerHTML=heading('Workspace guide','Set up your workspace and plan the teaching week.')+`<div class="guide-grid">${[
     ['1. Set up the university','Start in General with campuses, buildings, faculties, departments, and the daily time structure. Linked names update when you rename a record.'],

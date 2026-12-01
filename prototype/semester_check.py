@@ -117,6 +117,7 @@ def verify_courses(state, settings=None):
         for r in tables(state, "course").get("fixed_times", [])
     }
     events = []
+    events_by_day = defaultdict(list)
     lec_events = defaultdict(lambda: defaultdict(list))
     errors = []
     for course, kind, section in sections(state):
@@ -163,7 +164,8 @@ def verify_courses(state, settings=None):
             event = dict(info, day=d, start=a, end=b, room=room["code"])
             if kind == "sections":
                 lec_events[info["course"]][section["name"]].append(event)
-            for other in events:
+            candidates_to_check = events if rules else events_by_day[d]
+            for other in candidates_to_check:
                 if not dates_overlap(event, other):
                     continue
                 same_day = d == other["day"]
@@ -262,6 +264,7 @@ def verify_courses(state, settings=None):
                 if conflict:
                     errors.append(f"{section['name']} conflicts with {other['name']}")
             events.append(event)
+            events_by_day[d].append(event)
     if not rel["hardRulesToSoft"]:
         for r in state["standardRules"]:
             if (
