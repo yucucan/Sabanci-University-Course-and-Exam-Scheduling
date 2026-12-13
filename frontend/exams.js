@@ -483,8 +483,7 @@ function autoAssignUncoveredProctors(){
   }
   if(!assignedCount){
     // Drop only the snapshot this call added (shared semesters keep no local snapshots).
-    if(undoHistory.length>historyBefore)undoHistory.pop();
-    document.querySelector('#undo').disabled=!undoHistory.length;
+    if(undoHistory.length>historyBefore){undoHistory.pop();document.querySelector('#undo').disabled=!undoHistory.length;}
     notify('No conflict-free staff were available for the uncovered bookings.');
     return;
   }

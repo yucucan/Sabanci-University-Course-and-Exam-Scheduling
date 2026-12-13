@@ -51,13 +51,13 @@ export async function signIn(
     const hash = digest(email + ':' + value);
     // A new code replaces the old one but keeps its 10-minute window and guess count, so an
     // address gets at most 5 guesses per window however many codes are requested. Outside the
-    // local operator helper, a second code is refused within a minute of the first.
+    // local operator helper, a new code is refused within a minute of the last one sent.
     const { rows } = await db.query(
-      `INSERT INTO defterdar.login_codes AS c(email,digest,expires) VALUES($1,$2,now()+interval '10 minutes')
-      ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,
+      `INSERT INTO defterdar.login_codes AS c(email,digest,expires,sent_at) VALUES($1,$2,now()+interval '10 minutes',now())
+      ON CONFLICT(email) DO UPDATE SET digest=excluded.digest, sent_at=excluded.sent_at,
         attempts=CASE WHEN c.expires>now() THEN c.attempts ELSE 0 END,
         expires=CASE WHEN c.expires>now() THEN c.expires ELSE excluded.expires END
-      WHERE $3 OR c.expires<=now()+interval '9 minutes'
+      WHERE $3 OR c.sent_at<=now()-interval '1 minute'
       RETURNING email`,
       [email, hash, operator],
     );

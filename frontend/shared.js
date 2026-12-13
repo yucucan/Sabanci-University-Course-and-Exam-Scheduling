@@ -97,6 +97,13 @@
     for (const rows of Object.values(data)) if (Array.isArray(rows)) identify(rows);
     for (const c of data.courses) for (const rows of [c.sections, c.labs, c.distributions]) identify(rows);
   }
+  function sameValue(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    if (keys.length !== Object.keys(b).length) return false;
+    return keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+  }
   async function flush() {
     if (!pending || saving) return;
     saving = true;
@@ -111,8 +118,13 @@
       if (ownRevisions.length > 20) ownRevisions.shift();
       error = '';
       if (pending !== draft) {
-        // Edits made while this save was in flight: send them next. They still start from the
-        // draft's base revision, so the server merges them like any other concurrent change.
+        // Edits made while this save was in flight: send them next. They were made on top of the
+        // draft, so when the saved state is exactly the draft (nobody else changed anything) they
+        // start from the new revision; otherwise they keep the draft's base and the server merges
+        // them like any other concurrent change. Starting from the old base when the draft is
+        // already saved would make a field edited twice (Available, Preferred, Unavailable) look
+        // like a conflict with the first save.
+        if (sameValue(saved.state, draft.state)) pending.revision = saved.revision;
         again = true;
         remember();
         status('Saving');

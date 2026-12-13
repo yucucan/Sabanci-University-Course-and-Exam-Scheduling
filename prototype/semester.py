@@ -427,8 +427,9 @@ def busy_minutes(intervals):
     return total
 
 
-def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies):
-    """Events for a section's current placement, or None when it is incomplete or now clashes."""
+def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies, fits=None):
+    """Events for a section's current placement, or None when it is incomplete, now clashes, or
+    breaks one of the section's own requirements (``fits``: room, availability, daily limit)."""
     olds = [(p.get("day"), p.get("start"), p.get("end"), p.get("classroom")) for p in meetings]
     if not olds or not all(all(o) for o in olds) or any(o[3] not in rooms for o in olds):
         return None
@@ -439,6 +440,8 @@ def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, blo
         others = (*events[:n], *book)
         if any(clashes(event, other, rules, travel, rooms, rel, block_policies) for other in others):
             return None
+    if fits and not fits(events):
+        return None
     return events
 
 
@@ -447,7 +450,11 @@ def team_rule_breaks(course_rows, placed_lecs, block_courses, lec_counts):
     sections has no placed section clear of it: the check semester_check.py runs on lectures."""
 
     def overlap(xs, ys):
-        return any(x["day"] == y["day"] and x["start"] < y["end"] and y["start"] < x["end"] for x in xs for y in ys)
+        return any(
+            x["day"] == y["day"] and x["start"] < y["end"] and y["start"] < x["end"] and dates_overlap(x, y, x["day"])
+            for x in xs
+            for y in ys
+        )
 
     broken = []
     for g, codes in block_courses.items():
@@ -883,7 +890,7 @@ def course_run(state, settings, deadline):
                             if lec_counts.get(pc, 0) > 1 and len(placed_lecs[pc]) == lec_counts[pc]:
                                 if not any(
                                     not any(
-                                        ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"]
+                                        ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"] and dates_overlap(ea, eb, ea["day"])
                                         for ea in trial_evs
                                         for eb in sb_evs
                                     )
@@ -901,13 +908,14 @@ def course_run(state, settings, deadline):
                                             ea["day"] == eb["day"]
                                             and ea["start"] < eb["end"]
                                             and eb["start"] < ea["end"]
+                                            and dates_overlap(ea, eb, ea["day"])
                                             for ea in sa_evs
                                             for eb in sb_evs
                                         )
                                         for sb_evs in placed_lecs[base["course"]].values()
                                     )
                                     if not already_free and any(
-                                        ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"]
+                                        ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"] and dates_overlap(ea, eb, ea["day"])
                                         for ea in sa_evs
                                         for eb in trial_evs
                                     ):
@@ -982,7 +990,41 @@ def course_run(state, settings, deadline):
         if not success and time.monotonic() > deadline:
             # Out of search time: never erase a placement the section already has, as long as it
             # still fits around everything booked so far.
-            kept = keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies)
+
+            def kept_fits(events, meetings=meetings, matching_rooms=matching_rooms, needed_seats=needed_seats, base=base, r=r):
+                # The same requirements verify_courses checks for a section's own placement.
+                for e, m in zip(events, meetings):
+                    room = rooms[e["room"]]
+                    if (
+                        (e["day"], e["start"], e["end"]) not in options.get(m["blocks"], ())
+                        or room not in matching_rooms
+                        or (not rel["allowOverflow"] and room["capacity"] < needed_seats)
+                        or not meets_within_term(base, e["day"])
+                        or not r.get("instructor")
+                        or not base["team"]
+                    ):
+                        return False
+                    if not rel["ignoreUnavailability"] and (
+                        unavailable(room, e["day"], e["start"], e["end"], standard)
+                        or any(unavailable(people[t], e["day"], e["start"], e["end"], standard) for t in base["activeTeam"])
+                    ):
+                        return False
+                if rel["hardRulesToSoft"]:
+                    return True
+                for t in base["activeTeam"]:
+                    for d in {e["day"] for e in events}:
+                        spans = [
+                            (b["start"], b["end"])
+                            for b in book
+                            if b["day"] == d and t in b.get("activeTeam", b["team"]) and dates_overlap(base, b, d)
+                        ] + [(e["start"], e["end"]) for e in events if e["day"] == d]
+                        if busy_minutes(spans) > people[t].get("max", 24) * 60:
+                            return False
+                return True
+
+            kept = keep_existing_placement(
+                base, meetings, book, rules, travel, rooms, rel, block_policies, fits=kept_fits
+            )
             if kept:
                 ordered_pending, success = kept, True
         if not success:
