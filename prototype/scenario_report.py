@@ -8,6 +8,7 @@ from semester import (
     exam_rooms,
     minutes,
     parts,
+    preference_ids,
     sections,
     tables,
     section_info,
@@ -22,9 +23,10 @@ def course_metrics(state, original, weights):
     rooms = ctx[3]
     people = ctx[1]
     pref = {
-        (p["instructor"], p["day"], p["slot"]): p["penalty"]
+        (str(p["instructor"]), p["day"], p["slot"]): p["penalty"]
         for p in tables(state, "course").get("instructor_preferences", [])
     }
+    pref_id = preference_ids(state)
     slots = {
         (s["day"], s["label"].split("-")[0]): s["slot"]
         for s in tables(state, "course").get("time_grid", [])
@@ -54,7 +56,7 @@ def course_metrics(state, original, weights):
         previous = parts(prior)
         for i, p in enumerate(parts(r)):
             old = previous[i] if i < len(previous) else {}
-            length = p.get("blocks") or max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+            length = max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
             moved = bool(old.get("day")) and any(p.get(f) != old.get(f) for f in ("day", "start", "end"))
             room_change = bool(old.get("classroom")) and p["classroom"] != old["classroom"]
             if moved or room_change or not old.get("classroom"):
@@ -66,9 +68,11 @@ def course_metrics(state, original, weights):
             slot = slots.get((day, p["start"]))
             if slot is not None:
                 counts["instructor_pref"] += sum(
-                    pref.get((r["instructor"].split()[0], day, slot + i), 0) for i in range(length)
+                    pref.get((pref_id.get(r.get("instructor"), ""), day, slot + i), 0) for i in range(length)
                 )
-            room = rooms[p["classroom"]]
+            room = rooms.get(p["classroom"])
+            if room is None:
+                continue  # the room was deleted after this meeting was placed
             cap = room["capacity"]
             used += length * r["demand"]
             available += length * cap

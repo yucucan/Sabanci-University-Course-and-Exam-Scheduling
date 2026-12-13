@@ -180,3 +180,17 @@ header a[href='#semesters'] {
     max-width: 100%;
   }
 }
+
+@media print {
+  .timetable-studio-bar,
+  .timetable-editor-card,
+  .studio-mode-row,
+  .studio-selectors,
+  .poll-status,
+  #theme-toggle {
+    display:none!important;
+  }
+  .timetable-studio-grid {
+    display:block!important;
+  }
+}

@@ -36,7 +36,7 @@ def _norm_code(code: str) -> str:
 
 
 def load_workbook_course_capacities() -> Tuple[Dict[Tuple[str, str], int], Dict[str, int], Dict[str, int]]:
-    """Return (crn_cap_for_202501, lec_course_cap, nonlec_course_cap)."""
+    """Return (crn_cap_for_202601, lec_course_cap, nonlec_course_cap)."""
     crn_caps: Dict[Tuple[str, str], int] = {}
     lec_caps: Dict[str, int] = defaultdict(int)
     sub_caps: Dict[str, int] = defaultdict(int)
@@ -60,8 +60,10 @@ def load_workbook_course_capacities() -> Tuple[Dict[Tuple[str, str], int], Dict[
                 if xl_reg > 0:
                     eff = max(eff, xl_reg)
                 if eff > 0:
-                    # Course_Data_Fall2026 seats_raw was scraped from Fall 2025-2026 (202501)
-                    crn_caps[("202501", crn)] = eff
+                    # seats_raw holds the Fall 2026-2027 CRNs (bannerweb_seats_202601.json; see
+                    # 3.DataRequirements.docx). CRNs are reused across terms, so keying them to
+                    # another term matched unrelated sections (MATH 101 recitations got 314 seats).
+                    crn_caps[("202601", crn)] = eff
 
         if "sections" in wb.sheetnames:
             rows = list(wb["sections"].iter_rows(values_only=True))
@@ -153,7 +155,7 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
     for p in su_files:
         raw_by_term[p.stem] = json.loads(p.read_text(encoding="utf-8"))
 
-    # Pass 1: Propagate CRN quotas from 202501 + cache into lec_caps / sub_caps
+    # Pass 1: Propagate CRN quotas from 202601 + cache into lec_caps / sub_caps
     for term, d in raw_by_term.items():
         for c in d.get("courses", []):
             code = _norm_code(c["code"])
@@ -274,6 +276,7 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
     global_room_max_observed: Dict[str, int] = defaultdict(int)
     global_room_max_all: Dict[str, int] = defaultdict(int)
     global_room_peak_course: Dict[str, str] = {}
+    room_estimates: Dict[str, List[int]] = defaultdict(list)
 
     for term, d in raw_by_term.items():
         places = d.get("places", [])
@@ -294,16 +297,33 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
                             if observed and cap > global_room_max_observed[rm]:
                                 global_room_max_observed[rm] = cap
                                 global_room_peak_course[rm] = f"{code} ({term}, CRN {crn})"
+                            room_estimates[rm].append(cap)
                             if cap > global_room_max_all[rm]:
                                 global_room_max_all[rm] = cap
                                 if rm not in global_room_peak_course:
                                     global_room_peak_course[rm] = f"{code} ({term}, estimated)"
 
-    # Finalize classroom capacity = max of all courses assigned to it (ensuring >= global_room_max_all[rm] so zero historical room overflows)
+    # Classroom capacity = the largest exact BannerWeb quota seen in the room, or, where the
+    # room's sections only have course-level estimates, the 75th percentile of those estimates.
+    # Taking the maximum of the estimates let one large course (a 314-seat MATH 101 quota)
+    # inflate every small room it was ever matched to. Rooms on the university's classroom
+    # list get their official capacity when the workspaces are rebuilt.
+    exact_room_max: Dict[str, int] = defaultdict(int)
+    for term, d in raw_by_term.items():
+        places = d.get("places", [])
+        for c in d.get("courses", []):
+            for cls in c.get("classes", []):
+                for sec in cls.get("sections", []):
+                    q = crn_caps.get((term, str(sec.get("crn", "")).strip()), 0)
+                    for m in sec.get("schedule", []):
+                        idx = m.get("place", -1)
+                        if q > 0 and 0 <= idx < len(places) and places[idx]:
+                            exact_room_max[places[idx]] = max(exact_room_max[places[idx]], q)
     final_room_capacities: Dict[str, int] = {}
-    for rm, max_all in global_room_max_all.items():
-        obs = global_room_max_observed.get(rm, 0)
-        final_room_capacities[rm] = max(obs, max_all, 10)
+    for rm in global_room_max_all:
+        estimates = sorted(room_estimates.get(rm) or [0])
+        typical = estimates[int(len(estimates) * 0.75)] if len(estimates) > 1 else estimates[0]
+        final_room_capacities[rm] = max(exact_room_max.get(rm, 0), typical, 10)
 
     # Pass 3: Rewrite all 83 suchedule/<term>.json AND all 83 defterdar/semester-<term>.json + index.json + classroom_capacities.json!
     idx_path = PAST_DIR / "index.json"
@@ -333,6 +353,14 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
         deft_out.write_text(json.dumps(ws, ensure_ascii=False), encoding="utf-8")
         updated_deft += 1
 
+    # The university's classroom list wins where it names the room (as in the rebuilt workspaces).
+    official_path = PAST_DIR / "university-classrooms.json"
+    official = (
+        {r["room"]: int(r["capacity"]) for r in json.loads(official_path.read_text(encoding="utf-8"))["classrooms"]}
+        if official_path.exists()
+        else {}
+    )
+    final_room_capacities = {rm: official.get(rm.strip(), cap) for rm, cap in final_room_capacities.items()}
     room_summary = {
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "totalClassrooms": len(final_room_capacities),
@@ -344,6 +372,7 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
                 "capacity": final_room_capacities[rm],
                 "examCapacity": max(10, round(final_room_capacities[rm] * 0.5)),
                 "peakAssignedCourse": global_room_peak_course.get(rm, ""),
+                "capacitySource": "university classroom list" if rm.strip() in official else "BannerWeb quotas",
             }
             for rm in sorted(final_room_capacities)
         ],
@@ -371,5 +400,8 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
 
 
 if __name__ == "__main__":
-    summary = enrich_all_historical_files(fetch_uncovered_from_banner=True)
+    import sys
+
+    # Pass --fetch to look up uncached CRN quotas on BannerWeb; the default works offline.
+    summary = enrich_all_historical_files(fetch_uncovered_from_banner="--fetch" in sys.argv)
     print("Enrichment complete:", json.dumps(summary, indent=2))

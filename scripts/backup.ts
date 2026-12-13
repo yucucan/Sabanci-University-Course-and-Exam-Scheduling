@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, link, unlink, access } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, link, unlink, access, copyFile, rm, constants } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { openLocal, dataDirectory } from './local-database';
@@ -16,7 +16,14 @@ export async function backup(directory: string, output: string) {
     const temporary = destination + '.' + randomUUID() + '.partial';
     await writeFile(temporary, Buffer.from(bytes), { flag: 'wx', mode: 0o600 });
     try {
-      await link(temporary, destination);
+      try {
+        await link(temporary, destination);
+      } catch (error) {
+        // FAT32/exFAT drives and some network shares have no hard links: copy, still never overwriting.
+        const code = (error as NodeJS.ErrnoException).code;
+        if (!['EPERM', 'ENOTSUP', 'EXDEV', 'ENOSYS', 'EACCES', 'EOPNOTSUPP'].includes(code || '')) throw error;
+        await copyFile(temporary, destination, constants.COPYFILE_EXCL);
+      }
     } finally {
       await unlink(temporary);
     }
@@ -29,7 +36,14 @@ export async function restore(input: string, directory: string) {
   const blob = new Blob([await readFile(input)]);
   // Reserve a new directory atomically. A previous installation can never be overwritten.
   await mkdir(directory, { recursive: false });
-  const restored = await openLocal(directory, blob);
+  let restored;
+  try {
+    restored = await openLocal(directory, blob);
+  } catch (error) {
+    // Remove the half-written folder this call created, so that the restore can be retried.
+    await rm(directory, { recursive: true, force: true });
+    throw error;
+  }
   try {
     await restored.db.exec(`BEGIN;
       DELETE FROM defterdar.sessions;

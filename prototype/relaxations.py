@@ -448,6 +448,7 @@ def diagnose_exam_gaps(candidate, original, settings, search_meta=None):
 def audit_course_relaxations(state, original, settings, base_settings=None):
     """Audit exact rule exceptions permitted by active relaxations on `state`."""
     from semester import (
+        busy_minutes,
         context,
         dates_overlap,
         grid_options,
@@ -586,10 +587,12 @@ def audit_course_relaxations(state, original, settings, base_settings=None):
 
     for event in events:
         for member in event["team"]:
-            occupied = sum(
-                e["end"] - e["start"]
-                for e in events
-                if e["day"] == event["day"] and member in e["team"] and dates_overlap(e, event)
+            occupied = busy_minutes(
+                [
+                    (e["start"], e["end"])
+                    for e in events
+                    if e["day"] == event["day"] and member in e["team"] and dates_overlap(e, event)
+                ]
             )
             if occupied > people[member].get("max", 24) * 60:
                 buckets["Daily teaching-hour limit override"].append(f"{event['name']} ({event['day']})")

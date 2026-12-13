@@ -86,6 +86,8 @@ async function main() {
   });
   const stop = () => {
     workerStop.abort();
+    // Idle keep-alive connections would otherwise hold close() open.
+    server.closeIdleConnections();
     server.close(async () => {
       await worker;
       if (embedded) await embedded.close();

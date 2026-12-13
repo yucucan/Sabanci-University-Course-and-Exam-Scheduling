@@ -77,8 +77,35 @@ function renameReferences(key, old, next, parent) {
     }
     link.record[link.prop]=link.token?link.record[link.prop].split(',').map(v=>v.trim()===link.token?value:v.trim()).join(', '):value;
   });
+  renameModelInputs(key,old,next);
   if(key==='buildings') data.classrooms.filter(r=>r.building===next.name).forEach(r=>r.campus=next.campus);
   if(key==='departments') data.instructors.filter(r=>r.department===next.abbreviation).forEach(r=>r.faculty=next.faculty);
+}
+// Imported workbook tables (data.modelInputs) name courses, sections and rooms by text too:
+// the solvers read academic blocks, fixed times and published meetings from them.
+function renameModelInputs(key,old,next){
+  const rename=(side,columns,from,to)=>{
+    if(!from||from===to)return;
+    const tables=data.modelInputs?.[side]?.tables;
+    if(!tables)return;
+    for(const [table,cols] of Object.entries(columns))for(const row of tables[table]||[])for(const col of cols)if(row[col]===from)row[col]=to;
+  };
+  if(key==='courses'){
+    rename('course',{academic_blocks:['course'],sections:['course']},old.code,next.code);
+    // Exams without a workbook id are matched by course code.
+    if(!(data.exams||[]).some(e=>e.sourceExam===old.code))
+      rename('exam',{exams:['exam'],shared_students:['exam_a','exam_b'],model_schedule:['exam']},old.code,next.code);
+    if(data.modelInputs?.confirmedExamGroups?.[old.code]&&old.code!==next.code&&!data.modelInputs.confirmedExamGroups[next.code]){
+      data.modelInputs.confirmedExamGroups[next.code]=data.modelInputs.confirmedExamGroups[old.code];
+      delete data.modelInputs.confirmedExamGroups[old.code];
+    }
+  }
+  if(['sections','labs'].includes(key))
+    rename('course',{sections:['section'],fixed_times:['section'],published_meetings:['section'],block_enrollment:['section']},old.name,next.name);
+  if(key==='classrooms'){
+    rename('course',{rooms:['room'],published_meetings:['room']},old.code,next.code);
+    rename('exam',{exam_rooms:['room']},old.code,next.code);
+  }
 }
 function recordIdentity(key,record){
   if(key==='instructors')return record.email;
@@ -207,7 +234,7 @@ edit=function(key,index,parent){
     row.innerHTML=`<label>Day<select data-meeting-field="day">${days.map(day=>`<option value="${day.toUpperCase()}" ${day.toUpperCase()===meeting.day?'selected':''}>${day}</option>`).join('')}</select></label>
       <label>Start<input data-meeting-field="start" type="time" value="${esc(meeting.start||'08:40')}" required></label>
       <label>End<input data-meeting-field="end" type="time" value="${esc(meeting.end||'09:30')}" required></label>
-      <label>Room<select data-meeting-field="classroom">${options('classroomCodes').map(code=>`<option ${code===meeting.classroom?'selected':''}>${esc(code)}</option>`).join('')}</select></label>
+      <label>Room<select data-meeting-field="classroom"><option value="" ${meeting.classroom?'':'selected'}>No room yet</option>${options('classroomCodes').map(code=>`<option ${code===meeting.classroom?'selected':''}>${esc(code)}</option>`).join('')}</select></label>
       <button type="button">Remove meeting</button>`;
     row.querySelector('button').onclick=()=>row.remove();
     row.meetingSource=meeting;
@@ -222,17 +249,24 @@ edit=function(key,index,parent){
     addMeeting({classroom:room}).querySelector('select').focus();
   };
 };
+// Imported meetings carry a block count that the solver trusts; recount it after a time edit.
+function freshBlocks(meeting,previous){
+  if(!isScheduled(meeting))return previous;
+  return teachingBlockCount(meeting.start,meeting.end)||(previous===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230?4:previous);
+}
 const readBaseForm=readForm;
 readForm=function(form,key){
   const record=readBaseForm(form,key);
   if(key==='exams'&&form.elements.extraRooms)record.roomDetails=[...form.querySelectorAll('[data-coverage-room]')].map(row=>({room:row.dataset.coverageRoom,staff:row.querySelector('select')?.value||'',range:row.querySelector('input').value.trim()})).filter(row=>row.staff||row.range);
   if(key==='exams'&&form.elements.extraRooms)record.extraRooms=record.classroom?[...form.elements.extraRooms.selectedOptions].map(o=>o.value):[];
-  if(['sections','labs'].includes(key)&&activeEdit?.index!==undefined){const old=rowsFor(key,activeEdit.parent)[activeEdit.index];if(old?.sourceType){record.sourceType=old.sourceType;record.blocks=old.blocks;}}
+  if(['sections','labs'].includes(key)&&activeEdit?.index!==undefined){const old=rowsFor(key,activeEdit.parent)[activeEdit.index];if(old?.sourceType){record.sourceType=old.sourceType;record.blocks=freshBlocks(record,old.blocks);}}
   const meetings=form.querySelector('[data-meetings]');
   if(meetings)record.additionalMeetings=[...meetings.children].map(row=>{
     const meeting=Object.fromEntries([...row.querySelectorAll('[data-meeting-field]')].map(input=>[input.dataset.meetingField,input.value]));
     if(row.dataset.fixedTime==='true')meeting.fixedTime=true;
-    return {...row.meetingSource,...meeting};
+    const merged={...row.meetingSource,...meeting};
+    if(merged.blocks!==undefined)merged.blocks=freshBlocks(merged,merged.blocks);
+    return merged;
   });
   return record;
 };
@@ -319,6 +353,33 @@ function meetingValidation(record, enforceBlocks){
   }
   return '';
 }
+// Two meetings on the same weekday only clash when both are taught in a common week: their teaching
+// date ranges overlap and, for biweekly meetings (week anchors), both run that week.
+// Mirrors dates_overlap in prototype/semester.py for meetings on the same day.
+function calendarsMeet(a,b){
+  const lo=[a.fromDate||'0001-01-01',b.fromDate||'0001-01-01'].sort()[1];
+  const hi=[a.toDate||'9999-12-31',b.toDate||'9999-12-31'].sort()[0];
+  if(lo>hi)return false;
+  const bounded=Boolean(a.fromDate||a.toDate||b.fromDate||b.toDate);
+  if(!bounded&&!a.weekAnchor&&!b.weekAnchor)return true;
+  const dayIndex=days.map(d=>d.toUpperCase()).indexOf(a.day);
+  if(dayIndex<0||a.day!==b.day)return true;
+  const toDay=iso=>{const t=Date.parse(iso+'T00:00:00Z');return Number.isFinite(t)?Math.floor(t/86400000):NaN;};
+  const weekday=n=>(new Date(n*86400000).getUTCDay()+6)%7; // Monday = 0
+  const loDay=toDay(lo),hiDay=toDay(hi);
+  if(!Number.isFinite(loDay)||!Number.isFinite(hiDay))return true;
+  const first=loDay+((dayIndex-weekday(loDay))%7+7)%7;
+  if(first>hiDay)return false;
+  if(!a.weekAnchor&&!b.weekAnchor)return true;
+  const activeOn=(x,n)=>{
+    if(!x.weekAnchor)return true;
+    const anchor=toDay(x.weekAnchor);
+    if(!Number.isFinite(anchor))return true;
+    return (((n-weekday(n))-(anchor-weekday(anchor)))/7)%2===0;
+  };
+  if(activeOn(a,first)&&activeOn(b,first))return true;
+  return first+7<=hiDay&&activeOn(a,first+7)&&activeOn(b,first+7);
+}
 function isScheduled(s){return days.map(d=>d.toUpperCase()).includes(s.day)&&/^\d\d:\d\d$/.test(s.start||'')&&/^\d\d:\d\d$/.test(s.end||'')&&s.start<s.end;}
 function minTravelMinutes(roomA, roomB) {
   if(!roomA||!roomB||roomA.code===roomB.code)return 0;
@@ -337,6 +398,26 @@ function minTravelMinutes(roomA, roomB) {
     }
   }
   return req;
+}
+// Academic blocks imported from a workbook. A block without its own policy follows the team model
+// rule, as the solver's default run does (prototype/semester.py, academicBlocks "lectures_single").
+const BLOCK_TEAM_RULE='Team rule';
+function workbookBlockPolicy(blockId){
+  const policy=data.modelInputs?.course?.blockPolicies?.[blockId];
+  return ['All-Pairs','Multi-Section Choice','Lectures Only'].includes(policy)?policy:BLOCK_TEAM_RULE;
+}
+// Every block student must attend this session: the course's only lecture, or its only lab/recitation of that type.
+function sessionIsSingle(s){
+  const course=data.courses[s.courseIndex];
+  if(!course)return false;
+  if(s.kind==='Section')return course.sections.length===1;
+  const type=r=>String(r.activityType||r.sourceType||'Lab').trim().toLowerCase();
+  return course.labs.filter(l=>type(l)===type(s)).length===1;
+}
+function blockPairConflict(policy,a,b){
+  if(policy==='All-Pairs')return true;
+  if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
+  return sessionIsSingle(a)&&sessionIsSingle(b);
 }
 function scheduleIssues() {
   const sessions=allSessions(),issues=[],use40=usesSabanciBlocks();
@@ -385,6 +466,7 @@ function scheduleIssues() {
   for(const dayList of byDay.values()){
     for(let i=0;i<dayList.length;i++)for(let j=i+1;j<dayList.length;j++){
       const a=dayList[i],b=dayList[j];
+      if(!calendarsMeet(a,b))continue; // e.g. biweekly labs in alternate weeks, or different parts of term
       if(a.start<b.end&&b.start<a.end){
         if(a.courseIndex===b.courseIndex&&(
           a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
@@ -462,23 +544,40 @@ function scheduleIssues() {
       if(!byBlock.has(row.block))byBlock.set(row.block,new Set());
       byBlock.get(row.block).add(row.course);
     }
-    const blockPolicies=data.modelInputs.course.blockPolicies||{};
     for(const [blockId,courseSet] of byBlock.entries()){
       const codes=[...courseSet];
-      const bPolicy=blockPolicies[blockId]||'Multi-Section Choice';
+      const bPolicy=workbookBlockPolicy(blockId);
       if(bPolicy==='Multi-Section Choice'&&typeof checkBlockCohortFeasibility==='function'){
+        // A synthetic-cohort search over a sample of section combinations: advice, not a hard rule.
         const cohortCheck=checkBlockCohortFeasibility(data,codes);
         if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
           const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
-          add('error',`Academic block cohort infeasibility: ${blockId}`,`No conflict-free section combination exists across ${cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')}.`,{courseIndex:firstIdx},'cohort');
+          add('warning',`Academic block cohort infeasibility: ${blockId}`,`No conflict-free section combination was found across ${cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')}.`,{courseIndex:firstIdx},'cohort');
         }
-        continue;
       }
-      const inBlock=scheduled.filter(s=>courseSet.has(s.course)&&(bPolicy!=='Lectures Only'||s.kind==='Section'));
+      const inBlock=scheduled.filter(s=>courseSet.has(s.course));
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
-        if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end){
+        if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
           add('error',`Academic block violation: ${blockId}`,`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}) in ${blockId}.`,a,'cohort');
+        }
+      }
+      if(bPolicy===BLOCK_TEAM_RULE||bPolicy==='Multi-Section Choice'){
+        // Team rule: a course with several lecture sections keeps one placed section clear of each single-lecture course.
+        const lectures=new Map();
+        for(const s of scheduled)if(s.kind==='Section'&&courseSet.has(s.course)){
+          if(!lectures.has(s.course))lectures.set(s.course,new Map());
+          const bySection=lectures.get(s.course);
+          if(!bySection.has(s.name))bySection.set(s.name,[]);
+          bySection.get(s.name).push(s);
+        }
+        const count=code=>data.courses.find(c=>c.code===code&&courseIsEnabled(c))?.sections.length||0;
+        for(const [single,singleSections] of lectures)if(count(single)===1){
+          const singleMeetings=[...singleSections.values()][0];
+          for(const [multi,multiSections] of lectures)if(count(multi)>1){
+            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end)));
+            if(!clear)add('error',`Academic block violation: ${blockId}`,`Every placed lecture section of ${multi} overlaps ${single}, so ${blockId} students cannot take both.`,singleMeetings[0],'cohort');
+          }
         }
       }
     }
@@ -631,9 +730,11 @@ document.querySelector('#import').onclick=()=>document.querySelector('#import-fi
 document.querySelector('#import-file').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
   try{
-    if(file.size>5*1024*1024)throw new Error('Choose a JSON file smaller than 5 MB.');
+    const shared=typeof window.sharedSemesterName==='function'?window.sharedSemesterName():'';
+    // A shared semester is saved through the planner API, which accepts requests up to 4 MB.
+    if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?'Choose a JSON file smaller than 3.9 MB for a shared semester.':'Choose a JSON file smaller than 5 MB.');
     const next=validateImport(JSON.parse(await file.text()));
-    if(!confirm('Replace this workspace with the imported data? You can undo this change.'))return;
+    if(!confirm(shared?`Replace the shared semester "${shared}" with the imported data for every planner? Undo change in Shared semesters can restore it.`:'Replace this workspace with the imported data? You can undo this change.'))return;
     checkpoint();data=clone(next);const saved=persist();location.hash='dashboard';render();if(saved)notify('Workspace imported');
   }catch(error){notify('Import failed: '+error.message);}finally{e.target.value='';}
 };

@@ -8,6 +8,9 @@ from semester import (
     DAY,
     DAYS,
     active_on,
+    block_pair_conflict,
+    block_policy,
+    busy_minutes,
     confirmed_groups,
     context,
     dates_overlap,
@@ -204,14 +207,7 @@ def verify_courses(state, settings=None):
                         block_conflict = True
                     shared_groups = info["groups"] & other["groups"]
                     for g in shared_groups:
-                        g_pol = block_policies.get(g, "All-Pairs")
-                        if rel["academicBlocks"] == "lectures_single" or g_pol == "Multi-Section Choice":
-                            if info.get("single") and other.get("single"):
-                                block_conflict = True
-                        elif g_pol == "Lectures Only":
-                            if event["kind"] == "sections" and other["kind"] == "sections":
-                                block_conflict = True
-                        else:
+                        if block_pair_conflict(block_policy(g, rel["academicBlocks"], block_policies), info, other):
                             block_conflict = True
                 conflict = overlap and (same_room or team_conflict or linked or block_conflict)
                 if same_day and same_course and event["name"] == other["name"]:
@@ -274,14 +270,8 @@ def verify_courses(state, settings=None):
                 tokens = [t.strip() for t in r["elements"].split(",") if t.strip()]
                 if not check_block_cohort_feasibility(state, tokens):
                     errors.append(f"Block {r['name']} has no conflict-free cohort section combination")
-        if block_policies and rel["academicBlocks"] == "strict":
-            by_wb = defaultdict(set)
-            for row in tables(state, "course").get("academic_blocks", []):
-                by_wb[row["block"]].add(row["course"])
-            for blk_id, pol in block_policies.items():
-                if pol == "Multi-Section Choice" and blk_id in by_wb:
-                    if not check_block_cohort_feasibility(state, by_wb[blk_id]):
-                        errors.append(f"Block {blk_id} has no conflict-free cohort section combination")
+        # Workbook blocks set to Multi-Section Choice get the synthetic cohort search on the website
+        # as advice only: the solver keeps the pairwise rule, so it is not a hard error here either.
     if rel["teamLectures"]:
         for event in events:
             if event["kind"] != "sections":
@@ -325,10 +315,12 @@ def verify_courses(state, settings=None):
     if not rel["hardRulesToSoft"] and not rel["ignoreUnavailability"]:
         for event in events:
             for member in event["activeTeam"]:
-                occupied = sum(
-                    e["end"] - e["start"]
-                    for e in events
-                    if e["day"] == event["day"] and member in e["activeTeam"] and dates_overlap(e, event)
+                occupied = busy_minutes(
+                    [
+                        (e["start"], e["end"])
+                        for e in events
+                        if e["day"] == event["day"] and member in e["activeTeam"] and dates_overlap(e, event)
+                    ]
                 )
                 if occupied > people[member].get("max", 24) * 60:
                     errors.append(event["name"] + " exceeds the staff daily limit")

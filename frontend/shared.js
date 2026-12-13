@@ -38,6 +38,17 @@
     loginEmail = '',
     inspectedSection = '',
     busy = false;
+  let pollFailures = 0;
+  // ?storage=local keeps the browser workspace: no database semester is opened automatically.
+  const localOnly = (() => {
+    try {
+      return new URLSearchParams(location.search).get('storage') === 'local';
+    } catch {
+      return false;
+    }
+  })();
+  // Lets the topbar's Import and Restore actions say that they replace a shared semester.
+  window.sharedSemesterName = () => (term ? savedName : '');
   const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
   const isHttpHost =
     !isJsdomEnv &&
@@ -90,6 +101,7 @@
     if (!pending || saving) return;
     saving = true;
     const draft = pending;
+    let again = false;
     try {
       status('Saving');
       const saved = await api('save', draft);
@@ -97,21 +109,37 @@
       baseline = saved.state;
       ownRevisions.push(saved.operationRevision ?? saved.revision);
       if (ownRevisions.length > 20) ownRevisions.shift();
-      data = clone(baseline);
-      pending = null;
-      sessionStorage.removeItem(key());
       error = '';
-      status('Saved revision ' + revision);
+      if (pending !== draft) {
+        // Edits made while this save was in flight: send them next. They still start from the
+        // draft's base revision, so the server merges them like any other concurrent change.
+        again = true;
+        remember();
+        status('Saving');
+      } else {
+        data = clone(baseline);
+        pending = null;
+        sessionStorage.removeItem(key());
+        status('Saved revision ' + revision);
+      }
     } catch (e) {
       error = e.message;
       status('Unsaved draft · open Shared semesters');
     } finally {
       saving = false;
-      render();
+      if (again) void flush();
+      else render();
     }
   }
   persist = function () {
     if (!term) return localPersist();
+    if (role !== 'viewer' && saving && pending && !error) {
+      // Keep editing while the previous save is on its way; the newest state is sent right after it.
+      assignIds();
+      pending = { operation: feedbackKey(), revision: pending.revision, state: clone(data) };
+      remember();
+      return false;
+    }
     if (role === 'viewer' || saving || pending) {
       data = clone(pending?.state || baseline);
       notify(
@@ -139,6 +167,8 @@
     if (saving || pending) throw Error('Resolve the pending save before switching semesters.');
     const snapshot = await api('open', { term: id });
     if (!term) localState = clone(data);
+    const sameTerm = term === id;
+    const keptRevisions = sameTerm ? ownRevisions.filter((r) => r <= snapshot.revision) : [];
     term = id;
     revision = snapshot.revision;
     role = snapshot.role;
@@ -146,6 +176,7 @@
     baseline = snapshot.state;
     data = clone(baseline);
     clearReview();
+    ownRevisions = keptRevisions;
     report = comparison = null;
     sessionStorage.setItem('active-semester', id);
     try {
@@ -189,6 +220,12 @@
         .catch(() => null),
     ]);
     historicalArchive = hist;
+    const archiveBadge = document.getElementById('badge-semesters');
+    if (archiveBadge) {
+      const count = hist?.terms?.length || 0;
+      archiveBadge.textContent = String(count);
+      archiveBadge.hidden = !count;
+    }
     user = s.user;
     if (user) {
       terms = (await api('list')).terms;
@@ -202,7 +239,7 @@
         try {
           sessionStorage.removeItem('active-semester');
         } catch {}
-        if (!current() && terms.length > 0) {
+        if (!current() && !localOnly && terms.length > 0) {
           await open(terms[0].id);
         }
       }
@@ -219,7 +256,7 @@
     const switcher =
       terms.length > 0
         ? '<select id="header-db-semester" aria-label="Switch database semester">' +
-          (!term ? '<option value="">Local browser workspace</option>' : '') +
+          '<option value=""' + (!term ? ' selected' : '') + '>Local browser workspace</option>' +
           terms
             .map(
               (t) =>
@@ -243,7 +280,13 @@
     if (sel) {
       sel.onchange = (ev) => {
         const nextId = ev.target.value;
+        if (busy || saving || pending) {
+          ev.target.value = term || '';
+          notify(pending ? 'Resolve the pending save in Shared semesters first.' : 'Wait for the current operation to finish.');
+          return;
+        }
         if (nextId && nextId !== term) void handle('open-id', null, nextId);
+        else if (!nextId && term) void handle('leave');
       };
     }
   }
@@ -403,7 +446,7 @@
       ' seats, type: ' +
       esc(preferred.eligibleRooms?.requiredType || 'Any') +
       (preferred.eligibleRooms?.sampleRooms?.length
-        ? ' · e.g. ' + preferred.eligibleRooms.sampleRooms.join(', ')
+        ? ' · e.g. ' + esc(preferred.eligibleRooms.sampleRooms.join(', '))
         : '') +
       ')</td></tr>' +
       '<tr><th>What this establishes</th><td>' +
@@ -911,24 +954,55 @@
           .join('')
       : '<p>No runs yet.</p>';
     clearTimeout(refreshTimer);
-    if (jobs.some((j) => ['queued', 'running'].includes(j.status)))
-      refreshTimer = setTimeout(async () => {
-        if (!current() || refreshing) return;
-        const stamp = generation;
-        refreshing = true;
-        try {
-          const result = await api('runs');
-          if (current() && stamp === generation) {
-            jobs = result.jobs;
-            jobList();
-          }
-        } catch (e) {
-          error = e.message;
+    if (jobs.some((j) => ['queued', 'running'].includes(j.status))) schedulePoll();
+  }
+  function schedulePoll() {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(pollRuns, pollFailures ? Math.min(30000, 1800 * 2 ** pollFailures) : 1800);
+  }
+  async function pollRuns() {
+    if (!current() || refreshing) return;
+    const stamp = generation;
+    refreshing = true;
+    try {
+      const result = await api('runs');
+      pollFailures = 0;
+      if (current() && stamp === generation) {
+        const finished = result.jobs.some((j) =>
+          jobs.some(
+            (old) =>
+              old.id === j.id &&
+              ['queued', 'running'].includes(old.status) &&
+              !['queued', 'running'].includes(j.status),
+          ),
+        );
+        jobs = result.jobs;
+        if (finished) {
+          // A run finished: refresh the revision list as well and tell the planner.
+          try {
+            revisions = (await api('history')).history;
+          } catch {}
+          notify('A scheduling run finished. Review it under Shared semesters.');
           render();
-        } finally {
-          refreshing = false;
+        } else jobList();
+      }
+    } catch (e) {
+      // Keep the page as it is (no full re-render, which would steal focus); retry with a growing delay.
+      pollFailures++;
+      const box = current() ? main.querySelector('#semester-jobs') : null;
+      if (box) {
+        let note = box.querySelector('.poll-status');
+        if (!note) {
+          note = document.createElement('p');
+          note.className = 'poll-status muted';
+          box.append(note);
         }
-      }, 1800);
+        note.textContent = 'Could not refresh run status (' + e.message + '). Retrying…';
+      }
+      if (current() && stamp === generation) schedulePoll();
+    } finally {
+      refreshing = false;
+    }
   }
   async function act(action, form, id) {
     error = '';
@@ -1332,6 +1406,10 @@
         .forEach((b) => (b.disabled = true));
     if (term && role === 'viewer')
       document.querySelector('#fall-final-periods')?.setAttribute('disabled', '');
+    for (const id of ['#import', '#reset', '#spreadsheets-btn']) {
+      const control = document.querySelector(id);
+      if (control) control.disabled = Boolean(term && role === 'viewer');
+    }
     if (term)
       document.querySelector('#undo').disabled =
         Boolean(pending) || role === 'viewer' || !ownRevisions.length;
@@ -1342,7 +1420,8 @@
   try {
     previous = sessionStorage.getItem('active-semester');
   } catch {}
-  if (previous) {
+  if (previous || (isHttpHost && !localOnly)) {
+    // Opening a database semester replaces the workspace: block edits until it has loaded.
     document.querySelector('#workspace').inert = true;
     init();
     session.finally(() => {

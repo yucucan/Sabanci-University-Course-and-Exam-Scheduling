@@ -183,6 +183,23 @@ def context(state):
     return blocks, people, names, rooms
 
 
+def preference_ids(state):
+    """Teaching staff full name -> the id that the workbook's instructor_preferences rows use.
+    Workbook imports name people by their code ("INS007 (coded)"); the Fall 2026 data shows
+    "Instructor 007 (ACC)" with the code only in the email (ins007@...)."""
+    ids = {str(r.get("instructor")) for r in tables(state, "course").get("instructor_preferences", [])}
+    out = {}
+    if not ids:
+        return out
+    for p in state.get("instructors", []):
+        full = f"{p.get('name', '')} {p.get('surname', '')}"
+        for candidate in (p.get("code"), p.get("name"), full, str(p.get("email", "")).split("@")[0].upper()):
+            if candidate and str(candidate) in ids:
+                out[full] = str(candidate)
+                break
+    return out
+
+
 def practice_type(r):
     return str(r.get("activityType") or r.get("sourceType") or "Lab").strip().lower()
 
@@ -299,27 +316,37 @@ def rule_broken(a, b, rule):
     )
 
 
+BLOCK_POLICIES = ("All-Pairs", "Multi-Section Choice", "Lectures Only")
+
+
+def block_policy(group, block_mode, block_policies=None):
+    """The overlap rule of one academic block. A policy chosen for the block on the website wins;
+    a block without one follows the run's mode: the team model rule by default, every pair when
+    the run asks for strict blocks. The website's checks use the same rule (workspace.js)."""
+    pol = (block_policies or {}).get(group)
+    if pol in BLOCK_POLICIES:
+        return pol
+    return "All-Pairs" if block_mode == "strict" else "Team rule"
+
+
+def block_pair_conflict(pol, a, b):
+    if pol == "All-Pairs":
+        return True
+    if pol == "Lectures Only":
+        return a["kind"] == "sections" and b["kind"] == "sections"
+    # Team rule and Multi-Section Choice: sections every block student must attend (the only
+    # lecture, or the only recitation/lab of its type) never overlap; see team model rule (4a).
+    return bool(a.get("single") and b.get("single"))
+
+
 def _pair_block_conflict(a, b, block_mode, block_policies=None):
     if a["cohorts"] & b["cohorts"] and block_mode == "strict":
         return True
-    shared = a["groups"] & b["groups"]
-    if not shared:
+    if block_mode == "soft":
         return False
-    for g in shared:
-        pol = (block_policies or {}).get(g, "All-Pairs")
-        if block_mode == "soft":
-            continue
-        if block_mode == "lectures_single" or pol == "Multi-Section Choice":
-            # Sections every block student must attend (the only lecture, or the only
-            # recitation/lab of its type) never overlap; see team model rule (4a).
-            if a.get("single") and b.get("single"):
-                return True
-        elif pol == "Lectures Only":
-            if a["kind"] == "sections" and b["kind"] == "sections":
-                return True
-        else:
-            return True
-    return False
+    return any(
+        block_pair_conflict(block_policy(g, block_mode, block_policies), a, b) for g in a["groups"] & b["groups"]
+    )
 
 
 def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
@@ -386,6 +413,58 @@ def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
     return any(rule_broken(a, b, rule) for rule in rules)
 
 
+def busy_minutes(intervals):
+    """Minutes covered by (start, end) intervals: parallel classes (coordinators, team-taught
+    lectures) occupy the person once, as on the website's staff pages."""
+    total, reach = 0, None
+    for a, b in sorted(intervals):
+        if reach is None or a >= reach:
+            total += b - a
+            reach = b
+        elif b > reach:
+            total += b - reach
+            reach = b
+    return total
+
+
+def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies):
+    """Events for a section's current placement, or None when it is incomplete or now clashes."""
+    olds = [(p.get("day"), p.get("start"), p.get("end"), p.get("classroom")) for p in meetings]
+    if not olds or not all(all(o) for o in olds) or any(o[3] not in rooms for o in olds):
+        return None
+    events = [
+        dict(base, day=d, start=minutes(a), end=minutes(b), room=room, cost=0.0) for d, a, b, room in olds
+    ]
+    for n, event in enumerate(events):
+        others = (*events[:n], *book)
+        if any(clashes(event, other, rules, travel, rooms, rel, block_policies) for other in others):
+            return None
+    return events
+
+
+def team_rule_breaks(course_rows, placed_lecs, block_courses, lec_counts):
+    """(course, section) of single-lecture courses whose block partner with several lecture
+    sections has no placed section clear of it: the check semester_check.py runs on lectures."""
+
+    def overlap(xs, ys):
+        return any(x["day"] == y["day"] and x["start"] < y["end"] and y["start"] < x["end"] for x in xs for y in ys)
+
+    broken = []
+    for g, codes in block_courses.items():
+        for single in sorted(codes):
+            if lec_counts.get(single, 0) != 1 or not placed_lecs[single]:
+                continue
+            name, single_events = next(iter(placed_lecs[single].items()))
+            for multi in sorted(codes):
+                if multi == single or lec_counts.get(multi, 0) <= 1 or not placed_lecs[multi]:
+                    continue
+                if all(overlap(single_events, evs) for evs in placed_lecs[multi].values()):
+                    if (single, name) not in broken:
+                        broken.append((single, name))
+                    break
+    return broken
+
+
 def course_run(state, settings, deadline):
     ctx = context(state)
     _, people, _, rooms = ctx
@@ -409,9 +488,10 @@ def course_run(state, settings, deadline):
         if r.get("enforcement") == "Soft"
     ]
     prefs = {
-        (r["instructor"], r["day"], r["slot"]): r["penalty"]
+        (str(r["instructor"]), r["day"], r["slot"]): r["penalty"]
         for r in tables(state, "course").get("instructor_preferences", [])
     }
+    pref_id = preference_ids(state)
     slot_index = {
         (r["day"], minutes(r["label"].split("-")[0])): r["slot"]
         for r in tables(state, "course").get("time_grid", [])
@@ -598,15 +678,21 @@ def course_run(state, settings, deadline):
                     dict(blocks=n, day="", start="", end="", classroom="") for n in lengths[1:]
                 ]
         meetings = parts(r)
+        locked_slots = {}
         for idx, p in enumerate(meetings):
-            length = p.get("blocks") or (
+            # A meeting's own start and end win over a stored block count, which an edit on the
+            # website may have left behind (a 2-block meeting shortened to one block).
+            length = (
                 max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
                 if p.get("end") and p.get("start")
-                else (int(pattern[idx]) if idx < len(pattern) and pattern[idx].strip().isdigit() else 1)
+                else p.get("blocks")
+                or (int(pattern[idx]) if idx < len(pattern) and pattern[idx].strip().isdigit() else 1)
             )
             p["blocks"] = length
-            if p.get("fixedTime") and p.get("day") and not p.get("lockedSlot"):
-                p["lockedSlot"] = [p["day"], p["start"], p["end"]]
+            # Earlier versions stored the lock on the record, where it outlived later moves.
+            p.pop("lockedSlot", None)
+            if p.get("fixedTime") and p.get("day"):
+                locked_slots[idx] = [p["day"], p["start"], p["end"]]
         ordered_parts = sorted(
             enumerate(meetings), key=lambda ip: (not ip[1].get("fixedTime"), -ip[1]["blocks"], ip[0])
         )
@@ -618,7 +704,7 @@ def course_run(state, settings, deadline):
             for day, start, end in options[length] if time.monotonic() < deadline else ():
                 old = (p.get("day"), p.get("start"), p.get("end"))
                 moved = (day, clock(start), clock(end)) != old
-                locked = p.get("lockedSlot") if p.get("fixedTime") else None
+                locked = locked_slots.get(i) if p.get("fixedTime") else None
                 broke_lock = bool(
                     locked
                     and list((day, clock(start), clock(end))) != locked
@@ -651,7 +737,7 @@ def course_run(state, settings, deadline):
                 first = slot_index.get((short, start))
                 if first is not None:
                     score += w["instructor_pref"] * sum(
-                        prefs.get((r["instructor"].split()[0], short, first + offset), 0)
+                        prefs.get((pref_id.get(r.get("instructor"), ""), short, first + offset), 0)
                         for offset in range(length)
                     )
                 guide = 0.0
@@ -735,13 +821,16 @@ def course_run(state, settings, deadline):
                     ]
                 )
                 if not rel["hardRulesToSoft"] and any(
-                    sum(
-                        b["end"] - b["start"]
-                        for b in (*pending, *day_team[day, t])
-                        if b["day"] == day and t in b.get("activeTeam", b["team"]) and dates_overlap(base, b, day)
+                    busy_minutes(
+                        [
+                            (b["start"], b["end"])
+                            for b in (*pending, *day_team[day, t])
+                            if b["day"] == day
+                            and t in b.get("activeTeam", b["team"])
+                            and dates_overlap(base, b, day)
+                        ]
+                        + [(start, end)]
                     )
-                    + end
-                    - start
                     > people[t].get("max", 24) * 60
                     for t in base["activeTeam"]
                 ):
@@ -890,6 +979,12 @@ def course_run(state, settings, deadline):
         success = len(ordered_pending) == len(meetings) and (
             allow_high_cost or sum(e["cost"] for e in ordered_pending) <= w["unplaced"]
         )
+        if not success and time.monotonic() > deadline:
+            # Out of search time: never erase a placement the section already has, as long as it
+            # still fits around everything booked so far.
+            kept = keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies)
+            if kept:
+                ordered_pending, success = kept, True
         if not success:
             reason = (
                 "Search time limit"
@@ -940,6 +1035,35 @@ def course_run(state, settings, deadline):
                     day_team[day, t].append(event)
                 for g in event["groups"] | event["cohorts"]:
                     day_group[day, g].append(event)
+    if rel["academicBlocks"] == "lectures_single":
+        # The in-search check only applies once every lecture section of a multi-section course is
+        # placed. When one of them could not be placed, the placed ones may all overlap a
+        # single-section course of the same block: release that single lecture (the checker in
+        # semester_check.py would otherwise reject the whole run).
+        for c_code, sec_name in team_rule_breaks(course_rows, placed_lecs, block_courses, lec_counts):
+            for c, kind, r in course_rows:
+                if c["code"] != c_code or kind != "sections" or r["name"] != sec_name:
+                    continue
+                events = placed_lecs[c_code].pop(sec_name, [])
+                for event in events:
+                    book.remove(event)
+                    cost -= event["cost"]
+                for i, p in enumerate(parts(r)):
+                    before = " ".join(p.get(k, "") for k in ("day", "start", "end", "classroom")).strip()
+                    existing = next(
+                        (ch for ch in changes if ch["name"] == r["name"] and ch["part"] == i + 1), None
+                    )
+                    if existing:
+                        existing["after"] = "Unplaced"
+                    elif before:
+                        changes.append({"name": r["name"], "part": i + 1, "before": before, "after": "Unplaced"})
+                    p.update(day="", start="", end="", classroom="")
+                placed -= 1
+                cost += w["unplaced"]
+                findings.append(
+                    r["name"]
+                    + " — Academic block team rule: every placed lecture section of a course in its block overlaps it"
+                )
     return {
         "candidate": state,
         "metrics": {
@@ -1164,17 +1288,22 @@ def exam_run(state, settings, deadline):
         after = " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip()
         if after != old:
             changes.append({"name": label(e), "before": old or "Unplaced", "after": after or "Unplaced"})
-    assigned = {label(e): e for es in booked.values() for e in es}
+    # A course can have several exams (Midterm, Final): compare sittings of the same exam type.
+    assigned = defaultdict(dict)
+    for es in booked.values():
+        for e in es:
+            assigned[e.get("type", "")][label(e)] = e
     same = following = 0
-    for a, neighbors in pairs.items():
-        for b, n in neighbors.items():
-            if a >= b or a not in assigned or b not in assigned:
-                continue
-            diff = abs(
-                (date.fromisoformat(assigned[a]["date"]) - date.fromisoformat(assigned[b]["date"])).days
-            )
-            same += n * (diff == 0)
-            following += n * (diff == 1)
+    for sittings in assigned.values():
+        for a, neighbors in pairs.items():
+            for b, n in neighbors.items():
+                if a >= b or a not in sittings or b not in sittings:
+                    continue
+                diff = abs(
+                    (date.fromisoformat(sittings[a]["date"]) - date.fromisoformat(sittings[b]["date"])).days
+                )
+                same += n * (diff == 0)
+                following += n * (diff == 1)
     count = sum(map(len, booked.values()))
     return {
         "candidate": state,

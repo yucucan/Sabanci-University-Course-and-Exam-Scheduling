@@ -30,7 +30,13 @@ try {
     run(chosen[0], [...chosen[1], '-m', 'venv', '.venv']);
   }
   run(envPython, ['-m', 'pip', 'install', '-r', 'prototype/requirements.txt']);
-  run(process.execPath, [process.env.npm_execpath, 'ci']);
+  // Run through npm (npm run setup:local) npm_execpath points at npm's script; run directly, use npm itself.
+  if (process.env.npm_execpath) run(process.execPath, [process.env.npm_execpath, 'ci']);
+  else {
+    const result = spawnSync(win ? 'npm.cmd' : 'npm', ['ci'], { stdio: 'inherit', shell: win });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw Error('npm ci exited with status ' + result.status);
+  }
   console.log('Setup complete. Run npm start and open http://127.0.0.1:3000/#semesters');
 } catch (error) {
   console.error(error.message);

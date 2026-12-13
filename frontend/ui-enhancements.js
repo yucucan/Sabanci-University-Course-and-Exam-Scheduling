@@ -146,10 +146,24 @@
     }
   }
 
+  // Print on light colours: dark-theme variables would print light text on white paper.
+  window.addEventListener('beforeprint', () => { if (currentTheme === 'dark') document.documentElement.dataset.theme = 'light'; });
+  window.addEventListener('afterprint', () => { document.documentElement.dataset.theme = currentTheme; });
+
   function swapText(el, trValue) {
     if (!el) return;
     if (el.dataset.enOrig === undefined) el.dataset.enOrig = el.textContent;
     el.textContent = currentLang === 'tr' ? trValue : el.dataset.enOrig;
+  }
+
+  // Translate only an element's own text, keeping child elements such as the status dot.
+  function swapOwnText(el, translate) {
+    const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!node) return;
+    if (el.dataset.enText === undefined) el.dataset.enText = node.textContent;
+    const english = el.dataset.enText.trim();
+    const tr = currentLang === 'tr' ? translate(english) : '';
+    node.textContent = tr ? el.dataset.enText.replace(english, tr) : el.dataset.enText;
   }
 
   function translatePageChrome() {
@@ -167,6 +181,7 @@
       document.querySelectorAll('[data-en-orig]').forEach((el) => {
         el.textContent = el.dataset.enOrig;
       });
+      document.querySelectorAll('[data-en-text]').forEach((el) => swapOwnText(el, () => ''));
       return;
     }
 
@@ -176,10 +191,11 @@
       '.view-switch a', '.view-switch button', '.studio-mode-tabs button',
       '.filter-bar button', '.timetable-summary button', '.actions button',
       '.actions a', '.studio-form-actions button', '.calendar-corner',
-      '.db-archive-pill', '.db-pill', 'th'
+      '.db-archive-pill', 'th'
     ];
+    document.querySelectorAll('.db-pill').forEach((el) => swapOwnText(el, (t) => EXACT_TR[t]));
     document.querySelectorAll(exactSelectors.join(',')).forEach((el) => {
-      if (el.children.length > 0 && !el.classList.contains('db-pill')) return;
+      if (el.children.length > 0) return;
       const txt = el.textContent.trim();
       if (EXACT_TR[txt]) swapText(el, EXACT_TR[txt]);
       else if (DAY_TR[txt]) swapText(el, DAY_TR[txt]);
@@ -198,12 +214,7 @@
     document.querySelectorAll('[data-toggle-controls="sort"]').forEach((btn) => {
       swapText(btn, btn.textContent.replace('Sort', 'Sırala'));
     });
-    document.querySelectorAll('.weekend-switch').forEach((lbl) => {
-      const textNode = [...lbl.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
-      if (textNode && EXACT_TR[textNode.textContent.trim()]) {
-        textNode.textContent = ' ' + EXACT_TR[textNode.textContent.trim()];
-      }
-    });
+    document.querySelectorAll('.weekend-switch').forEach((lbl) => swapOwnText(lbl, (t) => EXACT_TR[t]));
 
     // Overview KPI cards & Quick actions
     const statTitles = {
@@ -234,6 +245,7 @@
     });
   }
 
+  let issuesTimer = 0;
   function updateSidebarBadges() {
     if (typeof data === 'undefined') return;
     const setBadge = (id, text, warn) => {
@@ -255,10 +267,16 @@
     if (window.__lastIssuesSummary) {
       setBadge('badge-issues', window.__lastIssuesSummary.len ? String(window.__lastIssuesSummary.len) : '', window.__lastIssuesSummary.hard > 0);
     } else if (typeof scheduleIssues === 'function') {
-      const issues = scheduleIssues();
-      const hard = issues.filter((i) => i.severity === 'error').length;
-      window.__lastIssuesSummary = { len: issues.length, hard };
-      setBadge('badge-issues', issues.length ? String(issues.length) : '', hard > 0);
+      // Count issues after the page has painted, and only once for a burst of renders:
+      // a full check of a large semester takes long enough to make typing lag.
+      clearTimeout(issuesTimer);
+      issuesTimer = setTimeout(() => {
+        if (window.__lastIssuesSummary) return;
+        const issues = scheduleIssues();
+        const hard = issues.filter((i) => i.severity === 'error').length;
+        window.__lastIssuesSummary = { len: issues.length, hard };
+        setBadge('badge-issues', issues.length ? String(issues.length) : '', hard > 0);
+      }, 400);
     }
   }
 

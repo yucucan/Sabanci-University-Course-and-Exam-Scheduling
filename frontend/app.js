@@ -3,7 +3,14 @@
 const STORAGE_KEY = 'defterdar-proposal-v2';
 const clone = value => JSON.parse(JSON.stringify(value));
 let data = clone(window.EXAMPLE_DATA);
-try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (saved && Object.keys(data).every(k=>Array.isArray(saved[k]))) data=saved; } catch (_) {}
+// A saved workspace keeps every table of the example; workbook inputs (modelInputs) are an object, not a table.
+function savedWorkspaceFits(saved,example){
+ if(!saved||typeof saved!=='object'||Array.isArray(saved))return false;
+ return Object.keys(example).every(k=>Array.isArray(example[k])
+  ?Array.isArray(saved[k])
+  :saved[k]===undefined||(saved[k]!==null&&typeof saved[k]==='object'&&!Array.isArray(saved[k])));
+}
+try { const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (savedWorkspaceFits(saved,data)) data=saved; } catch (_) {}
 const main = document.querySelector('#main');
 const dialog = document.querySelector('#editor');
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -64,7 +71,16 @@ schemas.labs.push({...f('weekAnchor','Week containing first biweekly meeting','d
 let activeEdit = null;
 titles.exams='Exam';
 titles.examWindows='Exam window';
-function notify(message){const t=document.querySelector('#toast');t.textContent=message;t.style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.style.display='none',3000);}
+function notify(message){
+ // A modal dialog sits in the browser's top layer, above the toast: show the message inside it.
+ const open=document.querySelector('dialog[open]');
+ if(open){
+  let note=open.querySelector('.dialog-error');
+  if(!note){note=document.createElement('p');note.className='dialog-error';note.setAttribute('role','alert');const head=open.querySelector('.dialog-heading');if(head)head.after(note);else open.prepend(note);}
+  note.textContent=message;note.hidden=false;
+  clearTimeout(notify.dialogTimer);notify.dialogTimer=setTimeout(()=>{note.hidden=true;},6000);
+ }
+ const t=document.querySelector('#toast');t.textContent=message;t.style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.style.display='none',3000);}
 function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));return true;}catch(_){notify('Changes are in memory only. Export data to keep them.');return false;}}
 function options(source,parent){if(Array.isArray(source))return source;if(source==='courseSections')return (data.courses[parent]?.sections||[]).map(r=>r.name);if(source==='departmentCodes')return data.departments.map(r=>r.abbreviation);if(source==='instructorNames')return data.instructors.map(r=>r.name+' '+r.surname);if(source==='classroomCodes')return data.classrooms.map(r=>r.code);if(source==='courseCodes')return data.courses.map(r=>r.code);if(source==='staffEmails')return data.instructors.map(r=>r.email);return (data[source]||[]).map(r=>r.name);}
 function rowsFor(key,parent){return parent===undefined?data[key]:data.courses[parent][key];}
@@ -84,7 +100,7 @@ function inputMarkup(spec,value,parent){
  else input=`<input name="${spec.key}" type="${spec.type}" value="${esc(value)}" ${spec.type==='number'?`min="${spec.min??0}" ${spec.max===undefined?'':`max="${spec.max}"`} step="${esc(spec.step||1)}"`:''} ${required}>`;
  return `<label>${esc(spec.label)}${input}</label>`;
 }
-function edit(key,index,parent){const rows=rowsFor(key,parent),record=index===undefined?{}:rows[index];activeEdit={key,index,parent};document.querySelector('#dialog-title').textContent=(index===undefined?'Add · ':'Edit · ')+titles[key];document.querySelector('#fields').innerHTML=schemas[key].map(spec=>inputMarkup(spec,record[spec.key]??spec.default??(spec.type==='number'&&!spec.optional?0:''),parent)).join('');dialog.showModal();}
+function edit(key,index,parent){const rows=rowsFor(key,parent),record=index===undefined?{}:rows[index];activeEdit={key,index,parent};document.querySelector('#dialog-title').textContent=(index===undefined?'Add · ':'Edit · ')+titles[key];document.querySelector('#fields').innerHTML=schemas[key].map(spec=>inputMarkup(spec,record[spec.key]??spec.default??(spec.type==='number'&&!spec.optional?0:''),parent)).join('');const stale=dialog.querySelector('.dialog-error');if(stale)stale.hidden=true;dialog.showModal();}
 function availability(key,index){const record=data[key][index],use40=typeof usesSabanciBlocks==='function'?usesSabanciBlocks():data.timeStructure?.[0]?.start?.endsWith(':40');return `<p class="muted">Click a cell to cycle through Available, Preferred, and Unavailable.</p><div class="table-wrap"><table class="calendar"><thead><tr><th>Time block</th>${days.map(d=>`<th>${d}</th>`).join('')}</tr></thead><tbody>${Array.from({length:11},(_,i)=>i+8).map(hour=>{const label=use40?`${String(hour).padStart(2,'0')}:40–${String(hour+1).padStart(2,'0')}:30`:`${String(hour).padStart(2,'0')}:00`;return `<tr><th>${label}</th>${days.map((d,j)=>{const slot=j+'-'+hour,state=record.availability?.[slot]||'Available';return `<td><button class="${state.toLowerCase()}" data-action="availability" data-key="${key}" data-index="${index}" data-slot="${slot}" aria-label="${d} ${label} ${state}">${state}</button></td>`;}).join('')}</tr>`;}).join('')}</tbody></table></div>`;}
 function detail(key,index){const r=data[key][index];if(!r){main.innerHTML=heading('Record not found','Return to the list to select another record.');return;}main.innerHTML=`<a class="back" href="#${key}">← Back to ${titles[key]}</a>`+heading(key==='instructors'?r.name+' '+r.surname:r.code+' · '+r.name,'Edit details and scheduling preferences.')+`<section class="panel"><div class="panel-content"><form id="detail-form" data-key="${key}" data-index="${index}"><div class="form-grid">${schemas[key].map(s=>inputMarkup(s,r[s.key])).join('')}</div><div class="dialog-actions"><button class="primary">Save details</button></div></form></div></section>`;
  if(key==='courses'){main.innerHTML+=['labs','distributions','sections'].map(child=>panel(titles[child],table(child,index),true)).join('');}else{main.innerHTML+=panel('Availability Calendar',availability(key,index),true);const name=r.name+' '+r.surname;const assigned=(typeof allSessions==='function'?allSessions():data.courses.filter(courseIsEnabled).flatMap(c=>[...c.sections,...c.labs])).filter(s=>key==='instructors'?s.instructor===name:s.classroom===r.code);main.innerHTML+=panel(key==='instructors'?'Assigned Sections':'Classroom Assignments',`<div class="table-wrap"><table><thead><tr><th>Section</th><th>Instructor</th><th>Classroom</th><th>Demand</th></tr></thead><tbody>${assigned.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.instructor)}</td><td>${esc(s.classroom)}</td><td>${esc(s.demand)}</td></tr>`).join('')}</tbody></table></div>${assigned.length?'':'<p>No sections assigned.</p>'}`,true);}}
@@ -114,7 +130,7 @@ document.addEventListener('submit',e=>{e.preventDefault();let ctx=e.target.id===
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const key=b.dataset.key,index=b.dataset.index===undefined?undefined:Number(b.dataset.index),parent=b.dataset.parent===undefined?undefined:Number(b.dataset.parent);if(b.dataset.action==='add'||b.dataset.action==='edit')edit(key,index,parent);if(b.dataset.action==='delete'){if(typeof deletionBlock==='function'){const reason=deletionBlock(key,index,parent);if(reason){notify(reason);return;}}if(!confirm('Delete this record? You can undo this change.'))return;if(typeof checkpoint==='function')checkpoint();rowsFor(key,parent).splice(index,1);const saved=persist();render();if(saved)notify('Record deleted');}if(b.dataset.action==='availability'){if(typeof checkpoint==='function')checkpoint();const record=data[key][index],states=['Available','Preferred','Unavailable'];record.availability||={};record.availability[b.dataset.slot]=states[(states.indexOf(record.availability[b.dataset.slot]||'Available')+1)%3];persist();const state=record.availability[b.dataset.slot];b.textContent=state;b.className=state.toLowerCase();b.setAttribute('aria-label',b.getAttribute('aria-label').replace(/(?:Available|Preferred|Unavailable)$/,state));}});
 document.addEventListener('input',e=>{if(!e.target.matches('.search'))return;const wrapper=e.target.closest('.data-table'),q=foldSearch(e.target.value);let count=0;wrapper.querySelectorAll('tbody tr').forEach(row=>{row.hidden=!foldSearch(row.textContent).includes(q);if(!row.hidden)count++;});wrapper.querySelector('.row-count').textContent=count+' matching records';});
 document.querySelector('#close-dialog').onclick=document.querySelector('#cancel').onclick=()=>dialog.close();
-document.querySelector('#reset').onclick=()=>{if(confirm('Replace the current workspace with the default data? Use Undo to recover your previous records.')){if(typeof checkpoint==='function')checkpoint();data=clone(window.EXAMPLE_DATA);const saved=persist();render();if(saved)notify('Default data restored');}};
+document.querySelector('#reset').onclick=()=>{const shared=typeof window.sharedSemesterName==='function'?window.sharedSemesterName():'';if(confirm(shared?`Replace the shared semester "${shared}" with the default data for every planner? Undo change in Shared semesters can restore it.`:'Replace the current workspace with the default data? Use Undo to recover your previous records.')){if(typeof checkpoint==='function')checkpoint();data=clone(window.EXAMPLE_DATA);const saved=persist();render();if(saved)notify('Default data restored');}};
 function downloadJson(filename,value){
  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
  const link=document.createElement('a');

@@ -5,6 +5,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import math
 import zipfile
 from collections import defaultdict
 from openpyxl import load_workbook
@@ -29,13 +30,20 @@ def minutes(value):
 def rows_of(workbook):
     tables = {}
     for sheet in workbook:
-        if sheet.max_row > 20000 or sheet.max_column > 100:
-            raise ValueError(f"{sheet.title}: sheet exceeds the import limit")
+        # The stored sheet size can be missing or wrong in a read-only workbook: count while reading.
         rows = iter(sheet.values)
         columns = next(rows, ())
+        if len(columns) > 100:
+            raise ValueError(f"{sheet.title}: sheet exceeds the import limit")
         if len(set(columns)) != len(columns):
             raise ValueError(f"{sheet.title} row 1: duplicate column")
-        tables[sheet.title] = [dict(zip(columns, row)) for row in rows if any(v is not None for v in row)]
+        records = []
+        for n, row in enumerate(rows, 2):
+            if n > 20000 or len(row) > 100:
+                raise ValueError(f"{sheet.title}: sheet exceeds the import limit")
+            if any(v is not None for v in row):
+                records.append(dict(zip(columns, row)))
+        tables[sheet.title] = records
     return tables
 
 
@@ -131,9 +139,14 @@ def course_tables(state, t):
     if len(grid) != len(t["time_grid"]):
         raise ValueError("time_grid: duplicate day and slot")
     closed = {(r["day"], r["slot"]) for r in t["common_hours"]}
+    # Unchanged rows keep their record IDs, so that a later revision undo still merges cleanly.
+    kept_ids = {(w.get("day"), w.get("start"), w.get("end")): w.get("_id") for w in state["timeStructure"]}
     state["timeStructure"] = [
         {"day": DAYS[d], "start": v[0], "end": v[1]} for (d, h), v in grid.items() if (d, h) not in closed
     ]
+    for w in state["timeStructure"]:
+        if kept_ids.get((w["day"], w["start"], w["end"])):
+            w["_id"] = kept_ids[w["day"], w["start"], w["end"]]
     parts = defaultdict(dict)
     fixed = {(r["section"], r["part"]): (r["day"], r["start_slot"]) for r in t["fixed_times"]}
     for i, r in enumerate(t["published_meetings"], 2):
@@ -272,6 +285,11 @@ def exam_tables(state, t):
         if list(DAYS)[date.weekday()] != r["weekday"] or (date.isoformat(), start) in periods:
             raise ValueError(f"exam_slots row {i}: invalid or duplicate period")
         periods.append((date.isoformat(), start))
+    earlier = {
+        (w["type"], w["date"], w["start"], w["end"]): w.get("_id")
+        for w in state["examWindows"]
+        if w.get("workbookPeriod")
+    }
     state["examWindows"] = [w for w in state["examWindows"] if not w.get("workbookPeriod")]
     for d, s in periods:
         end = clock(minutes(s) + 150)
@@ -284,7 +302,10 @@ def exam_tables(state, t):
             None,
         )
         if not existing:
-            state["examWindows"].append(dict(type="Final", date=d, start=s, end=end, workbookPeriod=True))
+            window = dict(type="Final", date=d, start=s, end=end, workbookPeriod=True)
+            if earlier.get(("Final", d, s, end)):
+                window["_id"] = earlier["Final", d, s, end]
+            state["examWindows"].append(window)
     seen = set()
     for i, r in enumerate(t["exams"], 2):
         label = r["exam"]
@@ -509,8 +530,14 @@ def import_book(state, raw):
     checksum = hashlib.sha256(content).hexdigest()
     stream = io.BytesIO(content)
     with zipfile.ZipFile(stream) as archive:
-        if sum(m.file_size for m in archive.infolist()) > 32_000_000:
-            raise ValueError("Workbook is too large when expanded")
+        # Count the bytes that really come out: the sizes in the archive's headers can be forged.
+        expanded = 0
+        for member in archive.infolist():
+            with archive.open(member) as part:
+                while chunk := part.read(1 << 16):
+                    expanded += len(chunk)
+                    if expanded > 32_000_000:
+                        raise ValueError("Workbook is too large when expanded")
     book = load_workbook(stream, read_only=True, data_only=True)
     try:
         t = rows_of(book)
@@ -590,15 +617,12 @@ def import_book(state, raw):
             if missing:
                 raise ValueError(f"{sheet} row 1: missing columns " + ", ".join(sorted(missing)))
     for i, row in enumerate(t["weights"], 2):
-        if not isinstance(row["weight"], (float, int)) or row["weight"] < 0:
+        weight = row["weight"]
+        if isinstance(weight, bool) or not isinstance(weight, (float, int)) or not math.isfinite(weight) or weight < 0:
             raise ValueError(f"weights row {i}: expected a nonnegative weight")
     sources = state.setdefault("modelInputs", {})
-    if sources.get(kind, {}).get("checksum") == checksum:
-        return {
-            "candidate": state,
-            "metrics": {"changed": 0},
-            "findings": ["This workbook was already imported."],
-        }
+    # The same file is imported again in full: it restores records deleted on the website since.
+    unchanged_state = json.dumps(state, sort_keys=True, default=str) if sources.get(kind, {}).get("checksum") == checksum else None
     previous = sources.get(kind, {}).get("tables", {})
     changes = []
     for sheet, keys in (
@@ -607,7 +631,7 @@ def import_book(state, raw):
         else {"exams": ["exam"], "exam_slots": ["date", "start"], "exam_rooms": ["room"]}
     ).items():
 
-        def keyed(rows):
+        def keyed(rows, keys=keys):
             return {tuple(str(row[k]) for k in keys): row for row in rows}
 
         old, new = keyed(previous.get(sheet, [])), keyed(t[sheet])
@@ -629,6 +653,12 @@ def import_book(state, raw):
     metrics = (course_tables if kind == "course" else exam_tables)(state, t)
     t.pop("_unpublished_ok", None)
     sources[kind] = {"checksum": checksum, "tables": t}
+    if unchanged_state is not None and json.dumps(state, sort_keys=True, default=str) == unchanged_state:
+        return {
+            "candidate": state,
+            "metrics": {"changed": 0},
+            "findings": ["This workbook was already imported."],
+        }
     return {
         "candidate": state,
         "metrics": metrics,

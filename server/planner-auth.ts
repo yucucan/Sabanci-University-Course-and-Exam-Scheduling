@@ -37,9 +37,11 @@ export async function signIn(
   email: string,
   code: string | undefined,
   deliver?: Delivery,
+  operator = false,
 ) {
   email = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  if (email.length > 254 || !/^\S+@[^@\s]+\.[^@\s]+$/.test(email))
+  // No control characters: the address is printed in the local terminal with the code.
+  if (email.length > 254 || !/^\S+@[^@\s]+\.[^@\s]+$/.test(email) || /[\u0000-\u001f\u007f-\u009f]/.test(email))
     throw new Problem(400, 'Enter a valid email.');
   if (code !== undefined && !/^\d{6,10}$/.test(code))
     throw new Problem(400, 'Enter the code from your message.');
@@ -47,10 +49,19 @@ export async function signIn(
   if (!code) {
     const value = String(randomInt(100000, 1000000));
     const hash = digest(email + ':' + value);
-    await db.query(
-      "INSERT INTO defterdar.login_codes(email,digest,expires) VALUES($1,$2,now()+interval '10 minutes') ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,expires=excluded.expires,attempts=0",
-      [email, hash],
+    // A new code replaces the old one but keeps its 10-minute window and guess count, so an
+    // address gets at most 5 guesses per window however many codes are requested. Outside the
+    // local operator helper, a second code is refused within a minute of the first.
+    const { rows } = await db.query(
+      `INSERT INTO defterdar.login_codes AS c(email,digest,expires) VALUES($1,$2,now()+interval '10 minutes')
+      ON CONFLICT(email) DO UPDATE SET digest=excluded.digest,
+        attempts=CASE WHEN c.expires>now() THEN c.attempts ELSE 0 END,
+        expires=CASE WHEN c.expires>now() THEN c.expires ELSE excluded.expires END
+      WHERE $3 OR c.expires<=now()+interval '9 minutes'
+      RETURNING email`,
+      [email, hash, operator],
     );
+    if (!rows.length) throw new Problem(429, 'A code was sent less than a minute ago. Use that code or wait a minute.');
     deliver(email, value);
     return { sent: true };
   }

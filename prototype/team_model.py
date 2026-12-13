@@ -19,7 +19,19 @@ import pandas as pd
 from relaxations import effective_team, normalize_relaxations
 from copy import deepcopy
 
-from semester import COURSE_WEIGHTS, DAY, context, course_run, parts, section_info, sections, tables, unavailable, weights
+from semester import (
+    COURSE_WEIGHTS,
+    DAY,
+    context,
+    course_run,
+    parts,
+    preference_ids,
+    section_info,
+    sections,
+    tables,
+    unavailable,
+    weights,
+)
 from workbooks import DAYS, clock, minutes
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
@@ -174,7 +186,8 @@ def build_tables(state, settings):
                 for h, st in enumerate(starts):
                     if unavailable(person, DAY[i], st, ends[st], standard):
                         unavail.add((t, d, h))
-    by_code = {p["name"]: email for email, p in people.items()}
+    # The preferences table names people by id (INS007), which preference_ids finds for each person.
+    by_code = {pid: names[full] for full, pid in preference_ids(state).items() if full in names}
     prefs = []
     for row in source.get("instructor_preferences", []):
         email = by_code.get(str(row.get("instructor")))

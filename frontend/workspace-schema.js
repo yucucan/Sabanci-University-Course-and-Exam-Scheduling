@@ -498,6 +498,12 @@
           if (unique.has(identity)) throw new Error(`Duplicate ${key}: ${identity}`);
           unique.add(identity);
         }
+        // Sections name their lead instructor by full name, so two people may not share one.
+        if (key === 'instructors') {
+          const fullName = 'name:' + r.name + ' ' + r.surname;
+          if (unique.has(fullName)) throw new Error(`Duplicate instructors: two people are named ${r.name} ${r.surname}`);
+          unique.add(fullName);
+        }
         if (r.availability !== undefined) {
           if (!r.availability || typeof r.availability !== 'object' || Array.isArray(r.availability)) {
             throw new Error('Invalid availability calendar.');

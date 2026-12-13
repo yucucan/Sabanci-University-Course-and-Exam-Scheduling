@@ -130,7 +130,6 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
   const selfCohorts = idx.cohortsByCourse[s.courseIndex] || [];
   const selfBlocks = idx.blocksByCourse.get(s.course) || new Set();
   const sPol = s.staffPolicy || 'Check Conflicts';
-  const wbPolicies = data.modelInputs?.course?.blockPolicies || {};
 
   for (const o of sameDay) {
     if (startMin < o.endMin && o.startMin < endMin) {
@@ -148,9 +147,7 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
       if (o.courseIndex !== s.courseIndex) {
         for (const blk of selfBlocks) {
           if (o.blocks.has(blk)) {
-            const bp = wbPolicies[blk] || 'Multi-Section Choice';
-            if (bp === 'Lectures Only' && (s.kind !== 'Section' || o.kind !== 'Section')) continue;
-            if (bp === 'Multi-Section Choice' && !(s.kind === 'Section' && o.kind === 'Section' && data.courses[s.courseIndex]?.sections.length <= 1 && data.courses[o.courseIndex]?.sections.length <= 1)) continue;
+            if (!blockPairConflict(workbookBlockPolicy(blk), s, o)) continue;
             return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: `${s.name} overlaps ${o.name} in ${blk}.`};
           }
         }
@@ -308,8 +305,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
       }
 
       const course = data.courses[s.courseIndex];
-      const curRoom = fastIdx.roomByCode.get(s.classroom);
-      const req = s.kind === 'Lab' ? curRoom?.type : course?.classRequirements;
+      const req = sessionRoomRequirement(s.kind, s, course);
       const reqType = data.classroomTypes.some(t => t.name === req) ? req : '';
       const strictRooms = data.classrooms.filter(r => r.capacity >= s.demand && (!reqType || r.type === reqType));
       const maxCap = Math.max(0, ...data.classrooms.filter(r => !reqType || r.type === reqType).map(r => r.capacity), ...data.classrooms.map(r => r.capacity));
@@ -459,11 +455,31 @@ function renderFitWaysComparisonBlock() {
     </tbody></table></div></div>`;
 }
 
+// Room type a session needs. A lab keeps the type of its current room; an unplaced lab
+// takes the type used by the other labs of the same course, so it is not moved into a
+// lecture room just because its room was cleared.
+function sessionRoomRequirement(kind, record, course, classrooms = data.classrooms) {
+  if (kind !== 'Lab') return course?.classRequirements;
+  const typeOf = code => code ? classrooms.find(r => r.code === code)?.type : undefined;
+  const own = typeOf(record?.classroom);
+  if (own) return own;
+  for (const lab of course?.labs || []) {
+    const t = typeOf(lab.classroom) || (lab.additionalMeetings || []).map(m => typeOf(m.classroom)).find(Boolean);
+    if (t) return t;
+  }
+  return '';
+}
+
 function workspaceInputHash(targetWorkspace = data) {
+  const clearMeeting = m => m.fixedTime ? m : {...m, day: '', start: '', end: '', classroom: ''};
+  const normalizePlacement = s => {
+    const base = clearMeeting(s);
+    return s.additionalMeetings ? {...base, additionalMeetings: s.additionalMeetings.map(clearMeeting)} : base;
+  };
   const coursesNorm = (targetWorkspace.courses || []).map(c => ({
     ...c,
-    sections: (c.sections || []).map(s => s.fixedTime ? s : {...s, day: '', start: '', end: '', classroom: ''}),
-    labs: (c.labs || []).map(s => s.fixedTime ? s : {...s, day: '', start: '', end: '', classroom: ''})
+    sections: (c.sections || []).map(normalizePlacement),
+    labs: (c.labs || []).map(normalizePlacement)
   }));
   const raw = JSON.stringify({
     courses: coursesNorm,
@@ -497,8 +513,7 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
     const course = data.courses[s.courseIndex];
     const instructor = data.instructors.find(p => p.name + ' ' + p.surname === s.instructor);
     const nonLecCount = sessions.filter(o => o.kind === 'Lab' && o.instructor && o.instructor === s.instructor).length;
-    const curRoom = data.classrooms.find(r => r.code === s.classroom);
-    const req = s.kind === 'Lab' ? curRoom?.type : course?.classRequirements;
+    const req = sessionRoomRequirement(s.kind, s, course);
     const reqType = data.classroomTypes.some(t => t.name === req) ? req : '';
     const typeRooms = data.classrooms.filter(r => !reqType || r.type === reqType);
     const strictRooms = typeRooms.filter(r => r.capacity >= s.demand).sort((a, b) => a.capacity - b.capacity);
@@ -667,8 +682,7 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
         const additions = [];
         const existingNames = new Set(list.map(item => item.name));
         for (const rec of list) {
-          const curRoom = candidate.classrooms.find(r => r.code === rec.classroom);
-          const req = kind === 'Lab' ? curRoom?.type : course.classRequirements;
+          const req = sessionRoomRequirement(kind, rec, course, candidate.classrooms);
           const reqType = validTypes.has(req) ? req : '';
           const typeRooms = candidate.classrooms.filter(r => !reqType || r.type === reqType);
           const maxCap = Math.max(0, ...typeRooms.map(r => r.capacity));
@@ -695,7 +709,13 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
               fixedTime: false
             };
             delete cloneRec._id;
-            delete cloneRec.additionalMeetings;
+            // Keep the split section's other weekly meetings (2+1 stays 2+1), unplaced.
+            cloneRec.additionalMeetings = (rec.additionalMeetings || []).map(m => {
+              const copy = {...clone(m), day: '', start: '', end: '', classroom: '', fixedTime: false};
+              delete copy._id;
+              return copy;
+            });
+            if (!cloneRec.additionalMeetings.length) delete cloneRec.additionalMeetings;
             additions.push(cloneRec);
             createdNames.push(newName);
             splitAddedRecords.push({courseIndex, course: course.code, listKey, name: newName});
@@ -772,7 +792,7 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
         if (!isPlaced && lockedByStageOrPin && !relax.unlockFixedTimes) continue;
         const room = data.classrooms.find(r => r.code === previous.classroom);
         const department = data.courses[session.courseIndex].department;
-        const requirement = session.kind === 'Lab' ? room?.type : data.courses[session.courseIndex].classRequirements;
+        const requirement = sessionRoomRequirement(session.kind, previous, data.courses[session.courseIndex]);
         const requiredType = data.classroomTypes.some(t => t.name === requirement) ? requirement : '';
         let allowedRooms = data.classrooms.filter(r => r.capacity >= session.demand && (!requiredType || r.type === requiredType));
         if (relax.allowRoomOverflow) {
@@ -1203,12 +1223,12 @@ function counterfactualPage() {
     </div></section>`;
   const slider = main.querySelector('#cf-surge-slider');
   slider.oninput = () => { main.querySelector('#cf-surge-value').value = `${slider.value}%`; };
-  slider.onchange = () => { scheduleSettings.surgePercent = Number(slider.value); counterfactualPage(); main.querySelector('#cf-surge-slider').focus(); };
+  slider.onchange = () => { scheduleSettings.surgePercent = Number(slider.value); render(); main.querySelector('#cf-surge-slider')?.focus(); };
   for (const [id,key] of [['capacity-day','capacityDay'],['capacity-slot','capacitySlot']]) {
     main.querySelector(`#${id}`).onchange = event => {
       scheduleSettings[key] = event.target.value;
-      counterfactualPage();
-      main.querySelector(`#${id}`).focus();
+      render();
+      main.querySelector(`#${id}`)?.focus();
     };
   }
 }

@@ -69,7 +69,7 @@ export function calculate(input: unknown, signal: AbortSignal): Promise<Record<s
   });
 }
 
-export async function runNext(db: Database) {
+export async function runNext(db: Database, stop?: AbortSignal) {
   const lease = randomUUID();
   await db.query(
     "UPDATE defterdar.jobs SET status='failed',error='Worker retry limit reached',lease=NULL,upload=NULL WHERE status='running' AND deadline<now() AND attempts>=3",
@@ -89,15 +89,22 @@ export async function runNext(db: Database) {
   // checking and reporting (the team model may run for up to 900 seconds).
   const budget = Number((job.settings as { seconds?: unknown } | null)?.seconds) || 30;
   const timeout = setTimeout(() => controller.abort(), (Math.min(900, budget) + 180) * 1000);
+  // Shutting down (Ctrl+C) stops the solver at once; the job is handed back for the next start.
+  const shutdown = () => controller.abort();
+  stop?.addEventListener('abort', shutdown, { once: true });
+  // The lease lasts 60 seconds and is renewed every 10: a few failed renewals in a row (a busy or
+  // briefly unreachable database) are tolerated; a lost lease (another worker) stops at once.
+  let missedBeats = 0;
   const heartbeat = setInterval(async () => {
     try {
       const q = await db.query(
         "UPDATE defterdar.jobs SET deadline=now()+interval '60 seconds' WHERE id=$1 AND lease=$2 AND status='running' RETURNING id",
         args,
       );
+      missedBeats = 0;
       if (!q.rows.length) controller.abort();
     } catch {
-      controller.abort();
+      if (++missedBeats >= 3) controller.abort();
     }
   }, 10_000);
   try {
@@ -115,23 +122,41 @@ export async function runNext(db: Database) {
       [...args, JSON.stringify(result), error ? 'failed' : 'ready', error],
     );
   } catch (err) {
-    await db.query(
-      "UPDATE defterdar.jobs SET status='failed',error=$3,lease=NULL,upload=NULL WHERE id=$1 AND lease=$2 AND status='running'",
-      [...args, err instanceof Error ? err.message.slice(0, 1500) : 'Worker failed'],
-    );
+    if (stop?.aborted)
+      // Not the job's fault: queue it again (without counting this attempt) for the next start.
+      await db
+        .query(
+          "UPDATE defterdar.jobs SET status='queued',lease=NULL,deadline=NULL,attempts=greatest(attempts-1,0) WHERE id=$1 AND lease=$2 AND status='running'",
+          args,
+        )
+        .catch(() => {});
+    else
+      await db.query(
+        "UPDATE defterdar.jobs SET status='failed',error=$3,lease=NULL,upload=NULL WHERE id=$1 AND lease=$2 AND status='running'",
+        [...args, err instanceof Error ? err.message.slice(0, 1500) : 'Worker failed'],
+      );
   } finally {
     clearInterval(heartbeat);
     clearTimeout(timeout);
+    stop?.removeEventListener('abort', shutdown);
   }
   return true;
 }
 export async function workLoop(db: Database, signal: AbortSignal) {
   while (!signal.aborted) {
     try {
-      if (await runNext(db)) continue;
+      if (await runNext(db, signal)) continue;
     } catch (err) {
       console.error('Worker polling failed', err instanceof Error ? err.name : 'unknown');
     }
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(done, 1200);
+      function done() {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', done);
+        resolve();
+      }
+      signal.addEventListener('abort', done, { once: true });
+    });
   }
 }
