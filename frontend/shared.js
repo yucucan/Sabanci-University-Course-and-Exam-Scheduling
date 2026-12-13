@@ -789,9 +789,11 @@
             (historicalArchive.benchmarkSummary
               ? '<small class="muted">Verified across ' +
                 esc(String(historicalArchive.benchmarkSummary.filesVerified)) +
-                ' historical files · ' +
-                esc(String(historicalArchive.classroomCapacitiesSummary?.totalUniqueClassrooms || 233)) +
-                ' classrooms sized to peak course capacity · avg solver time ' +
+                ' historical files · the scheduler placed ' +
+                esc(String(historicalArchive.benchmarkSummary.strictPlacementRatePct)) +
+                '% of past sections with ' +
+                esc(String(historicalArchive.benchmarkSummary.totalHardViolations)) +
+                ' conflicts · avg solver time ' +
                 esc(String(historicalArchive.benchmarkSummary.avgStrictSolveMsPerSemester)) +
                 ' ms/term.</small>'
               : '') +

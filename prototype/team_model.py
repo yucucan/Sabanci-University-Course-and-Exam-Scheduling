@@ -38,6 +38,27 @@ TEAM_WEIGHTS = set(M.DEFAULT_WEIGHTS)
 EXTRA_TABLES = ("prerequisites", "order_exceptions", "order_required", "block_enrollment", "faculty_hours")
 
 
+NO_START = (
+    "No time found next to the rest of the timetable within Monday to Friday; without a full "
+    "Gurobi licence the team model leaves it out (try the built-in engine or a Gurobi licence)"
+)
+
+
+def without(sheets, unplaced):
+    """The model's tables without the unplaced sections, and the model data built from them."""
+    keep = sheets["sections"][~sheets["sections"]["section"].isin(unplaced)]
+    sheets = dict(sheets, sections=keep)
+    for name in ("fixed_times", "published_meetings", "block_enrollment"):
+        if name in sheets and "section" in sheets[name]:
+            sheets[name] = sheets[name][sheets[name]["section"].isin(set(keep["section"]))]
+    return sheets, M.prepare_data(sheets)
+
+
+def _rounded(value):
+    """Round a solver value, keeping None when the solver proved no objective."""
+    return round(value, 3) if isinstance(value, (int, float)) else None
+
+
 def room_category(room_type):
     t = str(room_type or "").strip().lower()
     return {"laboratory": "lab", "classroom": "none", "": "none"}.get(t, t)
@@ -221,7 +242,7 @@ def configure(settings, rel, sheets, seconds):
     M.MAX_ROOM_CLASSES = int(os.environ.get("TEAM_MODEL_ROOM_CLASSES", "8")) or None
 
 
-def drop_impossible(D, unplaced):
+def drop_impossible(D, unplaced, hint=None):
     """Sections the model can never place on their own (no room, no allowed start) are left
     unplaced with a reason, so that the rest of the semester can still be scheduled."""
     A = M.allowed_starts(D)
@@ -232,6 +253,55 @@ def drop_impossible(D, unplaced):
             )
         elif any(not A[(s, k)] for k in range(len(D["K"][s]))):
             unplaced[s] = "No allowed start: staff unavailability, closed hours or a fixed time rule out every slot"
+    # A person listed on more teaching hours than the week can hold (usually a coordinator
+    # listed instead of the teaching staff) would make the whole model infeasible. Keep the
+    # sections that already have a time (published, or found by the quick search), then pack the rest of that person's
+    # sections greedily into the week; those that do not fit are left unplaced. Only busy
+    # people are checked, so a greedy miss cannot cost a section that the solver could place.
+    known = dict(hint or {})
+    known.update(D["pub"])
+    published = {s for (s, _k) in known}
+    load = {}
+    for s in D["S"]:
+        if s not in unplaced and M.instructor_rule_applies(D, s):
+            for i in D["instrs"][s]:
+                load.setdefault(i, []).append(s)
+    for i, secs in load.items():
+        free = sum(1 for d in M.DAYS for h in range(D["n_slots"]) if (d, h) not in D["C"] and (i, d, h) not in D["U"])
+        listed = sum(sum(D["K"][s]) for s in secs)
+        if listed <= 0.6 * free:
+            continue
+        busy = set()
+        order = sorted(secs, key=lambda s: (s not in published, -sum(D["K"][s]), s))
+        for s in order:
+            if s in unplaced:
+                continue
+            spot = pack(D, A, s, busy, known if s in published else None)
+            if spot is None and s not in published:
+                unplaced[s] = (
+                    f"{i} is listed on {listed} teaching hours, more than one person's week can hold "
+                    f"({free} free hours; a coordinator listed instead of the teaching staff?)"
+                )
+                continue
+            busy |= spot or set()
+
+
+def pack(D, A, s, busy, pub):
+    """Hours (day, slot) that section s takes when its meetings go into the first free
+    allowed starts, on different days; None when they do not fit. Published meetings keep
+    their published time."""
+    taken, days = set(), set()
+    for k, length in enumerate(D["K"][s]):
+        options = [pub[(s, k)][:2]] if pub and (s, k) in pub else A[(s, k)]
+        for d, t in options:
+            hours = {(d, h) for h in range(t, t + length)}
+            if d not in days and not (hours & busy) and not (hours & taken):
+                taken |= hours
+                days.add(d)
+                break
+        else:
+            return None
+    return taken
 
 
 def warm_start(state, settings, starts, budget):
@@ -270,18 +340,31 @@ def course_run_team(state, settings, deadline):
     with contextlib.redirect_stdout(log):
         M.WEIGHT_OVERRIDES = weights
         D = M.prepare_data(sheets)
-        drop_impossible(D, unplaced)
-        if unplaced:
-            keep = sheets["sections"][~sheets["sections"]["section"].isin(unplaced)]
-            sheets = dict(sheets, sections=keep)
-            for name in ("fixed_times", "published_meetings", "block_enrollment"):
-                if name in sheets and "section" in sheets[name]:
-                    sheets[name] = sheets[name][sheets[name]["section"].isin(set(keep["section"]))]
-            D = M.prepare_data(sheets)
+        drop_impossible(D, unplaced, hint)
+        # The model must place every section it is given. Without a full Gurobi licence,
+        # HiGHS often cannot find any timetable when a few sections have no place next to the
+        # quick search's timetable; the model then names them and is rebuilt without them,
+        # so the rest is always scheduled. With a full licence Gurobi searches on its own.
+        M.DROP_UNSTARTED = M.highs_needed()
+        out, tries = None, 0
         try:
-            out = M.run_model(D) if D["S"] else None
+            while True:
+                if unplaced:
+                    sheets, D = without(sheets, unplaced)
+                try:
+                    out = M.run_model(D) if D["S"] else None
+                    break
+                except M.UnstartedSections as left:
+                    tries += 1
+                    M.DROP_UNSTARTED = tries < 2
+                    for s in left.sections:
+                        unplaced.setdefault(s, NO_START)
         except (ValueError, RuntimeError) as exc:
-            notes = [line.strip(" -") for line in log.getvalue().splitlines() if line.startswith("  -")]
+            notes = [
+                line.strip(" -")
+                for line in log.getvalue().splitlines()
+                if line.startswith("  -") and line.strip(" -") not in str(exc)
+            ]
             hint = (
                 " Give the run more search seconds (up to 900) or run it with a full Gurobi licence."
                 if "zaman sınırında" in str(exc)
@@ -341,7 +424,7 @@ def course_run_team(state, settings, deadline):
             "unplaced": total - placed,
             "meetings": book,
             "changedMeetings": len(changes),
-            "weightedCost": round(out["objective"], 3) if out else 0.0,
+            "weightedCost": _rounded(out["objective"]) if out and out["objective"] is not None else (float(total - placed) * 1000.0 if out else 0.0),
         },
         "findings": findings,
         "changes": changes,
@@ -349,8 +432,8 @@ def course_run_team(state, settings, deadline):
         "teamModel": {
             "weights": dict(M.DEFAULT_WEIGHTS, **weights_used),
             "solver": out["solver"] if out else None,
-            "objective": round(out["objective"], 3) if out else None,
-            "stage1": round(out["stage1"], 3) if out else None,
+            "objective": _rounded(out["objective"]) if out else None,
+            "stage1": _rounded(out["stage1"]) if out else None,
             "gap": out["gap"] if out else None,
             "seconds": out["seconds"] if out else 0,
             "modelErrors": out["errors"] if out else [],

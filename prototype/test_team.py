@@ -162,6 +162,23 @@ class TeamModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Derslik saati yetmiyor: yalnızca L1"), contextlib.redirect_stdout(io.StringIO()):
             M.precheck(D, M.allowed_starts(D))
 
+    def test_overloaded_coordinator_keeps_only_what_fits_in_one_week(self):
+        from team_model import drop_impossible
+
+        sheets = {name: pd.DataFrame(rows[1:], columns=rows[0]) for name, rows in team_sheets().items()}
+        extra = pd.DataFrame(
+            [(f"C3-{i}", "C3", "lecture", "coord", "3", 30, "none", "FENS") for i in range(7)],
+            columns=sheets["sections"].columns,
+        )
+        sheets["sections"] = pd.concat([sheets["sections"], extra], ignore_index=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            D = M.prepare_data(sheets)
+        unplaced = {}
+        drop_impossible(D, unplaced)
+        # 7 x 3 hours = 21 > 20 free hours, and a 4-slot day holds one 3-hour meeting: 5 fit
+        self.assertEqual(sorted(unplaced), ["C3-5", "C3-6"])
+        self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
+
     def test_real_room_list_conversion(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "rooms.xlsx")

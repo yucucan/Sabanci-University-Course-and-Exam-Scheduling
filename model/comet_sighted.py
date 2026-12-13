@@ -551,10 +551,40 @@ class Solution:
 
 
 _USE_HIGHS = None        # sınırlı lisans görülünce True olur (sonraki modeller doğrudan HiGHS)
+DROP_UNSTARTED = False   # web sitesi (HiGHS): başlangıç önerisine sığmayan şubeler bildirilir
+
+
+class UnstartedSections(RuntimeError):
+    """Başlangıç önerisinde yeri olmayan şubeler, öneri sabitken de yerleşemedi.
+    DROP_UNSTARTED açıkken fırlatılır; çağıran bu şubeleri çıkarıp modeli yeniden kurar."""
+
+    def __init__(self, sections):
+        super().__init__(f"Başlangıç programına sığmayan şubeler: {', '.join(sections[:10])}")
+        self.sections = sections
 
 
 def _size_limited(err):
     return getattr(err, "errno", None) == 10010 or "size-limited" in str(err)
+
+
+def highs_needed():
+    """Modeller HiGHS ile mi çözülecek? SOLVER="auto" iken küçük bir deneme modeli
+    (2001 değişken) sınırlı lisansın sınırını aşar; tam lisans yoksa hata verir."""
+    global _USE_HIGHS
+    if SOLVER != "auto":
+        return SOLVER == "highs"
+    if _USE_HIGHS is None:
+        try:
+            probe = gp.Model("lisans_denemesi", env=gurobi_env())
+            probe.Params.OutputFlag = 0
+            probe.addVars(2001)
+            probe.optimize()
+            _USE_HIGHS = False
+        except gp.GurobiError as err:
+            if not _size_limited(err):
+                raise
+            _USE_HIGHS = True
+    return _USE_HIGHS
 
 
 def solve(m, time_limit=None, start=None):
@@ -666,28 +696,41 @@ def complete_start(D, m, x, A, start_of):
     şubeler de) serbest bırakılıp küçük bir model çözülür. HiGHS kısmi bir öneriyi kendisi
     tamamlayamayınca hiç uygun çözüm bulamadan süreyi bitirebiliyor. Bulunamazsa None."""
     missing = {s for (s, k) in A if (s, k) not in start_of}
+    print(f"Başlangıç önerisinde yeri olmayan şubeler ({len(missing)}): {', '.join(sorted(missing)[:12])}"
+          + (" ..." if len(missing) > 12 else ""))
     free = {s for s in D["S"] if D["course"][s] in {D["course"][t] for t in missing}}
-    rounds = [set(free)]
+    # Önce yalnızca eksik şubeler, sonra dersleri, sonra komşuları serbest bırakılır.
+    rounds = [set(missing), set(free)]
     instrs = {i for s in free for i in D["instrs"][s]}
     classes = {c for s in free for c in D["compatible_classes"][s]}
     blocks = {b for b, cs in D["blocks"].items() if {D["course"][s] for s in free} & set(cs)}
+    # Önce yalnızca hoca ya da blok paylaşan şubeler, sonra derslik sınıfı paylaşanlar da
+    # serbest bırakılır (sınıf paylaşan şubeler çoğu zaman neredeyse bütün programdır).
     near = {s for s in D["S"]
-            if set(D["instrs"][s]) & instrs or set(D["compatible_classes"][s]) & classes
-            or any(D["course"][s] in D["blocks"][b] for b in blocks)}
+            if set(D["instrs"][s]) & instrs or any(D["course"][s] in D["blocks"][b] for b in blocks)}
     rounds.append(free | near)
+    wide = {s for s in D["S"] if set(D["compatible_classes"][s]) & classes}
+    if len(free | near | wide) < 0.6 * len(D["S"]):
+        rounds.append(free | near | wide)
     for free in rounds:
+        t0 = time.monotonic()
         fixed = [x[key] for (s, k), key in start_of.items() if s not in free]
         for v in fixed:
             v.LB = 1
         try:
-            sol = solve(m, time_limit=60)
+            budget = 60 if DEADLINE is None else max(10.0, 0.3 * (DEADLINE - time.monotonic()))
+            sol = solve(m, time_limit=min(60, budget))
             chosen = [v for v in x.values() if sol[v] > 0.5] if sol.ok else None
         finally:
             for v in fixed:
                 v.LB = 0
+        print(f"Başlangıç önerisi: {len(fixed)} toplantı sabit, {len(free)} şube serbest -> {sol.status}"
+              f" ({time.monotonic() - t0:.0f} sn)")
         if chosen:
             print(f"Başlangıç önerisi tamamlandı ({len(free)} şube serbest bırakıldı).")
             return chosen
+        if DROP_UNSTARTED:
+            raise UnstartedSections(sorted(missing))
     print("Başlangıç önerisi tamamlanamadı; çözücü kendi başına arayacak.")
     return None
 
@@ -994,8 +1037,45 @@ def solve_stage1(D):
                         del hint[(r, k)]
     # Öneriyi derslik sınıflarına dağıt: önce önerilen dersliğin sınıfı, sonra en küçük uygun
     # sınıf; (6') sınıf kapasitesini aşacak öneri atılır.
-    start_of, used = {}, {}
+    # Sert kuralları (hoca, blok, ders-lab çakışması, aynı gün) bozan öneriler de atılır:
+    # yayınlanan programlarda bunlar olabiliyor ve sabitlenmiş bir çakışma, başlangıç
+    # programını tamamlamayı imkânsız kılar.
+    single_in = {}
+    for b, courses in D["blocks"].items():
+        for s in block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)]):
+            single_in.setdefault(s, set()).add(b)
+    start_of, used, busy = {}, {}, set()
+
+    dropped = {}
+
+    def taken(s, k, d, t):
+        hours = range(t, t + K[s][k])
+        why = None
+        if any(("sec", s, d, h) in busy for h in hours) or (DIFF_DAYS and ("day", s, d) in busy):
+            why = "aynı şube"
+        elif instructor_rule_applies(D, s) and any(("ins", i, d, h) in busy for i in D["instrs"][s] for h in hours):
+            why = "hoca"
+        elif any(("blk", b, d, h) in busy for b in single_in.get(s, ()) for h in hours):
+            why = "blok"
+        elif COREQ and any(("lec" if D["type"][s] != LECTURE else "prac", D["course"][s], d, h) in busy
+                           for h in hours):
+            why = "lecture-lab"
+        if why:
+            dropped[why] = dropped.get(why, 0) + 1
+        return why is not None
+
+    def take(s, k, d, t):
+        busy.add(("day", s, d))
+        for h in range(t, t + K[s][k]):
+            busy.add(("sec", s, d, h))
+            if instructor_rule_applies(D, s):
+                busy.update(("ins", i, d, h) for i in D["instrs"][s])
+            busy.update(("blk", b, d, h) for b in single_in.get(s, ()))
+            busy.add(("lec" if D["type"][s] == LECTURE else "prac", D["course"][s], d, h))
+
     for (s, k), where in hint.items():
+        if s not in K or k >= len(K[s]) or taken(s, k, *where[:2]):
+            continue
         keys = [key for key in by_sk.get((s, k), []) if key[2:4] == tuple(where[:2])]
         room = where[2] if len(where) > 2 else None
         keys.sort(key=lambda key: room not in D["cap"] or key[4] != (D["cap"][room], D["eq"][room]))
@@ -1005,13 +1085,25 @@ def solve_stage1(D):
             if all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
                 for ch in hours:
                     used[ch] = used.get(ch, 0) + 1
+                take(s, k, d, t)
                 start_of[(s, k)] = key
                 break
     start_vars = [x[key] for key in start_of.values()]
+    if hint:
+        print(f"Başlangıç önerisi: {len(hint)} toplantıdan {len(start_of)} kullanıldı"
+              + (" (kuralı bozdukları için atılanlar: "
+                 + ", ".join(f"{k} {v}" for k, v in sorted(dropped.items())) + ")" if dropped else "") + ".")
+    proven = None        # çözücünün uygun bulduğu tam başlangıç programı
     if start_vars and len(start_of) < len(A):
-        start_vars = complete_start(D, m, x, A, start_of) or start_vars
+        proven = complete_start(D, m, x, A, start_of)
+        start_vars = proven or start_vars
 
     sol = solve(m, start=start_vars)
+    if not sol.ok and proven:
+        # Süre ana çözüme yetmedi; tamamlanmış (uygun) başlangıç programı kullanılır.
+        chosen = {v.index for v in proven}
+        print(f"UYARI: Stage 1 süresi doldu ({sol.status}); uygun başlangıç programı kullanılıyor.")
+        sol = Solution(sol.solver, sol.status, values=lambda v: 1.0 if v.index in chosen else 0.0)
     if not sol.ok:
         explain_failure(m, "Stage 1", sol)
 
@@ -1026,7 +1118,8 @@ def solve_stage1(D):
         raise RuntimeError(f"Stage 1 çözümünde yerleşmeyen toplantılar var: {missing[:10]}")
     D["stage1_gap"] = sol.gap
     gap = "bilinmiyor" if sol.gap is None else f"{100 * sol.gap:.2f}%"
-    print(f"\nStage 1 amaç değeri: {sol.obj:.2f}   (gap: {gap}, {sol.solver})")
+    obj = "bilinmiyor" if sol.obj is None else f"{sol.obj:.2f}"
+    print(f"\nStage 1 amaç değeri: {obj}   (gap: {gap}, {sol.solver})")
     return start, cls, sol.obj
 
 
@@ -1145,7 +1238,8 @@ def precheck(D, A):
 def explain_failure(m, stage, sol):
     """Çözüm yoksa sebebini raporlar: Gurobi'nin IIS'i (birbiriyle çelişen en küçük
     kısıt kümesi) bulunur ve kısıtların adları yazdırılır."""
-    if sol.status in (GRB.TIME_LIMIT, "Time limit reached"):
+    out_of_time = DEADLINE is not None and time.monotonic() >= DEADLINE - 5
+    if sol.status in (GRB.TIME_LIMIT, "Time limit reached") or out_of_time:
         raise RuntimeError(f"{stage}: zaman sınırında ({TIME_LIMIT} sn) uygun bir program "
                            f"bulunamadı. TIME_LIMIT'i artırmayı deneyin.")
     if sol.solver == "highs" and sol.status != "Infeasible":
@@ -1378,14 +1472,15 @@ def run_model(D):
     room_of, obj2 = solve_stage2(D, start, cls)
 
     df = build_result(D, start, room_of)
-    print(f"\nWEIGHTED OBJECTIVE = {obj1 + obj2:.2f}  (Stage 1 + Stage 2)")
+    total = None if obj1 is None else obj1 + obj2
+    print(f"\nWEIGHTED OBJECTIVE = {'bilinmiyor' if total is None else f'{total:.2f}'}  (Stage 1 + Stage 2)")
     print(f"Bütün şubeler yerleşti: {df['section'].nunique()} / {len(D['S'])}")
     if VERBOSE:
         print("\n", df.to_string(index=False))
     errors = check(D, df)
     blocks_ok = block_check(D, df)
     soft = soft_summary(D, df)
-    return {"timetable": df, "objective": obj1 + obj2, "stage1": obj1, "stage2": obj2,
+    return {"timetable": df, "objective": total, "stage1": obj1, "stage2": obj2,
             "gap": D.get("stage1_gap"), "errors": errors, "blocks_ok": blocks_ok, "soft": soft,
             "solver": "highs" if _USE_HIGHS or SOLVER == "highs" else "gurobi",
             "seconds": round(time.monotonic() - t0, 2)}
