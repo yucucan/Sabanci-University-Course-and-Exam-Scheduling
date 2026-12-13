@@ -180,7 +180,9 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
         if lec_caps.get(code, 0) > 0:
             return lec_caps[code] if is_lec else min(lec_caps[code], 35)
         if sub_caps.get(code, 0) > 0:
-            return sub_caps[code]
+            # A lecture-type section estimated from a recitation quota (ENS 491 project groups
+            # from its 207-seat presentation sessions) is capped like the reverse case.
+            return min(sub_caps[code], 35) if is_lec else sub_caps[code]
         return 0
 
     # Identify any historical rooms that still have 0 known course capacity and sample up to 3 CRNs per room
@@ -266,7 +268,7 @@ def enrich_all_historical_files(fetch_uncovered_from_banner: bool = True) -> Dic
         if lec_caps.get(code, 0) > 0:
             return (lec_caps[code] if is_lec else min(lec_caps[code], 30)), True
         if sub_caps.get(code, 0) > 0:
-            return sub_caps[code], True
+            return (min(sub_caps[code], 30) if is_lec else sub_caps[code]), True
         m = re.search(r"(\d)", code)
         lvl = m.group(1) if m else "3"
         fallback = level_medians.get((lvl, is_lec), 40 if is_lec else 25)

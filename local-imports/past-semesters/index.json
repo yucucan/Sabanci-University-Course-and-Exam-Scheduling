@@ -927,6 +927,6 @@
     "totalUniqueClassrooms": 233,
     "empiricallyObservedClassrooms": 233,
     "minCapacity": 10,
-    "maxCapacity": 384
+    "maxCapacity": 382
   }
 }

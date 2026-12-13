@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T17:32:34Z",
+  "generatedAt": "2026-12-13T21:17:50Z",
   "totalClassrooms": 233,
   "empiricallyObservedClassrooms": 233,
   "classrooms": [
@@ -8,1631 +8,1864 @@
       "code": "Administration-Bldg.-L007",
       "capacity": 195,
       "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10054)"
+      "peakAssignedCourse": "NS 101 (199901, CRN 10054)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus",
       "code": "Altunizade-Campus",
       "capacity": 60,
       "examCapacity": 30,
-      "peakAssignedCourse": "DA 521 (202503, CRN 30230)"
+      "peakAssignedCourse": "DA 521 (202503, CRN 30230)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 101",
       "code": "Altunizade-Campus-101",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "ETM 501 (202201, CRN 11307)"
+      "peakAssignedCourse": "ETM 501 (202201, CRN 11307)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 104",
       "code": "Altunizade-Campus-104",
-      "capacity": 40,
-      "examCapacity": 20,
-      "peakAssignedCourse": "IT 563 (202502, CRN 23399)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "IT 563 (202502, CRN 23399)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 104-105",
       "code": "Altunizade-Campus-104-105",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "ETM 501 (202201, CRN 11307)"
+      "peakAssignedCourse": "ETM 501 (202201, CRN 11307)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 105",
       "code": "Altunizade-Campus-105",
-      "capacity": 30,
-      "examCapacity": 15,
-      "peakAssignedCourse": "ETM 501 (202301, CRN 11307)"
+      "capacity": 25,
+      "examCapacity": 12,
+      "peakAssignedCourse": "ETM 501 (202301, CRN 11307)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 108",
       "code": "Altunizade-Campus-108",
       "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "BAN 803 (202202, CRN 20991)"
+      "peakAssignedCourse": "BAN 803 (202202, CRN 20991)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 111",
       "code": "Altunizade-Campus-111",
-      "capacity": 40,
-      "examCapacity": 20,
-      "peakAssignedCourse": "IT 563 (202302, CRN 21004)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "IT 563 (202302, CRN 21004)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 111-112",
       "code": "Altunizade-Campus-111-112",
-      "capacity": 40,
-      "examCapacity": 20,
-      "peakAssignedCourse": "IT 563 (202202, CRN 21004)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "IT 563 (202202, CRN 21004)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 112",
       "code": "Altunizade-Campus-112",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "MIM 801 (202501, CRN 13282)"
+      "peakAssignedCourse": "MIM 801 (202501, CRN 13282)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 201",
       "code": "Altunizade-Campus-201",
-      "capacity": 38,
-      "examCapacity": 19,
-      "peakAssignedCourse": "MART 801 (202502, CRN 23502)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "MART 801 (202502, CRN 23502)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 202",
       "code": "Altunizade-Campus-202",
       "capacity": 45,
       "examCapacity": 22,
-      "peakAssignedCourse": "ACC 801 (202601, CRN 13966)"
+      "peakAssignedCourse": "ACC 801 (202601, CRN 13966)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus 205",
       "code": "Altunizade-Campus-205",
-      "capacity": 38,
-      "examCapacity": 19,
-      "peakAssignedCourse": "MFIN 850 (202501, CRN 13275)"
+      "capacity": 22,
+      "examCapacity": 11,
+      "peakAssignedCourse": "MFIN 850 (202501, CRN 13275)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus G08",
       "code": "Altunizade-Campus-G08",
       "capacity": 50,
       "examCapacity": 25,
-      "peakAssignedCourse": "DA 501 (202601, CRN 13914)"
+      "peakAssignedCourse": "DA 501 (202601, CRN 13914)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus G08-G09",
       "code": "Altunizade-Campus-G08-G09",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "DA 501 (202401, CRN 11298)"
+      "capacity": 45,
+      "examCapacity": 22,
+      "peakAssignedCourse": "DA 501 (202401, CRN 11298)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Altunizade Campus G09",
       "code": "Altunizade-Campus-G09",
       "capacity": 60,
       "examCapacity": 30,
-      "peakAssignedCourse": "DA 521 (202503, CRN 30230)"
+      "peakAssignedCourse": "DA 521 (202503, CRN 30230)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center 1001",
       "code": "Art-and-Research-Center-1001",
       "capacity": 50,
       "examCapacity": 25,
-      "peakAssignedCourse": "VA 402 (202602, CRN 22766)"
+      "peakAssignedCourse": "VA 402 (202602, CRN 22766)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center 1004",
       "code": "Art-and-Research-Center-1004",
       "capacity": 16,
       "examCapacity": 10,
-      "peakAssignedCourse": "VA 202 (202202, CRN 20939)"
+      "peakAssignedCourse": "VA 202 (202202, CRN 20939)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center 1005",
       "code": "Art-and-Research-Center-1005",
       "capacity": 70,
       "examCapacity": 35,
-      "peakAssignedCourse": "VA 203 (202201, CRN 11115)"
+      "peakAssignedCourse": "VA 203 (202201, CRN 11115)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center 1008",
       "code": "Art-and-Research-Center-1008",
-      "capacity": 70,
-      "examCapacity": 35,
-      "peakAssignedCourse": "VA 325 (202601, CRN 13580)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "VA 325 (202601, CRN 13580)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center 1010",
       "code": "Art-and-Research-Center-1010",
       "capacity": 70,
       "examCapacity": 35,
-      "peakAssignedCourse": "VA 203 (202601, CRN 11115)"
+      "peakAssignedCourse": "VA 203 (202601, CRN 11115)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center 1012",
       "code": "Art-and-Research-Center-1012",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "VA 201 (202601, CRN 11113)"
+      "capacity": 25,
+      "examCapacity": 12,
+      "peakAssignedCourse": "VA 201 (202601, CRN 11113)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center G004",
       "code": "Art-and-Research-Center-G004",
       "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "VA 450 (202402, CRN 22767)"
+      "peakAssignedCourse": "VA 450 (202402, CRN 22767)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center G010",
       "code": "Art-and-Research-Center-G010",
       "capacity": 50,
       "examCapacity": 25,
-      "peakAssignedCourse": "VA 430 (202601, CRN 11126)"
+      "peakAssignedCourse": "HUM 312 (202202, CRN 20547)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center G012",
       "code": "Art-and-Research-Center-G012",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "VA 202 (202302, CRN 20939)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "VA 202 (202302, CRN 20939)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Art and Research Center G013",
       "code": "Art-and-Research-Center-G013",
       "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "VA 402 (202002, CRN 21147)"
+      "peakAssignedCourse": "VA 402 (202002, CRN 21147)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS",
       "code": "FASS",
-      "capacity": 70,
-      "examCapacity": 35,
-      "peakAssignedCourse": "ACC 201 (201102, CRN 20242)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "ACC 201 (201102, CRN 20242)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1001",
       "code": "FASS-1001",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202601, CRN 10786)"
+      "capacity": 63,
+      "examCapacity": 32,
+      "peakAssignedCourse": "MATH 101 (202601, CRN 10792)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1001-1001A",
       "code": "FASS-1001-1001A",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202203, CRN 30202)"
+      "capacity": 98,
+      "examCapacity": 49,
+      "peakAssignedCourse": "HIST 192 (202203, CRN 30202)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1001A",
       "code": "FASS-1001A",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (200701, CRN 10236)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "SPS 101 (200701, CRN 10236)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1008",
       "code": "FASS-1008",
-      "capacity": 98,
-      "examCapacity": 49,
-      "peakAssignedCourse": "SPS 303 (200501, CRN 10818)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "SPS 303 (200501, CRN 10818)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1008-1010",
       "code": "FASS-1008-1010",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202301, CRN 10795)"
+      "capacity": 90,
+      "examCapacity": 45,
+      "peakAssignedCourse": "MATH 101 (202301, CRN 10795)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1008A",
       "code": "FASS-1008A",
-      "capacity": 162,
-      "examCapacity": 81,
-      "peakAssignedCourse": "SPS 102 (200902, CRN 20232)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "SPS 102 (200902, CRN 20232)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1010",
       "code": "FASS-1010",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202601, CRN 13457)"
+      "capacity": 110,
+      "examCapacity": 55,
+      "peakAssignedCourse": "MATH 101 (202601, CRN 13457)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1011",
       "code": "FASS-1011",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202101, CRN 10007)"
+      "capacity": 63,
+      "examCapacity": 32,
+      "peakAssignedCourse": "HIST 192 (202101, CRN 10007)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1012",
       "code": "FASS-1012",
-      "capacity": 70,
-      "examCapacity": 35,
-      "peakAssignedCourse": "VA 203 (201901, CRN 10258)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "VA 203 (201901, CRN 10258)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1014",
       "code": "FASS-1014",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "VA 325 (201701, CRN 10253)"
+      "capacity": 24,
+      "examCapacity": 12,
+      "peakAssignedCourse": "VA 325 (201701, CRN 10253)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1015",
       "code": "FASS-1015",
-      "capacity": 70,
-      "examCapacity": 35,
-      "peakAssignedCourse": "VA 325 (201101, CRN 10875)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "VA 325 (201101, CRN 10875)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1050",
       "code": "FASS-1050",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (202301, CRN 10106)"
+      "capacity": 108,
+      "examCapacity": 54,
+      "peakAssignedCourse": "CS 301 (202301, CRN 10106)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1075",
       "code": "FASS-1075",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202403, CRN 30124)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "HIST 192 (202403, CRN 30124)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1076",
       "code": "FASS-1076",
-      "capacity": 140,
-      "examCapacity": 70,
-      "peakAssignedCourse": "ENS 208 (202502, CRN 20740)"
+      "capacity": 72,
+      "examCapacity": 36,
+      "peakAssignedCourse": "ENS 208 (202502, CRN 20740)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1076-1078",
       "code": "FASS-1076-1078",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (202301, CRN 10106)"
+      "capacity": 72,
+      "examCapacity": 36,
+      "peakAssignedCourse": "CS 301 (202301, CRN 10106)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1077",
       "code": "FASS-1077",
-      "capacity": 30,
-      "examCapacity": 15,
-      "peakAssignedCourse": "VA 321 (201502, CRN 20485)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "VA 321 (201502, CRN 20485)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 1079",
       "code": "FASS-1079",
-      "capacity": 341,
-      "examCapacity": 170,
-      "peakAssignedCourse": "HIST 191 (202503, CRN 30224)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "HIST 191 (202503, CRN 30224)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1080",
       "code": "FASS-1080",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202303, CRN 30163)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "MATH 101 (202303, CRN 30163)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1081",
       "code": "FASS-1081",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (201503, CRN 30129)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "MATH 201 (201503, CRN 30129)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1089",
       "code": "FASS-1089",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (201302, CRN 20287)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "HIST 192 (201302, CRN 20287)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1096",
       "code": "FASS-1096",
-      "capacity": 325,
-      "examCapacity": 162,
-      "peakAssignedCourse": "SPS 101 (201003, CRN 30205)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "SPS 101 (201003, CRN 30205)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1097",
       "code": "FASS-1097",
-      "capacity": 341,
-      "examCapacity": 170,
-      "peakAssignedCourse": "HIST 191 (201203, CRN 30277)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "HIST 191 (201203, CRN 30277)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1098",
       "code": "FASS-1098",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202601, CRN 10658)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "HIST 192 (202501, CRN 10658)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1099",
       "code": "FASS-1099",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202103, CRN 30171)"
+      "capacity": 55,
+      "examCapacity": 28,
+      "peakAssignedCourse": "HIST 192 (202103, CRN 30171)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1101",
       "code": "FASS-1101",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (201903, CRN 30097)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "HIST 192 (201903, CRN 30097)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1102",
       "code": "FASS-1102",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202601, CRN 10790)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "MATH 101 (202503, CRN 30139)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 1103",
       "code": "FASS-1103",
-      "capacity": 320,
-      "examCapacity": 160,
-      "peakAssignedCourse": "ENS 205 (201903, CRN 30150)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "ENS 205 (201903, CRN 30150)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 2023",
       "code": "FASS-2023",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (201703, CRN 30161)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "HIST 192 (201703, CRN 30161)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 2031",
       "code": "FASS-2031",
-      "capacity": 341,
-      "examCapacity": 170,
-      "peakAssignedCourse": "HIST 191 (201702, CRN 20825)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "HIST 191 (201702, CRN 20825)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 2034",
       "code": "FASS-2034",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (200101, CRN 10117)"
+      "capacity": 52,
+      "examCapacity": 26,
+      "peakAssignedCourse": "SPS 101 (200101, CRN 10117)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 2054",
       "code": "FASS-2054",
-      "capacity": 101,
-      "examCapacity": 50,
-      "peakAssignedCourse": "FIN 401 (200701, CRN 10802)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "FIN 401 (200701, CRN 10802)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 2080",
       "code": "FASS-2080",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (201201, CRN 11019)"
+      "capacity": 12,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (201201, CRN 11019)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 2101",
       "code": "FASS-2101",
-      "capacity": 200,
-      "examCapacity": 100,
-      "peakAssignedCourse": "HUM 201 (200902, CRN 20089)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "HUM 201 (200902, CRN 20089)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS 2119",
       "code": "FASS-2119",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200901, CRN 10084)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "MATH 101 (200901, CRN 10084)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 2119/2128",
       "code": "FASS-2119/2128",
-      "capacity": 230,
-      "examCapacity": 115,
-      "peakAssignedCourse": "PSY 201 (201502, CRN 20163)"
+      "capacity": 162,
+      "examCapacity": 81,
+      "peakAssignedCourse": "PSY 201 (201502, CRN 20163)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS 2128",
       "code": "FASS-2128",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (202602, CRN 23316)"
+      "capacity": 108,
+      "examCapacity": 54,
+      "peakAssignedCourse": "NS 101 (202602, CRN 23316)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G001",
       "code": "FASS-G001",
       "capacity": 15,
       "examCapacity": 10,
-      "peakAssignedCourse": "VA 441 (200903, CRN 30166)"
+      "peakAssignedCourse": "VA 441 (200903, CRN 30166)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS G006",
       "code": "FASS-G006",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202602, CRN 20599)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "MATH 101 (202602, CRN 20599)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G018",
       "code": "FASS-G018",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202602, CRN 23951)"
+      "capacity": 100,
+      "examCapacity": 50,
+      "peakAssignedCourse": "MATH 101 (202602, CRN 23951)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G022",
       "code": "FASS-G022",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202102, CRN 20582)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "HIST 192 (202102, CRN 20582)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G025",
       "code": "FASS-G025",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202301, CRN 10658)"
+      "capacity": 56,
+      "examCapacity": 28,
+      "peakAssignedCourse": "HIST 192 (202301, CRN 10658)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G030",
       "code": "FASS-G030",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "PSY 202 (202601, CRN 10972)"
+      "capacity": 24,
+      "examCapacity": 12,
+      "peakAssignedCourse": "PSY 202 (202601, CRN 10972)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G043",
       "code": "FASS-G043",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (201901, CRN 10942)"
+      "capacity": 32,
+      "examCapacity": 16,
+      "peakAssignedCourse": "HIST 192 (201901, CRN 10942)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G047",
       "code": "FASS-G047",
-      "capacity": 70,
-      "examCapacity": 35,
-      "peakAssignedCourse": "MAT 307 (200901, CRN 11090)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "MAT 307 (200901, CRN 11090)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS G048",
       "code": "FASS-G048",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (201701, CRN 10738)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "HIST 192 (201701, CRN 10738)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G049",
       "code": "FASS-G049",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (201101, CRN 10126)"
+      "capacity": 56,
+      "examCapacity": 28,
+      "peakAssignedCourse": "CS 301 (201101, CRN 10126)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G050",
       "code": "FASS-G050",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "CIP 101 (201902, CRN 21839)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "SPS 101 (201202, CRN 20978)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G052",
       "code": "FASS-G052",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (201502, CRN 20256)"
+      "capacity": 56,
+      "examCapacity": 28,
+      "peakAssignedCourse": "CS 301 (201502, CRN 20256)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G056",
       "code": "FASS-G056",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202503, CRN 30124)"
+      "capacity": 38,
+      "examCapacity": 19,
+      "peakAssignedCourse": "HIST 192 (202503, CRN 30124)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FASS G060",
       "code": "FASS-G060",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (201801, CRN 10738)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "SPS 101 (201801, CRN 10738)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS G061",
       "code": "FASS-G061",
-      "capacity": 80,
-      "examCapacity": 40,
-      "peakAssignedCourse": "CS 303 (200701, CRN 10358)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "CS 303 (200701, CRN 10358)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FASS G062",
       "code": "FASS-G062",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (201703, CRN 30184)"
+      "capacity": 172,
+      "examCapacity": 86,
+      "peakAssignedCourse": "MATH 201 (201703, CRN 30184)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS",
       "code": "FENS",
       "capacity": 195,
       "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200201, CRN 10031)"
+      "peakAssignedCourse": "NS 101 (200201, CRN 10031)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1033",
       "code": "FENS-1033",
-      "capacity": 100,
-      "examCapacity": 50,
-      "peakAssignedCourse": "CS 401 (202601, CRN 12452)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "CS 401 (202601, CRN 12452)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS 1040",
       "code": "FENS-1040",
       "capacity": 50,
       "examCapacity": 25,
-      "peakAssignedCourse": "MAT 408 (201001, CRN 10426)"
+      "peakAssignedCourse": "MAT 408 (201001, CRN 10426)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1054",
       "code": "FENS-1054",
-      "capacity": 46,
-      "examCapacity": 23,
-      "peakAssignedCourse": "EE 407 (202401, CRN 11216)"
+      "capacity": 10,
+      "examCapacity": 10,
+      "peakAssignedCourse": "EE 407 (202501, CRN 11216)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1062",
       "code": "FENS-1062",
       "capacity": 50,
       "examCapacity": 25,
-      "peakAssignedCourse": "EL 302 (200902, CRN 20682)"
+      "peakAssignedCourse": "EL 302 (200902, CRN 20682)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1067",
       "code": "FENS-1067",
       "capacity": 80,
       "examCapacity": 40,
-      "peakAssignedCourse": "CS 303 (200401, CRN 10048)"
+      "peakAssignedCourse": "CS 303 (200401, CRN 10048)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1093",
       "code": "FENS-1093",
       "capacity": 40,
       "examCapacity": 20,
-      "peakAssignedCourse": "ME 308 (200602, CRN 20871)"
+      "peakAssignedCourse": "ME 308 (200602, CRN 20871)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1095",
       "code": "FENS-1095",
       "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "ORG 613 (201201, CRN 11177)"
+      "peakAssignedCourse": "ORG 613 (201201, CRN 11177)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 1100",
       "code": "FENS-1100",
       "capacity": 36,
       "examCapacity": 18,
-      "peakAssignedCourse": "EE 520 (200402, CRN 20132)"
+      "peakAssignedCourse": "EE 520 (200402, CRN 20132)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2008",
       "code": "FENS-2008",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "PHYS 561 (201102, CRN 20191)"
+      "peakAssignedCourse": "PHYS 561 (201102, CRN 20191)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2017",
       "code": "FENS-2017",
       "capacity": 45,
       "examCapacity": 22,
-      "peakAssignedCourse": "EE 313 (201901, CRN 10542)"
+      "peakAssignedCourse": "EE 313 (201901, CRN 10542)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2019",
       "code": "FENS-2019",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202302, CRN 20596)"
+      "capacity": 45,
+      "examCapacity": 22,
+      "peakAssignedCourse": "MATH 101 (202302, CRN 20596)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS 2021",
       "code": "FENS-2021",
       "capacity": 80,
       "examCapacity": 40,
-      "peakAssignedCourse": "CS 303 (200601, CRN 10579)"
+      "peakAssignedCourse": "CS 303 (200601, CRN 10579)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2050",
       "code": "FENS-2050",
-      "capacity": 46,
-      "examCapacity": 23,
-      "peakAssignedCourse": "BIO 335 (201002, CRN 21008)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "BIO 335 (201002, CRN 21008)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2053",
       "code": "FENS-2053",
-      "capacity": 57,
-      "examCapacity": 28,
-      "peakAssignedCourse": "BIO 335 (202202, CRN 20164)"
+      "capacity": 46,
+      "examCapacity": 23,
+      "peakAssignedCourse": "BIO 335 (202202, CRN 20164)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2072",
       "code": "FENS-2072",
       "capacity": 50,
       "examCapacity": 25,
-      "peakAssignedCourse": "PHYS 401 (201101, CRN 10965)"
+      "peakAssignedCourse": "PHYS 401 (201101, CRN 10965)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2075",
       "code": "FENS-2075",
       "capacity": 20,
       "examCapacity": 10,
-      "peakAssignedCourse": "ME 308 (201702, CRN 20689)"
+      "peakAssignedCourse": "ME 308 (201702, CRN 20689)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2086",
       "code": "FENS-2086",
-      "capacity": 46,
-      "examCapacity": 23,
-      "peakAssignedCourse": "BIO 645 (200901, CRN 11091)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "BIO 645 (200901, CRN 11091)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2089",
       "code": "FENS-2089",
       "capacity": 15,
       "examCapacity": 10,
-      "peakAssignedCourse": "BIO 370 (201101, CRN 10093)"
+      "peakAssignedCourse": "BIO 370 (201101, CRN 10093)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2100",
       "code": "FENS-2100",
-      "capacity": 30,
-      "examCapacity": 15,
-      "peakAssignedCourse": "BIO 645 (201901, CRN 10754)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "BIO 645 (201901, CRN 10754)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2107",
       "code": "FENS-2107",
-      "capacity": 46,
-      "examCapacity": 23,
-      "peakAssignedCourse": "MAT 511 (201201, CRN 10637)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MAT 511 (201201, CRN 10637)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS 2109",
       "code": "FENS-2109",
       "capacity": 20,
       "examCapacity": 10,
-      "peakAssignedCourse": "BIO 445 (201701, CRN 10675)"
+      "peakAssignedCourse": "BIO 445 (201701, CRN 10675)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS G015",
       "code": "FENS-G015",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (201503, CRN 30129)"
+      "capacity": 45,
+      "examCapacity": 22,
+      "peakAssignedCourse": "MATH 201 (201503, CRN 30129)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G016",
       "code": "FENS-G016",
-      "capacity": 200,
-      "examCapacity": 100,
-      "peakAssignedCourse": "HUM 201 (200602, CRN 20552)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "HUM 201 (200602, CRN 20552)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS G025",
       "code": "FENS-G025",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202602, CRN 23947)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "MATH 101 (202602, CRN 23947)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G029",
       "code": "FENS-G029",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (201102, CRN 20252)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "CS 301 (201102, CRN 20252)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G032",
       "code": "FENS-G032",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (200503, CRN 30037)"
+      "capacity": 81,
+      "examCapacity": 40,
+      "peakAssignedCourse": "MATH 201 (200503, CRN 30037)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G035",
       "code": "FENS-G035",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (200001, CRN 10072)"
+      "capacity": 80,
+      "examCapacity": 40,
+      "peakAssignedCourse": "MATH 201 (200001, CRN 10072)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G049",
       "code": "FENS-G049",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200301, CRN 10480)"
+      "capacity": 162,
+      "examCapacity": 81,
+      "peakAssignedCourse": "NS 101 (200301, CRN 10480)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS G049/G050",
       "code": "FENS-G049/G050",
-      "capacity": 57,
-      "examCapacity": 28,
-      "peakAssignedCourse": "BIO 303 (202601, CRN 10016)"
+      "capacity": 80,
+      "examCapacity": 40,
+      "peakAssignedCourse": "BIO 303 (202601, CRN 10016)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G050",
       "code": "FENS-G050",
       "capacity": 195,
       "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200301, CRN 10481)"
+      "peakAssignedCourse": "NS 101 (200301, CRN 10481)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS G055",
       "code": "FENS-G055",
-      "capacity": 330,
-      "examCapacity": 165,
-      "peakAssignedCourse": "IF 100 (202203, CRN 30121)"
+      "capacity": 65,
+      "examCapacity": 32,
+      "peakAssignedCourse": "IF 100 (202203, CRN 30121)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G059",
       "code": "FENS-G059",
-      "capacity": 207,
-      "examCapacity": 104,
-      "peakAssignedCourse": "ENS 491 (201902, CRN 21213)"
+      "capacity": 45,
+      "examCapacity": 22,
+      "peakAssignedCourse": "ENS 491 (201902, CRN 21213)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS G077",
       "code": "FENS-G077",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202602, CRN 20855)"
+      "capacity": 382,
+      "examCapacity": 191,
+      "peakAssignedCourse": "MATH 201 (202602, CRN 20855)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L001",
       "code": "FENS-L001",
-      "capacity": 220,
-      "examCapacity": 110,
-      "peakAssignedCourse": "CS 308 (200102, CRN 20308)"
+      "capacity": 24,
+      "examCapacity": 12,
+      "peakAssignedCourse": "CS 308 (200102, CRN 20308)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L002",
       "code": "FENS-L002",
-      "capacity": 115,
-      "examCapacity": 58,
-      "peakAssignedCourse": "CS 201 (200101, CRN 10205)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "CS 201 (200101, CRN 10205)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L003",
       "code": "FENS-L003",
       "capacity": 115,
       "examCapacity": 58,
-      "peakAssignedCourse": "CS 201 (200101, CRN 10206)"
+      "peakAssignedCourse": "CS 201 (200101, CRN 10206)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS L022",
       "code": "FENS-L022",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "MAT 405 (201202, CRN 20625)"
+      "capacity": 25,
+      "examCapacity": 12,
+      "peakAssignedCourse": "MAT 405 (201202, CRN 20625)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FENS L027",
       "code": "FENS-L027",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202602, CRN 23945)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "MATH 101 (202602, CRN 23945)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L029",
       "code": "FENS-L029",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202103, CRN 30130)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "MATH 201 (202103, CRN 30130)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L030",
       "code": "FENS-L030",
-      "capacity": 320,
-      "examCapacity": 160,
-      "peakAssignedCourse": "ENS 205 (202503, CRN 30109)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "ENS 205 (202503, CRN 30109)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L035",
       "code": "FENS-L035",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202503, CRN 30144)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "MATH 201 (202503, CRN 30144)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L045",
       "code": "FENS-L045",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202602, CRN 20855)"
+      "capacity": 130,
+      "examCapacity": 65,
+      "peakAssignedCourse": "MATH 201 (202602, CRN 20855)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L047",
       "code": "FENS-L047",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202601, CRN 13462)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "MATH 101 (201902, CRN 21116)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L048",
       "code": "FENS-L048",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (201801, CRN 10570)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "HIST 192 (201801, CRN 10570)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L055",
       "code": "FENS-L055",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202303, CRN 30123)"
+      "capacity": 62,
+      "examCapacity": 31,
+      "peakAssignedCourse": "MATH 201 (202303, CRN 30123)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L056",
       "code": "FENS-L056",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202501, CRN 10797)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "MATH 101 (202501, CRN 10797)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L058",
       "code": "FENS-L058",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (201102, CRN 20252)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "CS 301 (201102, CRN 20252)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L061",
       "code": "FENS-L061",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (202303, CRN 30156)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "HIST 192 (202303, CRN 30156)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L062",
       "code": "FENS-L062",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202303, CRN 30123)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "MATH 201 (202303, CRN 30123)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L063",
       "code": "FENS-L063",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202203, CRN 30147)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "MATH 201 (202203, CRN 30147)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L065",
       "code": "FENS-L065",
-      "capacity": 330,
-      "examCapacity": 165,
-      "peakAssignedCourse": "IF 100 (202303, CRN 30160)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "IF 100 (202303, CRN 30160)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FENS L067",
       "code": "FENS-L067",
-      "capacity": 330,
-      "examCapacity": 165,
-      "peakAssignedCourse": "IF 100 (202303, CRN 30160)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "IF 100 (202303, CRN 30160)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN",
       "code": "FMAN",
-      "capacity": 40,
-      "examCapacity": 20,
-      "peakAssignedCourse": "MRES 609 (202302, CRN 21435)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "MRES 609 (202302, CRN 21435)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN 1073",
       "code": "FMAN-1073",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "MRES 601 (201301, CRN 11339)"
+      "peakAssignedCourse": "MRES 601 (201301, CRN 11339)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN 1077",
       "code": "FMAN-1077",
       "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "POLS 593 (200001, CRN 10152)"
+      "peakAssignedCourse": "POLS 593 (200001, CRN 10152)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN 1099",
       "code": "FMAN-1099",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202301, CRN 10842)"
+      "capacity": 310,
+      "examCapacity": 155,
+      "peakAssignedCourse": "MATH 201 (202301, CRN 10842)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN 2136",
       "code": "FMAN-2136",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "HIST 501 (200001, CRN 10140)"
+      "peakAssignedCourse": "HIST 501 (200001, CRN 10140)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN 2137",
       "code": "FMAN-2137",
       "capacity": 38,
       "examCapacity": 19,
-      "peakAssignedCourse": "MGMT 951 (200603, CRN 30088)"
+      "peakAssignedCourse": "MGMT 951 (200603, CRN 30088)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN CAFE",
       "code": "FMAN-CAFE",
-      "capacity": 101,
-      "examCapacity": 50,
-      "peakAssignedCourse": "FIN 401 (201301, CRN 10930)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "FIN 401 (201301, CRN 10930)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G013",
       "code": "FMAN-G013",
-      "capacity": 148,
-      "examCapacity": 74,
-      "peakAssignedCourse": "IE 312 (202602, CRN 20846)"
+      "capacity": 72,
+      "examCapacity": 36,
+      "peakAssignedCourse": "IE 312 (202602, CRN 20846)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G013-14",
       "code": "FMAN-G013-14",
-      "capacity": 122,
-      "examCapacity": 61,
-      "peakAssignedCourse": "FIN 301 (201803, CRN 30130)"
+      "capacity": 38,
+      "examCapacity": 19,
+      "peakAssignedCourse": "FIN 301 (201803, CRN 30130)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G015",
       "code": "FMAN-G015",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "ECON 503 (200601, CRN 10130)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "ECON 503 (200601, CRN 10130)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G022",
       "code": "FMAN-G022",
-      "capacity": 30,
-      "examCapacity": 15,
-      "peakAssignedCourse": "MRES 601 (201601, CRN 11130)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MRES 601 (201601, CRN 11130)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G030",
       "code": "FMAN-G030",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "MRES 601 (200901, CRN 11089)"
+      "peakAssignedCourse": "MRES 601 (200901, CRN 11089)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G041",
       "code": "FMAN-G041",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "CIP 101 (202101, CRN 10993)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "HUM 201 (200701, CRN 10043)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G042",
       "code": "FMAN-G042",
-      "capacity": 325,
-      "examCapacity": 162,
-      "peakAssignedCourse": "SPS 101 (202303, CRN 30173)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "SPS 101 (202303, CRN 30173)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G043",
       "code": "FMAN-G043",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200602, CRN 20957)"
+      "capacity": 38,
+      "examCapacity": 19,
+      "peakAssignedCourse": "MATH 101 (200602, CRN 20957)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G045",
       "code": "FMAN-G045",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (202601, CRN 13294)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "SPS 101 (202601, CRN 10995)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G050",
       "code": "FMAN-G050",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "CIP 101 (202101, CRN 11831)"
+      "capacity": 24,
+      "examCapacity": 12,
+      "peakAssignedCourse": "NS 101 (201202, CRN 20920)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G056",
       "code": "FMAN-G056",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (201302, CRN 20758)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (201302, CRN 20758)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G060",
       "code": "FMAN-G060",
-      "capacity": 340,
-      "examCapacity": 170,
-      "peakAssignedCourse": "CS 301 (202203, CRN 30106)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "CS 301 (202203, CRN 30106)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G062",
       "code": "FMAN-G062",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "CIP 101 (201901, CRN 11705)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "CS 301 (201102, CRN 20253)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G065",
       "code": "FMAN-G065",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200602, CRN 20958)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "MATH 101 (200602, CRN 20958)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G071",
       "code": "FMAN-G071",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202601, CRN 10842)"
+      "capacity": 350,
+      "examCapacity": 175,
+      "peakAssignedCourse": "MATH 201 (202601, CRN 10842)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN G088",
       "code": "FMAN-G088",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "ECON 505 (200001, CRN 10139)"
+      "peakAssignedCourse": "ECON 505 (200001, CRN 10139)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "FMAN G098",
       "code": "FMAN-G098",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202602, CRN 23949)"
+      "capacity": 40,
+      "examCapacity": 20,
+      "peakAssignedCourse": "MATH 101 (202602, CRN 23949)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN L014",
       "code": "FMAN-L014",
-      "capacity": 341,
-      "examCapacity": 170,
-      "peakAssignedCourse": "HIST 191 (201301, CRN 11139)"
+      "capacity": 90,
+      "examCapacity": 45,
+      "peakAssignedCourse": "HIST 191 (201301, CRN 11139)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "FMAN L018",
       "code": "FMAN-L018",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (202201, CRN 10781)"
+      "capacity": 66,
+      "examCapacity": 33,
+      "peakAssignedCourse": "MATH 101 (202201, CRN 10781)",
+      "capacitySource": "university classroom list"
     },
     {
       "place": "Information Center 1002A",
       "code": "Information-Center-1002A",
       "capacity": 20,
       "examCapacity": 10,
-      "peakAssignedCourse": "ME 304 (202602, CRN 23223)"
+      "peakAssignedCourse": "ME 304 (202602, CRN 23223)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Information Center G011",
       "code": "Information-Center-G011",
       "capacity": 40,
       "examCapacity": 20,
-      "peakAssignedCourse": "HIST 227 (200901, CRN 10476)"
+      "peakAssignedCourse": "HIST 227 (200901, CRN 10476)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Information Center IC 2004",
       "code": "Information-Center-IC-2004",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "POLS 512 (199902, CRN 10284)"
+      "peakAssignedCourse": "POLS 512 (199902, CRN 10284)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Information Center IC 2025",
       "code": "Information-Center-IC-2025",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "ANTH 591 (199901, CRN 10218)"
+      "peakAssignedCourse": "ANTH 591 (199901, CRN 10218)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center",
       "code": "Karaköy-Communication-Center",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "DA 501 (201401, CRN 11485)"
+      "capacity": 30,
+      "examCapacity": 15,
+      "peakAssignedCourse": "DA 501 (201401, CRN 11485)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center 1313",
       "code": "Karaköy-Communication-Center-1313",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "IT 567 (201303, CRN 30326)"
+      "peakAssignedCourse": "IT 567 (201303, CRN 30326)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center 204",
       "code": "Karaköy-Communication-Center-204",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "DA 501 (201901, CRN 11293)"
+      "capacity": 45,
+      "examCapacity": 22,
+      "peakAssignedCourse": "DA 501 (201901, CRN 11293)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center 205",
       "code": "Karaköy-Communication-Center-205",
-      "capacity": 45,
-      "examCapacity": 22,
-      "peakAssignedCourse": "DA 512 (201402, CRN 21324)"
+      "capacity": 35,
+      "examCapacity": 18,
+      "peakAssignedCourse": "DA 512 (201402, CRN 21324)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center 3003",
       "code": "Karaköy-Communication-Center-3003",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "ETM 501 (201801, CRN 11807)"
+      "peakAssignedCourse": "ETM 501 (201801, CRN 11807)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center 3004",
       "code": "Karaköy-Communication-Center-3004",
       "capacity": 30,
       "examCapacity": 15,
-      "peakAssignedCourse": "SEC 511 (201803, CRN 30252)"
+      "peakAssignedCourse": "SEC 511 (201803, CRN 30252)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Karaköy Communication Center 3005",
       "code": "Karaköy-Communication-Center-3005",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "DA 501 (201601, CRN 11559)"
+      "capacity": 45,
+      "examCapacity": 22,
+      "peakAssignedCourse": "DA 501 (201601, CRN 11559)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Performing Arts Center HALL",
       "code": "Performing-Arts-Center-HALL",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202101, CRN 10858)"
+      "capacity": 325,
+      "examCapacity": 162,
+      "peakAssignedCourse": "MATH 201 (202101, CRN 10858)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL",
       "code": "SL",
       "capacity": 20,
       "examCapacity": 10,
-      "peakAssignedCourse": "ENG 0003 (201301, CRN 11372)"
+      "peakAssignedCourse": "ENG 0003 (201301, CRN 11372)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1007",
       "code": "SL-1007",
       "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "POLS 593 (199901, CRN 10180)"
+      "peakAssignedCourse": "POLS 593 (199901, CRN 10180)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1023",
       "code": "SL-1023",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10062)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10062)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1025",
       "code": "SL-1025",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200101, CRN 10078)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "NS 101 (200101, CRN 10078)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1026",
       "code": "SL-1026",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (201401, CRN 11013)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (201401, CRN 11013)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1026A",
       "code": "SL-1026A",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (200501, CRN 10727)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "SPS 101 (200501, CRN 10727)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1026B",
       "code": "SL-1026B",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (200401, CRN 10633)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "SPS 101 (200401, CRN 10633)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1027",
       "code": "SL-1027",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (201401, CRN 11010)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (201401, CRN 11010)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1030",
       "code": "SL-1030",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (201201, CRN 11038)"
+      "capacity": 18,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (201201, CRN 11038)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1031",
       "code": "SL-1031",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10049)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10049)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1037",
       "code": "SL-1037",
-      "capacity": 145,
-      "examCapacity": 72,
-      "peakAssignedCourse": "SPS 102 (201202, CRN 20990)"
+      "capacity": 18,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 102 (201202, CRN 20990)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1038",
       "code": "SL-1038",
-      "capacity": 162,
-      "examCapacity": 81,
-      "peakAssignedCourse": "SPS 102 (201201, CRN 11048)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 102 (201201, CRN 11048)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1046",
       "code": "SL-1046",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200201, CRN 10017)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "NS 101 (200201, CRN 10017)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1048",
       "code": "SL-1048",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (200701, CRN 10242)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (200701, CRN 10242)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1049",
       "code": "SL-1049",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200101, CRN 10080)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "NS 101 (200101, CRN 10080)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL 1050",
       "code": "SL-1050",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200201, CRN 10018)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "NS 101 (200201, CRN 10018)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 01",
       "code": "SL-CLASSRM-01",
-      "capacity": 325,
-      "examCapacity": 162,
-      "peakAssignedCourse": "SPS 101 (199901, CRN 10012)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (199901, CRN 10012)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 02",
       "code": "SL-CLASSRM-02",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (199901, CRN 10096)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (199901, CRN 10096)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 03",
       "code": "SL-CLASSRM-03",
-      "capacity": 64,
-      "examCapacity": 32,
-      "peakAssignedCourse": "TLL 102 (199902, CRN 10249)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "TLL 102 (199902, CRN 10249)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 04",
       "code": "SL-CLASSRM-04",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "ENG 003 (199902, CRN 10233)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "ENG 003 (199902, CRN 10233)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 05",
       "code": "SL-CLASSRM-05",
-      "capacity": 106,
-      "examCapacity": 53,
-      "peakAssignedCourse": "TLL 101 (199902, CRN 10252)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "TLL 101 (199902, CRN 10252)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 06",
       "code": "SL-CLASSRM-06",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "TLL 101 (199902, CRN 10253)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "TLL 101 (199902, CRN 10253)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 07",
       "code": "SL-CLASSRM-07",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "TLL 101 (199902, CRN 10250)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "TLL 101 (199902, CRN 10250)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 08",
       "code": "SL-CLASSRM-08",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "ENG 003 (199902, CRN 10235)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "ENG 003 (199902, CRN 10235)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 09",
       "code": "SL-CLASSRM-09",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (199901, CRN 10057)"
+      "capacity": 107,
+      "examCapacity": 54,
+      "peakAssignedCourse": "MATH 101 (199901, CRN 10057)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 10",
       "code": "SL-CLASSRM-10",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (199901, CRN 10098)"
+      "capacity": 162,
+      "examCapacity": 81,
+      "peakAssignedCourse": "SPS 101 (199901, CRN 10098)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 11",
       "code": "SL-CLASSRM-11",
-      "capacity": 172,
-      "examCapacity": 86,
-      "peakAssignedCourse": "SPS 101 (199901, CRN 10098)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 101 (199901, CRN 10098)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 12",
       "code": "SL-CLASSRM-12",
       "capacity": 16,
       "examCapacity": 10,
-      "peakAssignedCourse": "ENG 001 (199901, CRN 10111)"
+      "peakAssignedCourse": "ENG 001 (199901, CRN 10111)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 13",
       "code": "SL-CLASSRM-13",
-      "capacity": 370,
-      "examCapacity": 185,
-      "peakAssignedCourse": "HIST 192 (199902, CRN 10260)"
+      "capacity": 310,
+      "examCapacity": 155,
+      "peakAssignedCourse": "HIST 192 (199902, CRN 10260)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 14",
       "code": "SL-CLASSRM-14",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10055)"
+      "capacity": 162,
+      "examCapacity": 81,
+      "peakAssignedCourse": "NS 101 (199901, CRN 10055)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 15",
       "code": "SL-CLASSRM-15",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10194)"
+      "capacity": 145,
+      "examCapacity": 72,
+      "peakAssignedCourse": "NS 101 (199901, CRN 10194)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 16",
       "code": "SL-CLASSRM-16",
       "capacity": 195,
       "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10165)"
+      "peakAssignedCourse": "NS 101 (199901, CRN 10165)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 17",
       "code": "SL-CLASSRM-17",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10168)"
+      "capacity": 107,
+      "examCapacity": 54,
+      "peakAssignedCourse": "NS 101 (199901, CRN 10168)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 18",
       "code": "SL-CLASSRM-18",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10195)"
+      "capacity": 162,
+      "examCapacity": 81,
+      "peakAssignedCourse": "NS 101 (199901, CRN 10195)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 19",
       "code": "SL-CLASSRM-19",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (199901, CRN 10196)"
+      "capacity": 162,
+      "examCapacity": 81,
+      "peakAssignedCourse": "NS 101 (199901, CRN 10196)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL CLASSRM 20",
       "code": "SL-CLASSRM-20",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "ENG 003 (199901, CRN 10123)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "ENG 003 (199901, CRN 10123)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G000",
       "code": "SL-G000",
-      "capacity": 110,
-      "examCapacity": 55,
-      "peakAssignedCourse": "IE 311 (202201, CRN 10707)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "IE 311 (202201, CRN 10707)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G016",
       "code": "SL-G016",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "CIP 101 (201901, CRN 11694)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10048)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G017",
       "code": "SL-G017",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10058)"
+      "capacity": 18,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10058)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G018",
       "code": "SL-G018",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10050)"
+      "capacity": 21,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10050)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G023",
       "code": "SL-G023",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10053)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10053)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G024",
       "code": "SL-G024",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200001, CRN 10201)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (200001, CRN 10201)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G025",
       "code": "SL-G025",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10061)"
+      "capacity": 60,
+      "examCapacity": 30,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10061)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G032",
       "code": "SL-G032",
-      "capacity": 162,
-      "examCapacity": 81,
-      "peakAssignedCourse": "ENG 0002 (202601, CRN 13998)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "ENG 0002 (202601, CRN 13998)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G033",
       "code": "SL-G033",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (200201, CRN 10054)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "MATH 101 (200201, CRN 10054)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G035",
       "code": "SL-G035",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200001, CRN 10174)"
+      "capacity": 70,
+      "examCapacity": 35,
+      "peakAssignedCourse": "NS 101 (200001, CRN 10174)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G036",
       "code": "SL-G036",
-      "capacity": 195,
-      "examCapacity": 98,
-      "peakAssignedCourse": "NS 101 (200001, CRN 10187)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "NS 101 (200001, CRN 10187)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G038",
       "code": "SL-G038",
-      "capacity": 162,
-      "examCapacity": 81,
-      "peakAssignedCourse": "SPS 102 (201201, CRN 11050)"
+      "capacity": 18,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 102 (201201, CRN 11050)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G039",
       "code": "SL-G039",
-      "capacity": 145,
-      "examCapacity": 72,
-      "peakAssignedCourse": "SPS 102 (201201, CRN 11051)"
+      "capacity": 20,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 102 (201201, CRN 11051)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G041",
       "code": "SL-G041",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "CIP 101 (201902, CRN 21841)"
+      "capacity": 18,
+      "examCapacity": 10,
+      "peakAssignedCourse": "SPS 102 (201201, CRN 11052)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL G042",
       "code": "SL-G042",
-      "capacity": 162,
-      "examCapacity": 81,
-      "peakAssignedCourse": "TUR 101 (201401, CRN 10569)"
+      "capacity": 18,
+      "examCapacity": 10,
+      "peakAssignedCourse": "TUR 101 (201401, CRN 10569)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL MM 01",
       "code": "SL-MM-01",
-      "capacity": 131,
-      "examCapacity": 66,
-      "peakAssignedCourse": "MATH 102 (199902, CRN 10275)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 102 (199902, CRN 10275)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL MM 02",
       "code": "SL-MM-02",
       "capacity": 16,
       "examCapacity": 10,
-      "peakAssignedCourse": "ENG 003 (199902, CRN 10233)"
+      "peakAssignedCourse": "ENG 003 (199902, CRN 10233)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL MM 03",
       "code": "SL-MM-03",
       "capacity": 162,
       "examCapacity": 81,
-      "peakAssignedCourse": "NS 102 (199902, CRN 10268)"
+      "peakAssignedCourse": "NS 102 (199902, CRN 10268)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL MM 04",
       "code": "SL-MM-04",
       "capacity": 16,
       "examCapacity": 10,
-      "peakAssignedCourse": "ENG 003 (199902, CRN 10234)"
+      "peakAssignedCourse": "ENG 003 (199902, CRN 10234)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SL MM 05",
       "code": "SL-MM-05",
-      "capacity": 314,
-      "examCapacity": 157,
-      "peakAssignedCourse": "MATH 101 (199901, CRN 10092)"
+      "capacity": 16,
+      "examCapacity": 10,
+      "peakAssignedCourse": "MATH 101 (199901, CRN 10092)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SU Nano Technology Center 0000",
       "code": "SU-Nano-Technology-Center-0000",
-      "capacity": 15,
+      "capacity": 10,
       "examCapacity": 10,
-      "peakAssignedCourse": "MAT 312 (202101, CRN 10654)"
+      "peakAssignedCourse": "MAT 312 (202101, CRN 10654)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "SU-IMC",
       "code": "SU-IMC",
       "capacity": 20,
       "examCapacity": 10,
-      "peakAssignedCourse": "MFG 58000 (201902, CRN 21209)"
+      "peakAssignedCourse": "MFG 58000 (201902, CRN 21209)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "Sakıp Sabancı Müzesi",
       "code": "Sakıp-Sabancı-Müzesi",
-      "capacity": 70,
-      "examCapacity": 35,
-      "peakAssignedCourse": "ECON 201 (200803, CRN 30009)"
+      "capacity": 50,
+      "examCapacity": 25,
+      "peakAssignedCourse": "ECON 201 (200803, CRN 30009)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "TPHI Building CLAS",
       "code": "TPHI-Building-CLAS",
       "capacity": 25,
       "examCapacity": 12,
-      "peakAssignedCourse": "CS 551 (200501, CRN 10074)"
+      "peakAssignedCourse": "CS 551 (200501, CRN 10074)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "To Be Announced",
       "code": "To-Be-Announced",
-      "capacity": 50,
-      "examCapacity": 25,
-      "peakAssignedCourse": "MATH 511 (202401, CRN 10560)"
+      "capacity": 25,
+      "examCapacity": 12,
+      "peakAssignedCourse": "MATH 511 (202401, CRN 10560)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "UC",
       "code": "UC",
       "capacity": 60,
       "examCapacity": 30,
-      "peakAssignedCourse": "ENS 302 (201402, CRN 21103)"
+      "peakAssignedCourse": "ENS 302 (201402, CRN 21103)",
+      "capacitySource": "BannerWeb quotas"
     },
     {
       "place": "UC G030",
       "code": "UC-G030",
-      "capacity": 384,
-      "examCapacity": 192,
-      "peakAssignedCourse": "MATH 201 (202502, CRN 20855)"
+      "capacity": 250,
+      "examCapacity": 125,
+      "peakAssignedCourse": "MATH 201 (202502, CRN 20855)",
+      "capacitySource": "BannerWeb quotas"
     }
   ]
 }

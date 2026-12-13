@@ -4,6 +4,7 @@ Every BannerWeb term in `local-imports/past-semesters/` (83 terms, Fall 1999 to 
 
 **How it was run**
 
+* Room capacities for rooms that are not on the university's list come from `prototype/enrich_classroom_capacities.py` (offline; `--fetch` looks up missing CRN quotas on BannerWeb). After the audit fixes the capacities were corrected (Fall 2026 CRN quotas are now matched to term 202601, so SL classrooms are about 20 seats instead of 314, and ENS 491 project groups are no longer estimated at 207 students each). The built-in column was rerun on the corrected data; the team model was rerun on 202601 and 202502 and gave the same results as before.
 * Workspaces were rebuilt with `prototype/rebuild_past_semesters.py` (official room capacities from `university-classrooms.json`, joint and cross-listed CRNs merged, TBA rooms imported as unplaced).
 * Built-in search: default rules, 30 seconds per term (`BENCHMARK_SECONDS=30 python prototype/benchmark_past_semesters.py` writes `benchmark-report.json`, which the website shows).
 * Team model: 150 seconds per term, without a Gurobi licence (HiGHS), on the 70 terms with at least 50 sections.
@@ -15,8 +16,8 @@ Every BannerWeb term in `local-imports/past-semesters/` (83 terms, Fall 1999 to 
 |---|---|---|
 | Terms run | 83 | 70 |
 | Terms with conflicts | 0 | 0 |
-| Sections placed, all terms except the 3 online terms | 42,420 / 43,556 (97.4%) | 42,073 / 43,413 (96.9%) on 67 terms |
-| Online terms 2020–21 (202001–202003) | 684 / 2,334 (29.3%) | stops at the precheck: too few rooms |
+| Sections placed, all terms except the 3 online terms | 42,419 / 43,556 (97.4%) | 42,073 / 43,413 (96.9%) on 67 terms |
+| Online terms 2020–21 (202001–202003) | 749 / 2,334 (32.1%) | stops at the precheck: too few rooms |
 
 Why sections stay unplaced:
 
@@ -49,8 +50,8 @@ Without a Gurobi licence, a team model run can take up to about twice the time s
 | 202102 | Spring 2021-2022 | 1014/1050 | 0 | 1008/1050 (0) |
 | 202101 | Fall 2021-2022 | 1050/1056 | 0 | 1041/1056 (0) |
 | 202003 | Summer 2020-2021 | 21/127 | 0 | failed: Team model: Program kurulamaz (1 sorun): Derslik saati yetmi |
-| 202002 | Spring 2020-2021 | 353/1101 | 0 | failed: Team model: Program kurulamaz (7 sorun): Derslik saati yetmi |
-| 202001 | Fall 2020-2021 | 310/1106 | 0 | failed: Team model: Program kurulamaz (8 sorun): Derslik saati yetmi |
+| 202002 | Spring 2020-2021 | 366/1101 | 0 | failed: Team model: Program kurulamaz (7 sorun): Derslik saati yetmi |
+| 202001 | Fall 2020-2021 | 362/1106 | 0 | failed: Team model: Program kurulamaz (8 sorun): Derslik saati yetmi |
 | 201903 | Summer 2019-2020 | 130/130 | 0 | 130/130 (0) |
 | 201902 | Spring 2019-2020 | 1019/1034 | 0 | 1012/1034 (0) |
 | 201901 | Fall 2019-2020 | 1067/1072 | 0 | 1057/1072 (0) |
@@ -113,4 +114,4 @@ Without a Gurobi licence, a team model run can take up to about twice the time s
 | 200001 | Fall 2000-2001 | 8/8 | 0 | — |
 | 199903 | Summer 1999-2000 | 3/3 | 0 | — |
 | 199902 | Spring 1999-2000 | 9/9 | 0 | — |
-| 199901 | Fall 1999-2000 | 23/23 | 0 | — |
+| 199901 | Fall 1999-2000 | 22/23 | 0 | — |
