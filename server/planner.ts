@@ -8,11 +8,18 @@ import { transaction } from './transactions';
 type Body = Record<string, any>;
 const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+function originHost(origin: string) {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null; // "null" or a malformed Origin is never same-origin
+  }
+}
 async function body(req: IncomingMessage & { body?: unknown }): Promise<Body> {
   if (req.method !== 'POST') throw new Problem(405, 'Use POST.');
   if (
     req.headers['sec-fetch-site'] === 'cross-site' ||
-    (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
+    (req.headers.origin && originHost(req.headers.origin) !== req.headers.host)
   )
     throw new Problem(403, 'Cross-origin operation denied.');
   if (req.headers['content-type']?.split(';')[0] !== 'application/json')
@@ -220,8 +227,10 @@ export function plannerHandler(
                   'fitAll',
                   'repairMode',
                   'relaxations',
+                  'engine',
                 ].includes(k),
             ) ||
+            (b.settings.engine !== undefined && !(b.kind === 'courses' && ['builtin', 'team'].includes(b.settings.engine))) ||
             ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
             )
@@ -269,15 +278,25 @@ export function plannerHandler(
                       'accessibility',
                       'preferred_calendar',
                       'soft_rule',
+                      // Team model (model/comet_sighted.py) weights
+                      'faculty_hour',
+                      'order',
+                      'samecode',
+                      'spread_lec',
+                      'spread_other',
                     ]
                   : ['unplaced', 'same_day', 'next_day', 'grading', 'room'];
+            const maxSeconds = s.engine === 'team' ? 900 : 120;
             if (
               (s.seconds !== undefined &&
-                (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 120)) ||
+                (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > maxSeconds)) ||
               (s.capacityMargin !== undefined &&
                 (!Number.isFinite(s.capacityMargin) || s.capacityMargin < 0 || s.capacityMargin > 100))
             )
-              throw new Problem(400, 'Use 1–120 seconds and a seat margin of 0–100 percent.');
+              throw new Problem(
+                400,
+                `Use 1–${maxSeconds} seconds and a seat margin of 0–100 percent.`,
+              );
             if (
               s.weights !== undefined &&
               (!s.weights ||
@@ -315,6 +334,7 @@ export function plannerHandler(
           return { id: b.operation };
         }
         if (b.action === 'cancel') {
+          if (!uuid(b.job)) throw new Problem(400, 'Missing job ID.');
           await client.query(
             "UPDATE defterdar.jobs SET status='cancelled',lease=NULL,upload=NULL WHERE term=$1 AND id=$2 AND status IN ('queued','running','ready')",
             [b.term, b.job],

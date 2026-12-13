@@ -1,0 +1,184 @@
+"""Tests for the team model (model/comet_sighted.py) inside the website: the team workbook
+import, the university room list import and the team model course engine."""
+
+import base64
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+
+import pandas as pd
+from openpyxl import Workbook
+
+from run_job import process
+from semester_check import verify_courses
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
+import comet_sighted as M  # noqa: E402
+from real_rooms import real_rooms  # noqa: E402
+
+KEYS = (
+    "campuses buildings faculties departments buildingScores classroomTypes courseTypes timeStructure "
+    "campusTravel buildingTravel campusBuildingTravel instructors classrooms courses standardRules orderRules "
+    "exams examWindows hardConstraints softConstraints"
+).split()
+
+
+def book(sheets):
+    wb = Workbook()
+    wb.remove(wb.active)
+    for name, rows in sheets.items():
+        ws = wb.create_sheet(name)
+        for row in rows:
+            ws.append(row)
+    out = io.BytesIO()
+    wb.save(out)
+    return base64.b64encode(out.getvalue()).decode()
+
+
+def team_sheets():
+    return {
+        "time_grid": [["slot", "start"], [0, "08:40"], [1, "09:40"], [2, "10:40"], [3, "11:40"]],
+        "rooms": [["room", "capacity", "equipment", "building"], ["R1", 50, "none", "FENS"], ["L1", 30, "lab", "FENS"]],
+        "sections": [
+            ["section", "course", "type", "instructor", "distribution", "enrollment", "room_req", "faculty"],
+            ["C1-0", "C1", "lecture", "ins1", "2+1", 40, "none", "FENS"],
+            ["C1-L1", "C1", "lab", "ins2", "2", 25, "lab", "FENS"],
+            ["C2-0", "C2", "lecture", "ins1", "2", 45, "none", "FENS"],
+        ],
+        "academic_blocks": [["block", "course"], ["B1", "C1"], ["B1", "C2"]],
+        "block_enrollment": [["block", "section", "students"], ["B1", "C1-0", 30], ["B1", "C2-0", 30]],
+        "fixed_times": [["section", "meeting", "day", "slot"], ["C2-0", 1, "Wed", 1]],
+    }
+
+
+def imported(sheets):
+    result = process(dict(kind="import", state={k: [] for k in KEYS}, settings={}, upload=book(sheets)))
+    return result["candidate"]
+
+
+def meetings(state):
+    out = []
+    for course in state["courses"]:
+        for s in course["sections"] + course["labs"]:
+            for m in [s] + s.get("additionalMeetings", []):
+                if m.get("day"):
+                    out.append((s["name"], m["day"], m["start"], m["end"], m["classroom"]))
+    return out
+
+
+class TeamModelTests(unittest.TestCase):
+    def test_team_workbook_import(self):
+        state = imported(team_sheets())
+        by_code = {c["code"]: c for c in state["courses"]}
+        self.assertEqual(sorted(by_code), ["C1", "C2"])
+        c1 = by_code["C1"]
+        self.assertEqual([s["name"] for s in c1["sections"]], ["C1-0"])
+        self.assertEqual([s["name"] for s in c1["labs"]], ["C1-L1"])
+        self.assertEqual(c1["labs"][0]["equipment"], "lab")
+        self.assertEqual(c1["sections"][0]["pattern"], "2+1")
+        tables = state["modelInputs"]["course"]["tables"]
+        self.assertEqual(len(tables["block_enrollment"]), 2)
+        self.assertEqual(tables["fixed_times"], [dict(section="C2-0", part=0, day="Wed", start_slot=1)])
+        self.assertEqual(len(tables["time_grid"]), 20)  # 4 slots x Mon..Fri
+        self.assertEqual(tables["time_grid"][0]["label"], "08:40-09:30")
+
+    def test_team_workbook_rejects_bad_sheets(self):
+        bad = team_sheets()
+        bad["block_enrollment"] = [["section_a", "section_b", "students"], ["C1-0", "C2-0", 30]]
+        with self.assertRaisesRegex(ValueError, "block_enrollment row 1: missing columns"):
+            imported(bad)
+        bad = team_sheets()
+        bad["sections"][1][2] = "seminar"
+        with self.assertRaisesRegex(ValueError, "type 'seminar'"):
+            imported(bad)
+        bad = team_sheets()
+        bad["time_grid"] = [["slot", "start"], [0, "08:40"], [2, "09:40"]]
+        with self.assertRaisesRegex(ValueError, "without gaps"):
+            imported(bad)
+
+    def test_university_room_list_import(self):
+        state = imported(team_sheets())
+        rooms = book(
+            {
+                "Sheet1": [
+                    ["BUILDING CODE", "ROOM CODE", "CATEGORY", "CAPACITY"],
+                    ["FENS", "G032", "Classroom", 60],
+                    ["FENS", "L045", "Laboratory", 30],
+                ]
+            }
+        )
+        result = process(dict(kind="import", state=state, settings={}, upload=rooms))
+        self.assertEqual(result["metrics"]["added"], 2)
+        self.assertIn("R1", " ".join(result["findings"]))  # rooms missing from the list are reported
+        rooms_by_code = {r["code"]: r for r in result["candidate"]["classrooms"]}
+        self.assertEqual(rooms_by_code["FENS G032"]["capacity"], 60)
+        self.assertEqual(rooms_by_code["FENS L045"]["equipment"], "lab")
+        again = process(dict(kind="import", state=result["candidate"], settings={}, upload=rooms))
+        self.assertEqual(again["metrics"]["changed"], 0)
+
+    def test_team_engine_places_everything_and_passes_the_website_checker(self):
+        state = imported(team_sheets())
+        result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["metrics"]["hardViolations"], 0)
+        team = result["teamModel"]
+        self.assertEqual(team["modelErrors"], [])
+        self.assertTrue(team["blocksFeasible"])
+        self.assertEqual(verify_courses(result["candidate"]), [])
+        placed = meetings(result["candidate"])
+        self.assertEqual(len(placed), 4)
+        self.assertIn(("C2-0", "WEDNESDAY", "09:40", "11:30", "R1"), placed)  # fixed time kept
+        lab = [m for m in placed if m[0] == "C1-L1"][0]
+        self.assertEqual(lab[4], "L1")  # lab needs a lab room
+        lectures = {(m[1], m[2]) for m in placed if m[0] != "C1-L1"}
+        self.assertEqual(len(lectures), 3)  # ins1 never teaches two meetings at once
+
+    def test_model_data_validation_collects_problems(self):
+        sheets = {name: pd.DataFrame(rows[1:], columns=rows[0]) for name, rows in team_sheets().items()}
+        D = M.prepare_data(sheets)
+        self.assertEqual(sorted(D["S"]), ["C1-0", "C1-L1", "C2-0"])
+        sheets["sections"].loc[0, "distribution"] = "2+x"
+        sheets["sections"].loc[1, "instructor"] = None
+        sheets["fixed_times"].loc[0, "section"] = "NOPE"
+        with self.assertRaises(ValueError) as err, contextlib.redirect_stdout(io.StringIO()):
+            M.prepare_data(sheets)
+        text = str(err.exception)
+        for part in ("C1-0", "C1-L1", "NOPE"):
+            self.assertIn(part, text)
+
+    def test_precheck_finds_too_few_room_hours(self):
+        sheets = {name: pd.DataFrame(rows[1:], columns=rows[0]) for name, rows in team_sheets().items()}
+        labs = pd.DataFrame(
+            [(f"C1-L{i}", "C1", "lab", f"ta{i}", "2+2", 20, "lab", "FENS") for i in range(2, 7)],
+            columns=sheets["sections"].columns,
+        )
+        sheets["sections"] = pd.concat([sheets["sections"], labs], ignore_index=True)
+        M.MAX_ROOM_CLASSES = None
+        D = M.prepare_data(sheets)
+        # 6 lab sections x 4 hours = 24 hours, but the single lab room has 4 slots x 5 days = 20
+        with self.assertRaisesRegex(ValueError, "Derslik saati yetmiyor: yalnızca L1"), contextlib.redirect_stdout(io.StringIO()):
+            M.precheck(D, M.allowed_starts(D))
+
+    def test_real_room_list_conversion(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "rooms.xlsx")
+            pd.DataFrame(
+                [("FENS", "G032", "Classroom", 60), ("FENS", "L045", "Laboratory", 30), ("FASS", "1099", "TEAL Classroom", 40)],
+                columns=["BUILDING CODE", "ROOM CODE", "CATEGORY", "CAPACITY"],
+            ).to_excel(path, index=False)
+            rooms = real_rooms(path)
+            self.assertEqual(list(rooms["room"]), ["FENS G032", "FENS L045", "FASS 1099"])
+            self.assertEqual(list(rooms["equipment"]), ["none", "lab", "teal"])
+            pd.DataFrame(
+                [("FENS", "G032", "Classroom", 60), ("FENS", "G032", "Classroom", 0)],
+                columns=["BUILDING CODE", "ROOM CODE", "CATEGORY", "CAPACITY"],
+            ).to_excel(path, index=False)
+            with self.assertRaisesRegex(ValueError, "kapasite"):
+                real_rooms(path)
+
+
+if __name__ == "__main__":
+    unittest.main()

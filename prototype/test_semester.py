@@ -197,7 +197,8 @@ class SemesterTests(unittest.TestCase):
                 }
             }
         }
-        result = process(dict(kind="courses", state=s, settings={"seconds": 10}))
+        strict = {"seconds": 10, "relaxations": {"academicBlocks": "strict"}}
+        result = process(dict(kind="courses", state=s, settings=strict))
         self.assertEqual(result["metrics"]["placed"], 4)
         self.assertEqual(result["metrics"]["unplaced"], 0)
         self.assertEqual(result["violations"], [])
@@ -734,9 +735,14 @@ class SemesterTests(unittest.TestCase):
         starter = Path(__file__).resolve().parent.parent / "local-imports" / "semester-874cb788d0b0.json"
         if starter.exists():
             fall = json.loads(starter.read_text(encoding="utf-8"))
-            disjoint = select_disjoint_bounds(compute_group_bounds(fall))
+            strict = {"relaxations": {"academicBlocks": "strict"}}
+            disjoint = select_disjoint_bounds(compute_group_bounds(fall, strict))
             self.assertEqual([(b["id"], b["minOmitted"]) for b in disjoint], [("block:PLAN_ALL_S1", 79), ("block:PLAN_EE_S3", 3)])
             self.assertEqual(786 - sum(b["minOmitted"] for b in disjoint), 704)
+            # Default (team model) block rule: only the coded coordinators of many recitations
+            # and discussions bound the count; the academic blocks no longer do.
+            disjoint = select_disjoint_bounds(compute_group_bounds(fall))
+            self.assertTrue(disjoint and all(b["id"].startswith("staff:") for b in disjoint))
 
     def test_bannerweb_scraper_parser_and_defterdar_conversion(self):
         from scrape_bannerweb import SUcheduleCourseScraper, suchedule_to_defterdar_workspace

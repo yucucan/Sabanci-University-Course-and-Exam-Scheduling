@@ -626,6 +626,32 @@
           ) +
           '</details>'
         : '') +
+      (r.teamModel
+        ? '<details open><summary>Team model · ' +
+          esc(
+            (r.teamModel.solver === 'highs'
+              ? 'solved with HiGHS (no full Gurobi licence on this computer)'
+              : 'solved with ' + (r.teamModel.solver || 'no solver')) +
+              (typeof r.teamModel.gap === 'number'
+                ? ' · Stage 1 gap ' + (100 * r.teamModel.gap).toFixed(2) + '%'
+                : r.teamModel.solver
+                  ? ' · Stage 1 gap unknown (no lower bound yet; a longer run can improve this timetable)'
+                  : ''),
+          ) +
+          '</summary>' +
+          rows(
+            [
+              ['Objective (team model weights)', r.teamModel.objective],
+              ['Stage 1 objective', r.teamModel.stage1],
+              ['Solve time (seconds)', r.teamModel.seconds],
+              ['Block check: every student can get a clash-free set of sections', r.teamModel.blocksFeasible ? 'yes' : 'no'],
+              ...Object.entries(r.teamModel.soft || {}).map(([k, v]) => ['Soft rule · ' + k, v]),
+              ...Object.entries(r.teamModel.weights || {}).map(([k, v]) => ['Weight · ' + k, v]),
+            ].map(([measure, value]) => ({ measure, value: value ?? '' })),
+          ) +
+          (r.teamModel.notes?.length ? '<p>' + r.teamModel.notes.map(esc).join('<br>') + '</p>' : '') +
+          '</details>'
+        : '') +
       (r.roomStage
         ? '<details><summary>Room optimization · ' +
           esc(r.roomStage.status) +
@@ -794,13 +820,14 @@
       if (role !== 'viewer' && !pending)
         html +=
           '<section class="panel"><div class="panel-content"><h2>Import or schedule</h2>' +
-          '<form data-sem-form="import"><label>Fall 2026 workbook <input type="file" name="book" accept=".xlsx" required></label> <button>Preview workbook</button></form>' +
+          '<form data-sem-form="import"><label>Workbook (course, exam, team model or university room list) <input type="file" name="book" accept=".xlsx" required></label> <button>Preview workbook</button></form>' +
           '<form data-sem-form="run"><label>Schedule <select name="kind"><option value="courses">Courses</option><option value="exams">Exams</option></select></label> ' +
-          '<label>Search seconds <input name="seconds" type="number" min="1" max="120" value="30" required></label> <label>Course seat margin (%) <input name="capacityMargin" type="number" min="0" max="100" value="0"></label> ' +
+          '<label>Course scheduler <select name="engine"><option value="builtin">Built-in search (fast)</option><option value="team">Team model · comet_sighted (Gurobi, or HiGHS without a licence)</option></select></label> ' +
+          '<label>Search seconds <input name="seconds" type="number" min="1" max="900" value="30" required></label> <label>Course seat margin (%) <input name="capacityMargin" type="number" min="0" max="100" value="0"></label> ' +
           '<label><input name="freezeTimes" type="checkbox"> Freeze current course times</label> <label><input name="repairMode" type="checkbox"> Repair published schedule (minimal disruption)</label> <label><input name="avoidTeaching" type="checkbox" checked> Avoid teaching during exams</label> <label><input name="reschedule" type="checkbox"> Reallocate assigned exams</label> ' +
           '<label><input name="fitAll" type="checkbox"> Fit all sessions (find minimum constraint relaxations)</label>' +
           '<details><summary>Constraint relaxations (to fit unplaced sessions)</summary><div class="relax-controls">' +
-          '<label>Academic blocks <select name="rel_academicBlocks"><option value="strict">Strict (all sections &amp; labs)</option><option value="lectures_single">Lectures only (keep ≥1 section free)</option><option value="soft">Soft (allow overlaps with penalty)</option></select></label> ' +
+          '<label>Academic blocks <select name="rel_academicBlocks"><option value="lectures_single">Team model rule (sections every block student must attend stay apart; each multi-section course keeps a free section)</option><option value="strict">Stricter (every section, recitation &amp; lab apart)</option><option value="soft">Soft (allow overlaps with penalty)</option></select></label> ' +
           '<label><input name="rel_nonLectureStaff" type="checkbox"> TA-staffed labs, recitations &amp; discussions</label> ' +
           '<label><input name="rel_teamLectures" type="checkbox"> Allow published team-taught parallel lectures</label> ' +
           '<label><input name="rel_unlockFixedTimes" type="checkbox"> Unlock fixed/frozen times if needed</label> ' +
@@ -811,7 +838,7 @@
           '<label><input name="rel_examSoftConflicts" type="checkbox"> Exams: allow shared-student or &gt;2/day group exceptions</label> ' +
           '<label><input name="rel_examAllowOverflow" type="checkbox"> Exams: allow exam seat capacity overflow</label>' +
           '</div></details>' +
-          '<details><summary>Scenario weights</summary><label>Weight overrides (JSON) <textarea name="weights" rows="2" placeholder=\'{"unplaced":1000}\'></textarea></label><p>Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. Exams use unplaced, same_day, next_day, grading and room.</p></details> <button class="primary">Generate preview</button></form></div></section>';
+          '<details><summary>Scenario weights</summary><label>Weight overrides (JSON) <textarea name="weights" rows="2" placeholder=\'{"unplaced":1000}\'></textarea></label><p>Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. The team model also uses faculty_hour, order, samecode, spread_lec and spread_other. Exams use unplaced, same_day, next_day, grading and room.</p></details> <button class="primary">Generate preview</button></form></div></section>';
       html +=
         '<section class="panel"><div class="panel-content"><h2>Scheduling runs</h2><div id="semester-jobs"></div>' +
         comparisonView() +
@@ -861,7 +888,8 @@
                   (j.metrics?.placed !== undefined && (j.metrics?.sections || j.metrics?.exams)
                     ? ' · ' + j.metrics.placed + '/' + (j.metrics.sections || j.metrics.exams) + ' placed'
                     : '') +
-                  (j.settings?.fitAll ? ' · fit-all' : ''),
+                  (j.settings?.fitAll ? ' · fit-all' : '') +
+                  (j.settings?.engine === 'team' ? ' · team model' : ''),
               ) +
               (j.error ? ' · ' + esc(j.error) : '') +
               ' ' +
@@ -1114,7 +1142,7 @@
       } else {
         const relaxations = {};
         const blockMode = form.get('rel_academicBlocks');
-        if (blockMode && blockMode !== 'strict') relaxations.academicBlocks = blockMode;
+        if (blockMode && blockMode !== 'lectures_single') relaxations.academicBlocks = blockMode;
         for (const k of [
           'nonLectureStaff',
           'teamLectures',
@@ -1127,15 +1155,32 @@
           'examAllowOverflow',
         ])
           if (form.has('rel_' + k)) relaxations[k] = true;
+        const kind = form.get('kind'),
+          engine = kind === 'courses' && form.get('engine') === 'team' ? 'team' : undefined,
+          seconds = Number(form.get('seconds')),
+          maxSeconds = engine ? 900 : 120;
+        if (!Number.isInteger(seconds) || seconds < 1 || seconds > maxSeconds)
+          throw Error(
+            'Use 1–' + maxSeconds + ' search seconds' + (engine ? ' for the team model.' : ' for the built-in search.'),
+          );
+        let weights;
+        try {
+          weights = JSON.parse(form.get('weights') || '{}');
+        } catch {
+          throw Error('Weight overrides must be JSON, for example {"moved": 20}.');
+        }
+        if (!weights || typeof weights !== 'object' || Array.isArray(weights))
+          throw Error('Weight overrides must be a JSON object, for example {"moved": 20}.');
         settings = {
-          seconds: Number(form.get('seconds')),
+          ...(engine ? { engine } : {}),
+          seconds,
           capacityMargin: Number(form.get('capacityMargin') || 0),
           freezeTimes: form.has('freezeTimes'),
           repairMode: form.has('repairMode'),
           avoidTeaching: form.has('avoidTeaching'),
           reschedule: form.has('reschedule'),
           fitAll: form.has('fitAll'),
-          weights: JSON.parse(form.get('weights') || '{}'),
+          weights,
           ...(Object.keys(relaxations).length ? { relaxations } : {}),
         };
       }
@@ -1180,6 +1225,13 @@
     if (b) void handle(b.dataset.sem, null, b.dataset.id);
   });
   main.addEventListener('change', (event) => {
+    const engine = event.target.closest('form[data-sem-form="run"] select[name="engine"]');
+    if (engine) {
+      // The team model solves a MIP: suggest a budget long enough for HiGHS to find a timetable.
+      const seconds = engine.form.elements.seconds;
+      if (engine.value === 'team' && Number(seconds.value) < 300) seconds.value = '300';
+      if (engine.value !== 'team' && Number(seconds.value) > 120) seconds.value = '30';
+    }
     const sel = event.target.closest('[data-sem-inspect-section]');
     if (sel) {
       inspectedSection = sel.value;
