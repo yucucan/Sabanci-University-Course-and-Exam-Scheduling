@@ -1,6 +1,6 @@
 'use strict';
 
-const inventoryColumns = ['Record_Type','Code_Or_From','Name_Or_To','Campus','Building','Classroom_Type','Capacity','Turnaround_Gap_Min','Travel_Min','Slot_Window','Availability'];
+const inventoryColumns = ['Record_Type','Code_Or_From','Name_Or_To','Campus','Building','Classroom_Type','Capacity','Turnaround_Gap_Min','Travel_Min','Slot_Window','Availability','Exam_Capacity','Equipment'];
 const intakeCsvFields = [
   ['Course','code'],['Course Title','name'],['SU Credit','credits'],['Catalogue ECTS','catalogEcts'],
   ['Open Status','openStatus'],['Double Coded Course','doubleCodedCourse'],['Special Approval','specialApproval'],
@@ -35,7 +35,7 @@ function universityCsvRows() {
     ...data.campuses.map(r => ['Campus',r.name]),
     ...data.buildings.map(r => ['Building',r.name,'',r.campus]),
     ...data.classroomTypes.map(r => ['Classroom_Type',r.name]),
-    ...data.classrooms.map(r => ['Classroom',r.code,r.name,r.campus,r.building,r.type,r.capacity,r.gap,'','',r.availability?JSON.stringify(r.availability):'']),
+    ...data.classrooms.map(r => ['Classroom',r.code,r.name,r.campus,r.building,r.type,r.capacity,r.gap,'','',r.availability&&Object.keys(r.availability).length?JSON.stringify(r.availability):'',r.examCapacity??'',r.equipment??'']),
     ...data.buildingTravel.map(r => ['Building_Travel',r.from,r.to,'','','','','',r.minutes]),
     ...data.campusTravel.map(r => ['Campus_Travel',r.from,r.to,'','','','','',r.minutes]),
     ...data.campusBuildingTravel.map(r => ['Campus_Building_Travel',r.from,r.to,'','','','','',r.minutes]),
@@ -97,11 +97,17 @@ function inventoryCsvRecord(row) {
   const travel = {from:code, to:name, minutes:csvNumber(row.Travel_Min,'Travel_Min')};
   switch (row.Record_Type) {
     case 'Campus': return ['campuses',['name'],{name:code}];
-    case 'Building': return ['buildings',['name'],{name:code,campus:row.Campus}];
+    case 'Building': return ['buildings',['name'],{name:code,campus:row.Campus?.trim()}];
     case 'Classroom_Type': return ['classroomTypes',['name'],{name:code}];
     case 'Classroom': {
-      const room = {code,name,campus:row.Campus,building:row.Building,type:row.Classroom_Type,capacity:csvNumber(row.Capacity,'Capacity'),gap:csvNumber(row.Turnaround_Gap_Min,'Turnaround_Gap_Min')};
-      if (row.Availability) room.availability = JSON.parse(row.Availability);
+      const room = {code,name,campus:row.Campus?.trim(),building:row.Building?.trim(),type:row.Classroom_Type?.trim(),capacity:csvNumber(row.Capacity,'Capacity'),gap:csvNumber(row.Turnaround_Gap_Min,'Turnaround_Gap_Min')};
+      // An empty Availability cell clears the room's restrictions; a missing column keeps them.
+      if (row.Availability !== undefined) room.availability = row.Availability.trim() ? JSON.parse(row.Availability) : {};
+      if (row.Exam_Capacity !== undefined) {
+        const seats = csvNumber(row.Exam_Capacity,'Exam_Capacity');
+        if (seats === '') room.examCapacity = undefined; else room.examCapacity = seats;
+      }
+      if (row.Equipment !== undefined) room.equipment = row.Equipment.trim() || undefined;
       return ['classrooms',['code'],room];
     }
     case 'Building_Travel': return ['buildingTravel',['from','to'],travel];
@@ -164,8 +170,11 @@ function stageSpreadsheet(kind, text) {
         const index = next[key].findIndex(existing=>identity.every(field=>existing[field]===record[field]));
         const before = index===-1?null:next[key][index];
         const merged = {...before,...record};
+        for (const field of Object.keys(merged)) if (merged[field] === undefined) delete merged[field];
         if (index===-1) next[key].push(merged); else next[key][index]=merged;
-        const action = !before ? 'Add' : JSON.stringify(before)===JSON.stringify(merged) ? 'Unchanged' : 'Update';
+        // Compare field by field so key order and kept fields such as _id do not count as a change.
+        const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
+        const action = !before ? 'Add' : Object.keys(record).every(field => same(before[field], merged[field])) && Object.keys(before).every(field => field in merged) ? 'Unchanged' : 'Update';
         result.rows.push({line:row.line,key,record:merged,label:identity.map(field=>record[field]).join(' · '),action});
       } catch (error) { result.errors.push(`Row ${row.line}: ${error.message}`); }
     }

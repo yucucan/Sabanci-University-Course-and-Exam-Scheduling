@@ -35,8 +35,8 @@ def course_items(state, original, settings, weights):
         info = section_info(c, k, r, ctx)
         for n, p in enumerate(parts(r)):
             incumbent = p.get("classroom")
-            if not incumbent:
-                continue
+            if not incumbent or incumbent not in rooms:
+                continue  # unplaced, or its room was deleted: nothing to refine
             old = parts(prior)[n].get("classroom") if n < len(parts(prior)) else None
             a, b = minutes(p["start"]), minutes(p["end"])
             needed = ceil(r["demand"] * (1 + settings.get("capacityMargin", 0) / 100))
@@ -80,6 +80,7 @@ def course_items(state, original, settings, weights):
 
 
 def exam_items(state, original, settings, weights):
+    rel = normalize_relaxations(settings)
     rooms = context(state)[3]
     if tables(state, "exam").get("exam_rooms"):
         rooms = {k: r for k, r in rooms.items() if isinstance(r.get("examCapacity"), int)}
@@ -106,11 +107,15 @@ def exam_items(state, original, settings, weights):
             code: r["examCapacity"] if isinstance(r.get("examCapacity"), int) else r["capacity"]
             for code, r in rooms.items()
         }
+        # A run that relaxed room unavailability may keep such a room; it then costs extra here.
         costs = {
             code: weights["room"]
             + bool(e.get("preferredClassroomType") and e["preferredClassroomType"] != r["type"])
+            + (260.0 if unavailable(r, day, a, b) else 0.0)
             for code, r in rooms.items()
-            if capacities[code] > 0 and code not in taken and not unavailable(r, day, a, b)
+            if capacities[code] > 0
+            and code not in taken
+            and (rel["ignoreUnavailability"] or not unavailable(r, day, a, b))
         }
         frozen = bool(e.get("roomDetails") or exam_rooms(prior) and not settings.get("reschedule"))
         yield dict(
@@ -178,6 +183,7 @@ def refine(kind, state, original, settings, weights, deadline):
             total_allowed_cap = sum(item["capacities"][c] for c in allowed)
             req_demand = min(item["demand"], total_allowed_cap) if rel_e["examAllowOverflow"] else item["demand"]
             model += pulp.lpSum(item["capacities"][c] * v for c, v in x.items()) >= req_demand
+            model += pulp.lpSum(x.values()) >= 1  # every sitting keeps at least one room
     if not choices:
         return report("No assigned sittings or meetings")
     model += pulp.lpSum(objective)

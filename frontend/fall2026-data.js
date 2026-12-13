@@ -11,6 +11,8 @@ if (typeof navigator !== 'undefined' && !/jsdom/i.test(navigator.userAgent || ''
       const parsed = JSON.parse(rawSaved);
       const hasDemoRooms = Array.isArray(parsed?.classrooms) && parsed.classrooms.some(r => String(r?.code || '').startsWith('DEMO-'));
       if (hasDemoRooms && !localStorage.getItem(flag)) {
+        // Keep the earlier workspace (the overview offers it as a download). If the copy does not fit, nothing is replaced.
+        localStorage.setItem(key + '-before-fall2026', rawSaved);
         localStorage.setItem(key, JSON.stringify(window.SABANCI_FALL_2026_DATA));
         localStorage.setItem(flag, 'done');
       }

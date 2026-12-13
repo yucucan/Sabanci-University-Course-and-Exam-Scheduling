@@ -796,6 +796,12 @@ tbody tr:hover td {
   background: var(--card-subtle);
 }
 
+/* Keep the sticky Actions cell the same colour as the rest of its row. */
+.data-table[data-key="courses"] tbody tr:hover td:last-child,
+.data-table[data-key="courses"] tr.course-excluded td:last-child {
+  background: var(--card-subtle);
+}
+
 .tag, .count-badge {
   display: inline-flex;
   align-items: center;

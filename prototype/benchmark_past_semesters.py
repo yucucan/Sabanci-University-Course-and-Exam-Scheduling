@@ -134,7 +134,11 @@ def run_full_167_benchmark() -> Dict:
                         pi = m.get("place", -1)
                         if 0 <= pi < len(places):
                             pl = places[pi]
-                            if pl and pl.upper() != "TBA" and pcaps.get(pl, 0) < cap:
+                            # Every used room needs a capacity. A section's size estimate may exceed
+                            # its room's: room capacities are no longer the maximum of the estimates
+                            # (that inflated small rooms). The rebuilt workspaces are checked for
+                            # room overflows below.
+                            if pl and pl.upper() != "TBA" and pcaps.get(pl, 0) <= 0:
                                 su_cap_violations += 1
         su_checked += 1
     su_check_ms = round((time.perf_counter() - t_su) * 1000.0, 1)

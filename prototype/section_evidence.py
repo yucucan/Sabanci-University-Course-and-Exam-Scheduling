@@ -1,7 +1,6 @@
 """Three-tier section-level infeasibility evidence, recheckable counting bounds, and input provenance."""
 
 from collections import Counter, defaultdict
-from datetime import date
 import hashlib
 import json
 from math import ceil
@@ -157,7 +156,6 @@ def compute_group_bounds(original, settings=None):
     standard = any(s["start"].endswith(":40") for s in original.get("timeStructure", []))
     total_1slot = len(options.get(1, []))
     max_2win = max_disjoint_windows(options.get(2, []))
-    max_3win = max_disjoint_windows(options.get(3, []))
     team_caps = published_team_caps(original) if rel["teamLectures"] else {}
     lec_counts = {
         c["code"]: len(c["sections"])

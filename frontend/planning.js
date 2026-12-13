@@ -69,21 +69,34 @@ function checkBlockCohortFeasibility(workspace, tokens) {
     const lecs = c.sections.filter(s => isScheduled(s) || (s.additionalMeetings || []).some(isScheduled));
     const labs = c.labs.filter(l => isScheduled(l) || (l.additionalMeetings || []).some(isScheduled));
     if (!lecs.length && !labs.length) continue;
+    // Sections with identical meeting times are interchangeable for a student: keep one of each timing.
+    const timing = ints => ints.map(i => i.day + i.start + '-' + i.end).sort().join('|');
+    const distinct = records => {
+      const seen = new Set();
+      return records.filter(r => { const t = timing(intervalsOf(r)); if (seen.has(t)) return false; seen.add(t); return true; });
+    };
     const bundles = [];
     if (lecs.length && labs.length) {
+      // Every lecture timing gets its own share of lab options, so later lectures are never left out.
+      const perLecture = Math.max(4, Math.floor(48 / Math.max(1, distinct(lecs).length)));
+      const seen = new Set();
       for (const lec of lecs) {
         const lecInts = intervalsOf(lec);
-        const compatLabs = labs.filter(l => (!l.linkedSection || l.linkedSection === lec.name) && !intervalsOverlap(lecInts, intervalsOf(l)));
+        const compatLabs = distinct(labs.filter(l => (!l.linkedSection || l.linkedSection === lec.name) && !intervalsOverlap(lecInts, intervalsOf(l))));
+        let taken = 0;
         for (const lab of compatLabs) {
-          bundles.push({label: `${lec.name}+${lab.name}`, intervals: [...lecInts, ...intervalsOf(lab)]});
-          if (bundles.length >= 24) break;
+          const ints = [...lecInts, ...intervalsOf(lab)];
+          const t = timing(ints);
+          if (seen.has(t)) continue;
+          seen.add(t);
+          bundles.push({label: `${lec.name}+${lab.name}`, intervals: ints});
+          if (++taken >= perLecture) break;
         }
-        if (bundles.length >= 24) break;
       }
     } else if (lecs.length) {
-      for (const lec of lecs.slice(0, 24)) bundles.push({label: lec.name, intervals: intervalsOf(lec)});
+      for (const lec of distinct(lecs)) bundles.push({label: lec.name, intervals: intervalsOf(lec)});
     } else {
-      for (const lab of labs.slice(0, 24)) bundles.push({label: lab.name, intervals: intervalsOf(lab)});
+      for (const lab of distinct(labs)) bundles.push({label: lab.name, intervals: intervalsOf(lab)});
     }
     courseBundles.push({code: c.code, bundles});
   }
@@ -95,7 +108,8 @@ function checkBlockCohortFeasibility(workspace, tokens) {
   courseBundles.sort((a, b) => a.bundles.length - b.bundles.length);
   let validPathsCount = 0;
   let deepestReached = 0;
-  const maxPaths = 25;
+  let steps = 0;
+  const maxPaths = 25, maxSteps = 200000;
   const chosenIntervals = [];
   function dfs(idx) {
     if (idx > deepestReached) deepestReached = idx;
@@ -104,6 +118,7 @@ function checkBlockCohortFeasibility(workspace, tokens) {
       return;
     }
     for (const bundle of courseBundles[idx].bundles) {
+      if (++steps > maxSteps) return;
       if (chosenIntervals.some(prev => intervalsOverlap(prev, bundle.intervals))) continue;
       chosenIntervals.push(bundle.intervals);
       dfs(idx + 1);
@@ -112,6 +127,8 @@ function checkBlockCohortFeasibility(workspace, tokens) {
     }
   }
   dfs(0);
+  // Search budget exhausted without an answer: do not report a block as infeasible on a guess.
+  if (!validPathsCount && steps > maxSteps) return {feasible: true, validPathsCount: 0, coursesChecked, bottleneckCourses: [], undecided: true};
   const bottleneckCourses = validPathsCount === 0 && deepestReached < courseBundles.length
     ? courseBundles.slice(0, deepestReached + 1).map(x => x.code)
     : [];
@@ -183,6 +200,7 @@ edit=function(key,index,parent){
   function updateStaffPicker(){
     controls.hidden=independent.checked;
     selection.disabled=independent.checked;
+    picker.disabled=independent.checked;
     const selected=Array.from(selection.selectedOptions);
     const available=Array.from(selection.options).filter(option=>!option.selected);
     picker.replaceChildren(new Option(available.length?'Choose a staff member':'No more staff to add',''),
@@ -281,13 +299,12 @@ function renderBlockAndStaffPolicyPanel(){
       if(!byBlock.has(row.block))byBlock.set(row.block,[]);
       if(!byBlock.get(row.block).includes(row.course))byBlock.get(row.block).push(row.course);
     }
-    const blockPolicies=data.modelInputs.course.blockPolicies||{};
     for(const [blockId,codes] of byBlock.entries()){
       blockRows.push({
         kind:'workbookBlock',
         id:blockId,
         courses:codes.join(', '),
-        policy:blockPolicies[blockId]||'Multi-Section Choice',
+        policy:workbookBlockPolicy(blockId),
         check:checkBlockCohortFeasibility(data,codes)
       });
     }
@@ -298,7 +315,7 @@ function renderBlockAndStaffPolicyPanel(){
     .filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0));
 
   return `<section class="panel" id="role-block-policy-panel"><div class="section-heading"><div><span class="eyebrow">POLICY &amp; COHORT STUDIO</span><h2>Multi-section academic blocks &amp; role-aware staff policies</h2></div><span class="tag">${blockRows.length} block(s)</span></div><div class="panel-content">
-    <p class="muted">Configure whether each academic conflict block enforces strict <strong>All-Pairs</strong> separation, <strong>Lectures Only</strong>, or <strong>Multi-Section Choice</strong> (allowing parallel sections to overlap when a synthetic student cohort can still form a complete conflict-free timetable). Configure per-course <strong>Coordinator Only</strong> or <strong>Team-Taught Pool</strong> staff modes below or inside any section editor.</p>
+    <p class="muted">Configure whether each academic conflict block enforces strict <strong>All-Pairs</strong> separation, <strong>Lectures Only</strong>, or <strong>Multi-Section Choice</strong> (allowing parallel sections to overlap when a synthetic student cohort can still form a complete conflict-free timetable). Workbook blocks without a choice follow the <strong>Team rule</strong>, like the solver's default run: sections every block student must attend stay apart, and each multi-section course keeps one lecture section clear of each single-section course. Configure per-course <strong>Coordinator Only</strong> or <strong>Team-Taught Pool</strong> staff modes below or inside any section editor.</p>
     ${blockRows.length?`<div class="table-wrap"><table id="block-policy-table"><thead><tr><th>Academic block</th><th>Courses / elements</th><th>Block overlap policy</th><th>Synthetic cohort check</th></tr></thead><tbody>${blockRows.map(b=>{
       const statusText=b.check.coursesChecked.length<=1
         ?`Single scheduled course (${b.check.coursesChecked[0]||'none scheduled'})`
@@ -306,9 +323,11 @@ function renderBlockAndStaffPolicyPanel(){
           ?`Feasible (${b.check.validPathsCount>=25?'25+':b.check.validPathsCount} conflict-free cohort path${b.check.validPathsCount===1?'':'s'})`
           :`Infeasible${b.check.bottleneckCourses.length?' · bottleneck: '+b.check.bottleneckCourses.join(', '):''}`;
       const attr=b.kind==='standardRule'?`data-std-block-policy="${b.index}"`:`data-wb-block-policy="${esc(b.id)}"`;
-      return `<tr><td><strong>${esc(b.id)}</strong></td><td>${esc(b.courses)}</td><td><select ${attr} aria-label="Block overlap policy for ${esc(b.id)}">${policyOpts.map(opt=>`<option value="${opt}" ${b.policy===opt?'selected':''}>${opt}</option>`).join('')}</select></td><td><span class="tag">${esc(statusText)}</span></td></tr>`;
+      const opts=b.kind==='workbookBlock'?[BLOCK_TEAM_RULE,...policyOpts]:policyOpts;
+      const label=opt=>opt===BLOCK_TEAM_RULE?'Team rule (default)':opt==='All-Pairs'&&b.kind==='standardRule'?'All-Pairs (default)':opt;
+      return `<tr><td><strong>${esc(b.id)}</strong></td><td>${esc(b.courses)}</td><td><select ${attr} aria-label="Block overlap policy for ${esc(b.id)}">${opts.map(opt=>`<option value="${esc(opt)}" ${b.policy===opt?'selected':''}>${esc(label(opt))}</option>`).join('')}</select></td><td><span class="tag">${esc(statusText)}</span></td></tr>`;
     }).join('')}</tbody></table></div>`:'<p class="empty">No Different Time academic blocks configured yet.</p>'}
-    ${multiCourses.length?`<details class="relax-details"><summary>Role-aware teaching staff policy batch controls (${multiCourses.length} course(s) with labs or multiple sections)</summary><div class="table-wrap"><table id="staff-policy-batch-table"><thead><tr><th>Course</th><th>Lectures</th><th>Labs / recitations</th><th>Batch staff conflict policy</th></tr></thead><tbody>${multiCourses.slice(0,40).map(({c,idx})=>{
+    ${multiCourses.length?`<details class="relax-details"><summary>Role-aware teaching staff policy batch controls (${multiCourses.length} course(s) with labs or multiple sections)</summary><div class="table-wrap"><table id="staff-policy-batch-table"><thead><tr><th>Course</th><th>Lectures</th><th>Labs / recitations</th><th>Batch staff conflict policy</th></tr></thead><tbody>${multiCourses.map(({c,idx})=>{
       const lecPols=[...new Set(c.sections.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
       const labPols=[...new Set(c.labs.map(l=>l.staffPolicy||'Check Conflicts'))].join(', ')||'—';
       return `<tr><td><a class="text-link" href="#courses/edit/${idx}">${esc(c.code)}</a></td><td>${c.sections.length} (${esc(lecPols)})</td><td>${c.labs.length} (${esc(labPols)})</td><td><div class="actions">${c.labs.length?`<button type="button" data-batch-staff-policy="labs-coordinator" data-course-idx="${idx}">Labs → Coordinator Only</button>`:''}${c.sections.length>1?`<button type="button" data-batch-staff-policy="lecs-team" data-course-idx="${idx}">Lectures → Team-Taught Pool</button>`:''}<button type="button" data-batch-staff-policy="reset" data-course-idx="${idx}">Reset to Check Conflicts</button></div></td></tr>`;
@@ -409,7 +428,8 @@ document.addEventListener('change',event=>{
     data.modelInputs||={};
     data.modelInputs.course||={};
     data.modelInputs.course.blockPolicies||={};
-    if(wbSel.value==='All-Pairs')delete data.modelInputs.course.blockPolicies[blockId];
+    // Unset means the team rule (the solver's default); every other choice is stored explicitly.
+    if(wbSel.value===BLOCK_TEAM_RULE)delete data.modelInputs.course.blockPolicies[blockId];
     else data.modelInputs.course.blockPolicies[blockId]=wbSel.value;
     const saved=persist();
     render();

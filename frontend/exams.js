@@ -48,7 +48,44 @@ function examTeachingSessions(){
   }));
 }
 
-function examFindings(exam,index,exams,teaching=[]){
+// Students shared between exams: the exam workbook's shared_students pairs and the
+// confirmed student/cohort IDs. Same rules as the Python checker (X3: at most 2 exams a
+// day per confirmed group; X7: no two overlapping exams that share students).
+function examCohortLabel(exam){return exam.sourceExam||exam.course;}
+function examCohortIndex(){
+  const groups=new Map();
+  const add=(key,ids)=>{if(!groups.has(key))groups.set(key,new Set());for(const id of ids)groups.get(key).add(String(id));};
+  for(const [key,ids] of Object.entries(data.modelInputs?.confirmedExamGroups||{}))if(Array.isArray(ids))add(key,ids);
+  for(const exam of data.exams||[])add(examCohortLabel(exam),String(exam.confirmedGroups||'').split(',').map(id=>id.trim()).filter(Boolean));
+  const pairs=new Set();
+  for(const row of data.modelInputs?.exam?.tables?.shared_students||[])if(Number(row.shared_students)>0){
+    pairs.add(row.exam_a+'\n'+row.exam_b);pairs.add(row.exam_b+'\n'+row.exam_a);
+  }
+  const none=new Set();
+  const groupsOf=exam=>groups.get(examCohortLabel(exam))||none;
+  return {
+    groupsOf,
+    shareStudents(a,b){
+      if(pairs.has(examCohortLabel(a)+'\n'+examCohortLabel(b)))return true;
+      const other=groupsOf(b);
+      for(const group of groupsOf(a))if(other.has(group))return true;
+      return false;
+    },
+    overDailyLimit(exam,sameDate){
+      for(const group of groupsOf(exam))if(sameDate.filter(other=>groupsOf(other).has(group)).length>=2)return true;
+      return false;
+    }
+  };
+}
+// Keep a proctor already chosen for this room when the exam is moved, unless that person
+// is busy with an overlapping exam.
+function keptRoomProctor(exam,roomCode,primary,overlappingExams){
+  const staff=primary?'':((exam.roomDetails||[]).find(d=>d?.room===roomCode)?.staff||'');
+  if(!staff||staff===exam.invigilator||overlappingExams.some(other=>examProctors(other).includes(staff)))return '';
+  return staff;
+}
+
+function examFindings(exam,index,exams,teaching=[],cohorts=examCohortIndex()){
   if(!examIsAssigned(exam))return [];
   const findings=[];
   const codes=examRoomList(exam);
@@ -73,7 +110,13 @@ function examFindings(exam,index,exams,teaching=[]){
     if(examRoomList(other).some(code=>codes.includes(code)))shared.push('room');
     if(examProctors(other).some(email=>proctors.includes(email)))shared.push('invigilator');
     if(other.course===exam.course)shared.push('course');
+    if(cohorts.shareStudents(exam,other))shared.push('students');
     if(shared.length)findings.push(`Overlaps ${other.course} ${other.type.toLowerCase()} (${shared.join(', ')}).`);
+  }
+  const sameDay=exams.filter((other,otherIndex)=>otherIndex!==index&&examIsAssigned(other)&&other.date===exam.date);
+  for(const group of cohorts.groupsOf(exam)){
+    const count=1+sameDay.filter(other=>cohorts.groupsOf(other).has(group)).length;
+    if(count>2)findings.push(`Student group ${group} has ${count} exams on ${exam.date} (limit 2).`);
   }
   return findings;
 }
@@ -83,9 +126,10 @@ function diagnoseExamFit(){
   const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
   const totalCampusSeats=data.classrooms.reduce((s,r)=>s+examSeats(r),0);
   const maxSingleRoom=Math.max(0,...data.classrooms.map(examSeats));
+  const cohorts=examCohortIndex();
   data.exams.forEach((exam,index)=>{
     const assigned=examIsAssigned(exam);
-    const findings=assigned?examFindings(exam,index,data.exams,teaching):[];
+    const findings=assigned?examFindings(exam,index,data.exams,teaching,cohorts):[];
     if(assigned&&!findings.length)return;
     const windows=data.examWindows.filter(w=>w.type===exam.type&&minutes(w.end)-minutes(w.start)>=exam.duration);
     let way='';
@@ -126,7 +170,8 @@ function buildExamReview(avoidTeaching, relaxOptions=null){
   const anyRelax=Object.values(relax).some(Boolean);
   const effAvoidTeaching=relax.disableAvoidTeaching?false:avoidTeaching;
   const windows=[...data.examWindows].sort((a,b)=>a.date.localeCompare(b.date)||a.start.localeCompare(b.start));
-  const rooms=[...data.classrooms].sort((a,b)=>a.capacity-b.capacity||a.code.localeCompare(b.code));
+  const rooms=[...data.classrooms].sort((a,b)=>examSeats(a)-examSeats(b)||a.code.localeCompare(b.code));
+  const cohorts=examCohortIndex();
   const staff=new Map(data.instructors.map(person=>[person.email,person]));
   const teaching=effAvoidTeaching?examTeachingSessions():[];
   const occupied=new Map();
@@ -157,6 +202,7 @@ function buildExamReview(avoidTeaching, relaxOptions=null){
         const dayIndex=examDayIndex(window.date);
         const dayTeaching=teaching.filter(session=>session.day===days[dayIndex].toUpperCase()&&teachingActiveOn(session,window.date));
         const sameDate=occupied.get(window.date)||[];
+        if(cohorts.overDailyLimit(exam,sameDate))continue;
         const latest=minutes(window.end)-exam.duration;
         for(let start=minutes(window.start);start<=latest;start+=window.officialPeriod||window.workbookPeriod?1440:examStartStep){
           if(performance.now()>=deadline)break search;
@@ -164,7 +210,7 @@ function buildExamReview(avoidTeaching, relaxOptions=null){
           const overlappingExams=sameDate.filter(other=>examOverlap(slot,other));
           const sameCourseClash=overlappingExams.some(other=>other.course===exam.course);
           if((sameCourseClash&&!relax.allowSameCourseParallel)||overlappingExams.some(other=>
-            exam.invigilator&&examProctors(other).includes(exam.invigilator)))continue;
+            exam.invigilator&&examProctors(other).includes(exam.invigilator)||cohorts.shareStudents(exam,other)))continue;
           const invigUnavail=unavailableHours(staff.get(exam.invigilator),dayIndex,slot.start,slot.end).length>0;
           if(invigUnavail&&!relax.ignoreUnavailability)continue;
           const overlappingClasses=dayTeaching.filter(session=>examOverlap(slot,session));
@@ -203,7 +249,7 @@ function buildExamReview(avoidTeaching, relaxOptions=null){
                 classroom:picked[0].code,
                 extraRooms:picked.slice(1).map(r=>r.code),
                 roomDetails:picked.length>1
-                  ?picked.map((r,rIdx)=>({room:r.code,staff:'',range:ranges[rIdx]||''}))
+                  ?picked.map((r,rIdx)=>({room:r.code,staff:keptRoomProctor(exam,r.code,rIdx===0,overlappingExams),range:ranges[rIdx]||''}))
                   :[]
               };
               roomType=picked[0].type;
@@ -297,7 +343,7 @@ function examAllocationPage(){
        <label class="weekend-switch"><input type="checkbox" id="exam-avoid-classes" ${avoidExamTeachingConflicts?'checked':''}> Avoid clashes with weekly classes</label>
        <details class="relax-details"><summary>Exam multi-room &amp; constraint relaxations (to fit all exams)</summary><div class="relax-controls">${Object.entries(EXAM_RELAX_LABELS).map(([k,lbl])=>`<label><input type="checkbox" data-exam-relax="${k}" ${examRelaxSettings[k]?'checked':''}> ${esc(lbl)}</label>`).join('')}</div></details>
        <div class="toolbar"><button type="button" class="primary" id="generate-exam-review" ${(unassigned||examRelaxSettings.rescheduleAssigned)&&data.examWindows.length?'':'disabled'}>Generate allocations</button><button type="button" id="fit-all-exams-btn" data-fit-all-schedule ${examDiag.length&&data.examWindows.length?'':'disabled'}>Fit all exams (split rooms or relax constraints)</button></div>
-       ${examReview?examReviewMarkup(examReview):(examDiag.length?`<div id="exam-fit-diagnostics"><h3>Unallocated or conflicting exams &amp; ways to fit (${examDiag.length})</h3><div class="table-wrap"><table><thead><tr><th>Exam</th><th>Problem</th><th>Possible way to fit</th></tr></thead><tbody>${examDiag.slice(0,25).map(r=>`<tr><td>${esc(r.examLabel)}</td><td>${esc(r.problem)}</td><td>${esc(r.way)}</td></tr>`).join('')}</tbody></table></div></div>`:'')}
+       ${examReview?examReviewMarkup(examReview):(examDiag.length?`<div id="exam-fit-diagnostics"><h3>Unallocated or conflicting exams &amp; ways to fit (${examDiag.length})</h3><div class="table-wrap"><table><thead><tr><th>Exam</th><th>Problem</th><th>Possible way to fit</th></tr></thead><tbody>${examDiag.map(r=>`<tr><td>${esc(r.examLabel)}</td><td>${esc(r.problem)}</td><td>${esc(r.way)}</td></tr>`).join('')}</tbody></table></div></div>`:'')}
      </div></section>`;
   main.querySelector('#exam-avoid-classes').onchange=event=>{
     avoidExamTeachingConflicts=event.target.checked;
@@ -339,7 +385,8 @@ function collectExamRoomBookings(){
     rooms.forEach((roomCode,roomIdx)=>{
       const room=data.classrooms.find(r=>r.code===roomCode);
       const cap=room?examSeats(room):0;
-      const seated=Math.min(remaining,cap||remaining);
+      const lastRoom=roomIdx===rooms.length-1;
+      const seated=lastRoom?remaining:Math.min(remaining,cap||remaining);
       remaining=Math.max(0,remaining-seated);
       const isPrimary=roomIdx===0;
       const detail=(exam.roomDetails||[]).find(d=>d.room===roomCode);
@@ -424,6 +471,7 @@ function autoAssignUncoveredProctors(){
   const bookings=collectExamRoomBookings().filter(b=>!b.assignedEmail&&(!proctorBoardState.date||b.exam.date===proctorBoardState.date));
   if(!bookings.length){notify('No uncovered room bookings match the current filter.');return;}
   const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
+  const historyBefore=undoHistory.length;
   checkpoint();
   let assignedCount=0;
   for(const booking of bookings){
@@ -434,7 +482,8 @@ function autoAssignUncoveredProctors(){
     assignedCount++;
   }
   if(!assignedCount){
-    undoHistory.pop();
+    // Drop only the snapshot this call added (shared semesters keep no local snapshots).
+    if(undoHistory.length>historyBefore)undoHistory.pop();
     document.querySelector('#undo').disabled=!undoHistory.length;
     notify('No conflict-free staff were available for the uncovered bookings.');
     return;
@@ -509,9 +558,11 @@ function examsPage(){
     const out=[];
     for(const exam of exams){
       let remaining=exam.demand;const codes=examRoomList(exam);
-      for(const code of codes.length?codes:['']){
+      const list=codes.length?codes:[''];
+      for(const [codeIndex,code] of list.entries()){
         const room=data.classrooms.find(r=>r.code===code),capacity=room?examSeats(room):0;
-        const assigned=Math.min(remaining,capacity);remaining-=assigned;
+        // The last room carries any overflow so the rows add up to the exam's demand.
+        const assigned=codeIndex===list.length-1?remaining:Math.min(remaining,capacity);remaining-=assigned;
         const detail=(exam.roomDetails||[]).find(d=>d.room===code);
         out.push([exam.sourceExam||exam.course,exam.type,exam.date,exam.start,exam.end,code,assigned,capacity,code===exam.classroom?exam.invigilator:detail?.staff,detail?.range,exam.demand]);
       }
@@ -524,6 +575,7 @@ function examsPage(){
   const invigilatorColumn=schemas.exams.findIndex(field=>field.key==='invigilator');
   const rows=[...tableElement.tBodies[0].rows];
   const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
+  const cohorts=examCohortIndex();
   rows.sort((left,right)=>{
     const a=exams[Number(left.dataset.rowIndex)],b=exams[Number(right.dataset.rowIndex)];
     return (a.date||'').localeCompare(b.date||'')||(a.start||'').localeCompare(b.start||'')||a.course.localeCompare(b.course);
@@ -538,7 +590,7 @@ function examsPage(){
       const col=schemas.exams.findIndex(field=>field.key==='classroom');
       row.cells[col].textContent=examRoomList(exam).join(', ');
     }
-    const findings=examFindings(exam,index,exams,teaching);
+    const findings=examFindings(exam,index,exams,teaching,cohorts);
     const cell=row.insertCell(row.cells.length-1);
     cell.innerHTML=findings.length?`<ul class="exam-findings">${findings.map(finding=>`<li>${esc(finding)}</li>`).join('')}</ul>`:
       examIsAssigned(exam)?'No findings':'Awaiting allocation';

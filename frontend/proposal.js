@@ -252,6 +252,30 @@ function studioBrowserAutoFocus(){
   }
 }
 
+// Apply a Timetable Studio change only when the record stays valid (the server's schema check would
+// otherwise refuse the shared save) and outside closed teaching hours; ask before adding other conflicts.
+function studioCommit(session,mutate){
+  const kind=session.kind==='Lab'?'labs':'sections';
+  const hardBefore=new Set(scheduleIssues().filter(i=>i.severity==='error').map(issueIdentity));
+  const live=data;
+  let problem='',added=[];
+  data=clone(live);
+  try{
+    mutate(data);
+    const record=data.courses[session.courseIndex]?.[kind]?.[session.sessionIndex];
+    problem=record?(validate(record,kind,session.sessionIndex,session.courseIndex)||validateTeachingPlacement(record,kind)):'The session no longer exists.';
+    if(!problem){
+      added=scheduleIssues().filter(i=>i.severity==='error'&&!hardBefore.has(issueIdentity(i)));
+      const closed=added.find(i=>i.title==='Meeting outside configured teaching hours');
+      if(closed)problem=closed.description;
+    }
+  }finally{data=live;}
+  if(problem){notify('Not saved: '+problem);return false;}
+  if(added.length&&!confirm(`This change adds ${added.length} hard conflict${added.length===1?'':'s'}, for example ${added[0].title}: ${added[0].description}\n\nSave it anyway?`))return false;
+  checkpoint();
+  mutate(data);
+  return true;
+}
 function studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset){
   const map=new Map();
   if(!selectedSession)return map;
@@ -259,12 +283,21 @@ function studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffse
   const selfKey=sessionKey(selectedSession);
   const room=data.classrooms.find(r=>r.code===selectedSession.classroom);
   const inst=data.instructors.find(p=>staffName(p)===selectedSession.instructor);
+  const configured=usesSabanciBlocks()?configuredTeachingStarts():null;
+  const index=typeof buildFastPlacementIndex==='function'?buildFastPlacementIndex(allSessions()):null;
   for(const day of displayedDays){
     const dayUpper=day.toUpperCase();
     for(const time of slots){
       const start=clock(time),end=clock(time+dur);
       let ok=true;
       if(usesSabanciBlocks()&&!teachingBlockCount(start,end))ok=false;
+      // Every hour of the meeting must be an open teaching block (not Friday prayer, not after 19:30).
+      for(let t=time;ok&&configured&&t<time+dur;t+=60)if(!configured.has(dayUpper+'-'+t))ok=false;
+      if(ok&&index){
+        // Teaching staff, linked lecture, academic block, cohort and relationship rules.
+        const probe=probeSessionSlotFast(selectedSession,{day:dayUpper,start,end},room?[room]:[],index);
+        if(probe.rule!=='Competing placement'&&!(room&&probe.freeRooms.length))ok=false;
+      }
       if(ok&&room){
         const rw=roomWindow(room,dayUpper,start,end,selfKey);
         if(!rw.free)ok=false;
@@ -344,7 +377,8 @@ function renderTimetableEditorPanel(allPool,activeRoom,activePerson,activeEntity
   if(timetableStudio.targetSlot){
     const {day,start}=timetableStudio.targetSlot;
     const end=clock(minutes(start)+110);
-    const unplaced=allPool.filter(s=>!isScheduled(s)).slice(0,40);
+    // Every unplaced session can be chosen (sorted by name); the list is no longer cut at 40.
+    const unplaced=allPool.filter(s=>!isScheduled(s)).sort((a,b)=>sessionLabel(a).localeCompare(sessionLabel(b),undefined,{numeric:true}));
     const candidates=unplaced.length?unplaced:allPool.slice(0,30);
     return `<aside class="panel timetable-editor-card"><div class="section-heading"><h2>Assign ${esc(day)} ${esc(start)}</h2><button type="button" class="text-link" data-studio-clear-slot>Close ×</button></div><div class="panel-content"><p class="muted">Place a section into <strong>${esc(activeRoom?activeRoom.code:activePerson?staffName(activePerson):'this slot')}</strong> (${esc(day)} ${esc(start)}–${esc(end)}).</p><form id="studio-place-slot-form" class="studio-form"><label>Session<select name="sessionKey">${candidates.map(s=>`<option value="${esc(sessionKey(s))}">${esc(sessionLabel(s))} (${s.demand} students)</option>`).join('')}</select></label><button type="submit" class="primary">Assign here</button></form></div></aside>`;
   }
@@ -465,9 +499,13 @@ timetable=function(){
   main.querySelector('[data-studio-clear-slot]')?.addEventListener('click',()=>{timetableStudio.targetSlot=null;render();});
   main.querySelector('[data-studio-unplace]')?.addEventListener('click',()=>{
     if(!selectedSession)return;
-    checkpoint();
-    const rec=sessionRecord(data,selectedSession);
-    Object.assign(rec,{day:'',start:'',end:''});
+    if(!studioCommit(selectedSession,workspace=>{
+      const rec=sessionRecord(workspace,selectedSession);
+      rec.blocks=teachingBlockCount(rec.start,rec.end)||rec.blocks||1;
+      Object.assign(rec,{day:'',start:'',end:''});
+      // An additional meeting is either fully placed or fully empty, room included.
+      if(selectedSession.meetingIndex)rec.classroom='';
+    }))return;
     const saved=persist();timetableStudio.selectedKey='';render();
     if(saved)notify(`Unplaced ${sessionLabel(selectedSession)}. Undo is available.`);
   });
@@ -480,14 +518,16 @@ timetable=function(){
     const classroom=String(fd.get('classroom')||'');
     const instructor=String(fd.get('instructor')||'');
     const fixedTime=fd.has('fixedTime');
-    checkpoint();
-    const rec=sessionRecord(data,selectedSession);
-    Object.assign(rec,{day,start,end,classroom,fixedTime});
-    if(!selectedSession.meetingIndex){rec.instructor=instructor;}
-    else{
-      const parent=sessionRecord(data,{...selectedSession,meetingIndex:0});
-      if(parent)parent.instructor=instructor;
-    }
+    if(!start||!end||!day){notify('Choose a day and a time slot.');return;}
+    if(!studioCommit(selectedSession,workspace=>{
+      const rec=sessionRecord(workspace,selectedSession);
+      Object.assign(rec,{day,start,end,classroom,fixedTime,blocks:teachingBlockCount(start,end)||rec.blocks});
+      if(!selectedSession.meetingIndex){rec.instructor=instructor;}
+      else{
+        const parent=sessionRecord(workspace,{...selectedSession,meetingIndex:0});
+        if(parent)parent.instructor=instructor;
+      }
+    }))return;
     const saved=persist();render();
     if(saved)notify(`Saved ${sessionLabel(selectedSession)} → ${day.slice(0,3)} ${start}–${end}${classroom?' · '+classroom:''}.`);
   });
@@ -500,11 +540,12 @@ timetable=function(){
     const dur=unplacedMeetingDuration(target);
     const {day,start}=timetableStudio.targetSlot;
     const end=clock(minutes(start)+dur);
-    checkpoint();
-    const rec=sessionRecord(data,target);
-    rec.day=day;rec.start=start;rec.end=end;
-    if(activeRoom)rec.classroom=activeRoom.code;
-    if(activePerson&&!target.meetingIndex)rec.instructor=staffName(activePerson);
+    if(!studioCommit(target,workspace=>{
+      const rec=sessionRecord(workspace,target);
+      rec.day=day;rec.start=start;rec.end=end;
+      if(activeRoom)rec.classroom=activeRoom.code;
+      if(activePerson&&!target.meetingIndex)rec.instructor=staffName(activePerson);
+    }))return;
     const saved=persist();timetableStudio.targetSlot=null;timetableStudio.selectedKey=sessionKey(target);render();
     if(saved)notify(`Placed ${sessionLabel(target)} on ${day} ${start}–${end}.`);
   });
@@ -525,9 +566,7 @@ timetable=function(){
     if(selectedSession&&slot.classList.contains('slot-drop-ok')){
       const dur=isScheduled(selectedSession)?(minutes(selectedSession.end)-minutes(selectedSession.start)):unplacedMeetingDuration(selectedSession);
       const end=clock(minutes(start)+dur);
-      checkpoint();
-      const rec=sessionRecord(data,selectedSession);
-      Object.assign(rec,{day,start,end});
+      if(!studioCommit(selectedSession,workspace=>Object.assign(sessionRecord(workspace,selectedSession),{day,start,end})))return;
       const saved=persist();render();
       if(saved)notify(`Moved ${sessionLabel(selectedSession)} to ${day.slice(0,3)} ${start}–${end}.`);
       return;
@@ -656,8 +695,12 @@ function guidePage(){
 }
 
 loadPresentationExample=function(skipConfirm=false){
+  if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
+    notify('The practice scenario replaces the whole workspace. Switch to the local browser workspace first.');return;
+  }
   if(!skipConfirm&&!confirm('Load the illustrative manual-scheduling conflict scenario? This populates room overflows, wasted hall capacity, an unreachable building transition, a same-term cohort clash, and an unplaced high-capacity section. Undo restores your current workspace.'))return;
-  checkpoint();data=clone(window.EXAMPLE_DATA);
+  // The scenario is written for the demonstration catalogue (IE311, DEMO-102, …), not the Fall 2026 data.
+  checkpoint();data=clone(window.SABANCI_DEMO_DATA||window.EXAMPLE_DATA);
   normalizePlanningData(data);
   // 1. Overflowing section: IE311.DEMO (68 students in DEMO-102 with 53 seats -> +15 overflow)
   const ie311=data.courses.find(c=>c.code==='IE311');
@@ -817,7 +860,7 @@ document.addEventListener('change',event=>{
     const rule=data.softConstraints[Number(event.target.dataset.ruleImportance)],value=event.target.valueAsNumber;
     if(!rule)return;
     if(!Number.isInteger(value)||value<0||value>100){event.target.value=rule.importance;notify('Importance must be a whole number from 0 to 100.');return;}
-    if(value===rule.importance)return;checkpoint();rule.importance=value;const saved=persist();render();if(saved)notify('Importance saved');
+    if(value===rule.importance)return;const idx=event.target.dataset.ruleImportance;checkpoint();rule.importance=value;const saved=persist();render();main.querySelector(`[data-rule-importance="${idx}"]`)?.focus();if(saved)notify('Importance saved');
   }
 });
 document.addEventListener('input',event=>{
@@ -865,7 +908,17 @@ function replacePersonalCalendar(page,action,reference){
     entity=data.instructors.find(p=>p.email===email);if(!entity)return;
     sessions=sessionsForStaff(entity,true);
     card=s=>sessionCard(s,{hideInstructor:true}).replace('</a>',`<small class="assignment-role">${esc(staffAssignment(entity,s))}</small></a>`);
-    old.outerHTML=weeklyCalendar(sessions,{entity,card,weekends:Boolean(staffView.weekends),label:'Personal weekly timetable'});
+    old.outerHTML=`<div class="filter-bar room-switcher-bar"><label class="weekend-switch"><input id="staff-weekends-toggle" type="checkbox" ${staffView.weekends?'checked':''}> Show weekends</label><button type="button" class="primary" id="staff-edit-studio-btn">Edit in Timetable Studio →</button></div>`+
+      weeklyCalendar(sessions,{entity,card,weekends:Boolean(staffView.weekends),label:'Personal weekly timetable'});
+    main.querySelector('#staff-weekends-toggle').onchange=e=>{staffView.weekends=e.target.checked;render();main.querySelector('#staff-weekends-toggle')?.focus();};
+    main.querySelector('#staff-edit-studio-btn').onclick=()=>{
+      timetableStudio.mode='instructor';
+      timetableStudio.showAllCampus=false;
+      timetableStudio.selectedKey='';
+      timetableStudio.targetSlot=null;
+      timetableFilters={course:'',instructor:staffName(entity),classroom:''};
+      location.hash='timetable';
+    };
     return;
   }
 }
@@ -877,15 +930,19 @@ function showLegacyRestore(){
     try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();data=restored;const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
   };
 }
-function showIntroCatalogueBackup(){
-  let backup;try{backup=localStorage.getItem(STORAGE_KEY+'-before-intro-catalogue');}catch(_){return;}
+function showWorkspaceBackup(suffix,html,filename){
+  let backup;try{backup=localStorage.getItem(STORAGE_KEY+suffix);}catch(_){return;}
   if(!backup)return;
   const note=document.createElement('div');note.className='notice';
-  note.innerHTML='<strong>Your catalogue was reduced to the introductory selection.</strong> The earlier workspace is kept as a backup. <button id="download-catalogue-backup">Download earlier catalogue backup</button>';
+  note.innerHTML=html;
   main.append(note);note.querySelector('button').onclick=()=>{
     const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
-    const link=document.createElement('a');link.href=url;link.download='defterdar-before-intro-catalogue.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
+}
+function showIntroCatalogueBackup(){
+  showWorkspaceBackup('-before-intro-catalogue','<strong>Your catalogue was reduced to the introductory selection.</strong> The earlier workspace is kept as a backup. <button id="download-catalogue-backup">Download earlier catalogue backup</button>','defterdar-before-intro-catalogue.json');
+  showWorkspaceBackup('-before-fall2026','<strong>The demonstration workspace was replaced by the Fall 2026 data.</strong> The earlier workspace is kept as a backup. <button id="download-demo-backup">Download earlier workspace</button>','defterdar-before-fall2026.json');
 }
 const renderBeforeProposal=render;
 render=function(){

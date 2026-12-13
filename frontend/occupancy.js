@@ -61,6 +61,7 @@ function slotOccupancy(rooms, day, start, end) {
     const occupied = states.filter(state => state.occupied).length;
     return {states, occupied, free: states.filter(state => state.free).length,
       blocked: states.filter(state => state.blocked && !state.occupied).length,
+      total: rooms.length, collisions: states.filter(state => state.collision).length,
       percent: percentage(occupied, rooms.length)};
   }
   const from = minutes(start), to = minutes(end), dayIndex = dayCodes().indexOf(day);
@@ -94,6 +95,7 @@ function slotOccupancy(rooms, day, start, end) {
   const occupied = states.filter(state => state.occupied).length;
   return {states, occupied, free: states.filter(state => state.free).length,
     blocked: states.filter(state => state.blocked && !state.occupied).length,
+    total: rooms.length, collisions: states.filter(state => state.collision).length,
     percent: percentage(occupied, rooms.length)};
 }
 
@@ -303,8 +305,8 @@ function roomTimetable(code) {
     statCards([['Room capacity',room.capacity,'Seats available in this classroom'],['Scheduled sessions',sessions.length,'Sessions with assigned day and time'],['Time utilization',percentage(bookedMinutes, (bounds.end-bounds.start)*days.length)+'%',`${(bookedMinutes/60).toFixed(1)} booked hours across the displayed week`],['Seat fill during classes',sessionMinutes ? Math.round(demandMinutes/(sessionMinutes*room.capacity)*100)+'%' : '—','Demand weighted by each session’s duration']]) +
     `<section class="panel"><div class="section-heading"><div><h2>Weekly classroom timetable</h2><small>Class blocks follow their actual start and end times. Open a class to edit it.</small></div><div class="schedule-legend"><span>▣ Lecture</span><span>▤ Lab</span><span>▧ Unavailable</span></div></div>
     <div class="room-calendar-scroll"><div class="room-calendar" style="--hours:${hours};--hour-height:${rowHeight}px"><div class="calendar-corner">Time</div>${days.map(d=>`<div class="room-day-heading">${d}</div>`).join('')}
-    <div class="room-time-axis" style="height:${hours*rowHeight}px">${Array.from({length:hours},(_,i)=>`<span style="top:${i*rowHeight}px">${clock(bounds.start+i*60)}</span>`).join('')}</div>
-    ${dayCodes().map((day,dayIndex)=>`<div class="room-day-track" style="height:${hours*rowHeight}px" aria-label="${days[dayIndex]} timetable">${Array.from({length:hours},(_,i)=>{
+    <div class="room-time-axis" style="height:${hours*rowHeight}px">${Array.from({length:Math.ceil(hours)},(_,i)=>`<span style="top:${i*rowHeight}px">${clock(bounds.start+i*60)}</span>`).join('')}</div>
+    ${dayCodes().map((day,dayIndex)=>`<div class="room-day-track" style="height:${hours*rowHeight}px" aria-label="${days[dayIndex]} timetable">${Array.from({length:Math.ceil(hours)},(_,i)=>{
       const hour=Math.floor(bounds.start/60)+i;
       return room.availability?.[`${dayIndex}-${hour}`]==='Unavailable'?`<div class="unavailable-block" style="top:${i*rowHeight}px;height:${rowHeight}px"><span>Unavailable</span></div>`:'';
     }).join('')}${layoutEvents(sessions.filter(s=>s.day===day)).map(({session:s,lane,columns})=>{

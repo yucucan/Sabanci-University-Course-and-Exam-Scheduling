@@ -17,7 +17,7 @@ Simplifications (see README):
 import csv
 import os
 import random
-from collections import Counter, defaultdict
+from collections import defaultdict
 
 random.seed(2026)
 HERE = os.path.dirname(os.path.abspath(__file__))

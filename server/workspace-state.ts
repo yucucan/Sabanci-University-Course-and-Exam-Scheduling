@@ -62,27 +62,61 @@ export function checked(input: unknown): Row {
 }
 
 // Rebase unrelated records. Report overlapping changes explicitly, including delete versus edit.
+// Records are matched by _id at every level, so two planners can edit different sections of one
+// course, and objects such as modelInputs merge key by key.
 export function mergeState(base: Row, edited: Row, current: Row): Row {
-  const result: Row = { ...current };
-  for (const key of new Set([...Object.keys(base), ...Object.keys(edited)])) {
-    if (equal(base[key], edited[key])) continue;
-    if (equal(base[key], current[key]) || equal(current[key], edited[key])) {
-      if (Object.hasOwn(edited, key)) result[key] = edited[key];
-      else delete result[key];
-      continue;
+  for (const value of [base, edited, current])
+    if (!isObject(value)) throw new Problem(422, 'Expected a workspace object.');
+  return mergeValue(base, edited, current, 'the workspace') as Row;
+}
+const isObject = (value: unknown): value is Row =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isRows = (value: unknown): value is Row[] =>
+  Array.isArray(value) && value.every((row) => isObject(row) && typeof row._id === 'string');
+function mergeValue(base: unknown, edited: unknown, current: unknown, where: string): unknown {
+  if (equal(base, edited)) return current;
+  if (equal(base, current) || equal(current, edited)) return edited;
+  if (isRows(base) && isRows(edited) && isRows(current)) return mergeRows(base, edited, current, where);
+  if (isObject(base) && isObject(edited) && isObject(current)) {
+    const result: Row = { ...current };
+    for (const key of new Set([...Object.keys(base), ...Object.keys(edited), ...Object.keys(current)])) {
+      const value = mergeValue(base[key], edited[key], current[key], key);
+      if (value === undefined) delete result[key];
+      else result[key] = value;
     }
-    const arrays = [base[key], edited[key], current[key]];
-    if (!arrays.every((rows) => Array.isArray(rows) && rows.every((row) => row?._id)))
-      throw new Problem(409, 'Another planner changed ' + key + '. Your draft is available to export.');
-    const [old, local, remote] = arrays.map((rows) => new Map<string, Row>(rows.map((r: Row) => [r._id, r])));
-    for (const id of new Set([...old.keys(), ...local.keys()])) {
-      if (equal(old.get(id), local.get(id))) continue;
-      if (!equal(old.get(id), remote.get(id)) && !equal(local.get(id), remote.get(id)))
-        throw new Problem(409, 'Concurrent edit in ' + key + '. Your draft is available to export.');
-      if (local.has(id)) remote.set(id, local.get(id)!);
-      else remote.delete(id);
-    }
-    result[key] = [...remote.values()];
+    return result;
   }
-  return result;
+  throw new Problem(409, 'Another planner changed ' + where + '. Your draft is available to export.');
+}
+function mergeRows(base: Row[], edited: Row[], current: Row[], where: string): Row[] {
+  const [old, local, remote] = [base, edited, current].map((rows) => {
+    const byId = new Map<string, Row>();
+    for (const row of rows) {
+      if (byId.has(row._id)) throw new Problem(422, 'Duplicate or invalid record ID.');
+      byId.set(row._id, row);
+    }
+    return byId;
+  });
+  const merged = new Map(remote);
+  for (const id of new Set([...old.keys(), ...local.keys()])) {
+    const o = old.get(id),
+      l = local.get(id),
+      r = remote.get(id);
+    if (equal(o, l)) continue;
+    let value: Row | undefined;
+    if (equal(o, r) || equal(l, r)) value = l;
+    else if (o && l && r) value = mergeValue(o, l, r, where) as Row;
+    else throw new Problem(409, 'Concurrent edit in ' + where + '. Your draft is available to export.');
+    if (value === undefined) merged.delete(id);
+    else merged.set(id, value);
+  }
+  // Keep a reordering (for example soft constraint priorities) unless the other planner reordered too.
+  const order = (rows: Row[]) => rows.map((row) => row._id).filter((id) => merged.has(id));
+  const reorderedHere = !equal(order(base), order(edited).filter((id) => old.has(id)));
+  const reorderedThere = !equal(order(base), order(current).filter((id) => old.has(id)));
+  if (reorderedHere && !reorderedThere) {
+    const ids = [...order(edited), ...[...merged.keys()].filter((id) => !local.has(id))];
+    return ids.map((id) => merged.get(id)!);
+  }
+  return [...merged.values()];
 }

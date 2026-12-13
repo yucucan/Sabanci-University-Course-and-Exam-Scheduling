@@ -8,6 +8,11 @@ import { transaction } from './transactions';
 type Body = Record<string, any>;
 const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+// Revision numbers are PostgreSQL integers: anything else is a bad request, not a server error.
+const revisionNumber = (value: unknown, min = 1) =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= 2147483647;
+// Read-only actions do not lock the semester row, so polling never waits behind a save.
+const READ_ONLY = new Set(['open', 'export', 'history', 'runs', 'run']);
 function originHost(origin: string) {
   try {
     return new URL(origin).host;
@@ -69,9 +74,16 @@ export function plannerHandler(
           if (!operatorKey || req.headers['x-local-operator'] !== operatorKey || b.code !== undefined)
             throw new Problem(403, 'Local operator credential required.');
           let localCode = '';
-          await signIn(db, res, b.email, undefined, (_, code) => {
-            localCode = code;
-          });
+          await signIn(
+            db,
+            res,
+            b.email,
+            undefined,
+            (_, code) => {
+              localCode = code;
+            },
+            true,
+          );
           return send(200, { localCode });
         }
         return send(200, await signIn(db, res, b.email, b.code, deliver));
@@ -137,7 +149,8 @@ export function plannerHandler(
         }
         if (!uuid(b.term)) throw new Problem(400, 'Choose a semester.');
         const term = await one(
-          'SELECT t.*,m.role FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.id=$1 AND m.planner=$2 FOR UPDATE OF t',
+          'SELECT t.*,m.role FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.id=$1 AND m.planner=$2' +
+            (READ_ONLY.has(b.action) ? '' : ' FOR UPDATE OF t'),
           [b.term, user.id],
         );
         if (!term) throw new Problem(404, 'Semester unavailable.');
@@ -148,7 +161,7 @@ export function plannerHandler(
             ?.state;
         if (b.action === 'open') return { ...term, state: await snapshot(rev) };
         if (b.action === 'export') {
-          if (!Number.isInteger(b.revision) || b.revision < 1 || b.revision > rev)
+          if (!revisionNumber(b.revision) || b.revision > rev)
             throw new Problem(404, 'Revision unavailable.');
           return {
             ...(await snapshot(b.revision)),
@@ -179,6 +192,7 @@ export function plannerHandler(
             ).rows,
           };
         if (b.action === 'run') {
+          if (!uuid(b.job)) throw new Problem(400, 'Missing job ID.');
           const job = await one(
             "SELECT id,kind,revision,status,settings,error,result-'candidate' AS report FROM defterdar.jobs WHERE term=$1 AND id=$2",
             [b.term, b.job],
@@ -350,18 +364,23 @@ export function plannerHandler(
         let state, label;
         const current = await snapshot(rev);
         if (b.action === 'save') {
+          if (!revisionNumber(b.revision) || b.revision > rev) throw new Problem(409, 'Unknown base revision.');
           const base = await snapshot(b.revision);
           if (!base) throw new Problem(409, 'Unknown base revision.');
-          state = checked(b.revision === rev ? b.state : mergeState(base, b.state, current));
+          // Validate and normalize the draft before merging, so a malformed draft is rejected
+          // instead of being merged (duplicate IDs, a missing state).
+          const edited = checked(b.state);
+          state = b.revision === rev ? edited : checked(mergeState(base, edited, current));
           label = 'Edited workspace';
         } else if (b.action === 'undo') {
-          if (!Number.isInteger(b.target) || b.target < 2)
+          if (!revisionNumber(b.target, 2) || b.target > rev)
             throw new Problem(400, 'Choose a revision to undo.');
           const base = await snapshot(b.target);
           if (!base) throw new Problem(404, 'Revision unavailable.');
           state = checked(mergeState(base, await snapshot(b.target - 1), current));
           label = 'Undid revision ' + b.target;
         } else if (b.action === 'apply') {
+          if (!uuid(b.job)) throw new Problem(400, 'Missing job ID.');
           const job = await one('SELECT * FROM defterdar.jobs WHERE term=$1 AND id=$2 FOR UPDATE', [
             b.term,
             b.job,
