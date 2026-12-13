@@ -254,8 +254,9 @@ def drop_impossible(D, unplaced, hint=None):
         elif any(not A[(s, k)] for k in range(len(D["K"][s]))):
             unplaced[s] = "No allowed start: staff unavailability, closed hours or a fixed time rule out every slot"
     # A person listed on more teaching hours than the week can hold (usually a coordinator
-    # listed instead of the teaching staff) would make the whole model infeasible. Keep the
-    # sections that already have a time (published, or found by the quick search), then pack the rest of that person's
+    # listed instead of the teaching staff) would make the whole model infeasible. Place the
+    # sections that already have a time (published, or found by the quick search) first,
+    # moving them if that time clashes, then pack the rest of that person's
     # sections greedily into the week; those that do not fit are left unplaced. Only busy
     # people are checked, so a greedy miss cannot cost a section that the solver could place.
     known = dict(hint or {})
@@ -277,13 +278,15 @@ def drop_impossible(D, unplaced, hint=None):
             if s in unplaced:
                 continue
             spot = pack(D, A, s, busy, known if s in published else None)
-            if spot is None and s not in published:
+            if spot is None and s in published:
+                spot = pack(D, A, s, busy, None)  # its time clashes: the model may move it
+            if spot is None:
                 unplaced[s] = (
                     f"{i} is listed on {listed} teaching hours, more than one person's week can hold "
                     f"({free} free hours; a coordinator listed instead of the teaching staff?)"
                 )
                 continue
-            busy |= spot or set()
+            busy |= spot
 
 
 def pack(D, A, s, busy, pub):
@@ -355,9 +358,12 @@ def course_run_team(state, settings, deadline):
                     out = M.run_model(D) if D["S"] else None
                     break
                 except M.UnstartedSections as left:
+                    # First leave out only the sections that even a greedy guess could not
+                    # place; if the model still cannot start, leave out all of them.
                     tries += 1
+                    drop = left.hopeless if tries == 1 and 0 < len(left.hopeless) < len(left.sections) else left.sections
                     M.DROP_UNSTARTED = tries < 2
-                    for s in left.sections:
+                    for s in drop:
                         unplaced.setdefault(s, NO_START)
         except (ValueError, RuntimeError) as exc:
             notes = [

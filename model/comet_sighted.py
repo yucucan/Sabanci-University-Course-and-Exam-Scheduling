@@ -558,9 +558,10 @@ class UnstartedSections(RuntimeError):
     """Başlangıç önerisinde yeri olmayan şubeler, öneri sabitken de yerleşemedi.
     DROP_UNSTARTED açıkken fırlatılır; çağıran bu şubeleri çıkarıp modeli yeniden kurar."""
 
-    def __init__(self, sections):
+    def __init__(self, sections, hopeless=()):
         super().__init__(f"Başlangıç programına sığmayan şubeler: {', '.join(sections[:10])}")
         self.sections = sections
+        self.hopeless = list(hopeless)   # açgözlü tahminin de yer bulamadığı şubeler
 
 
 def _size_limited(err):
@@ -620,6 +621,15 @@ def _finite_gap(gap):
     return gap if math.isfinite(gap) and gap < 1e30 else None
 
 
+def _names(m, attr, objs):
+    """Adlar; gurobipy Türkçe karakterli bazı adları (ör. "Karaköy") geri okuyamıyor.
+    O durumda None döner ve geçici sade adlar kalır (adlar yalnızca raporlarda kullanılır)."""
+    try:
+        return m.getAttr(attr, objs)
+    except UnicodeDecodeError:
+        return None
+
+
 def _solve_highs(m, limit, start=None):
     """Gurobi modelini MPS dosyasına yazar ve HiGHS ile çözer (lisans gerekmez)."""
     try:
@@ -630,9 +640,8 @@ def _solve_highs(m, limit, start=None):
     vs = m.getVars()
     index = {v.index: i for i, v in enumerate(vs)}
     # Adlarda boşluk/parantez olabilir; MPS için geçici olarak sade adlar ver
-    names = [v.VarName for v in vs]
     cons = m.getConstrs()
-    cnames = [c.ConstrName for c in cons]
+    names, cnames = _names(m, "VarName", vs), _names(m, "ConstrName", cons)
     m.setAttr("VarName", vs, [f"v{i}" for i in range(len(vs))])
     m.setAttr("ConstrName", cons, [f"c{i}" for i in range(len(cons))])
     m.update()
@@ -652,8 +661,10 @@ def _solve_highs(m, limit, start=None):
         h.run()
     finally:
         os.remove(path)
-        m.setAttr("VarName", vs, names)
-        m.setAttr("ConstrName", cons, cnames)
+        if names is not None:
+            m.setAttr("VarName", vs, names)
+        if cnames is not None:
+            m.setAttr("ConstrName", cons, cnames)
         m.update()
     status = h.modelStatusToString(h.getModelStatus())
     info = h.getInfo()
@@ -690,14 +701,15 @@ def allowed_starts(D):
     return A
 
 
-def complete_start(D, m, x, A, start_of):
+def complete_start(D, m, x, A, start_of, guess=None):
     """Eksik bir başlangıç önerisini tamamlar: önerilen toplantılar sabitlenir, eksik
     toplantıların dersleri (gerekirse onlarla hoca, blok ya da derslik sınıfı paylaşan
     şubeler de) serbest bırakılıp küçük bir model çözülür. HiGHS kısmi bir öneriyi kendisi
     tamamlayamayınca hiç uygun çözüm bulamadan süreyi bitirebiliyor. Bulunamazsa None."""
+    guess = guess or {}
     missing = {s for (s, k) in A if (s, k) not in start_of}
     print(f"Başlangıç önerisinde yeri olmayan şubeler ({len(missing)}): {', '.join(sorted(missing)[:12])}"
-          + (" ..." if len(missing) > 12 else ""))
+          + (" ..." if len(missing) > 12 else "") + f"; açgözlü tahmin: {len(guess)} toplantı")
     free = {s for s in D["S"] if D["course"][s] in {D["course"][t] for t in missing}}
     # Önce yalnızca eksik şubeler, sonra dersleri, sonra komşuları serbest bırakılır.
     rounds = [set(missing), set(free)]
@@ -719,7 +731,7 @@ def complete_start(D, m, x, A, start_of):
             v.LB = 1
         try:
             budget = 60 if DEADLINE is None else max(10.0, 0.3 * (DEADLINE - time.monotonic()))
-            sol = solve(m, time_limit=min(60, budget))
+            sol = solve(m, time_limit=min(60, budget), start=fixed + [x[key] for key in guess.values()])
             chosen = [v for v in x.values() if sol[v] > 0.5] if sol.ok else None
         finally:
             for v in fixed:
@@ -730,7 +742,10 @@ def complete_start(D, m, x, A, start_of):
             print(f"Başlangıç önerisi tamamlandı ({len(free)} şube serbest bırakıldı).")
             return chosen
         if DROP_UNSTARTED:
-            raise UnstartedSections(sorted(missing))
+            # Önce açgözlü tahminin de yerleştiremediği şubeler, olmazsa hepsi bildirilir.
+            hopeless = sorted(s for s in missing if any(
+                (s, k) not in start_of and (s, k) not in guess for k in range(len(D["K"][s]))))
+            raise UnstartedSections(sorted(missing), hopeless)
     print("Başlangıç önerisi tamamlanamadı; çözücü kendi başına arayacak.")
     return None
 
@@ -1093,9 +1108,24 @@ def solve_stage1(D):
         print(f"Başlangıç önerisi: {len(hint)} toplantıdan {len(start_of)} kullanıldı"
               + (" (kuralı bozdukları için atılanlar: "
                  + ", ".join(f"{k} {v}" for k, v in sorted(dropped.items())) + ")" if dropped else "") + ".")
+    # Yeri olmayan toplantılar için açgözlü bir tahmin: aynı kurallara uyan en ucuz seçenek.
+    # Sabitlenmez; yalnızca onarım modeline başlangıç olarak verilir.
+    guess = {}
+    for (s, k) in A:
+        if (s, k) in start_of:
+            continue
+        for key in sorted(by_sk.get((s, k), []), key=lambda key: cost(*key)):
+            _, _, d, t, c = key
+            hours = [(c, d, h) for h in range(t, t + K[s][k])]
+            if not taken(s, k, d, t) and all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
+                for ch in hours:
+                    used[ch] = used.get(ch, 0) + 1
+                take(s, k, d, t)
+                guess[(s, k)] = key
+                break
     proven = None        # çözücünün uygun bulduğu tam başlangıç programı
     if start_vars and len(start_of) < len(A):
-        proven = complete_start(D, m, x, A, start_of)
+        proven = complete_start(D, m, x, A, start_of, guess)
         start_vars = proven or start_vars
 
     sol = solve(m, start=start_vars)
