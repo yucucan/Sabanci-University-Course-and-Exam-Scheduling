@@ -805,6 +805,44 @@ def suchedule_to_defterdar_workspace(
                 continue
             time_structure.append({"day": day_title, "start": s_t, "end": e_t})
 
+    # One person listed on more meetings of a course than one person could hold in a week
+    # (BannerWeb lists the CIP 101 coordinator on 40+ three-hour project groups with no
+    # published time) is the coordinator, not the teacher: those sections are "Coordinator Only"
+    # too. Capacity = disjoint runs of consecutive teaching slots in the week.
+    runs: List[int] = []
+    for day_title in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]:
+        run = 0
+        for s_t in SLOT_STARTS_40:
+            if any(t["day"] == day_title and t["start"] == s_t for t in time_structure):
+                run += 1
+            else:
+                if run:
+                    runs.append(run)
+                run = 0
+        if run:
+            runs.append(run)
+
+    def meeting_lengths(r_obj: Dict) -> List[int]:
+        parts = [int(x) for x in str(r_obj.get("pattern") or "").split("+") if x.isdigit()]
+        return parts or [1]
+
+    for c_obj in courses_out:
+        for rows_kind in (c_obj["sections"], c_obj["labs"]):
+            by_person = {}
+            for r_obj in rows_kind:
+                by_person.setdefault(r_obj["instructor"], []).append(r_obj)
+            for rows in by_person.values():
+                if len(rows) < 2 or all(r.get("staffPolicy") == "Coordinator Only" for r in rows):
+                    continue
+                lengths = [n for r in rows for n in meeting_lengths(r)]
+                if len(set(lengths)) == 1:
+                    too_many = len(lengths) > sum(run // lengths[0] for run in runs)
+                else:
+                    too_many = sum(lengths) > sum(runs)
+                if too_many:
+                    for r_obj in rows:
+                        r_obj["staffPolicy"] = "Coordinator Only"
+
     return {
         "campuses": [{"name": campus}],
         "buildings": [{"name": b, "campus": campus} for b in buildings_known],
