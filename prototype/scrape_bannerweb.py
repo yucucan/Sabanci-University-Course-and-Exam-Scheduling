@@ -394,7 +394,9 @@ class SUcheduleCourseScraper:
     @staticmethod
     def set_course_code(code: str) -> str:
         code = code.strip()
-        if code and code[-1].isalpha():
+        # Strip only the class-type letters set_course_type knows (CS 201R -> CS 201), so a
+        # course whose code ends in another letter is not merged into a different course.
+        if code and code[-1] in ("L", "D", "R", "N", "S", "E") and code[:-1].rstrip()[-1:].isdigit():
             code = code[:-1].strip()
         return code
 

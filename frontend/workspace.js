@@ -623,7 +623,7 @@ function timetable() {
   document.querySelector('#clear-filters').onclick=()=>{timetableFilters={department:'',instructor:'',classroom:''};render();};
   document.querySelector('#print-timetable').onclick=()=>window.print();
 }
-document.addEventListener('change',e=>{if(e.target.dataset.timetableFilter){timetableFilters[e.target.dataset.timetableFilter]=e.target.value;timetable();}});
+document.addEventListener('change',e=>{const key=e.target.dataset.timetableFilter;if(key){timetableFilters[key]=e.target.value;render();main.querySelector(`[data-timetable-filter="${key}"]`)?.focus();}});
 
 const originalRender=render;
 render=function() {

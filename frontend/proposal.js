@@ -908,7 +908,17 @@ function replacePersonalCalendar(page,action,reference){
     entity=data.instructors.find(p=>p.email===email);if(!entity)return;
     sessions=sessionsForStaff(entity,true);
     card=s=>sessionCard(s,{hideInstructor:true}).replace('</a>',`<small class="assignment-role">${esc(staffAssignment(entity,s))}</small></a>`);
-    old.outerHTML=weeklyCalendar(sessions,{entity,card,weekends:Boolean(staffView.weekends),label:'Personal weekly timetable'});
+    old.outerHTML=`<div class="filter-bar room-switcher-bar"><label class="weekend-switch"><input id="staff-weekends-toggle" type="checkbox" ${staffView.weekends?'checked':''}> Show weekends</label><button type="button" class="primary" id="staff-edit-studio-btn">Edit in Timetable Studio →</button></div>`+
+      weeklyCalendar(sessions,{entity,card,weekends:Boolean(staffView.weekends),label:'Personal weekly timetable'});
+    main.querySelector('#staff-weekends-toggle').onchange=e=>{staffView.weekends=e.target.checked;render();main.querySelector('#staff-weekends-toggle')?.focus();};
+    main.querySelector('#staff-edit-studio-btn').onclick=()=>{
+      timetableStudio.mode='instructor';
+      timetableStudio.showAllCampus=false;
+      timetableStudio.selectedKey='';
+      timetableStudio.targetSlot=null;
+      timetableFilters={course:'',instructor:staffName(entity),classroom:''};
+      location.hash='timetable';
+    };
     return;
   }
 }
