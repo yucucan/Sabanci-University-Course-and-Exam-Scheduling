@@ -1,4 +1,8 @@
-"""End-to-end validation and solver benchmark across all 167 historical BannerWeb semester files."""
+"""End-to-end validation and solver benchmark across all 167 historical BannerWeb semester files.
+
+Every past term is run through the built-in course scheduler with BENCHMARK_SECONDS (default
+30) seconds, first with the default rules and then, when something is left unplaced, with the
+Fit-All relaxations. Placement rates count sections as the scheduler does."""
 
 from concurrent.futures import ProcessPoolExecutor, as_completed
 import json
@@ -14,6 +18,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PAST_DIR = REPO_ROOT / "local-imports" / "past-semesters"
 
 
+SECONDS = float(os.environ.get("BENCHMARK_SECONDS", "30"))
+
+
 def _benchmark_one_semester(term_and_path: Tuple[str, str, str]) -> Dict:
     term, label, path_str = term_and_path
     p = Path(path_str)
@@ -24,10 +31,8 @@ def _benchmark_one_semester(term_and_path: Tuple[str, str, str]) -> Dict:
     # Verify classroom capacity invariant: every room capacity >= max demand assigned to it
     room_caps = {r["code"]: r["capacity"] for r in ws["classrooms"]}
     room_overflows = 0
-    total_secs = 0
     for c in ws["courses"]:
         for s in (*c["sections"], *c["labs"]):
-            total_secs += 1
             for m in [s, *s.get("additionalMeetings", [])]:
                 rc = m.get("classroom")
                 if rc and rc in room_caps and s["demand"] > room_caps[rc]:
@@ -39,11 +44,13 @@ def _benchmark_one_semester(term_and_path: Tuple[str, str, str]) -> Dict:
         {
             "kind": "courses",
             "state": ws,
-            "settings": {"seconds": 1.2},
+            "settings": {"seconds": SECONDS},
         }
     )
     strict_ms = (time.perf_counter() - t_strict) * 1000.0
 
+    # Sections as the scheduler counts them (sections and labs of courses that are On).
+    total_secs = strict_res["metrics"]["sections"]
     strict_placed = strict_res["metrics"]["placed"]
     strict_unplaced = strict_res["metrics"]["unplaced"]
     fit_placed = strict_placed
@@ -55,7 +62,7 @@ def _benchmark_one_semester(term_and_path: Tuple[str, str, str]) -> Dict:
                 "kind": "courses",
                 "state": ws,
                 "settings": {
-                    "seconds": 1.2,
+                    "seconds": SECONDS,
                     "relaxations": {
                         "nonLectureStaff": True,
                         "academicBlocks": "lectures_single",
@@ -79,12 +86,22 @@ def _benchmark_one_semester(term_and_path: Tuple[str, str, str]) -> Dict:
         "strictPlaced": strict_placed,
         "strictUnplaced": strict_unplaced,
         "strictHardViolations": len(strict_res.get("violations", [])),
+        "strictUnplacedReasons": _reasons(strict_res),
         "strictSeatUtilPct": strict_res["metrics"].get("seatUtilizationPercent", 0),
         "fitAllPlaced": fit_placed,
         "loadMs": round(load_ms, 2),
         "strictSolveMs": round(strict_ms, 1),
         "fitAllSolveMs": round(fit_ms, 1),
     }
+
+
+def _reasons(result: Dict) -> Dict[str, int]:
+    out: Dict[str, int] = {}
+    for finding in result.get("findings", []):
+        if " — " in finding:
+            reason = finding.split(" — ", 1)[1]
+            out[reason] = out.get(reason, 0) + 1
+    return out
 
 
 def run_full_167_benchmark() -> Dict:
@@ -185,6 +202,7 @@ def run_full_167_benchmark() -> Dict:
         "defterdarSchemaValidated": schema_out["validated"],
         "defterdarSchemaValidationMs": schema_ms,
         "parallelWorkers": workers,
+        "secondsPerSemester": SECONDS,
         "totalSectionsTested": tot_secs,
         "totalStrictPlaced": tot_strict_placed,
         "strictPlacementRatePct": round(100.0 * tot_strict_placed / max(1, tot_secs), 2),

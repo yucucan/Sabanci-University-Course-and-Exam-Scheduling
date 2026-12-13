@@ -817,6 +817,48 @@ class SemesterTests(unittest.TestCase):
         self.assertEqual(ws["courses"][0]["sections"][0]["end"], "12:30")
         self.assertEqual(len(ws["courses"][0]["sections"][0]["additionalMeetings"]), 1)
 
+    def test_past_term_conversion_merges_joint_sections_and_uses_real_rooms(self):
+        from scrape_bannerweb import suchedule_to_defterdar_workspace
+
+        def sec(crn, group, ins, day, place, start, duration, cap):
+            schedule = [{"day": day, "place": place, "start": start, "duration": duration}]
+            return {"crn": crn, "group": group, "instructors": ins, "capacity": cap, "schedule": schedule}
+
+        def course(code, *sections):
+            return {"code": code, "name": code, "classes": [{"type": "", "sections": list(sections)}]}
+
+        data = {
+            "instructors": ["Ada", "Alan"],
+            "places": ["FENS G077", "TBA", "FMAN", "FASS G062"],
+            "placeCapacities": {"FENS G077": 400},
+            "courses": [
+                # cross-listed: same person, same time, same room -> one booking
+                course("CS 412", sec("1", "0", 0, 0, 0, 2, 2, 40)),
+                course("CS 512", sec("2", "0", 0, 0, 0, 2, 2, 30)),
+                # one person listed on two parallel sections -> a coordinator, not a clash
+                course("HIST 191", sec("3", "A", 1, 1, 0, 0, 2, 50), sec("4", "B", 1, 1, 3, 0, 2, 50)),
+                # no bookable room (TBA, a building name) -> imported unplaced
+                course("CIP 101", sec("5", "A", 1, 2, 1, 0, 3, 60), sec("6", "B", 1, 3, 2, 0, 3, 60)),
+            ],
+        }
+        ws = suchedule_to_defterdar_workspace(
+            data, "202501", "Fall", university_rooms={"FENS G077": 60, "FASS G062": 45}
+        )
+        by_code = {c["code"]: c for c in ws["courses"]}
+        merged = by_code["CS 412"]["sections"]
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["codes"], "CS 412/CS 512")
+        self.assertEqual(merged[0]["demand"], 60)  # quota 70, capped to the room's official 60 seats
+        self.assertEqual(by_code["CS 512"]["sections"], [])
+        hist = by_code["HIST 191"]["sections"]
+        self.assertEqual([r["staffPolicy"] for r in hist], ["Coordinator Only"] * 2)
+        self.assertEqual(hist[1]["demand"], 45)
+        cip = by_code["CIP 101"]["sections"]
+        self.assertEqual([(r["day"], r["classroom"]) for r in cip], [("", ""), ("", "")])
+        self.assertEqual(by_code["CIP 101"]["scheduleStatus"], "On")
+        rooms = {r["code"]: r["capacity"] for r in ws["classrooms"]}
+        self.assertEqual(rooms, {"FENS-G077": 60, "FASS-G062": 45})
+
     def test_role_aware_staff_block_policies_and_minimal_repair(self):
         state = small()
         state["timeStructure"] = [

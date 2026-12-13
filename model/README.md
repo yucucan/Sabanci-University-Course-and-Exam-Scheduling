@@ -56,12 +56,19 @@ infeasible.
   Stage 2 guarantee still holds.
 * `WARM_START` (optional) gives the solver a starting timetable as
   `{(section, meeting_from_0): (day, slot, room)}`. In re-plan mode the published timetable
-  is used. Starts that break a hard order rule are dropped, and the solver fills in the rest.
+  is used. Start meetings that break a hard rule (same instructor, block, lecture and its
+  own recitation or lab, same section twice a day, hard order rule, room-class capacity) are
+  dropped, and the solver fills in the rest. Published timetables do contain such clashes.
   The website passes the result of its fast built-in search here. Without a start, HiGHS
   found no timetable for `veri_s1.0` (632 sections, real rooms) within 20 minutes.
-* If the start breaks a hard rule, a small repair model frees the affected courses (and,
-  if needed, the sections that share their staff, blocks or room classes). It then
-  completes the start before the main solve.
+* If the start has no place for some meetings, a small repair model first frees only those
+  sections, then their courses, then the sections that share their staff or blocks (and,
+  for small cases, room classes). It completes the start before the main solve. If the
+  main solve runs out of time, the completed start is returned as the solution.
+* `DROP_UNSTARTED` (website, HiGHS only): when the first repair fails, the model raises
+  `UnstartedSections` with the sections that had no place. The website leaves them unplaced
+  and rebuilds the model, so a run without a Gurobi licence always ends with a timetable.
+  `highs_needed()` tells whether the models will be solved with HiGHS.
 * `precheck` also compares room hours. The sections that fit only in a set of rooms must
   fit into that set's weekly slots. This proves at once that `veri_s1.0` cannot be
   scheduled with the real classrooms: 70 lab sections with more than 24 students need 140

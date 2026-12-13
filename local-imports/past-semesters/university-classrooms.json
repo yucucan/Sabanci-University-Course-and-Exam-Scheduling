@@ -1,0 +1,400 @@
+{
+ "source": "Sabancı University classroom list (sınıf kapasiteleri.xlsx), received December 2026",
+ "classrooms": [
+  {
+   "room": "FASS 1014",
+   "category": "Laboratory",
+   "capacity": 24
+  },
+  {
+   "room": "FASS 1075",
+   "category": "Classroom",
+   "capacity": 50
+  },
+  {
+   "room": "FASS 1079",
+   "category": "Classroom",
+   "capacity": 50
+  },
+  {
+   "room": "FASS 1080",
+   "category": "Classroom",
+   "capacity": 30
+  },
+  {
+   "room": "FASS 1081",
+   "category": "Classroom",
+   "capacity": 35
+  },
+  {
+   "room": "FASS 1097",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 2031",
+   "category": "Classroom",
+   "capacity": 40
+  },
+  {
+   "room": "FASS 2080",
+   "category": "Classroom",
+   "capacity": 12
+  },
+  {
+   "room": "FASS 2101",
+   "category": "Classroom",
+   "capacity": 16
+  },
+  {
+   "room": "FASS G043",
+   "category": "Classroom",
+   "capacity": 32
+  },
+  {
+   "room": "FASS G050",
+   "category": "Classroom",
+   "capacity": 30
+  },
+  {
+   "room": "FASS 1050",
+   "category": "Classroom",
+   "capacity": 108
+  },
+  {
+   "room": "FASS 1089",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 1096",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 2128",
+   "category": "TEAL Classroom",
+   "capacity": 108
+  },
+  {
+   "room": "FASS G048",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS G049",
+   "category": "Classroom",
+   "capacity": 56
+  },
+  {
+   "room": "FASS G056",
+   "category": "Classroom",
+   "capacity": 38
+  },
+  {
+   "room": "FASS 1076",
+   "category": "TEAL Classroom",
+   "capacity": 72
+  },
+  {
+   "room": "FASS G052",
+   "category": "Classroom",
+   "capacity": 56
+  },
+  {
+   "room": "FASS G022",
+   "category": "Classroom",
+   "capacity": 70
+  },
+  {
+   "room": "FASS G030",
+   "category": "Laboratory",
+   "capacity": 24
+  },
+  {
+   "room": "FASS G025",
+   "category": "Classroom",
+   "capacity": 56
+  },
+  {
+   "room": "FASS 1099",
+   "category": "Classroom",
+   "capacity": 55
+  },
+  {
+   "room": "FASS 1101",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 1103",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 1010",
+   "category": "Classroom",
+   "capacity": 110
+  },
+  {
+   "room": "FASS 1011",
+   "category": "Classroom",
+   "capacity": 63
+  },
+  {
+   "room": "FASS 1098",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 1102",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 2023",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FASS 1001",
+   "category": "Classroom",
+   "capacity": 63
+  },
+  {
+   "room": "FASS G006",
+   "category": "Classroom",
+   "capacity": 70
+  },
+  {
+   "room": "FASS G018",
+   "category": "Classroom",
+   "capacity": 100
+  },
+  {
+   "room": "FASS G062",
+   "category": "Auditorium",
+   "capacity": 172
+  },
+  {
+   "room": "FASS G037",
+   "category": "Studio Room",
+   "capacity": 4
+  },
+  {
+   "room": "FASS G038",
+   "category": "Studio Room",
+   "capacity": 6
+  },
+  {
+   "room": "FASS G040",
+   "category": "Studio Room",
+   "capacity": 5
+  },
+  {
+   "room": "FENS L061",
+   "category": "Classroom",
+   "capacity": 40
+  },
+  {
+   "room": "FENS L065",
+   "category": "Classroom",
+   "capacity": 35
+  },
+  {
+   "room": "FENS L067",
+   "category": "Classroom",
+   "capacity": 35
+  },
+  {
+   "room": "FENS L062",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FENS L063",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FENS G055",
+   "category": "TEAL Classroom",
+   "capacity": 65
+  },
+  {
+   "room": "FENS G059",
+   "category": "TEAL Classroom",
+   "capacity": 45
+  },
+  {
+   "room": "FENS G077",
+   "category": "Auditorium",
+   "capacity": 382
+  },
+  {
+   "room": "FENS G015",
+   "category": "Classroom",
+   "capacity": 45
+  },
+  {
+   "room": "FENS G025",
+   "category": "Classroom",
+   "capacity": 40
+  },
+  {
+   "room": "FENS L027",
+   "category": "Classroom",
+   "capacity": 40
+  },
+  {
+   "room": "FENS L030",
+   "category": "Classroom",
+   "capacity": 50
+  },
+  {
+   "room": "FENS L035",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FENS L047",
+   "category": "Classroom",
+   "capacity": 50
+  },
+  {
+   "room": "FENS L048",
+   "category": "Classroom",
+   "capacity": 35
+  },
+  {
+   "room": "FENS 2019",
+   "category": "Classroom",
+   "capacity": 45
+  },
+  {
+   "room": "FENS L029",
+   "category": "Classroom",
+   "capacity": 40
+  },
+  {
+   "room": "FENS L055",
+   "category": "Classroom",
+   "capacity": 62
+  },
+  {
+   "room": "FENS L056",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FENS L058",
+   "category": "Classroom",
+   "capacity": 35
+  },
+  {
+   "room": "FENS G029",
+   "category": "Classroom",
+   "capacity": 60
+  },
+  {
+   "room": "FENS G032",
+   "category": "Classroom",
+   "capacity": 81
+  },
+  {
+   "room": "FENS G035",
+   "category": "Classroom",
+   "capacity": 80
+  },
+  {
+   "room": "FENS L045",
+   "category": "Classroom",
+   "capacity": 130
+  },
+  {
+   "room": "FENS 1033",
+   "category": "Laboratory",
+   "capacity": 60
+  },
+  {
+   "room": "FENS G049/G050",
+   "category": "Laboratory",
+   "capacity": 80
+  },
+  {
+   "room": "FENS L001",
+   "category": "Laboratory",
+   "capacity": 24
+  },
+  {
+   "room": "FENS L002",
+   "category": "Laboratory",
+   "capacity": 20
+  },
+  {
+   "room": "FMAN G071",
+   "category": "Auditorium",
+   "capacity": 350
+  },
+  {
+   "room": "FMAN G060",
+   "category": "Classroom",
+   "capacity": 50
+  },
+  {
+   "room": "FMAN G041",
+   "category": "Classroom",
+   "capacity": 30
+  },
+  {
+   "room": "FMAN G042",
+   "category": "Classroom",
+   "capacity": 30
+  },
+  {
+   "room": "FMAN G050",
+   "category": "Classroom",
+   "capacity": 24
+  },
+  {
+   "room": "FMAN G062",
+   "category": "Classroom",
+   "capacity": 20
+  },
+  {
+   "room": "FMAN G065",
+   "category": "Classroom",
+   "capacity": 30
+  },
+  {
+   "room": "FMAN G045",
+   "category": "Classroom",
+   "capacity": 30
+  },
+  {
+   "room": "FMAN G056",
+   "category": "Classroom",
+   "capacity": 20
+  },
+  {
+   "room": "FMAN G098",
+   "category": "Classroom",
+   "capacity": 40
+  },
+  {
+   "room": "FMAN G013",
+   "category": "Classroom",
+   "capacity": 72
+  },
+  {
+   "room": "FMAN L014",
+   "category": "TEAL Classroom",
+   "capacity": 90
+  },
+  {
+   "room": "FMAN L018",
+   "category": "Classroom",
+   "capacity": 66
+  }
+ ]
+}

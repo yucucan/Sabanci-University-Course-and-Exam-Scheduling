@@ -483,8 +483,19 @@ def suchedule_to_defterdar_workspace(
     term_code: str,
     term_label: str = "",
     room_capacities: Optional[Dict[str, int]] = None,
+    university_rooms: Optional[Dict[str, int]] = None,
 ) -> Dict:
-    """Convert a scraped SUchedule JSON dict into a valid Defterdar workspace JSON object."""
+    """Convert a scraped SUchedule JSON dict into a valid Defterdar workspace JSON object.
+
+    BannerWeb lists one CRN per registration group, so a single class often appears as
+    several sections: joint groups of one course (CIP 101 A and AY) and cross-listed
+    courses (CS 48011 / CS 58011) that meet together in the same room with the same
+    instructor. Those are merged into one booking (``codes`` lists every course code), so
+    the published timetable is not reported as double-booked. A meeting with no room (TBA)
+    keeps an empty room. ``university_rooms`` (place -> seats from the university's
+    classroom list) overrides the estimated capacity of the rooms it names; a section that
+    met only in such rooms gets at most that many students, since BannerWeb's capacity is a
+    registration quota, not an enrollment."""
     campus = "Sabancı University"
     buildings_known = ["FENS", "FASS", "FMAN", "SL", "UC", "Other"]
     faculty = "Sabancı University"
@@ -506,14 +517,19 @@ def suchedule_to_defterdar_workspace(
     classrooms = []
     valid_room_codes = set()
     for idx, place in enumerate(su_data.get("places", [])):
-        if not place or place.upper() == "TBA":
-            continue
+        if not place or place.upper() == "TBA" or not re.search(r"\d", place):
+            continue  # TBA, or only a building or campus name ("FMAN"): not a bookable room
         code = re.sub(r"\s+", "-", place.strip())[:40]
         if not code or code in valid_room_codes:
             continue
         valid_room_codes.add(code)
         bldg = next((b for b in buildings_known[:-1] if place.startswith(b)), "Other")
-        cap = int((room_capacities or {}).get(place) or place_caps.get(place) or 0)
+        cap = int(
+            (university_rooms or {}).get(place.strip())
+            or (room_capacities or {}).get(place)
+            or place_caps.get(place)
+            or 0
+        )
         if cap <= 0:
             cap = 80
         classrooms.append(
@@ -586,7 +602,38 @@ def suchedule_to_defterdar_workspace(
             cand = re.sub(r"\s+", "-", place_list[p_idx].strip())[:40]
             if cand in valid_room_codes:
                 return cand
-        return classrooms[0]["code"]
+        return ""  # TBA: no room was published (never another class's room)
+
+    def valid_meeting(m: Dict) -> bool:
+        d_i, s_i, dur = m.get("day", -1), m.get("start", -1), m.get("duration", -1)
+        return 0 <= d_i < 7 and 0 <= s_i < 11 and 1 <= dur <= 3 and s_i + dur - 1 < 11
+
+    # Joint and cross-listed CRNs: same instructor, same meetings in the same real rooms.
+    groups: Dict[Tuple, List[Tuple[str, Dict]]] = {}
+    for c in su_data.get("courses", []):
+        for cls_group in c.get("classes", []):
+            for sec in cls_group.get("sections", []):
+                sched = sec.get("schedule", [])
+                if not sched or not all(valid_meeting(m) and room_code_for(m.get("place", -1)) for m in sched):
+                    continue
+                key = (
+                    sec.get("instructors", 0),
+                    tuple(sorted((m["day"], m["start"], m["duration"], m["place"]) for m in sched)),
+                )
+                groups.setdefault(key, []).append((c["code"].strip(), sec))
+    merged_into: Dict[int, Dict] = {}  # id(secondary section) -> primary info
+    joint_of: Dict[int, Dict] = {}  # id(primary section) -> {"codes": [...], "quota": n}
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        codes = list(dict.fromkeys(code for code, _ in members))
+        quota = sum(max(1, int(sec.get("capacity") or 35)) for _, sec in members)
+        joint_of[id(members[0][1])] = {"codes": codes, "quota": quota, "count": len(members)}
+        for _, sec in members[1:]:
+            merged_into[id(sec)] = members[0][1]
+    real_caps = {
+        re.sub(r"\s+", "-", k.strip())[:40]: v for k, v in (university_rooms or {}).items()
+    }
 
     courses_out = []
     seen_codes = set()
@@ -599,10 +646,13 @@ def suchedule_to_defterdar_workspace(
         secs_out = []
         labs_out = []
         used_sec_names = set()
+        had_times = False
         for cls_group in c.get("classes", []):
             c_type = cls_group.get("type", "")
             is_lec = c_type == ""
             for sec in cls_group.get("sections", []):
+                if id(sec) in merged_into:
+                    continue  # taught together with another CRN; booked once
                 grp = sec.get("group") or "0"
                 base_name = f"{code}-{c_type or 'LEC'}-{grp}"
                 sec_name = base_name
@@ -622,7 +672,7 @@ def suchedule_to_defterdar_workspace(
                     d_i = m.get("day", -1)
                     s_i = m.get("start", -1)
                     dur = m.get("duration", -1)
-                    if 0 <= d_i < 7 and 0 <= s_i < 11 and 1 <= dur <= 3 and s_i + dur - 1 < 11:
+                    if valid_meeting(m):
                         day_up = DAY_NAMES[d_i]
                         start_t = SLOT_STARTS_40[s_i]
                         end_t = SLOT_ENDS_30[s_i + dur - 1]
@@ -644,10 +694,20 @@ def suchedule_to_defterdar_workspace(
                 raw_inst_list = su_data.get("instructors", [])
                 raw_inst_name = raw_inst_list[inst_idx] if 0 <= inst_idx < len(raw_inst_list) else ""
                 is_placeholder_inst = raw_inst_name.strip().upper() in ("TBA", "STAFF", "")
+                pat = "+".join(str(vm["blocks"]) for vm in valid_meetings) if valid_meetings else "1"
+                if valid_meetings:
+                    had_times = True
+                if any(not vm["classroom"] for vm in valid_meetings):
+                    # No room was published (TBA). A booking needs a room, so the section is
+                    # imported unplaced with its meeting pattern; a course run places it.
+                    valid_meetings = []
                 first_m = valid_meetings[0] if valid_meetings else {"day": "", "start": "", "end": "", "classroom": ""}
                 extra_m = valid_meetings[1:] if len(valid_meetings) > 1 else []
-                pat = "+".join(str(vm["blocks"]) for vm in valid_meetings) if valid_meetings else "1"
-                sec_demand = max(1, int(sec.get("capacity") or 35))
+                joint = joint_of.get(id(sec))
+                sec_demand = joint["quota"] if joint else max(1, int(sec.get("capacity") or 35))
+                real_in = {vm["classroom"] for vm in valid_meetings} & set(real_caps)
+                if real_in:
+                    sec_demand = max(1, min(sec_demand, min(real_caps[r] for r in real_in)))
                 row_obj = {
                     "name": sec_name,
                     "demand": sec_demand,
@@ -662,6 +722,10 @@ def suchedule_to_defterdar_workspace(
                 }
                 if is_placeholder_inst:
                     row_obj["staffPolicy"] = "Coordinator Only"
+                if joint and len(joint["codes"]) > 1:
+                    row_obj["codes"] = "/".join(joint["codes"])
+                if joint:
+                    row_obj["enrollmentSource"] = f"BannerWeb quota of {joint['count']} CRNs taught together"
                 if extra_m:
                     row_obj["additionalMeetings"] = extra_m
                 if is_lec:
@@ -672,7 +736,7 @@ def suchedule_to_defterdar_workspace(
                     row_obj["linkedSection"] = ""
                     labs_out.append(row_obj)
 
-        has_any_scheduled = any(bool(s.get("day")) for s in (*secs_out, *labs_out))
+        has_any_scheduled = had_times
         total_cap = sum(s["demand"] for s in secs_out) or sum(l["demand"] for l in labs_out) or 35
         planned_secs = len(secs_out) or len(labs_out) or 1
         sec_cap = max([s["demand"] for s in secs_out] or [l["demand"] for l in labs_out] or [35])
@@ -698,14 +762,44 @@ def suchedule_to_defterdar_workspace(
         for s_obj in (*c_obj["sections"], *c_obj["labs"]):
             for m_obj in [s_obj, *s_obj.get("additionalMeetings", [])]:
                 rc = m_obj.get("classroom")
+                if rc in real_caps:
+                    continue  # official capacity; never inflate it
                 if rc and rc in room_by_code and s_obj["demand"] > room_by_code[rc]["capacity"]:
                     room_by_code[rc]["capacity"] = s_obj["demand"]
                     room_by_code[rc]["examCapacity"] = max(10, round(s_obj["demand"] * 0.5))
 
+    # BannerWeb lists the course coordinator instead of the person in the room: on
+    # recitations and labs, and on courses such as CIP 101 or parallel team-taught lectures.
+    # When one person is listed on overlapping sections of a course, they cannot teach them
+    # all, so those sections are marked "Coordinator Only" (no staff clash is assumed).
+    for c_obj in courses_out:
+        for rows_kind in (c_obj["sections"], c_obj["labs"]):
+            by_person: Dict[str, List[Dict]] = {}
+            for r_obj in rows_kind:
+                by_person.setdefault(r_obj["instructor"], []).append(r_obj)
+            for rows in by_person.values():
+                meets = [(r, m) for r in rows for m in [r, *r.get("additionalMeetings", [])] if m.get("day")]
+                for i, (r1, m1) in enumerate(meets):
+                    for r2, m2 in meets[i + 1:]:
+                        if (
+                            r1 is not r2
+                            and m1["day"] == m2["day"]
+                            and m1["start"] < m2["end"]
+                            and m2["start"] < m1["end"]
+                        ):
+                            r1["staffPolicy"] = r2["staffPolicy"] = "Coordinator Only"
+
+    # Friday 12:40-14:30 is kept free, unless this term's published timetable used it.
+    friday_used = any(
+        m_obj.get("day") == "FRIDAY" and m_obj["start"] < "14:30" and "12:40" < m_obj["end"]
+        for c_obj in courses_out
+        for s_obj in (*c_obj["sections"], *c_obj["labs"])
+        for m_obj in [s_obj, *s_obj.get("additionalMeetings", [])]
+    )
     time_structure = []
     for day_title in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]:
         for s_t, e_t in zip(SLOT_STARTS_40, SLOT_ENDS_30):
-            if day_title == "Friday" and s_t in ("12:40", "13:40"):
+            if day_title == "Friday" and s_t in ("12:40", "13:40") and not friday_used:
                 continue
             time_structure.append({"day": day_title, "start": s_t, "end": e_t})
 
