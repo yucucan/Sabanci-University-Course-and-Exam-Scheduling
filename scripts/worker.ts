@@ -13,10 +13,30 @@ function interpreter() {
     (existsSync(installed) ? installed : process.platform === 'win32' ? 'python' : 'python3')
   );
 }
+const ERROR_MARK = 'DEFTERDAR-ERROR: ';
 export function calculate(input: unknown, signal: AbortSignal): Promise<Record<string, any>> {
   return new Promise((resolve, reject) => {
     const env: NodeJS.ProcessEnv = { PYTHONUTF8: '1' };
-    for (const k of ['PATH', 'Path', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'LANG', 'LD_LIBRARY_PATH'])
+    for (const k of [
+      'PATH',
+      'Path',
+      'SystemRoot',
+      'TEMP',
+      'TMP',
+      'TMPDIR',
+      'LANG',
+      'LD_LIBRARY_PATH',
+      // Team model engine: Gurobi licence lookup (gurobi.lic is searched in the home folder) and options
+      'HOME',
+      'USERPROFILE',
+      'GUROBI_HOME',
+      'GRB_LICENSE_FILE',
+      'GRB_WLSACCESSID',
+      'GRB_WLSSECRET',
+      'GRB_LICENSEID',
+      'TEAM_MODEL_SOLVER',
+      'TEAM_MODEL_ROOM_CLASSES',
+    ])
       if (process.env[k]) env[k] = process.env[k];
     const proc = spawn(interpreter(), ['prototype/run_job.py'], { signal, windowsHide: true, env });
     const output: Buffer[] = [];
@@ -28,11 +48,16 @@ export function calculate(input: unknown, signal: AbortSignal): Promise<Record<s
       else output.push(chunk);
     });
     proc.stderr.on('data', (chunk) => {
-      detail = (detail + chunk.toString()).slice(-1500);
+      detail = (detail + chunk.toString()).slice(-4000);
     });
     proc.on('error', reject);
     proc.on('close', (code) => {
-      if (code !== 0) return reject(Error(detail.trim() || 'Worker stopped before producing a preview.'));
+      if (code !== 0) {
+        // Solvers may print banners on stderr; the worker marks its own error line.
+        const marked = detail.lastIndexOf(ERROR_MARK);
+        const message = marked >= 0 ? detail.slice(marked + ERROR_MARK.length) : detail;
+        return reject(Error(message.trim().slice(-1500) || 'Worker stopped before producing a preview.'));
+      }
       try {
         resolve(JSON.parse(Buffer.concat(output).toString()));
       } catch {
@@ -60,7 +85,10 @@ export async function runNext(db: Database) {
   if (!job) return false;
   const args = [job.id, lease],
     controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 180_000);
+  // The Python worker stops itself at the run's budget; allow room for loading,
+  // checking and reporting (the team model may run for up to 900 seconds).
+  const budget = Number((job.settings as { seconds?: unknown } | null)?.seconds) || 30;
+  const timeout = setTimeout(() => controller.abort(), (Math.min(900, budget) + 180) * 1000);
   const heartbeat = setInterval(async () => {
     try {
       const q = await db.query(

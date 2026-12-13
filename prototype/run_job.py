@@ -23,7 +23,43 @@ from semester_check import verify_courses, verify_exams
 from workbooks import import_book
 
 
+def team_engine(kind, settings):
+    return kind == "courses" and (settings or {}).get("engine") == "team"
+
+
+def solve_team(original, settings, final_deadline):
+    """Team model (model/comet_sighted.py): rooms come from its own Stage 2."""
+    from team_model import course_run_team
+
+    run_settings = deepcopy(settings)
+    relax = run_settings.get("relaxations") if isinstance(run_settings.get("relaxations"), dict) else {}
+    other_blocks = relax.get("academicBlocks") not in (None, "lectures_single")
+    if other_blocks:
+        # The team model has one block rule; check its result against that rule.
+        run_settings["relaxations"] = dict(relax, academicBlocks="lectures_single")
+    result = course_run_team(deepcopy(original), run_settings, final_deadline)
+    if other_blocks:
+        result["findings"].append(
+            "The team model always uses its own academic block rule; the Academic blocks setting applies to the built-in search only."
+        )
+    result["searchAttempts"] = 1
+    info = result["teamModel"]
+    result["roomStage"] = {
+        "model": "Team model Stage 2: one room per meeting inside the room class chosen in Stage 1",
+        "status": f"Solved with {info['solver'] or 'no solver'}"
+        + (
+            f", Stage 1 gap {100 * info['gap']:.2f}%"
+            if isinstance(info.get("gap"), (int, float))
+            else (", Stage 1 gap unknown (time ran out before a lower bound)" if info["solver"] else "")
+        ),
+        "elapsedSeconds": info["seconds"],
+    }
+    return result, run_settings, verify_courses(result["candidate"], run_settings)
+
+
 def solve_once(kind, original, settings, stage1_deadline, final_deadline):
+    if team_engine(kind, settings):
+        return solve_team(original, settings, final_deadline)
     generate, verify = (course_run, verify_courses) if kind == "courses" else (exam_run, verify_exams)
     run_settings = deepcopy(settings)
     if kind == "courses" and normalize_relaxations(run_settings)["teamLectures"]:
@@ -116,10 +152,11 @@ def process(job):
     if kind == "import":
         result = import_book(state, job["upload"])
     else:
-        seconds = max(0.0, min(120.0, float(settings.get("seconds", 30))))
+        limit = 900.0 if team_engine(kind, settings) else 120.0
+        seconds = max(0.0, min(limit, float(settings.get("seconds", 30))))
         budget_display = int(seconds) if seconds == int(seconds) else round(seconds, 3)
         original = deepcopy(state)
-        fit_all = bool(settings.get("fitAll"))
+        fit_all = bool(settings.get("fitAll")) and not team_engine(kind, settings)
         starting_labels = active_relaxation_labels(kind, settings)
         starting_was_strict = not bool(starting_labels)
         first_budget = seconds * (0.35 if fit_all else 1.0)
@@ -254,7 +291,12 @@ def process(job):
         result["violations"] = errors
         result["metrics"]["hardViolations"] = len(errors)
         result["method"] = (
-            f"Best scenario found within {budget_display} seconds using bounded time-placement search with hypothetical constraint relaxations, followed by fixed-time room optimization (not approved university policy)."
+            "Team model (model/comet_sighted.py): Stage 1 chooses every meeting's time and room class, "
+            f"Stage 2 picks rooms; solved with {result['teamModel']['solver']}"
+            + (" (free fallback, no full Gurobi licence found)" if result["teamModel"]["solver"] == "highs" else "")
+            + ". Every section the model accepts is placed or the run reports why."
+            if team_engine(kind, settings)
+            else f"Best scenario found within {budget_display} seconds using bounded time-placement search with hypothetical constraint relaxations, followed by fixed-time room optimization (not approved university policy)."
             if active_labels
             else "Bounded time-placement search, followed by fixed-time room optimization. Whole-schedule optimality is unproven."
         )
@@ -273,5 +315,6 @@ if __name__ == "__main__":
                 process(json.load(sys.stdin)), response, default=str, allow_nan=False, separators=(",", ":")
             )
     except Exception as exc:
-        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
+        # The Node worker shows the text after this marker (solver banners may precede it).
+        print(f"\nDEFTERDAR-ERROR: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         sys.exit(1)

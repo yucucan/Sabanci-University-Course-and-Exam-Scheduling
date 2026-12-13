@@ -53,12 +53,12 @@ def named(rows, value):
         rows.append({"name": value})
 
 
-def course(state, code):
+def course(state, code, faculty=None):
     found = next((c for c in state["courses"] if c["code"] == code), None)
     if found:
         return found
     subject = code.split()[0]
-    faculty = "Imported subjects"
+    faculty = faculty or "Imported subjects"
     named(state["faculties"], faculty)
     if not any(d["abbreviation"] == subject for d in state["departments"]):
         state["departments"].append({"name": subject, "abbreviation": subject, "faculty": faculty})
@@ -85,14 +85,14 @@ def rooms(state, rows, exam=False):
         if not isinstance(code, str) or code in seen or not isinstance(cap, int) or cap < 1:
             raise ValueError(f"rooms row {i}: invalid room or capacity")
         seen.add(code)
-        building = code.rsplit(" ", 1)[0]
+        building = str(r.get("building") or "").strip() or code.rsplit(" ", 1)[0]
         old = next((item for item in state["classrooms"] if item["code"] == code), {})
         if not any(b["name"] == building for b in state["buildings"]):
             state["buildings"].append({"name": building, "campus": campus})
         kind = (
             old.get("type", "Classroom")
             if exam
-            else ("Laboratory" if "lab" in str(r.get("equipment")) else "Classroom")
+            else r.get("category") or ("Laboratory" if "lab" in str(r.get("equipment")) else "Classroom")
         )
         named(state["classroomTypes"], kind)
         record = {
@@ -171,7 +171,29 @@ def course_tables(state, t):
     seen = set()
     for i, r in enumerate(t["sections"], 2):
         sid, code, person = r["section"], r["course"], r["instructor"]
-        lengths = list(map(int, str(r["dist_of_hours"]).split("+")))
+        try:
+            lengths = list(map(int, str(r["dist_of_hours"]).split("+")))
+        except ValueError:
+            raise ValueError(f"sections row {i}: dist_of_hours '{r['dist_of_hours']}' should look like 2+1")
+        if not isinstance(sid, str) or not sid.strip() or not isinstance(code, str) or not code.strip():
+            raise ValueError(f"sections row {i}: section and course are required")
+        if not isinstance(person, str) or not person.strip():
+            raise ValueError(f"sections row {i}: instructor is required")
+        if not isinstance(r["expected_enrollment"], int) or r["expected_enrollment"] < 0:
+            raise ValueError(f"sections row {i}: expected_enrollment must be a whole number")
+        if min(lengths, default=0) < 1:
+            raise ValueError(f"sections row {i}: every meeting needs at least one block")
+        if not parts[sid] and t.get("_unpublished_ok"):
+            # Planning from scratch: the section has no published meetings yet.
+            for p, n in enumerate(lengths):
+                parts[sid][p] = {"day": "", "start": "", "end": "", "classroom": "", "fixedTime": False, "blocks": n}
+                if (sid, p) in fixed:
+                    d, h = fixed[sid, p]
+                    if any((d, h + j) not in grid for j in range(n)):
+                        raise ValueError(f"fixed_times: {sid} part {p + 1} does not fit the time grid")
+                    parts[sid][p].update(
+                        day=DAYS[d].upper(), start=grid[d, h][0], end=grid[d, h + n - 1][1], fixedTime=True
+                    )
         if (
             sid in seen
             or set(parts[sid]) != set(range(len(lengths)))
@@ -179,8 +201,17 @@ def course_tables(state, t):
         ):
             raise ValueError(f"sections row {i}: missing, duplicate or inconsistent parts for {sid}")
         seen.add(sid)
-        c = course(state, code)
+        c = course(state, code, r.get("faculty"))
         faculty = next(d["faculty"] for d in state["departments"] if d["abbreviation"] == c["department"])
+        people = [v.strip() for v in person.split(";") if v.strip()]
+        person, extra = people[0], people[1:3]
+        for other in extra:
+            other_email = other.lower() + "@import.invalid"
+            if not any(p["email"] == other_email for p in state["instructors"]):
+                state["instructors"].append(
+                    dict(name=other, surname="(coded)", role="Instructor", email=other_email, faculty=faculty,
+                         department=c["department"], min=0, max=24, availability=staff_slots[other])
+                )
         email = person.lower() + "@import.invalid"
         if not any(p["email"] == email for p in state["instructors"]):
             state["instructors"].append(
@@ -201,8 +232,10 @@ def course_tables(state, t):
             name=sid,
             demand=r["expected_enrollment"],
             instructor=person + " (coded)",
-            teachingAssistant="",
-            learningAssistant="",
+            # Team-taught sections ("I11;I12"): the 2nd and 3rd person are kept in the
+            # assistant fields so that every teacher is kept out of parallel classes.
+            teachingAssistant=(extra[0].lower() + "@import.invalid") if extra else "",
+            learningAssistant=(extra[1].lower() + "@import.invalid") if len(extra) > 1 else "",
             sourceType=r["type"],
             codes=r["codes"],
             enrollmentSource=r["enrollment_source"],
@@ -304,6 +337,171 @@ def exam_tables(state, t):
     }
 
 
+TEAM_WEIGHT_NAMES = {"room": "room_change", "morning": "morning_rec", "pref": "instructor_pref",
+                     "empty": "empty_seats", "fac": "faculty_hour"}
+WEEKDAYS = list(DAYS)[:5]
+
+
+def _cell(v):
+    return v.strip() if isinstance(v, str) else v
+
+
+def is_team_book(t):
+    """The team model's workbook (model/comet_sighted.py, e.g. veri_s1.0.xlsx)."""
+    head = t.get("sections", [{}])[0] if t.get("sections") else {}
+    return {"distribution", "enrollment", "room_req"} <= set(head)
+
+
+def team_tables(t):
+    """Translate the team model's sheets into the Fall 2026 course layout used by the website.
+    The team model's extra sheets (prerequisites, block_enrollment, order_*, faculty_hours)
+    are kept unchanged so the team model engine can read them back."""
+    for sheet in ("time_grid", "rooms", "sections"):
+        if not t.get(sheet):
+            raise ValueError(f"Team model workbook: the {sheet} sheet is missing or empty")
+    starts = {}
+    for i, r in enumerate(t["time_grid"], 2):
+        start = r.get("start")
+        if isinstance(start, dt.time):
+            start = start.strftime("%H:%M")
+        try:
+            begin = minutes(str(start).strip())
+        except ValueError:
+            raise ValueError(f"time_grid row {i}: start '{start}' should look like 08:40")
+        if not isinstance(r.get("slot"), int) or r["slot"] in starts:
+            raise ValueError(f"time_grid row {i}: slot must be a unique whole number")
+        starts[r["slot"]] = begin
+    if sorted(starts) != list(range(len(starts))):
+        raise ValueError("time_grid: slots must be numbered 0, 1, 2, ... without gaps")
+    grid = [
+        dict(day=d, slot=h, label=f"{clock(starts[h])}-{clock(starts[h] + 50)}")
+        for d in WEEKDAYS
+        for h in sorted(starts)
+    ]
+    sections = []
+    for i, r in enumerate(t["sections"], 2):
+        kind = str(_cell(r.get("type")) or "").lower()
+        if kind not in ("lecture", "recitation", "lab", "discussion"):
+            raise ValueError(f"sections row {i}: type '{r.get('type')}' should be lecture, recitation, lab or discussion")
+        req = str(_cell(r.get("room_req")) or "none").lower()
+        enrollment = r.get("enrollment")
+        if isinstance(enrollment, float) and enrollment.is_integer():
+            enrollment = int(enrollment)
+        sections.append(
+            dict(
+                section=_cell(r.get("section")),
+                codes=_cell(r.get("course")),
+                course=_cell(r.get("course")),
+                type=kind,
+                instructor=_cell(r.get("instructor")),
+                dist_of_hours=str(_cell(r.get("distribution"))),
+                expected_enrollment=enrollment,
+                class_req="lab" if req == "lab" else "",
+                enrollment_source="team model workbook",
+                faculty=_cell(r.get("faculty")) or None,
+            )
+        )
+    rooms_rows = [
+        dict(
+            room=_cell(r.get("room")),
+            capacity=r.get("capacity"),
+            equipment="lab" if str(r.get("equipment")).strip().lower() == "lab" else "",
+            capacity_source="team model workbook",
+            building=_cell(r.get("building")),
+        )
+        for r in t["rooms"]
+    ]
+
+    def fixed_rows(rows, sheet):
+        out = []
+        for i, r in enumerate(rows, 2):
+            if not isinstance(r.get("meeting"), int) or r["meeting"] < 1:
+                raise ValueError(f"{sheet} row {i}: meeting numbers start at 1")
+            out.append(dict(section=r["section"], part=r["meeting"] - 1, day=r["day"], start_slot=r["slot"]))
+        return out
+
+    out = {k: v for k, v in t.items() if k not in ("sections", "rooms", "time_grid", "fixed_times", "published_meetings")}
+    out.update(
+        sections=sections,
+        rooms=rooms_rows,
+        time_grid=grid,
+        fixed_times=fixed_rows(t.get("fixed_times", []), "fixed_times"),
+        published_meetings=[],
+        weights=[
+            dict(name=TEAM_WEIGHT_NAMES.get(r["name"], r["name"]), weight=r["weight"]) for r in t.get("weights", [])
+        ],
+        _unpublished_ok=True,
+    )
+    for sheet in ("common_hours", "instructor_preferences", "instructor_unavailability", "academic_blocks"):
+        out.setdefault(sheet, [])
+    if t.get("published_meetings"):
+        out["team_published_meetings"] = t["published_meetings"]
+    return out
+
+
+# Extra sheets of the team model workbook that only the team model engine reads.
+TEAM_EXTRA_COLUMNS = {
+    "block_enrollment": "block section students",
+    "prerequisites": "course prerequisite",
+    "order_exceptions": "course",
+    "order_required": "course",
+    "faculty_hours": "faculty day slot",
+}
+
+
+ROOM_LIST_COLUMNS = {"BUILDING CODE", "ROOM CODE", "CATEGORY", "CAPACITY"}
+
+
+def is_room_list(t):
+    return len(t) >= 1 and ROOM_LIST_COLUMNS <= {str(k).strip().upper() for k in (next(iter(t.values())) or [{}])[0]}
+
+
+def room_list(state, t):
+    """The university's classroom list (BUILDING CODE, ROOM CODE, CATEGORY, CAPACITY).
+    Matching rooms get the official capacity and category; rooms missing from the list
+    are kept and reported, because departmental rooms are an open question."""
+    rows = next(iter(t.values()))
+    campus = "Sabancı University"
+    named(state["campuses"], campus)
+    seen, updated, added = set(), 0, 0
+    for i, raw in enumerate(rows, 2):
+        r = {str(k).strip().upper(): _cell(v) for k, v in raw.items()}
+        building, code, category, cap = (r.get(k) for k in ("BUILDING CODE", "ROOM CODE", "CATEGORY", "CAPACITY"))
+        if isinstance(cap, float) and cap.is_integer():
+            cap = int(cap)
+        if not building or code in (None, "") or not category or not isinstance(cap, int) or cap < 1:
+            raise ValueError(f"row {i}: building, room, category and a positive whole capacity are required")
+        name = f"{building} {code}"
+        if name in seen:
+            raise ValueError(f"row {i}: {name} appears twice")
+        seen.add(name)
+        named(state["classroomTypes"], category)
+        if not any(b["name"] == building for b in state["buildings"]):
+            state["buildings"].append({"name": building, "campus": campus})
+        old = next((room for room in state["classrooms"] if room["code"] == name), None)
+        equipment = set(filter(None, str((old or {}).get("equipment", "")).split(";")))
+        equipment = (equipment | {"lab"}) if category == "Laboratory" else (equipment - {"lab"})
+        record = dict(
+            code=name,
+            name=(old or {}).get("name", name),
+            capacity=cap,
+            type=category,
+            campus=campus,
+            building=building,
+            gap=(old or {}).get("gap", 0),
+            equipment=";".join(sorted(equipment)),
+            capacitySource="Sabancı University classroom list",
+        )
+        if old:
+            updated += any(old.get(k) != v for k, v in record.items())
+            old.update(record)
+        else:
+            added += 1
+            state["classrooms"].append(record)
+    missing = sorted(room["code"] for room in state["classrooms"] if room["code"] not in seen)
+    return {"rooms": len(seen), "updated": updated, "added": added, "notInList": len(missing)}, missing
+
+
 def import_book(state, raw):
     content = base64.b64decode(raw, validate=True)
     if len(content) > 2_000_000:
@@ -318,9 +516,44 @@ def import_book(state, raw):
         t = rows_of(book)
     finally:
         book.close()
+    if is_room_list(t):
+        checksum_rooms = state.setdefault("modelInputs", {}).get("rooms", {}).get("checksum")
+        if checksum_rooms == checksum:
+            return {"candidate": state, "metrics": {"changed": 0}, "findings": ["This room list was already imported."]}
+        before = {r["code"]: dict(r) for r in state["classrooms"]}
+        metrics, missing = room_list(state, t)
+        state["modelInputs"]["rooms"] = {"checksum": checksum}
+        changes = [
+            {"table": "rooms", "name": r["code"], "change": "added" if r["code"] not in before else "updated"}
+            for r in state["classrooms"]
+            if before.get(r["code"]) != r
+        ]
+        metrics["changed"] = len(changes)
+        return {
+            "candidate": state,
+            "metrics": metrics,
+            "changes": changes,
+            "findings": [
+                "Capacities and categories now come from the university's classroom list.",
+                *(
+                    [
+                        f"{len(missing)} room(s) used in this semester are not in the list and were kept: "
+                        + ", ".join(missing[:20])
+                        + (" …" if len(missing) > 20 else "")
+                    ]
+                    if missing
+                    else []
+                ),
+            ],
+        }
+    team = is_team_book(t)
+    if team:
+        t = team_tables(t)
     kind = "course" if "sections" in t else "exam" if "exams" in t else None
     if not kind:
-        raise ValueError("Expected a Fall course or exam workbook")
+        raise ValueError(
+            "Expected a course or exam workbook (Fall 2026 layout), a team model workbook or the university room list"
+        )
     required = (
         {
             "sections": "section codes course type instructor dist_of_hours expected_enrollment class_req enrollment_source",
@@ -344,6 +577,11 @@ def import_book(state, raw):
             "real_2025_schedule": "course",
         }
     )
+    if team:
+        t.setdefault("weights", [])
+        for sheet, columns in TEAM_EXTRA_COLUMNS.items():
+            if t.get(sheet):
+                required[sheet] = columns
     for sheet, columns in {**required, "weights": "name weight"}.items():
         if sheet not in t:
             raise ValueError(f"Missing sheet {sheet}")
@@ -389,12 +627,21 @@ def import_book(state, raw):
                     }
                 )
     metrics = (course_tables if kind == "course" else exam_tables)(state, t)
+    t.pop("_unpublished_ok", None)
     sources[kind] = {"checksum": checksum, "tables": t}
     return {
         "candidate": state,
         "metrics": metrics,
         "changes": sorted(changes, key=lambda v: (v["table"], v["name"])),
         "findings": [
-            "Matching records are updated by source identifier. Existing catalogue entries absent from the new file are retained."
+            "Matching records are updated by source identifier. Existing catalogue entries absent from the new file are retained.",
+            *(
+                [
+                    "Team model workbook: sections start unplaced. Generate a course run (the team model engine reads "
+                    "prerequisites, block enrollment and order rules from this workbook)."
+                ]
+                if team
+                else []
+            ),
         ],
     }

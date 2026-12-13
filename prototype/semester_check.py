@@ -176,7 +176,11 @@ def verify_courses(state, settings=None):
                 linked = (
                     not rel["hardRulesToSoft"]
                     and same_course
-                    and (info["linked"] == other["name"] or other["linked"] == info["name"])
+                    and (
+                        info["linked"] == other["name"]
+                        or other["linked"] == info["name"]
+                        or {event["kind"], other["kind"]} == {"sections", "labs"}
+                    )
                 )
                 team_conflict = bool(team)
                 if (
@@ -202,12 +206,7 @@ def verify_courses(state, settings=None):
                     for g in shared_groups:
                         g_pol = block_policies.get(g, "All-Pairs")
                         if rel["academicBlocks"] == "lectures_single" or g_pol == "Multi-Section Choice":
-                            if (
-                                event["kind"] == "sections"
-                                and other["kind"] == "sections"
-                                and lec_counts.get(info["course"], 1) == 1
-                                and lec_counts.get(other["course"], 1) == 1
-                            ):
+                            if info.get("single") and other.get("single"):
                                 block_conflict = True
                         elif g_pol == "Lectures Only":
                             if event["kind"] == "sections" and other["kind"] == "sections":

@@ -1,0 +1,361 @@
+"""Run the team's Gurobi course model (model/comet_sighted.py) on a shared semester.
+
+The workspace is translated into the model's sheets (time_grid, rooms, sections, ...),
+the model's two stages are solved (Gurobi with a full licence, otherwise HiGHS), and the
+resulting meetings are written back into the workspace so that the website's independent
+checker, report and Apply/Undo flow work exactly as for the built-in scheduler.
+"""
+
+import contextlib
+import io
+import os
+import sys
+import time
+from collections import defaultdict
+from math import ceil
+
+import pandas as pd
+
+from relaxations import effective_team, normalize_relaxations
+from copy import deepcopy
+
+from semester import COURSE_WEIGHTS, DAY, context, course_run, parts, section_info, sections, tables, unavailable, weights
+from workbooks import DAYS, clock, minutes
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
+import comet_sighted as M  # noqa: E402
+
+SHORT = list(DAYS)[:5]  # Mon..Fri: the model plans weekdays only
+WEIGHT_MAP = {  # website weight name -> model weight name
+    "moved": "moved",
+    "room_change": "room",
+    "morning_rec": "morning",
+    "instructor_pref": "pref",
+    "empty_seats": "empty",
+    "faculty_hour": "fac",
+}
+TEAM_WEIGHTS = set(M.DEFAULT_WEIGHTS)
+EXTRA_TABLES = ("prerequisites", "order_exceptions", "order_required", "block_enrollment", "faculty_hours")
+
+
+def room_category(room_type):
+    t = str(room_type or "").strip().lower()
+    return {"laboratory": "lab", "classroom": "none", "": "none"}.get(t, t)
+
+
+def grid(state):
+    """One daily slot list (union of weekday starts); a slot missing on a weekday is closed."""
+    by_day = defaultdict(dict)
+    for s in state["timeStructure"]:
+        by_day[s["day"].upper()][minutes(s["start"])] = minutes(s["end"])
+    weekdays = [d.upper() for d in DAYS.values()][:5]
+    starts = sorted({st for d in weekdays for st in by_day.get(d, {})})
+    ends = {}
+    for d in weekdays:
+        for st, en in by_day.get(d, {}).items():
+            if ends.setdefault(st, en) != en:
+                raise ValueError(f"Teaching blocks starting at {clock(st)} end at different times on different days.")
+    closed = [(SHORT[i], h) for i, d in enumerate(weekdays) for h, st in enumerate(starts) if st not in by_day.get(d, {})]
+    for h in range(1, len(starts)):
+        if not 0 <= starts[h] - ends[starts[h - 1]] <= 10:
+            # The model treats consecutive slots as one continuous meeting; a longer
+            # break would create meetings the website cannot represent.
+            raise ValueError(
+                f"The team model needs back-to-back teaching blocks; {clock(ends[starts[h - 1]])}–{clock(starts[h])} is a gap."
+            )
+    weekend = any(by_day.get(d) for d in ("SATURDAY", "SUNDAY"))
+    return starts, ends, closed, weekend
+
+
+def build_tables(state, settings):
+    rel = normalize_relaxations(settings)
+    ctx = context(state)
+    _, people, names, rooms = ctx
+    starts, ends, closed, weekend = grid(state)
+    slot_of = {st: h for h, st in enumerate(starts)}
+    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    margin = max(0.0, min(100.0, float(settings.get("capacityMargin", 0)))) / 100
+    source = tables(state, "course")
+    findings, unplaced = [], {}
+
+    room_rows = [
+        dict(room=r["code"], capacity=int(r["capacity"]), equipment=room_category(r.get("type")), building=r.get("building", ""))
+        for r in state["classrooms"]
+        if isinstance(r.get("capacity"), (int, float)) and r["capacity"] >= 1
+    ]
+    blocked_rooms = sorted(r["code"] for r in state["classrooms"] if "Unavailable" in (r.get("availability") or {}).values())
+    if blocked_rooms:
+        findings.append(
+            "Room unavailability is not part of the team model; these rooms may still be used: " + ", ".join(blocked_rooms[:10])
+        )
+
+    sec_rows, fixed, published, unavail, staff = [], [], [], set(), set()
+    faculty_of = {d["abbreviation"]: d.get("faculty", "") for d in state.get("departments", [])}
+    for c, kind, r in sections(state):
+        info = section_info(c, kind, r, ctx)
+        team = sorted(effective_team(c, kind, r, info, names, rel))
+        if not team and info["team"]:
+            # Non-lecture staff relaxation without a named TA: nobody to keep apart, so the
+            # section gets its own placeholder instead of the coordinator.
+            team = ["section:" + r["name"]]
+        meetings = parts(r)
+        pattern = str(r.get("pattern") or c.get("patterns") or "1").split(",")[0].split("+")
+        lengths = []
+        for i, p in enumerate(meetings):
+            n = p.get("blocks") or (
+                max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+                if p.get("start") and p.get("end")
+                else int(pattern[i]) if i < len(pattern) and pattern[i].strip().isdigit() else 0
+            )
+            lengths.append(n)
+        if not any(p.get("day") or p.get("blocks") for p in meetings) and len(pattern) > 1:
+            lengths = [int(v) for v in pattern if v.strip().isdigit()]
+        if not lengths or min(lengths) < 1:
+            unplaced[r["name"]] = "No meeting pattern (distribution of hours)"
+            continue
+        if not team:
+            unplaced[r["name"]] = "No lead instructor"
+            continue
+        if info["equipment"] and set(filter(None, info["equipment"].split(";"))) - {"lab"}:
+            findings.append(r["name"] + ": equipment requests other than lab are not modelled by the team model")
+        need_type = info["roomType"] if info["roomType"] else ("Laboratory" if "lab" in info["equipment"] else "")
+        source_type = str(r.get("sourceType") or ("lecture" if kind == "sections" else r.get("activityType") or "lab")).lower()
+        if source_type not in ("lecture", "recitation", "lab", "discussion"):
+            source_type = "lecture" if kind == "sections" else "recitation"
+        sec_rows.append(
+            dict(
+                section=r["name"],
+                course=c["code"],
+                type=source_type,
+                instructor=";".join(team),
+                enrollment=ceil(r["demand"] * (1 + margin) - 1e-9),
+                room_req=room_category(need_type),
+                distribution="+".join(map(str, lengths)),
+                faculty=faculty_of.get(c.get("department"), ""),
+            )
+        )
+        staff.update(team)
+        for k, p in enumerate(meetings[: len(lengths)]):
+            if p.get("day") and p.get("start") and minutes(p["start"]) in slot_of and p["day"] in DAY[:5]:
+                where = (SHORT[DAY.index(p["day"])], slot_of[minutes(p["start"])])
+                published.append(dict(section=r["name"], meeting=k + 1, day=where[0], slot=where[1], room=p.get("classroom") or ""))
+                locked = p.get("fixedTime") or settings.get("freezeTimes")
+                if locked and not rel["unlockFixedTimes"]:
+                    fixed.append(dict(section=r["name"], meeting=k + 1, day=where[0], slot=where[1]))
+            elif p.get("fixedTime") and p.get("day") and not rel["unlockFixedTimes"]:
+                findings.append(r["name"] + ": fixed time is outside the weekday teaching grid and was not kept")
+    if not rel["ignoreUnavailability"]:
+        for t in staff:
+            person = people.get(t)
+            if not person:
+                continue
+            for i, d in enumerate(SHORT):
+                for h, st in enumerate(starts):
+                    if unavailable(person, DAY[i], st, ends[st], standard):
+                        unavail.add((t, d, h))
+    by_code = {p["name"]: email for email, p in people.items()}
+    prefs = []
+    for row in source.get("instructor_preferences", []):
+        email = by_code.get(str(row.get("instructor")))
+        if email and row.get("day") in SHORT and isinstance(row.get("slot"), int) and row["slot"] < len(starts):
+            prefs.append(dict(instructor=email, day=row["day"], slot=row["slot"], penalty=row.get("penalty", 0)))
+    sheets = {
+        "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
+        "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
+        "sections": pd.DataFrame(
+            sec_rows, columns=["section", "course", "type", "instructor", "enrollment", "room_req", "distribution", "faculty"]
+        ),
+        "common_hours": pd.DataFrame(closed, columns=["day", "slot"]),
+        "instructor_unavailability": pd.DataFrame(sorted(unavail), columns=["instructor", "day", "slot"]),
+        "instructor_preferences": pd.DataFrame(prefs, columns=["instructor", "day", "slot", "penalty"]),
+        "fixed_times": pd.DataFrame(fixed, columns=["section", "meeting", "day", "slot"]),
+        "academic_blocks": pd.DataFrame(
+            [dict(block=b["block"], course=b["course"]) for b in source.get("academic_blocks", [])], columns=["block", "course"]
+        ),
+        "published_meetings": pd.DataFrame(published, columns=["section", "meeting", "day", "slot", "room"]),
+    }
+    known = set(sheets["sections"]["section"])
+    for name in EXTRA_TABLES:
+        rows = source.get(name, [])
+        if rows:
+            df = pd.DataFrame(rows)
+            if "section" in df.columns:
+                df = df[df["section"].isin(known)]
+            sheets[name] = df
+    if weekend:
+        findings.append("The team model plans Monday–Friday; weekend teaching blocks were not used.")
+    return sheets, unplaced, findings, starts, ends, rel
+
+
+def weights_of_site(state, settings):
+    """Website weights, so that the report and run comparison use one scale for both engines."""
+    site = {k: v for k, v in (settings.get("weights") or {}).items() if k in COURSE_WEIGHTS}
+    return weights(state, "course", dict(settings, weights=site), COURSE_WEIGHTS)
+
+
+def model_weights(state, settings):
+    w = {}
+    for row in tables(state, "course").get("weights", []):
+        name = WEIGHT_MAP.get(row.get("name"), row.get("name"))
+        if name in TEAM_WEIGHTS and isinstance(row.get("weight"), (int, float)):
+            w[name] = float(row["weight"])
+    for name, value in (settings.get("weights") or {}).items():
+        name = WEIGHT_MAP.get(name, name)
+        if name in TEAM_WEIGHTS:
+            w[name] = float(value)
+    return w
+
+
+def configure(settings, rel, sheets, seconds):
+    M.VERBOSE = False
+    M.DIFF_DAYS = not rel["sameDayParts"]
+    M.KEEP_PUBLISHED = not sheets["published_meetings"].empty
+    M.TIME_LIMIT = max(5, int(seconds))
+    M.DEADLINE = time.monotonic() + seconds
+    M.SOLVER = os.environ.get("TEAM_MODEL_SOLVER", "auto")
+    M._USE_HIGHS = None
+    for flag in ("COREQ", "INSTR_ALL_TYPES", "PREREQ", "ORDER", "SAME_CODE", "SPREAD_SECTIONS", "BLOCK_PRACTICE"):
+        setattr(M, flag, True)
+    M.MAX_GAP = None
+    M.WARM_START = None
+    M.MAX_ROOM_CLASSES = int(os.environ.get("TEAM_MODEL_ROOM_CLASSES", "8")) or None
+
+
+def drop_impossible(D, unplaced):
+    """Sections the model can never place on their own (no room, no allowed start) are left
+    unplaced with a reason, so that the rest of the semester can still be scheduled."""
+    A = M.allowed_starts(D)
+    for s in D["S"]:
+        if not D["compatible_classes"][s]:
+            unplaced[s] = f"No classroom with {D['enr'][s]} seats" + (
+                f" of type {D['req'][s]}" if D["req"][s] != "none" else ""
+            )
+        elif any(not A[(s, k)] for k in range(len(D["K"][s]))):
+            unplaced[s] = "No allowed start: staff unavailability, closed hours or a fixed time rule out every slot"
+
+
+def warm_start(state, settings, starts, budget):
+    """A quick built-in search gives the solver a starting timetable. The built-in rules are
+    close to the team model's, so most of it is usually feasible; the solver repairs the
+    rest. Without a start, HiGHS can spend minutes before it finds any feasible timetable."""
+    if budget < 2:
+        return None
+    slot_of = {st: h for h, st in enumerate(starts)}
+    quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            result = course_run(deepcopy(state), quick, time.monotonic() + budget)
+    except Exception:  # a start is optional; the model runs without one
+        return None
+    hint = {}
+    for _, _, r in sections(result["candidate"]):
+        for k, p in enumerate(parts(r)):
+            if p.get("day") in DAY[:5] and p.get("start") and minutes(p["start"]) in slot_of:
+                hint[(r["name"], k)] = (SHORT[DAY.index(p["day"])], slot_of[minutes(p["start"])], p.get("classroom") or "")
+    return hint
+
+
+def course_run_team(state, settings, deadline):
+    seconds = max(5.0, deadline - time.monotonic())
+    sheets, unplaced, findings, starts, ends, rel = build_tables(state, settings)
+    hint = None
+    if len(sheets["published_meetings"]) < sum(len(parts(r)) for _, _, r in sections(state)):
+        quick = min(60.0, 0.1 * seconds)
+        hint = warm_start(state, settings, starts, quick)
+        seconds = max(5.0, deadline - time.monotonic())
+    configure(settings, rel, sheets, seconds * 0.85)
+    M.WARM_START = hint
+    weights_used = weights = model_weights(state, settings)
+    log = io.StringIO()
+    with contextlib.redirect_stdout(log):
+        M.WEIGHT_OVERRIDES = weights
+        D = M.prepare_data(sheets)
+        drop_impossible(D, unplaced)
+        if unplaced:
+            keep = sheets["sections"][~sheets["sections"]["section"].isin(unplaced)]
+            sheets = dict(sheets, sections=keep)
+            for name in ("fixed_times", "published_meetings", "block_enrollment"):
+                if name in sheets and "section" in sheets[name]:
+                    sheets[name] = sheets[name][sheets[name]["section"].isin(set(keep["section"]))]
+            D = M.prepare_data(sheets)
+        try:
+            out = M.run_model(D) if D["S"] else None
+        except (ValueError, RuntimeError) as exc:
+            notes = [line.strip(" -") for line in log.getvalue().splitlines() if line.startswith("  -")]
+            hint = (
+                " Give the run more search seconds (up to 900) or run it with a full Gurobi licence."
+                if "zaman sınırında" in str(exc)
+                else ""
+            )
+            raise ValueError(
+                "Team model: " + str(exc) + (" " + "; ".join(notes[:8]) if notes else "") + hint
+            ) from None
+    notes = [line.strip() for line in log.getvalue().splitlines() if line.startswith(("UYARI", "NOT", "  "))]
+    placed_at = {}
+    if out is not None:
+        for row in out["timetable"].itertuples():
+            placed_at[(row.section, row.meeting - 1)] = (row.day, row.start_slot, row.length, row.room)
+    changes, book, placed = [], 0, 0
+    for c, kind, r in sections(state):
+        meetings = parts(r)
+        name = r["name"]
+        if name in unplaced or (name, 0) not in placed_at:
+            if name not in unplaced:
+                unplaced[name] = "Not returned by the model"
+            after_rows = [("", "", "", "")] * len(meetings)
+        else:
+            k_count = len([k for k in placed_at if k[0] == name])
+            if k_count > len(meetings):
+                r.setdefault("additionalMeetings", []).extend(
+                    dict(day="", start="", end="", classroom="", blocks=0) for _ in range(k_count - len(meetings))
+                )
+                meetings = parts(r)
+            after_rows = []
+            for k in range(len(meetings)):
+                day, h, length, room = placed_at[(name, k)]
+                start = starts[h]
+                end = ends[starts[h + length - 1]]
+                after_rows.append((DAY[SHORT.index(day)], clock(start), clock(end), room))
+                meetings[k]["blocks"] = length
+            placed += 1
+            book += len(meetings)
+        for i, (p, after) in enumerate(zip(meetings, after_rows)):
+            before = tuple(p.get(k, "") for k in ("day", "start", "end", "classroom"))
+            if after != before:
+                changes.append(
+                    dict(name=name, part=i + 1, before=" ".join(before).strip() or "Unplaced", after=" ".join(after).strip() or "Unplaced")
+                )
+            p.update(zip(("day", "start", "end", "classroom"), after))
+    total = placed + len(unplaced)
+    findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
+    if out is not None:
+        findings += [f"Team model check: {e}" for e in out["errors"]]
+        if not out["blocks_ok"]:
+            findings.append("Team model block check: at least one academic block has no clash-free choice for every student.")
+    weights_for_report = weights_of_site(state, settings)
+    return {
+        "candidate": state,
+        "metrics": {
+            "sections": total,
+            "placed": placed,
+            "unplaced": total - placed,
+            "meetings": book,
+            "changedMeetings": len(changes),
+            "weightedCost": round(out["objective"], 3) if out else 0.0,
+        },
+        "findings": findings,
+        "changes": changes,
+        "weights": weights_for_report,
+        "teamModel": {
+            "weights": dict(M.DEFAULT_WEIGHTS, **weights_used),
+            "solver": out["solver"] if out else None,
+            "objective": round(out["objective"], 3) if out else None,
+            "stage1": round(out["stage1"], 3) if out else None,
+            "gap": out["gap"] if out else None,
+            "seconds": out["seconds"] if out else 0,
+            "modelErrors": out["errors"] if out else [],
+            "blocksFeasible": out["blocks_ok"] if out else None,
+            "soft": {k: (len(v) if isinstance(v, list) else v) for k, v in (out["soft"] if out else {}).items()},
+            "notes": notes[:40],
+        },
+    }

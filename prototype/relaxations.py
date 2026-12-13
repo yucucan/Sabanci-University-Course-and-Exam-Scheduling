@@ -9,7 +9,7 @@ from workbooks import DAYS, minutes
 
 
 COURSE_RELAXATION_KEYS = {
-    "academicBlocks",       # "strict" | "lectures_single" | "soft"
+    "academicBlocks",       # "lectures_single" (default, team model rule) | "strict" | "soft"
     "nonLectureStaff",      # bool: recitations/labs/discussions use TAs rather than lead instructor
     "teamLectures",         # bool: allow published simultaneous lecture multiplicity per course/instructor
     "unlockFixedTimes",     # bool: allow moving fixedTime / freezeTimes meetings with penalty
@@ -23,7 +23,7 @@ COURSE_RELAXATION_KEYS = {
 
 RELAXATION_LABELS = {
     "nonLectureStaff": "TA-staffed labs, recitations & discussions (skip lead-instructor clash/unavailability on non-lectures)",
-    "academicBlocks:lectures_single": "Lecture-level academic blocks (apply R2 to lectures; keep >=1 section clash-free for multi-section courses)",
+    "academicBlocks:lectures_single": "Team model academic blocks (sections every block student must attend stay apart; keep >=1 section clash-free for multi-section courses)",
     "academicBlocks:soft": "Soft academic blocks & cohort clashes (allow overlaps with penalty when weekly slots run out)",
     "teamLectures": "Published team-taught parallel lectures (allow simultaneous same-course lectures up to published count)",
     "unlockFixedTimes": "Unlock fixed/frozen course times when needed (high move penalty)",
@@ -42,9 +42,12 @@ def normalize_relaxations(settings):
     raw = (settings or {}).get("relaxations") or {}
     if not isinstance(raw, dict):
         raw = {}
-    blocks_mode = raw.get("academicBlocks", "strict")
+    # Default = the team model's rule (model/comet_sighted.py (4a)/(4b-c)): blocks apply to
+    # lectures; single-section courses never overlap and every multi-section course keeps a
+    # clash-free section. "strict" keeps every section of every block course apart.
+    blocks_mode = raw.get("academicBlocks", "lectures_single")
     if blocks_mode not in ("strict", "lectures_single", "soft"):
-        blocks_mode = "strict"
+        blocks_mode = "lectures_single"
     return {
         "academicBlocks": blocks_mode,
         "nonLectureStaff": bool(raw.get("nonLectureStaff", False)),
@@ -77,9 +80,7 @@ def active_relaxation_labels(kind, settings=None, base_settings=None):
     if kind == "courses":
         if rel["nonLectureStaff"]:
             labels.append(RELAXATION_LABELS["nonLectureStaff"])
-        if rel["academicBlocks"] == "lectures_single":
-            labels.append(RELAXATION_LABELS["academicBlocks:lectures_single"])
-        elif rel["academicBlocks"] == "soft":
+        if rel["academicBlocks"] == "soft":
             labels.append(RELAXATION_LABELS["academicBlocks:soft"])
         if rel["teamLectures"]:
             labels.append(RELAXATION_LABELS["teamLectures"])

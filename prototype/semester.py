@@ -10,6 +10,18 @@ from relaxations import effective_team, normalize_relaxations, published_team_ca
 from workbooks import clock, minutes, DAYS
 
 VERSION = "semester-2"
+COURSE_WEIGHTS = dict(
+    unplaced=1000,
+    moved=10,
+    room_change=5,
+    empty_seats=0.01,
+    morning_rec=2,
+    instructor_pref=0.1,
+    preferred_calendar=1,
+    room_request=5,
+    accessibility=50,
+    soft_rule=1,
+)
 DAY = [v.upper() for v in DAYS.values()]
 
 
@@ -171,9 +183,22 @@ def context(state):
     return blocks, people, names, rooms
 
 
+def practice_type(r):
+    return str(r.get("activityType") or r.get("sourceType") or "Lab").strip().lower()
+
+
+def is_single(c, kind, r):
+    """Every block student must attend this section: the course's only lecture section, or
+    its only recitation/lab/discussion of that type. Academic block rules keep these apart."""
+    if kind == "sections":
+        return len(c["sections"]) == 1
+    return sum(practice_type(x) == practice_type(r) for x in c["labs"]) == 1
+
+
 def section_info(c, kind, r, ctx):
     blocks, people, names, rooms = ctx
     return dict(
+        single=is_single(c, kind, r),
         name=r["name"],
         course=c["code"],
         kind=kind,
@@ -258,12 +283,7 @@ def rule_broken(a, b, rule):
     if name == "Different Time":
         if bpol == "Lectures Only" and (a["kind"] != "sections" or b["kind"] != "sections"):
             return False
-        if bpol == "Multi-Section Choice" and not (
-            a["kind"] == "sections"
-            and b["kind"] == "sections"
-            and a.get("_lecCount", 1) == 1
-            and b.get("_lecCount", 1) == 1
-        ):
+        if bpol == "Multi-Section Choice" and not (a.get("single") and b.get("single")):
             return False
     same = a["day"] == b["day"]
     overlap = same and a["start"] < b["end"] and b["start"] < a["end"]
@@ -290,12 +310,9 @@ def _pair_block_conflict(a, b, block_mode, block_policies=None):
         if block_mode == "soft":
             continue
         if block_mode == "lectures_single" or pol == "Multi-Section Choice":
-            if (
-                a["kind"] == "sections"
-                and b["kind"] == "sections"
-                and a.get("_lecCount", 1) == 1
-                and b.get("_lecCount", 1) == 1
-            ):
+            # Sections every block student must attend (the only lecture, or the only
+            # recitation/lab of its type) never overlap; see team model rule (4a).
+            if a.get("single") and b.get("single"):
                 return True
         elif pol == "Lectures Only":
             if a["kind"] == "sections" and b["kind"] == "sections":
@@ -333,7 +350,7 @@ def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
             and a["course"] == b["course"]
         ):
             return True
-    block_mode = rel.get("academicBlocks", "strict") if rel else "strict"
+    block_mode = rel.get("academicBlocks", "lectures_single") if rel else "lectures_single"
     if overlap and a["course"] != b["course"]:
         if _pair_block_conflict(a, b, block_mode, block_policies):
             return True
@@ -341,7 +358,12 @@ def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
         overlap
         and not (rel and rel.get("hardRulesToSoft"))
         and a["course"] == b["course"]
-        and (a["linked"] == b["name"] or b["linked"] == a["name"])
+        and (
+            a["linked"] == b["name"]
+            or b["linked"] == a["name"]
+            # Team model (5) COREQ: a recitation/lab/discussion never overlaps any lecture of its course
+            or {a["kind"], b["kind"]} == {"sections", "labs"}
+        )
     ):
         return True
     if (
@@ -370,23 +392,7 @@ def course_run(state, settings, deadline):
     rules = relationship_rules(state)
     travel = travel_times(state)
     options = grid_options(state)
-    w = weights(
-        state,
-        "course",
-        settings,
-        dict(
-            unplaced=1000,
-            moved=10,
-            room_change=5,
-            empty_seats=0.01,
-            morning_rec=2,
-            instructor_pref=0.1,
-            preferred_calendar=1,
-            room_request=5,
-            accessibility=50,
-            soft_rule=1,
-        ),
-    )
+    w = weights(state, "course", settings, COURSE_WEIGHTS)
     has_preference = {
         p["email"] for p in people.values() if "Preferred" in p.get("availability", {}).values()
     }

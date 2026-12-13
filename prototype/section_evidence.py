@@ -195,7 +195,7 @@ def compute_group_bounds(original, settings=None):
             if not s["fullTerm"]:
                 continue
             if rel["academicBlocks"] == "lectures_single":
-                if s["kind"] != "sections" or s["lecCount"] != 1:
+                if not s["info"].get("single"):
                     continue
             for g in s["info"]["groups"]:
                 by_block[g].append(s)
@@ -846,11 +846,9 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                                     block_blockers.append(f"{ev['name']} ({tag})")
                                 elif (
                                     rel["academicBlocks"] == "lectures_single"
-                                    and kind == "sections"
-                                    and ev["kind"] == "sections"
                                     and shared_g
-                                    and inf["_lecCount"] == 1
-                                    and ev.get("_lecCount", 1) == 1
+                                    and inf.get("single")
+                                    and ev.get("single")
                                 ):
                                     block_blockers.append(f"{ev['name']} ({sorted(shared_g)[0]})")
                             if (
