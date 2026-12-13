@@ -1,27 +1,27 @@
 {
-  "testedAt": "2026-12-13T21:26:21Z",
+  "testedAt": "2026-12-13T22:14:18Z",
   "filesVerified": 167,
   "indexVerified": 1,
   "sucheduleFilesVerified": 83,
   "sucheduleCapacityViolations": 0,
-  "sucheduleValidationMs": 261.8,
+  "sucheduleValidationMs": 323.8,
   "defterdarSchemaValidated": 83,
-  "defterdarSchemaValidationMs": 3268.4,
+  "defterdarSchemaValidationMs": 3711.3,
   "parallelWorkers": 2,
   "secondsPerSemester": 30.0,
   "totalSectionsTested": 45890,
-  "totalStrictPlaced": 43168,
-  "strictPlacementRatePct": 94.07,
-  "totalFitAllPlaced": 43979,
-  "fitAllPlacementRatePct": 95.84,
+  "totalStrictPlaced": 43525,
+  "strictPlacementRatePct": 94.85,
+  "totalFitAllPlaced": 44304,
+  "fitAllPlacementRatePct": 96.54,
   "totalHardViolations": 0,
   "totalRoomCapacityOverflows": 0,
-  "avgStrictSolveMsPerSemester": 8345.1,
-  "maxStrictSolveMs": 30199.3,
-  "minStrictSolveMs": 3.5,
-  "cumulativeCpuSolveSeconds": 1000.97,
-  "solverWallClockSeconds": 501.73,
-  "totalWallClockSeconds": 505.26,
+  "avgStrictSolveMsPerSemester": 6451.3,
+  "maxStrictSolveMs": 28227.6,
+  "minStrictSolveMs": 3.2,
+  "cumulativeCpuSolveSeconds": 670.88,
+  "solverWallClockSeconds": 335.75,
+  "totalWallClockSeconds": 339.78,
   "semesters": [
     {
       "term": "202602",
@@ -37,8 +37,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 81.58,
       "fitAllPlaced": 862,
-      "loadMs": 8.65,
-      "strictSolveMs": 1682.7,
+      "loadMs": 8.51,
+      "strictSolveMs": 1592.3,
       "fitAllSolveMs": 0.0
     },
     {
@@ -49,17 +49,15 @@
       "classrooms": 114,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 953,
-      "strictUnplaced": 22,
+      "strictPlaced": 975,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 22
-      },
-      "strictSeatUtilPct": 80.85,
-      "fitAllPlaced": 960,
-      "loadMs": 13.96,
-      "strictSolveMs": 8073.6,
-      "fitAllSolveMs": 8699.8
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 81.3,
+      "fitAllPlaced": 975,
+      "loadMs": 13.24,
+      "strictSolveMs": 1938.2,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202503",
@@ -75,8 +73,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 92.88,
       "fitAllPlaced": 85,
-      "loadMs": 1.2,
-      "strictSolveMs": 184.9,
+      "loadMs": 1.08,
+      "strictSolveMs": 150.9,
       "fitAllSolveMs": 0.0
     },
     {
@@ -93,8 +91,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 78.93,
       "fitAllPlaced": 922,
-      "loadMs": 8.85,
-      "strictSolveMs": 2230.9,
+      "loadMs": 5.82,
+      "strictSolveMs": 1783.9,
       "fitAllSolveMs": 0.0
     },
     {
@@ -105,17 +103,15 @@
       "classrooms": 119,
       "maxRoomCapacity": 384,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 915,
-      "strictUnplaced": 23,
+      "strictPlaced": 938,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 23
-      },
-      "strictSeatUtilPct": 80.53,
-      "fitAllPlaced": 915,
-      "loadMs": 5.81,
-      "strictSolveMs": 7686.2,
-      "fitAllSolveMs": 7655.2
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 80.39,
+      "fitAllPlaced": 938,
+      "loadMs": 5.49,
+      "strictSolveMs": 1848.0,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202403",
@@ -131,8 +127,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 92.76,
       "fitAllPlaced": 95,
-      "loadMs": 1.02,
-      "strictSolveMs": 169.4,
+      "loadMs": 1.45,
+      "strictSolveMs": 171.7,
       "fitAllSolveMs": 0.0
     },
     {
@@ -149,8 +145,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 80.15,
       "fitAllPlaced": 914,
-      "loadMs": 5.87,
-      "strictSolveMs": 1706.9,
+      "loadMs": 5.67,
+      "strictSolveMs": 1747.5,
       "fitAllSolveMs": 0.0
     },
     {
@@ -161,17 +157,15 @@
       "classrooms": 118,
       "maxRoomCapacity": 410,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 938,
-      "strictUnplaced": 28,
+      "strictPlaced": 966,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 28
-      },
-      "strictSeatUtilPct": 79.96,
-      "fitAllPlaced": 938,
-      "loadMs": 5.24,
-      "strictSolveMs": 7692.8,
-      "fitAllSolveMs": 8184.6
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 80.36,
+      "fitAllPlaced": 966,
+      "loadMs": 5.73,
+      "strictSolveMs": 1934.8,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202303",
@@ -187,8 +181,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 90.97,
       "fitAllPlaced": 104,
-      "loadMs": 1.14,
-      "strictSolveMs": 173.3,
+      "loadMs": 1.21,
+      "strictSolveMs": 185.8,
       "fitAllSolveMs": 0.0
     },
     {
@@ -199,17 +193,15 @@
       "classrooms": 118,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 953,
-      "strictUnplaced": 8,
+      "strictPlaced": 961,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 8
-      },
-      "strictSeatUtilPct": 82.5,
-      "fitAllPlaced": 953,
-      "loadMs": 6.08,
-      "strictSolveMs": 6822.9,
-      "fitAllSolveMs": 8074.3
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 82.46,
+      "fitAllPlaced": 961,
+      "loadMs": 6.91,
+      "strictSolveMs": 1784.1,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202301",
@@ -219,17 +211,15 @@
       "classrooms": 120,
       "maxRoomCapacity": 384,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 970,
-      "strictUnplaced": 31,
+      "strictPlaced": 1001,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 31
-      },
-      "strictSeatUtilPct": 75.18,
-      "fitAllPlaced": 970,
-      "loadMs": 11.9,
-      "strictSolveMs": 8127.8,
-      "fitAllSolveMs": 9387.3
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 75.62,
+      "fitAllPlaced": 1001,
+      "loadMs": 6.72,
+      "strictSolveMs": 1889.3,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202203",
@@ -245,8 +235,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 89.75,
       "fitAllPlaced": 111,
-      "loadMs": 1.2,
-      "strictSolveMs": 195.2,
+      "loadMs": 1.28,
+      "strictSolveMs": 193.8,
       "fitAllSolveMs": 0.0
     },
     {
@@ -263,8 +253,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 78.13,
       "fitAllPlaced": 976,
-      "loadMs": 6.41,
-      "strictSolveMs": 1864.3,
+      "loadMs": 6.44,
+      "strictSolveMs": 1839.6,
       "fitAllSolveMs": 0.0
     },
     {
@@ -275,17 +265,15 @@
       "classrooms": 117,
       "maxRoomCapacity": 384,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 988,
-      "strictUnplaced": 33,
+      "strictPlaced": 1021,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 33
-      },
-      "strictSeatUtilPct": 74.07,
-      "fitAllPlaced": 988,
-      "loadMs": 6.13,
-      "strictSolveMs": 8466.6,
-      "fitAllSolveMs": 9459.1
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 73.86,
+      "fitAllPlaced": 1021,
+      "loadMs": 6.94,
+      "strictSolveMs": 2430.9,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202103",
@@ -301,8 +289,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 78.68,
       "fitAllPlaced": 101,
-      "loadMs": 1.23,
-      "strictSolveMs": 171.1,
+      "loadMs": 1.22,
+      "strictSolveMs": 179.1,
       "fitAllSolveMs": 0.0
     },
     {
@@ -313,17 +301,15 @@
       "classrooms": 82,
       "maxRoomCapacity": 384,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 1014,
-      "strictUnplaced": 36,
+      "strictPlaced": 1050,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 36
-      },
-      "strictSeatUtilPct": 80.41,
-      "fitAllPlaced": 1014,
-      "loadMs": 6.05,
-      "strictSolveMs": 11334.6,
-      "fitAllSolveMs": 11582.0
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 81.76,
+      "fitAllPlaced": 1050,
+      "loadMs": 6.29,
+      "strictSolveMs": 2449.3,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "202101",
@@ -333,17 +319,17 @@
       "classrooms": 84,
       "maxRoomCapacity": 410,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 1050,
-      "strictUnplaced": 6,
+      "strictPlaced": 1055,
+      "strictUnplaced": 1,
       "strictHardViolations": 0,
       "strictUnplacedReasons": {
-        "No compatible time and room for every part": 6
+        "No compatible time and room for every part": 1
       },
-      "strictSeatUtilPct": 83.93,
+      "strictSeatUtilPct": 81.34,
       "fitAllPlaced": 1056,
-      "loadMs": 5.63,
-      "strictSolveMs": 12524.6,
-      "fitAllSolveMs": 3424.8
+      "loadMs": 5.98,
+      "strictSolveMs": 11197.7,
+      "fitAllSolveMs": 3565.5
     },
     {
       "term": "202003",
@@ -362,9 +348,9 @@
       },
       "strictSeatUtilPct": 67.82,
       "fitAllPlaced": 21,
-      "loadMs": 1.11,
-      "strictSolveMs": 1101.7,
-      "fitAllSolveMs": 963.4
+      "loadMs": 1.22,
+      "strictSolveMs": 953.3,
+      "fitAllSolveMs": 949.6
     },
     {
       "term": "202002",
@@ -383,9 +369,9 @@
       },
       "strictSeatUtilPct": 94.42,
       "fitAllPlaced": 366,
-      "loadMs": 5.93,
-      "strictSolveMs": 27464.1,
-      "fitAllSolveMs": 26067.1
+      "loadMs": 6.14,
+      "strictSolveMs": 26041.7,
+      "fitAllSolveMs": 25918.9
     },
     {
       "term": "202001",
@@ -404,9 +390,9 @@
       },
       "strictSeatUtilPct": 89.96,
       "fitAllPlaced": 362,
-      "loadMs": 5.38,
-      "strictSolveMs": 26861.3,
-      "fitAllSolveMs": 25195.0
+      "loadMs": 5.32,
+      "strictSolveMs": 28227.6,
+      "fitAllSolveMs": 28656.9
     },
     {
       "term": "201903",
@@ -422,8 +408,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 85.92,
       "fitAllPlaced": 130,
-      "loadMs": 1.38,
-      "strictSolveMs": 241.6,
+      "loadMs": 1.48,
+      "strictSolveMs": 235.0,
       "fitAllSolveMs": 0.0
     },
     {
@@ -434,17 +420,15 @@
       "classrooms": 108,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 1019,
-      "strictUnplaced": 15,
+      "strictPlaced": 1034,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 15
-      },
-      "strictSeatUtilPct": 77.72,
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 77.85,
       "fitAllPlaced": 1034,
-      "loadMs": 6.23,
-      "strictSolveMs": 8268.0,
-      "fitAllSolveMs": 2981.6
+      "loadMs": 6.06,
+      "strictSolveMs": 2092.0,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201901",
@@ -454,17 +438,15 @@
       "classrooms": 107,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 1067,
-      "strictUnplaced": 5,
+      "strictPlaced": 1072,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 5
-      },
-      "strictSeatUtilPct": 78.65,
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 79.07,
       "fitAllPlaced": 1072,
-      "loadMs": 6.64,
-      "strictSolveMs": 8619.9,
-      "fitAllSolveMs": 3013.9
+      "loadMs": 6.44,
+      "strictSolveMs": 2151.4,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201803",
@@ -480,8 +462,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 87.9,
       "fitAllPlaced": 139,
-      "loadMs": 1.46,
-      "strictSolveMs": 267.3,
+      "loadMs": 1.54,
+      "strictSolveMs": 271.3,
       "fitAllSolveMs": 0.0
     },
     {
@@ -492,17 +474,15 @@
       "classrooms": 111,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 960,
-      "strictUnplaced": 17,
+      "strictPlaced": 977,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 17
-      },
-      "strictSeatUtilPct": 79.47,
-      "fitAllPlaced": 960,
-      "loadMs": 6.15,
-      "strictSolveMs": 8056.9,
-      "fitAllSolveMs": 8634.7
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 79.71,
+      "fitAllPlaced": 977,
+      "loadMs": 5.86,
+      "strictSolveMs": 1977.8,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201801",
@@ -512,17 +492,15 @@
       "classrooms": 112,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 1025,
-      "strictUnplaced": 12,
+      "strictPlaced": 1037,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 12
-      },
-      "strictSeatUtilPct": 78.94,
-      "fitAllPlaced": 1025,
-      "loadMs": 6.1,
-      "strictSolveMs": 8041.8,
-      "fitAllSolveMs": 8631.9
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 79.45,
+      "fitAllPlaced": 1037,
+      "loadMs": 5.98,
+      "strictSolveMs": 2099.8,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201703",
@@ -538,8 +516,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 84.59,
       "fitAllPlaced": 148,
-      "loadMs": 1.46,
-      "strictSolveMs": 272.5,
+      "loadMs": 2.02,
+      "strictSolveMs": 293.9,
       "fitAllSolveMs": 0.0
     },
     {
@@ -550,17 +528,15 @@
       "classrooms": 111,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 950,
-      "strictUnplaced": 19,
+      "strictPlaced": 969,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 19
-      },
-      "strictSeatUtilPct": 77.13,
-      "fitAllPlaced": 950,
-      "loadMs": 6.0,
-      "strictSolveMs": 7231.0,
-      "fitAllSolveMs": 8582.9
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 77.39,
+      "fitAllPlaced": 969,
+      "loadMs": 6.07,
+      "strictSolveMs": 1918.5,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201701",
@@ -570,17 +546,15 @@
       "classrooms": 107,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 990,
-      "strictUnplaced": 15,
+      "strictPlaced": 1005,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 15
-      },
-      "strictSeatUtilPct": 78.25,
-      "fitAllPlaced": 990,
-      "loadMs": 6.6,
-      "strictSolveMs": 7449.9,
-      "fitAllSolveMs": 8814.8
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 78.61,
+      "fitAllPlaced": 1005,
+      "loadMs": 5.71,
+      "strictSolveMs": 2053.8,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201603",
@@ -596,8 +570,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 86.24,
       "fitAllPlaced": 140,
-      "loadMs": 1.39,
-      "strictSolveMs": 269.7,
+      "loadMs": 2.48,
+      "strictSolveMs": 292.2,
       "fitAllSolveMs": 0.0
     },
     {
@@ -608,17 +582,15 @@
       "classrooms": 109,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 906,
-      "strictUnplaced": 13,
+      "strictPlaced": 919,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 13
-      },
-      "strictSeatUtilPct": 78.51,
-      "fitAllPlaced": 906,
-      "loadMs": 6.42,
-      "strictSolveMs": 7538.5,
-      "fitAllSolveMs": 7875.8
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 78.55,
+      "fitAllPlaced": 919,
+      "loadMs": 5.55,
+      "strictSolveMs": 1900.7,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201601",
@@ -628,17 +600,15 @@
       "classrooms": 108,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 951,
-      "strictUnplaced": 14,
+      "strictPlaced": 965,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 14
-      },
-      "strictSeatUtilPct": 78.11,
-      "fitAllPlaced": 951,
-      "loadMs": 5.9,
-      "strictSolveMs": 7832.5,
-      "fitAllSolveMs": 7908.5
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 78.26,
+      "fitAllPlaced": 965,
+      "loadMs": 5.78,
+      "strictSolveMs": 1995.6,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201503",
@@ -654,8 +624,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 88.87,
       "fitAllPlaced": 148,
-      "loadMs": 1.49,
-      "strictSolveMs": 289.6,
+      "loadMs": 1.57,
+      "strictSolveMs": 291.9,
       "fitAllSolveMs": 0.0
     },
     {
@@ -666,17 +636,15 @@
       "classrooms": 106,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 856,
-      "strictUnplaced": 12,
+      "strictPlaced": 868,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 12
-      },
-      "strictSeatUtilPct": 79.18,
-      "fitAllPlaced": 856,
-      "loadMs": 5.06,
-      "strictSolveMs": 6144.1,
-      "fitAllSolveMs": 7608.9
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 79.29,
+      "fitAllPlaced": 868,
+      "loadMs": 5.97,
+      "strictSolveMs": 1720.5,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201501",
@@ -686,17 +654,15 @@
       "classrooms": 107,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 889,
-      "strictUnplaced": 11,
+      "strictPlaced": 900,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 11
-      },
-      "strictSeatUtilPct": 79.43,
-      "fitAllPlaced": 889,
-      "loadMs": 5.76,
-      "strictSolveMs": 7037.7,
-      "fitAllSolveMs": 7542.5
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 79.54,
+      "fitAllPlaced": 900,
+      "loadMs": 9.79,
+      "strictSolveMs": 1915.7,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201403",
@@ -712,8 +678,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 88.33,
       "fitAllPlaced": 145,
-      "loadMs": 1.48,
-      "strictSolveMs": 284.7,
+      "loadMs": 1.66,
+      "strictSolveMs": 300.3,
       "fitAllSolveMs": 0.0
     },
     {
@@ -724,17 +690,15 @@
       "classrooms": 103,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 826,
-      "strictUnplaced": 6,
+      "strictPlaced": 832,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 6
-      },
-      "strictSeatUtilPct": 76.82,
-      "fitAllPlaced": 826,
-      "loadMs": 5.31,
-      "strictSolveMs": 6400.1,
-      "fitAllSolveMs": 8400.5
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 76.72,
+      "fitAllPlaced": 832,
+      "loadMs": 6.13,
+      "strictSolveMs": 1662.3,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201401",
@@ -744,17 +708,15 @@
       "classrooms": 105,
       "maxRoomCapacity": 384,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 894,
-      "strictUnplaced": 7,
+      "strictPlaced": 901,
+      "strictUnplaced": 0,
       "strictHardViolations": 0,
-      "strictUnplacedReasons": {
-        "No compatible time and room for every part": 7
-      },
-      "strictSeatUtilPct": 76.96,
-      "fitAllPlaced": 894,
-      "loadMs": 5.68,
-      "strictSolveMs": 7692.2,
-      "fitAllSolveMs": 10375.0
+      "strictUnplacedReasons": {},
+      "strictSeatUtilPct": 76.88,
+      "fitAllPlaced": 901,
+      "loadMs": 5.38,
+      "strictSolveMs": 1868.5,
+      "fitAllSolveMs": 0.0
     },
     {
       "term": "201303",
@@ -770,8 +732,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 82.26,
       "fitAllPlaced": 145,
-      "loadMs": 2.84,
-      "strictSolveMs": 583.4,
+      "loadMs": 1.63,
+      "strictSolveMs": 320.7,
       "fitAllSolveMs": 0.0
     },
     {
@@ -788,8 +750,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 75.6,
       "fitAllPlaced": 859,
-      "loadMs": 5.71,
-      "strictSolveMs": 2453.0,
+      "loadMs": 5.46,
+      "strictSolveMs": 1623.6,
       "fitAllSolveMs": 0.0
     },
     {
@@ -800,17 +762,17 @@
       "classrooms": 105,
       "maxRoomCapacity": 382,
       "roomCapacityOverflows": 0,
-      "strictPlaced": 962,
-      "strictUnplaced": 60,
+      "strictPlaced": 987,
+      "strictUnplaced": 35,
       "strictHardViolations": 0,
       "strictUnplacedReasons": {
-        "No compatible time and room for every part": 60
+        "No compatible time and room for every part": 35
       },
-      "strictSeatUtilPct": 77.19,
-      "fitAllPlaced": 997,
-      "loadMs": 9.76,
-      "strictSolveMs": 21099.2,
-      "fitAllSolveMs": 17803.1
+      "strictSeatUtilPct": 77.57,
+      "fitAllPlaced": 1022,
+      "loadMs": 6.3,
+      "strictSolveMs": 17030.5,
+      "fitAllSolveMs": 4492.1
     },
     {
       "term": "201203",
@@ -828,9 +790,9 @@
       },
       "strictSeatUtilPct": 86.56,
       "fitAllPlaced": 163,
-      "loadMs": 3.08,
-      "strictSolveMs": 8045.8,
-      "fitAllSolveMs": 1203.7
+      "loadMs": 1.67,
+      "strictSolveMs": 4140.6,
+      "fitAllSolveMs": 686.4
     },
     {
       "term": "201202",
@@ -848,9 +810,9 @@
       },
       "strictSeatUtilPct": 75.14,
       "fitAllPlaced": 938,
-      "loadMs": 11.95,
-      "strictSolveMs": 29894.5,
-      "fitAllSolveMs": 4842.5
+      "loadMs": 11.87,
+      "strictSolveMs": 26747.5,
+      "fitAllSolveMs": 4876.4
     },
     {
       "term": "201201",
@@ -868,9 +830,9 @@
       },
       "strictSeatUtilPct": 74.27,
       "fitAllPlaced": 1004,
-      "loadMs": 6.45,
-      "strictSolveMs": 24264.1,
-      "fitAllSolveMs": 4779.2
+      "loadMs": 6.73,
+      "strictSolveMs": 21031.8,
+      "fitAllSolveMs": 3948.8
     },
     {
       "term": "201103",
@@ -888,9 +850,9 @@
       },
       "strictSeatUtilPct": 83.38,
       "fitAllPlaced": 167,
-      "loadMs": 1.74,
-      "strictSolveMs": 4519.3,
-      "fitAllSolveMs": 632.9
+      "loadMs": 1.66,
+      "strictSolveMs": 3914.3,
+      "fitAllSolveMs": 628.1
     },
     {
       "term": "201102",
@@ -908,9 +870,9 @@
       },
       "strictSeatUtilPct": 72.16,
       "fitAllPlaced": 862,
-      "loadMs": 6.03,
-      "strictSolveMs": 23960.9,
-      "fitAllSolveMs": 4379.0
+      "loadMs": 6.02,
+      "strictSolveMs": 23515.7,
+      "fitAllSolveMs": 4200.1
     },
     {
       "term": "201101",
@@ -928,9 +890,9 @@
       },
       "strictSeatUtilPct": 71.3,
       "fitAllPlaced": 973,
-      "loadMs": 6.41,
-      "strictSolveMs": 21221.7,
-      "fitAllSolveMs": 4914.2
+      "loadMs": 6.47,
+      "strictSolveMs": 21036.2,
+      "fitAllSolveMs": 3979.3
     },
     {
       "term": "201003",
@@ -948,9 +910,9 @@
       },
       "strictSeatUtilPct": 85.42,
       "fitAllPlaced": 166,
-      "loadMs": 1.85,
-      "strictSolveMs": 4338.1,
-      "fitAllSolveMs": 718.0
+      "loadMs": 1.67,
+      "strictSolveMs": 3766.1,
+      "fitAllSolveMs": 703.2
     },
     {
       "term": "201002",
@@ -968,9 +930,9 @@
       },
       "strictSeatUtilPct": 73.1,
       "fitAllPlaced": 900,
-      "loadMs": 6.92,
-      "strictSolveMs": 30199.3,
-      "fitAllSolveMs": 5027.5
+      "loadMs": 6.06,
+      "strictSolveMs": 27074.3,
+      "fitAllSolveMs": 4517.4
     },
     {
       "term": "201001",
@@ -988,9 +950,9 @@
       },
       "strictSeatUtilPct": 72.36,
       "fitAllPlaced": 940,
-      "loadMs": 9.19,
-      "strictSolveMs": 25057.9,
-      "fitAllSolveMs": 5131.4
+      "loadMs": 5.69,
+      "strictSolveMs": 21259.7,
+      "fitAllSolveMs": 3767.9
     },
     {
       "term": "200903",
@@ -1008,9 +970,9 @@
       },
       "strictSeatUtilPct": 88.11,
       "fitAllPlaced": 137,
-      "loadMs": 1.26,
-      "strictSolveMs": 3405.7,
-      "fitAllSolveMs": 591.1
+      "loadMs": 1.29,
+      "strictSolveMs": 3351.8,
+      "fitAllSolveMs": 589.4
     },
     {
       "term": "200902",
@@ -1028,9 +990,9 @@
       },
       "strictSeatUtilPct": 73.63,
       "fitAllPlaced": 860,
-      "loadMs": 5.41,
-      "strictSolveMs": 25022.3,
-      "fitAllSolveMs": 5380.0
+      "loadMs": 5.52,
+      "strictSolveMs": 24210.1,
+      "fitAllSolveMs": 4062.2
     },
     {
       "term": "200901",
@@ -1048,9 +1010,9 @@
       },
       "strictSeatUtilPct": 74.21,
       "fitAllPlaced": 898,
-      "loadMs": 9.59,
-      "strictSolveMs": 21226.9,
-      "fitAllSolveMs": 3775.2
+      "loadMs": 5.61,
+      "strictSolveMs": 18719.9,
+      "fitAllSolveMs": 3428.5
     },
     {
       "term": "200803",
@@ -1068,9 +1030,9 @@
       },
       "strictSeatUtilPct": 82.22,
       "fitAllPlaced": 126,
-      "loadMs": 1.5,
-      "strictSolveMs": 3880.8,
-      "fitAllSolveMs": 573.9
+      "loadMs": 1.26,
+      "strictSolveMs": 3677.0,
+      "fitAllSolveMs": 591.9
     },
     {
       "term": "200802",
@@ -1089,8 +1051,8 @@
       "strictSeatUtilPct": 73.88,
       "fitAllPlaced": 842,
       "loadMs": 5.23,
-      "strictSolveMs": 22826.5,
-      "fitAllSolveMs": 4863.4
+      "strictSolveMs": 22420.8,
+      "fitAllSolveMs": 3964.6
     },
     {
       "term": "200801",
@@ -1108,9 +1070,9 @@
       },
       "strictSeatUtilPct": 74.97,
       "fitAllPlaced": 837,
-      "loadMs": 5.0,
-      "strictSolveMs": 16892.1,
-      "fitAllSolveMs": 3552.1
+      "loadMs": 5.31,
+      "strictSolveMs": 17613.3,
+      "fitAllSolveMs": 3478.6
     },
     {
       "term": "200703",
@@ -1128,9 +1090,9 @@
       },
       "strictSeatUtilPct": 81.6,
       "fitAllPlaced": 90,
-      "loadMs": 1.07,
-      "strictSolveMs": 2476.8,
-      "fitAllSolveMs": 367.1
+      "loadMs": 1.05,
+      "strictSolveMs": 2569.4,
+      "fitAllSolveMs": 355.1
     },
     {
       "term": "200702",
@@ -1148,9 +1110,9 @@
       },
       "strictSeatUtilPct": 74.45,
       "fitAllPlaced": 789,
-      "loadMs": 4.79,
-      "strictSolveMs": 21121.0,
-      "fitAllSolveMs": 4203.9
+      "loadMs": 4.99,
+      "strictSolveMs": 20259.8,
+      "fitAllSolveMs": 3440.3
     },
     {
       "term": "200701",
@@ -1168,9 +1130,9 @@
       },
       "strictSeatUtilPct": 75.76,
       "fitAllPlaced": 838,
-      "loadMs": 5.18,
-      "strictSolveMs": 21343.4,
-      "fitAllSolveMs": 3295.3
+      "loadMs": 4.85,
+      "strictSolveMs": 17604.3,
+      "fitAllSolveMs": 3191.8
     },
     {
       "term": "200603",
@@ -1188,9 +1150,9 @@
       },
       "strictSeatUtilPct": 83.32,
       "fitAllPlaced": 68,
-      "loadMs": 1.27,
-      "strictSolveMs": 992.1,
-      "fitAllSolveMs": 266.7
+      "loadMs": 0.82,
+      "strictSolveMs": 665.6,
+      "fitAllSolveMs": 156.9
     },
     {
       "term": "200602",
@@ -1208,9 +1170,9 @@
       },
       "strictSeatUtilPct": 73.86,
       "fitAllPlaced": 759,
-      "loadMs": 8.08,
-      "strictSolveMs": 25643.3,
-      "fitAllSolveMs": 4135.0
+      "loadMs": 4.72,
+      "strictSolveMs": 22314.7,
+      "fitAllSolveMs": 3609.5
     },
     {
       "term": "200601",
@@ -1228,9 +1190,9 @@
       },
       "strictSeatUtilPct": 76.93,
       "fitAllPlaced": 770,
-      "loadMs": 4.46,
-      "strictSolveMs": 19468.2,
-      "fitAllSolveMs": 3157.3
+      "loadMs": 4.76,
+      "strictSolveMs": 17098.4,
+      "fitAllSolveMs": 3149.8
     },
     {
       "term": "200503",
@@ -1248,9 +1210,9 @@
       },
       "strictSeatUtilPct": 91.8,
       "fitAllPlaced": 82,
-      "loadMs": 0.93,
-      "strictSolveMs": 1769.4,
-      "fitAllSolveMs": 267.2
+      "loadMs": 0.99,
+      "strictSolveMs": 1592.4,
+      "fitAllSolveMs": 270.1
     },
     {
       "term": "200502",
@@ -1268,9 +1230,9 @@
       },
       "strictSeatUtilPct": 76.84,
       "fitAllPlaced": 679,
-      "loadMs": 4.32,
-      "strictSolveMs": 18823.2,
-      "fitAllSolveMs": 3174.4
+      "loadMs": 4.6,
+      "strictSolveMs": 18676.4,
+      "fitAllSolveMs": 3101.1
     },
     {
       "term": "200501",
@@ -1288,9 +1250,9 @@
       },
       "strictSeatUtilPct": 75.39,
       "fitAllPlaced": 686,
-      "loadMs": 4.58,
-      "strictSolveMs": 14889.2,
-      "fitAllSolveMs": 3137.1
+      "loadMs": 5.06,
+      "strictSolveMs": 14130.6,
+      "fitAllSolveMs": 2553.8
     },
     {
       "term": "200403",
@@ -1308,9 +1270,9 @@
       },
       "strictSeatUtilPct": 89.12,
       "fitAllPlaced": 69,
-      "loadMs": 1.19,
-      "strictSolveMs": 1233.0,
-      "fitAllSolveMs": 282.1
+      "loadMs": 1.25,
+      "strictSolveMs": 1120.8,
+      "fitAllSolveMs": 222.3
     },
     {
       "term": "200402",
@@ -1328,9 +1290,9 @@
       },
       "strictSeatUtilPct": 77.38,
       "fitAllPlaced": 601,
-      "loadMs": 3.84,
-      "strictSolveMs": 16498.9,
-      "fitAllSolveMs": 2819.0
+      "loadMs": 3.99,
+      "strictSolveMs": 13716.5,
+      "fitAllSolveMs": 2480.8
     },
     {
       "term": "200401",
@@ -1348,9 +1310,9 @@
       },
       "strictSeatUtilPct": 76.46,
       "fitAllPlaced": 629,
-      "loadMs": 5.46,
-      "strictSolveMs": 12211.5,
-      "fitAllSolveMs": 2068.1
+      "loadMs": 3.86,
+      "strictSolveMs": 10861.0,
+      "fitAllSolveMs": 2150.5
     },
     {
       "term": "200303",
@@ -1368,9 +1330,9 @@
       },
       "strictSeatUtilPct": 91.66,
       "fitAllPlaced": 44,
-      "loadMs": 0.59,
-      "strictSolveMs": 498.8,
-      "fitAllSolveMs": 116.3
+      "loadMs": 0.68,
+      "strictSolveMs": 494.5,
+      "fitAllSolveMs": 112.0
     },
     {
       "term": "200302",
@@ -1388,9 +1350,9 @@
       },
       "strictSeatUtilPct": 77.74,
       "fitAllPlaced": 530,
-      "loadMs": 3.47,
-      "strictSolveMs": 10616.2,
-      "fitAllSolveMs": 1767.4
+      "loadMs": 3.73,
+      "strictSolveMs": 9752.1,
+      "fitAllSolveMs": 1758.1
     },
     {
       "term": "200301",
@@ -1408,9 +1370,9 @@
       },
       "strictSeatUtilPct": 79.97,
       "fitAllPlaced": 517,
-      "loadMs": 5.33,
-      "strictSolveMs": 9139.5,
-      "fitAllSolveMs": 1825.1
+      "loadMs": 3.39,
+      "strictSolveMs": 9032.1,
+      "fitAllSolveMs": 1653.3
     },
     {
       "term": "200203",
@@ -1426,8 +1388,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 0,
       "fitAllPlaced": 0,
-      "loadMs": 0.45,
-      "strictSolveMs": 6.6,
+      "loadMs": 0.46,
+      "strictSolveMs": 6.4,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1444,8 +1406,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 0,
       "fitAllPlaced": 0,
-      "loadMs": 2.31,
-      "strictSolveMs": 39.7,
+      "loadMs": 2.26,
+      "strictSolveMs": 37.1,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1462,8 +1424,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 63.33,
       "fitAllPlaced": 2,
-      "loadMs": 2.31,
-      "strictSolveMs": 38.7,
+      "loadMs": 2.35,
+      "strictSolveMs": 38.0,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1480,8 +1442,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 0,
       "fitAllPlaced": 0,
-      "loadMs": 0.33,
-      "strictSolveMs": 4.9,
+      "loadMs": 0.35,
+      "strictSolveMs": 4.7,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1498,8 +1460,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 86.67,
       "fitAllPlaced": 4,
-      "loadMs": 2.21,
-      "strictSolveMs": 41.9,
+      "loadMs": 1.96,
+      "strictSolveMs": 39.8,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1516,8 +1478,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 60.74,
       "fitAllPlaced": 29,
-      "loadMs": 1.84,
-      "strictSolveMs": 69.7,
+      "loadMs": 1.88,
+      "strictSolveMs": 66.8,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1534,8 +1496,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 0,
       "fitAllPlaced": 0,
-      "loadMs": 0.24,
-      "strictSolveMs": 3.5,
+      "loadMs": 0.25,
+      "strictSolveMs": 3.2,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1552,8 +1514,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 83.88,
       "fitAllPlaced": 21,
-      "loadMs": 1.37,
-      "strictSolveMs": 46.2,
+      "loadMs": 1.35,
+      "strictSolveMs": 44.0,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1570,8 +1532,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 83.95,
       "fitAllPlaced": 8,
-      "loadMs": 1.22,
-      "strictSolveMs": 33.7,
+      "loadMs": 1.32,
+      "strictSolveMs": 31.2,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1588,8 +1550,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 25.21,
       "fitAllPlaced": 3,
-      "loadMs": 0.21,
-      "strictSolveMs": 10.7,
+      "loadMs": 0.16,
+      "strictSolveMs": 10.1,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1606,8 +1568,8 @@
       "strictUnplacedReasons": {},
       "strictSeatUtilPct": 56.65,
       "fitAllPlaced": 9,
-      "loadMs": 0.6,
-      "strictSolveMs": 38.8,
+      "loadMs": 0.58,
+      "strictSolveMs": 22.5,
       "fitAllSolveMs": 0.0
     },
     {
@@ -1626,9 +1588,9 @@
       },
       "strictSeatUtilPct": 39.82,
       "fitAllPlaced": 22,
-      "loadMs": 0.71,
-      "strictSolveMs": 217.0,
-      "fitAllSolveMs": 214.9
+      "loadMs": 0.54,
+      "strictSolveMs": 229.7,
+      "fitAllSolveMs": 212.4
     }
   ]
 }

@@ -859,6 +859,31 @@ class SemesterTests(unittest.TestCase):
         rooms = {r["code"]: r["capacity"] for r in ws["classrooms"]}
         self.assertEqual(rooms, {"FENS-G077": 60, "FASS-G062": 45})
 
+    def test_past_term_conversion_marks_impossible_weekly_load_as_coordinator(self):
+        from scrape_bannerweb import suchedule_to_defterdar_workspace
+
+        def sec(crn, ins, day, start):
+            schedule = [{"day": day, "place": 0, "start": start, "duration": 3}]
+            return {"crn": crn, "group": crn, "instructors": ins, "capacity": 30, "schedule": schedule}
+
+        # 21 three-hour groups that never overlap, all on one person: a week holds at most
+        # 20 disjoint three-hour runs (Friday's lunch gap splits its day), so this person is
+        # the coordinator. Three groups on another person stay ordinary teaching sections.
+        mass = [sec(str(100 + i), 0, i % 7, (i // 7) * 3) for i in range(21)]
+        small_load = [sec(str(200 + i), 1, i, 0) for i in range(3)]
+        data = {
+            "instructors": ["Coord", "Teacher"],
+            "places": ["TBA"],
+            "courses": [
+                {"code": "CIP 101", "name": "CIP", "classes": [{"type": "", "sections": mass}]},
+                {"code": "SPS 101", "name": "SPS", "classes": [{"type": "", "sections": small_load}]},
+            ],
+        }
+        ws = suchedule_to_defterdar_workspace(data, "202501", "Fall", university_rooms={})
+        by_code = {c["code"]: c for c in ws["courses"]}
+        self.assertEqual({r.get("staffPolicy") for r in by_code["CIP 101"]["sections"]}, {"Coordinator Only"})
+        self.assertNotIn("Coordinator Only", {r.get("staffPolicy") for r in by_code["SPS 101"]["sections"]})
+
     def test_role_aware_staff_block_policies_and_minimal_repair(self):
         state = small()
         state["timeStructure"] = [
