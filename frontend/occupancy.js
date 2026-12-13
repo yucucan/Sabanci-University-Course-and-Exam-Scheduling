@@ -49,7 +49,7 @@ function roomWindow(room, day, start, end, excludeKey = '') {
   ]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   let current = 0, peakDemand = 0;
   events.forEach(([, delta]) => { current += delta; peakDemand = Math.max(peakDemand, current); });
-  const collision = sessions.some((a, i) => sessions.slice(i + 1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end))));
+  const collision = sessions.some((a, i) => sessions.slice(i + 1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && calendarsMeet(a, b)));
   return {sessions, unavailable, occupied: sessions.length > 0, blocked: unavailable.length > 0,
     free: sessions.length === 0 && unavailable.length === 0, peakDemand,
     seatFill: percentage(peakDemand, room.capacity), collision};
@@ -87,7 +87,7 @@ function slotOccupancy(rooms, day, start, end) {
       let current = 0;
       events.forEach(([, delta]) => { current += delta; peakDemand = Math.max(peakDemand, current); });
     }
-    const collision = sessions.length > 1 && sessions.some((a, i) => sessions.slice(i + 1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end))));
+    const collision = sessions.length > 1 && sessions.some((a, i) => sessions.slice(i + 1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && calendarsMeet(a, b)));
     return {room, sessions, unavailable, occupied: sessions.length > 0, blocked: unavailable.length > 0,
       free: sessions.length === 0 && unavailable.length === 0, peakDemand,
       seatFill: percentage(peakDemand, room.capacity), collision};

@@ -305,7 +305,7 @@ def verify_courses(state, settings=None):
                 for mb_code in multis:
                     if not any(
                         not any(
-                            ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"]
+                            ea["day"] == eb["day"] and ea["start"] < eb["end"] and eb["start"] < ea["end"] and dates_overlap(ea, eb, ea["day"])
                             for ea in sa_evs
                             for eb in sb_evs
                         )

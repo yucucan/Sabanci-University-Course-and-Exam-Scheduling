@@ -48,6 +48,12 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     return r.cookie;
   }
   try {
+    // A new sign-in code is refused for a minute after each one sent, not only after the first.
+    assert.equal((await call('login', { email: 'cooldown@example.edu' })).code, 200);
+    assert.equal((await call('login', { email: 'cooldown@example.edu' })).code, 429);
+    await db.query("UPDATE defterdar.login_codes SET sent_at=now()-interval '61 seconds', expires=now()+interval '8 minutes' WHERE email='cooldown@example.edu'");
+    assert.equal((await call('login', { email: 'cooldown@example.edu' })).code, 200);
+    assert.equal((await call('login', { email: 'cooldown@example.edu' })).code, 429);
     for (const [key, expected] of [
       ['invalid', 403],
       [operatorKey, 200],

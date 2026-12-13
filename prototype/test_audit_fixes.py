@@ -31,6 +31,20 @@ class AuditFixTests(unittest.TestCase):
         )
         self.assertEqual(preference_ids(state), {"Instructor 007 (ACC)": "INS007"})
 
+    def test_team_rule_ignores_sections_that_never_meet_on_the_same_dates(self):
+        from collections import defaultdict
+        from semester import team_rule_breaks
+
+        def ev(start, **dates):
+            return dict(day="MONDAY", start=start, end=start + 50, **dates)
+
+        placed = defaultdict(dict)
+        placed["A"]["A-1"] = [ev(520, fromDate="2026-09-01", toDate="2026-10-15")]
+        placed["B"]["B-1"] = [ev(520, fromDate="2026-10-20", toDate="2026-12-31")]
+        placed["B"]["B-2"] = [ev(520)]
+        self.assertEqual(team_rule_breaks([], placed, {"G": {"A", "B"}}, {"A": 1, "B": 2}), [])
+        placed["B"]["B-1"] = [ev(520)]
+        self.assertEqual(team_rule_breaks([], placed, {"G": {"A", "B"}}, {"A": 1, "B": 2}), [("A", "A-1")])
 
 if __name__ == "__main__":
     unittest.main()
