@@ -630,8 +630,9 @@ def _names(m, attr, objs):
         return None
 
 
-def _solve_highs(m, limit, start=None):
-    """Gurobi modelini MPS dosyasına yazar ve HiGHS ile çözer (lisans gerekmez)."""
+def _to_highs(m):
+    """Gurobi modelini MPS dosyası üzerinden bir HiGHS nesnesine aktarır (lisans gerekmez).
+    Döner: (HiGHS nesnesi, {Gurobi değişken sırası: HiGHS sütunu})."""
     try:
         import highspy
     except ImportError:
@@ -651,14 +652,8 @@ def _solve_highs(m, limit, start=None):
         m.write(path)
         h = highspy.Highs()
         h.setOptionValue("output_flag", bool(VERBOSE))
-        h.setOptionValue("time_limit", float(limit))
         h.setOptionValue("mip_rel_gap", float(MIP_GAP))
         h.readModel(path)
-        if start:
-            import numpy as np
-            idx = np.array(sorted(index[v.index] for v in start), dtype=np.int32)
-            h.setSolution(len(idx), idx, np.ones(len(idx)))   # eksik kısmı HiGHS tamamlar
-        h.run()
     finally:
         os.remove(path)
         if names is not None:
@@ -666,6 +661,10 @@ def _solve_highs(m, limit, start=None):
         if cnames is not None:
             m.setAttr("ConstrName", cons, cnames)
         m.update()
+    return h, index
+
+
+def _highs_result(h, index):
     status = h.modelStatusToString(h.getModelStatus())
     info = h.getInfo()
     if info.primal_solution_status != 2:          # 2 = uygun çözüm var
@@ -674,6 +673,99 @@ def _solve_highs(m, limit, start=None):
     obj = info.objective_function_value
     gap = _finite_gap(info.mip_gap)
     return Solution("highs", status, values=lambda v: col[index[v.index]], obj=obj, gap=gap)
+
+
+def _solve_highs(m, limit, start=None):
+    """Gurobi modelini MPS dosyasına yazar ve HiGHS ile çözer (lisans gerekmez)."""
+    h, index = _to_highs(m)
+    h.setOptionValue("time_limit", float(limit))
+    if start:
+        import numpy as np
+        idx = np.array(sorted(index[v.index] for v in start), dtype=np.int32)
+        h.setSolution(len(idx), idx, np.ones(len(idx)))   # eksik kısmı HiGHS tamamlar
+    h.run()
+    return _highs_result(h, index)
+
+
+# Büyük modellerde (web sitesindeki tam dönemler) HiGHS'in ön çözümü (presolve) bütün
+# modelde dakikalarca sürüyor ve süre sınırına bakmıyor: ör. 202301'de 150 sn'lik bir
+# çalıştırmada 280 sn presolve, sonunda da başlangıç programını değiştirmeden döndü.
+# Bu yüzden HiGHS ile, elde uygun ve TAM bir başlangıç programı varken ve model bu
+# sınırdan büyükken bütün model yerine komşuluk aramasıyla (LNS) iyileştirilir: model
+# HiGHS'e bir kez aktarılır, her turda birkaç bölümün şubeleri serbest kalır, geri
+# kalanı sabitlenir ve küçük model saniyeler içinde çözülür. Daha iyi sonuç tutulur.
+LNS_MIN_NONZEROS = 1_000_000
+LNS_ROUND = 20           # bir turun en fazla süresi (sn)
+LNS_FREE = 0.04          # bir turda serbest kalan şube oranı (yaklaşık)
+
+
+def improve_highs(D, m, x, xkeys, chosen, limit):
+    """Uygun bir tam başlangıç programını (chosen: değeri 1 olan x değişkenleri) komşuluk
+    aramasıyla iyileştirir. Başlangıç uygun değilse None döner (çağıran bütün modeli
+    çözer). Döner: Solution (en iyi bulunan program)."""
+    import numpy as np
+    import random
+
+    t_end = time.monotonic() + limit
+    h, index = _to_highs(m)
+    key_of = {x[key].index: key for key in xkeys}
+    by_sec = {}
+    for key in xkeys:
+        by_sec.setdefault(key[0], []).append(index[x[key].index])
+    current = {key_of[v.index] for v in chosen}
+
+    def run(free, seconds):
+        """free dışındaki şubeler mevcut programa sabitlenir; çözüm uygunsa döner."""
+        fix = np.array(sorted(index[x[key].index] for key in current if key[0] not in free), dtype=np.int32)
+        h.changeColsBounds(len(fix), fix, np.ones(len(fix)), np.ones(len(fix)))
+        idx = np.array(sorted(index[x[key].index] for key in current), dtype=np.int32)
+        h.setSolution(len(idx), idx, np.ones(len(idx)))
+        h.setOptionValue("time_limit", float(max(1.0, seconds)))
+        try:
+            h.run()
+            return _highs_result(h, index)
+        finally:
+            h.changeColsBounds(len(fix), fix, np.zeros(len(fix)), np.ones(len(fix)))
+            h.clearSolver()
+
+    # 0. tur: her şey sabit -> başlangıç programı gerçekten uygun mu, amaç değeri ne?
+    sol = run(set(), max(5.0, t_end - time.monotonic()))
+    if not sol.ok:
+        print(f"Komşuluk araması: başlangıç programı uygun değil ({sol.status}); bütün model çözülecek.")
+        return None
+    best, rounds, better = sol, 0, 0
+    print(f"Komşuluk araması: başlangıç amaç değeri {sol.obj:.2f}")
+    # Komşuluklar: bölüm kodları (ör. CS, MATH) karışık sırayla; her tur yaklaşık LNS_FREE
+    # oranında şube serbest kalır. Aynı bölümün dersleri birbirine en çok etki eder (5d, 5e).
+    subjects = {}
+    for s in D["S"]:
+        subjects.setdefault(str(D["course"][s]).split()[0], []).append(s)
+    order = sorted(subjects)
+    rng = random.Random(0)
+    rng.shuffle(order)
+    target = max(20, int(LNS_FREE * len(D["S"])))
+    pos, longest, last_better = 0, 0.0, 0
+    # HiGHS presolve süre sınırına bakmadığı için bir tur, en uzun tur kadar süre kalmışsa başlar.
+    # Bütün bölümler bir kez iyileşmeden geçilince durur.
+    while time.monotonic() + max(3.0, longest) < t_end and pos - last_better < len(order):
+        free = set()
+        start_pos = pos
+        while len(free) < target:
+            free.update(subjects[order[pos % len(order)]])
+            pos += 1
+            if pos - start_pos >= len(order):
+                break
+        t0 = time.monotonic()
+        sol = run(free, min(LNS_ROUND, t_end - time.monotonic()))
+        longest = max(longest, time.monotonic() - t0)
+        rounds += 1
+        if sol.ok and sol.obj < best.obj - 1e-6:
+            better += 1
+            last_better = pos
+            best = sol
+            current = {key for key in xkeys if sol[x[key]] > 0.5}
+    print(f"Komşuluk araması: {rounds} tur, {better} iyileşme, amaç {best.obj:.2f}")
+    return Solution("highs", best.status, values=best.values, obj=best.obj, gap=None)
 
 
 # ---------------------------------------------------------------------------
@@ -1128,7 +1220,17 @@ def solve_stage1(D):
         proven = complete_start(D, m, x, A, start_of, guess)
         start_vars = proven or start_vars
 
-    sol = solve(m, start=start_vars)
+    sol = None
+    # Başlangıç programı bütün toplantıları kapsıyor mu (tamamlanmış ya da baştan tam)?
+    m.update()
+    covered = {v.index for v in start_vars}
+    full = sum(1 for key in xkeys if x[key].index in covered) == len(A)
+    if full and DEADLINE is not None and m.NumNZs >= LNS_MIN_NONZEROS and \
+            (SOLVER == "highs" or (SOLVER == "auto" and _USE_HIGHS)):
+        limit = max(5.0, min(TIME_LIMIT, DEADLINE - time.monotonic()))
+        sol = improve_highs(D, m, x, xkeys, start_vars, limit)
+    if sol is None:
+        sol = solve(m, start=start_vars)
     if not sol.ok and proven:
         # Süre ana çözüme yetmedi; tamamlanmış (uygun) başlangıç programı kullanılır.
         chosen = {v.index for v in proven}

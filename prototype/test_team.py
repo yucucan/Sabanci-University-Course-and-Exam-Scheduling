@@ -162,6 +162,28 @@ class TeamModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Derslik saati yetmiyor: yalnızca L1"), contextlib.redirect_stdout(io.StringIO()):
             M.precheck(D, M.allowed_starts(D))
 
+    def test_too_few_room_hours_leaves_out_only_what_does_not_fit(self):
+        from team_model import drop_impossible
+
+        sheets = {name: pd.DataFrame(rows[1:], columns=rows[0]) for name, rows in team_sheets().items()}
+        labs = pd.DataFrame(
+            [(f"C1-L{i}", "C1", "lab", f"ta{i}", "2+2", 20, "lab", "FENS") for i in range(2, 7)],
+            columns=sheets["sections"].columns,
+        )
+        sheets["sections"] = pd.concat([sheets["sections"], labs], ignore_index=True)
+        M.MAX_ROOM_CLASSES = None
+        with contextlib.redirect_stdout(io.StringIO()):
+            D = M.prepare_data(sheets)
+        unplaced = {}
+        drop_impossible(D, unplaced)
+        # 6 lab sections need 2 + 5 x 4 = 22 hours; the lab has 20, so one 4-hour lab goes
+        self.assertEqual(len(unplaced), 1)
+        self.assertIn("Not enough room hours", next(iter(unplaced.values())))
+        sheets["sections"] = sheets["sections"][~sheets["sections"]["section"].isin(unplaced)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            D = M.prepare_data(sheets)
+            M.precheck(D, M.allowed_starts(D))
+
     def test_overloaded_coordinator_keeps_only_what_fits_in_one_week(self):
         from team_model import drop_impossible
 
@@ -178,6 +200,39 @@ class TeamModelTests(unittest.TestCase):
         # 7 x 3 hours = 21 > 20 free hours, and a 4-slot day holds one 3-hour meeting: 5 fit
         self.assertEqual(sorted(unplaced), ["C3-5", "C3-6"])
         self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
+
+    def test_team_engine_keeps_builtin_weekend_placement_it_cannot_plan(self):
+        # One person teaches six 3-hour sections; a 4-slot day holds one, so Monday to
+        # Friday holds five. The built-in search may also use Saturday; the team model plans
+        # weekdays only, and the sixth section keeps the built-in search's Saturday time.
+        sheets = team_sheets()
+        sheets["rooms"].append(["R2", 50, "none", "FENS"])
+        sheets["sections"] += [[f"C3-{i}", "C3", "lecture", "coord", "3", 45, "none", "FENS"] for i in range(6)]
+        state = imported(sheets)
+        state["timeStructure"] += [dict(s, day="Saturday") for s in state["timeStructure"] if s["day"] == "Monday"]
+        result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["metrics"]["hardViolations"], 0)
+        self.assertEqual(verify_courses(result["candidate"]), [])
+        weekend = [m for m in meetings(result["candidate"]) if m[1] == "SATURDAY"]
+        self.assertEqual([m[0][:3] for m in weekend], ["C3-"])
+        self.assertTrue(any("keep the built-in search's time and room" in f for f in result["findings"]))
+
+    def test_neighbourhood_search_keeps_a_valid_timetable(self):
+        # Big terms are improved with short HiGHS neighbourhood solves instead of one full
+        # solve; force it on the small fixture and check the result as usual.
+        old, M.LNS_MIN_NONZEROS = M.LNS_MIN_NONZEROS, 0
+        try:
+            state = imported(team_sheets())
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 30}))
+        finally:
+            M.LNS_MIN_NONZEROS = old
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["metrics"]["hardViolations"], 0)
+        self.assertEqual(result["teamModel"]["modelErrors"], [])
+        self.assertEqual(verify_courses(result["candidate"]), [])
 
     def test_real_room_list_conversion(self):
         with tempfile.TemporaryDirectory() as d:
