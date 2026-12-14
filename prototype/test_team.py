@@ -162,6 +162,28 @@ class TeamModelTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Derslik saati yetmiyor: yalnızca L1"), contextlib.redirect_stdout(io.StringIO()):
             M.precheck(D, M.allowed_starts(D))
 
+    def test_too_few_room_hours_leaves_out_only_what_does_not_fit(self):
+        from team_model import drop_impossible
+
+        sheets = {name: pd.DataFrame(rows[1:], columns=rows[0]) for name, rows in team_sheets().items()}
+        labs = pd.DataFrame(
+            [(f"C1-L{i}", "C1", "lab", f"ta{i}", "2+2", 20, "lab", "FENS") for i in range(2, 7)],
+            columns=sheets["sections"].columns,
+        )
+        sheets["sections"] = pd.concat([sheets["sections"], labs], ignore_index=True)
+        M.MAX_ROOM_CLASSES = None
+        with contextlib.redirect_stdout(io.StringIO()):
+            D = M.prepare_data(sheets)
+        unplaced = {}
+        drop_impossible(D, unplaced)
+        # 6 lab sections need 2 + 5 x 4 = 22 hours; the lab has 20, so one 4-hour lab goes
+        self.assertEqual(len(unplaced), 1)
+        self.assertIn("Not enough room hours", next(iter(unplaced.values())))
+        sheets["sections"] = sheets["sections"][~sheets["sections"]["section"].isin(unplaced)]
+        with contextlib.redirect_stdout(io.StringIO()):
+            D = M.prepare_data(sheets)
+            M.precheck(D, M.allowed_starts(D))
+
     def test_overloaded_coordinator_keeps_only_what_fits_in_one_week(self):
         from team_model import drop_impossible
 

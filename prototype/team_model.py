@@ -301,6 +301,31 @@ def drop_impossible(D, unplaced, hint=None):
                 )
                 continue
             busy |= spot
+    # Room hours (the model's precheck): the sections that fit only in a set of rooms must fit
+    # into that set's weekly slots, or the whole model is infeasible. Leave out sections until
+    # every set fits: first those without a published weekday time, longest first. The
+    # built-in search may still place them (weekend blocks), see fill_from_builtin.
+    open_slots = len(M.DAYS) * D["n_slots"] - len(D["C"])
+    rooms_of = {
+        s: frozenset(r for c in D["compatible_classes"][s] for r in D["class_rooms"][c])
+        for s in D["S"]
+        if s not in unplaced
+    }
+    for R in sorted(set(rooms_of.values()), key=len):
+        inside = [s for s, Rs in rooms_of.items() if s not in unplaced and Rs <= R]
+        need = sum(sum(D["K"][s]) for s in inside)
+        have = len(R) * open_slots
+        if need <= have:
+            continue
+        names = ", ".join(sorted(R)) if len(R) <= 4 else f"{len(R)} rooms"
+        for s in sorted(inside, key=lambda s: (s in published, -sum(D["K"][s]), s)):
+            if need <= have:
+                break
+            need -= sum(D["K"][s])
+            unplaced[s] = (
+                f"Not enough room hours Monday to Friday: the sections that fit only in {names} "
+                f"need more than {have} hours a week"
+            )
 
 
 def pack(D, A, s, busy, pub):
@@ -346,6 +371,19 @@ def warm_start(state, settings, starts, budget):
 PLACE_KEYS = ("day", "start", "end", "classroom", "blocks")
 
 
+def around_team(state, settings, budget):
+    """The built-in search on the team model's timetable with every placed time frozen, so
+    that it looks for places for the sections that are still left out."""
+    quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
+    quick["freezeTimes"] = True
+    quick["relaxations"] = dict(quick.get("relaxations") or {}, unlockFixedTimes=False)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return course_run(deepcopy(state), quick, time.monotonic() + budget)["candidate"]
+    except Exception:  # optional: without it the sections stay unplaced
+        return None
+
+
 def fill_from_builtin(state, builtin, unplaced, settings):
     """Sections the team model left out keep the quick built-in search's placement when
     that adds no clash to the team model's timetable (checked with the website's own
@@ -361,7 +399,6 @@ def fill_from_builtin(state, builtin, unplaced, settings):
         if (
             r["name"] in unplaced
             and theirs
-            and len(theirs) == len(parts(r))
             and all(p.get("day") and p.get("start") and p.get("end") and p.get("classroom") for p in theirs)
         ):
             todo.append((r, theirs))
@@ -370,10 +407,25 @@ def fill_from_builtin(state, builtin, unplaced, settings):
     baseline = set(verify_courses(state, settings))
 
     def put(r, meetings):
-        before = [tuple(p.get(k, "") for k in PLACE_KEYS) for p in parts(r)]
-        for p, q in zip(parts(r), meetings):
-            p.update({k: q.get(k, "") for k in PLACE_KEYS})
-        return before
+        """Gives r the meetings' placement (the built-in search may have added meetings for
+        a pattern such as 2+1); returns what is needed to undo it."""
+        undo = ({k: r[k] for k in PLACE_KEYS if k in r}, deepcopy(r.get("additionalMeetings")))
+        r.update({k: meetings[0].get(k, "") for k in PLACE_KEYS})
+        extra = list(r.get("additionalMeetings") or [])
+        r["additionalMeetings"] = [
+            dict(deepcopy(extra[i]) if i < len(extra) else {"fixedTime": False}, **{k: q.get(k, "") for k in PLACE_KEYS})
+            for i, q in enumerate(meetings[1:])
+        ]
+        return undo
+
+    def undo(r, saved):
+        for k in PLACE_KEYS:
+            r.pop(k, None)
+        r.update(saved[0])
+        if saved[1] is None:
+            r.pop("additionalMeetings", None)
+        else:
+            r["additionalMeetings"] = saved[1]
 
     def clean():
         return set(verify_courses(state, settings)) <= baseline
@@ -383,14 +435,14 @@ def fill_from_builtin(state, builtin, unplaced, settings):
     saved = {r["name"]: put(r, theirs) for r, theirs in todo}
     if not clean():
         for r, _ in todo:
-            put(r, [dict(zip(PLACE_KEYS, row)) for row in saved[r["name"]]])
+            undo(r, saved[r["name"]])
         saved = {}
         for r, theirs in todo:
             before = put(r, theirs)
             if clean():
                 saved[r["name"]] = before
             else:
-                put(r, [dict(zip(PLACE_KEYS, row)) for row in before])
+                undo(r, before)
     return set(saved)
 
 
@@ -482,6 +534,12 @@ def course_run_team(state, settings, deadline):
                 )
             p.update(zip(("day", "start", "end", "classroom"), after))
     filled = fill_from_builtin(state, builtin, unplaced, settings)
+    if len(filled) < len(unplaced) and builtin is not None:
+        # Some left-out sections clash with the team model's timetable at the built-in
+        # search's time. Run the built-in search once more around the team timetable (its
+        # times frozen) and keep what it places without a new clash.
+        repair = around_team(state, settings, max(10.0, min(30.0, 0.2 * seconds)))
+        filled |= fill_from_builtin(state, repair, {k: v for k, v in unplaced.items() if k not in filled}, settings)
     if filled:
         # The input placement of these sections, as the change list recorded it.
         was_at = {(c["name"], c["part"]): c["before"] for c in changes if c["name"] in filled}

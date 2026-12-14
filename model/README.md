@@ -69,6 +69,16 @@ infeasible.
   `UnstartedSections` with the sections that had no place. The website leaves them unplaced
   and rebuilds the model, so a run without a Gurobi licence always ends with a timetable.
   `highs_needed()` tells whether the models will be solved with HiGHS.
+  The website then gives those sections the built-in search's time and room (often a
+  weekend block, which this model does not plan) when its checker finds no new clash.
+* Neighbourhood search (HiGHS with a time limit only, `LNS_MIN_NONZEROS`, `LNS_ROUND`,
+  `LNS_FREE`): on a full term the Stage 1 model has about 13 million nonzeros, and HiGHS
+  spent up to 280 seconds in presolve of the whole model without checking its time limit,
+  then returned the start unchanged. When the start covers every meeting, the model is
+  instead loaded into HiGHS once; each round frees the sections of a few subjects (about
+  4% of sections), fixes the rest to the current timetable and keeps any better result.
+  Rounds stop at the time limit or after one pass over all subjects without a gain.
+  Gurobi with a full licence still solves the whole model.
 * `precheck` also compares room hours. The sections that fit only in a set of rooms must
   fit into that set's weekly slots. This proves at once that `veri_s1.0` cannot be
   scheduled with the real classrooms: 70 lab sections with more than 24 students need 140
