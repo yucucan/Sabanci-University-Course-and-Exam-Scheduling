@@ -179,6 +179,39 @@ class TeamModelTests(unittest.TestCase):
         self.assertEqual(sorted(unplaced), ["C3-5", "C3-6"])
         self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
 
+    def test_team_engine_keeps_builtin_weekend_placement_it_cannot_plan(self):
+        # One person teaches six 3-hour sections; a 4-slot day holds one, so Monday to
+        # Friday holds five. The built-in search may also use Saturday; the team model plans
+        # weekdays only, and the sixth section keeps the built-in search's Saturday time.
+        sheets = team_sheets()
+        sheets["rooms"].append(["R2", 50, "none", "FENS"])
+        sheets["sections"] += [[f"C3-{i}", "C3", "lecture", "coord", "3", 45, "none", "FENS"] for i in range(6)]
+        state = imported(sheets)
+        state["timeStructure"] += [dict(s, day="Saturday") for s in state["timeStructure"] if s["day"] == "Monday"]
+        result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["metrics"]["hardViolations"], 0)
+        self.assertEqual(verify_courses(result["candidate"]), [])
+        weekend = [m for m in meetings(result["candidate"]) if m[1] == "SATURDAY"]
+        self.assertEqual([m[0][:3] for m in weekend], ["C3-"])
+        self.assertTrue(any("keep the built-in search's time and room" in f for f in result["findings"]))
+
+    def test_neighbourhood_search_keeps_a_valid_timetable(self):
+        # Big terms are improved with short HiGHS neighbourhood solves instead of one full
+        # solve; force it on the small fixture and check the result as usual.
+        old, M.LNS_MIN_NONZEROS = M.LNS_MIN_NONZEROS, 0
+        try:
+            state = imported(team_sheets())
+            log = io.StringIO()
+            with contextlib.redirect_stdout(log):
+                result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 30}))
+        finally:
+            M.LNS_MIN_NONZEROS = old
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["metrics"]["hardViolations"], 0)
+        self.assertEqual(result["teamModel"]["modelErrors"], [])
+        self.assertEqual(verify_courses(result["candidate"]), [])
+
     def test_real_room_list_conversion(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "rooms.xlsx")

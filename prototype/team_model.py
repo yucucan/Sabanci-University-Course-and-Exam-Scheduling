@@ -32,6 +32,7 @@ from semester import (
     unavailable,
     weights,
 )
+from semester_check import verify_courses
 from workbooks import DAYS, clock, minutes
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
@@ -323,31 +324,83 @@ def pack(D, A, s, busy, pub):
 def warm_start(state, settings, starts, budget):
     """A quick built-in search gives the solver a starting timetable. The built-in rules are
     close to the team model's, so most of it is usually feasible; the solver repairs the
-    rest. Without a start, HiGHS can spend minutes before it finds any feasible timetable."""
+    rest. Without a start, HiGHS can spend minutes before it finds any feasible timetable.
+    Returns the hint and the built-in timetable itself (None, None when there is none)."""
     if budget < 2:
-        return None
+        return None, None
     slot_of = {st: h for h, st in enumerate(starts)}
     quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             result = course_run(deepcopy(state), quick, time.monotonic() + budget)
     except Exception:  # a start is optional; the model runs without one
-        return None
+        return None, None
     hint = {}
     for _, _, r in sections(result["candidate"]):
         for k, p in enumerate(parts(r)):
             if p.get("day") in DAY[:5] and p.get("start") and minutes(p["start"]) in slot_of:
                 hint[(r["name"], k)] = (SHORT[DAY.index(p["day"])], slot_of[minutes(p["start"])], p.get("classroom") or "")
-    return hint
+    return hint, result["candidate"]
+
+
+PLACE_KEYS = ("day", "start", "end", "classroom", "blocks")
+
+
+def fill_from_builtin(state, builtin, unplaced, settings):
+    """Sections the team model left out keep the quick built-in search's placement when
+    that adds no clash to the team model's timetable (checked with the website's own
+    checker). The built-in search may use weekend blocks, which the team model never
+    plans, so a run never places fewer sections than the built-in search it started from.
+    Returns the names of the sections it filled."""
+    if not builtin or not unplaced:
+        return set()
+    found = {r["name"]: parts(r) for _, _, r in sections(builtin)}
+    todo = []
+    for _, _, r in sections(state):
+        theirs = found.get(r["name"])
+        if (
+            r["name"] in unplaced
+            and theirs
+            and len(theirs) == len(parts(r))
+            and all(p.get("day") and p.get("start") and p.get("end") and p.get("classroom") for p in theirs)
+        ):
+            todo.append((r, theirs))
+    if not todo:
+        return set()
+    baseline = set(verify_courses(state, settings))
+
+    def put(r, meetings):
+        before = [tuple(p.get(k, "") for k in PLACE_KEYS) for p in parts(r)]
+        for p, q in zip(parts(r), meetings):
+            p.update({k: q.get(k, "") for k in PLACE_KEYS})
+        return before
+
+    def clean():
+        return set(verify_courses(state, settings)) <= baseline
+
+    # All at once first (usually clash-free, since the built-in timetable had no clash);
+    # otherwise one section at a time, keeping each that adds no clash.
+    saved = {r["name"]: put(r, theirs) for r, theirs in todo}
+    if not clean():
+        for r, _ in todo:
+            put(r, [dict(zip(PLACE_KEYS, row)) for row in saved[r["name"]]])
+        saved = {}
+        for r, theirs in todo:
+            before = put(r, theirs)
+            if clean():
+                saved[r["name"]] = before
+            else:
+                put(r, [dict(zip(PLACE_KEYS, row)) for row in before])
+    return set(saved)
 
 
 def course_run_team(state, settings, deadline):
     seconds = max(5.0, deadline - time.monotonic())
     sheets, unplaced, findings, starts, ends, rel = build_tables(state, settings)
-    hint = None
+    hint = builtin = None
     if len(sheets["published_meetings"]) < sum(len(parts(r)) for _, _, r in sections(state)):
         quick = min(60.0, 0.1 * seconds)
-        hint = warm_start(state, settings, starts, quick)
+        hint, builtin = warm_start(state, settings, starts, quick)
         seconds = max(5.0, deadline - time.monotonic())
     configure(settings, rel, sheets, seconds * 0.85)
     M.WARM_START = hint
@@ -428,6 +481,28 @@ def course_run_team(state, settings, deadline):
                     dict(name=name, part=i + 1, before=" ".join(before).strip() or "Unplaced", after=" ".join(after).strip() or "Unplaced")
                 )
             p.update(zip(("day", "start", "end", "classroom"), after))
+    filled = fill_from_builtin(state, builtin, unplaced, settings)
+    if filled:
+        # The input placement of these sections, as the change list recorded it.
+        was_at = {(c["name"], c["part"]): c["before"] for c in changes if c["name"] in filled}
+        changes = [c for c in changes if c["name"] not in filled]
+        for c, kind, r in sections(state):
+            if r["name"] not in filled:
+                continue
+            for i, p in enumerate(parts(r)):
+                was = was_at.get((r["name"], i + 1), "Unplaced")
+                now = " ".join(str(p.get(k, "")) for k in PLACE_KEYS[:4]).strip()
+                if was != now:
+                    changes.append(dict(name=r["name"], part=i + 1, before=was, after=now))
+            book += len(parts(r))
+            placed += 1
+            del unplaced[r["name"]]
+        findings.append(
+            f"{len(filled)} section(s) the team model could not place keep the built-in search's time and room"
+            " (it may use weekend blocks, which the team model does not plan): " + ", ".join(sorted(filled)[:12])
+            + (" ..." if len(filled) > 12 else "")
+        )
+        findings = [f for f in findings if not f.startswith("The team model plans Monday–Friday")]
     total = placed + len(unplaced)
     findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
     if out is not None:
