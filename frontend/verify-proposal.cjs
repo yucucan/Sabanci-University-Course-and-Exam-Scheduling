@@ -391,6 +391,50 @@ try{
   assert.equal(evaluate('data.standardRules[0].enforcement'),'Soft');
   document.querySelector('#undo').click();
   assert.equal(evaluate('data.standardRules[0].enforcement'),'Hard');
+  // Text is shown as text; the Sort list reorders both groups; a duplicate name refuses a move.
+  evaluate("checkpoint();data.hardConstraints[0].requirement='Test revision <script>bad</script>';render()");
+  assert.ok([...document.querySelectorAll('.hard .constraint-card p')].some(p=>p.textContent.includes('<script>bad</script>')));
+  assert.equal(document.querySelectorAll('.constraint-card script').length,0);
+  document.querySelector('#undo').click();
+  change('#view-sort','name-desc');
+  const softNames=[...document.querySelectorAll('.soft .constraint-card h3')].map(h=>h.textContent);
+  assert.deepEqual(softNames,[...softNames].sort((a,b)=>b.localeCompare(a,'en',{numeric:true,sensitivity:'base'})));
+  change('#view-sort','default');
+  evaluate("checkpoint();data.softConstraints.push({...data.hardConstraints[0],importance:10});render()");
+  change('[data-constraint-type="hardConstraints"][data-index="0"]','Soft');
+  assert.equal(evaluate('data.hardConstraints.length'),hardCount);
+  assert.equal(document.querySelector('[data-constraint-type="hardConstraints"][data-index="0"]').value,'Hard');
+  document.querySelector('#undo').click();
+  assert.equal(evaluate('data.softConstraints.length'),softCount);
+  // Academic block policies, batch staff policies, and relationship search and sorting.
+  const blockSelect=document.querySelector('[data-std-block-policy]');
+  if(blockSelect){
+    const blockRule=Number(blockSelect.dataset.stdBlockPolicy);
+    change('[data-std-block-policy]','Lectures Only');
+    assert.equal(evaluate(`data.standardRules[${blockRule}].blockPolicy`),'Lectures Only');
+    assert.equal(document.querySelector('[data-std-block-policy]').value,'Lectures Only');
+    document.querySelector('#undo').click();
+    assert.equal(evaluate(`data.standardRules[${blockRule}].blockPolicy`),undefined);
+  }
+  const batch=document.querySelector('[data-batch-staff-policy="reset"]');
+  if(batch){
+    const courseIdx=Number(batch.dataset.courseIdx);
+    document.querySelector(`[data-batch-staff-policy="lecs-team"][data-course-idx="${courseIdx}"],[data-batch-staff-policy="labs-coordinator"][data-course-idx="${courseIdx}"]`).click();
+    assert.ok(evaluate(`[...data.courses[${courseIdx}].sections,...data.courses[${courseIdx}].labs].some(s=>s.staffPolicy)`));
+    document.querySelector('#undo').click();
+  }
+  const ruleSearch=document.querySelector('.data-table[data-key="standardRules"] .search');
+  const firstRule=evaluate('data.standardRules[0].name');
+  ruleSearch.value=firstRule;ruleSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.ok(document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr').length>=1);
+  assert.ok([...document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr')].every(row=>row.textContent.includes(firstRule)));
+  ruleSearch.value='';ruleSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.equal(document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr').length,evaluate('data.standardRules.length'));
+  document.querySelector('.data-table[data-key="standardRules"] [data-sort="name"]').click();
+  document.querySelector('.data-table[data-key="standardRules"] [data-sort="name"]').click();
+  assert.equal(document.querySelector('.data-table[data-key="standardRules"] [data-sort="name"]').closest('th').getAttribute('aria-sort'),'descending');
+  const ruleNames=[...document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr')].map(row=>row.cells[0].textContent);
+  assert.deepEqual(ruleNames,[...ruleNames].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true})));
   assert.throws(()=>evaluate('const invalidWeight=clone(data);invalidWeight.softConstraints[0].importance=101;validateImport(invalidWeight)'));
   document.querySelector('[data-action="add"][data-key="hardConstraints"]').click();
   const constraintForm=document.querySelector('#edit-form');

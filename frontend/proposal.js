@@ -39,9 +39,7 @@ schemas.courses.find(s=>s.key==='patterns').optional=true;
 schemas.courses.push({...f('catalogEcts','Catalogue ECTS','number'),optional:true,step:'any'});
 intakeColumns.splice(3,0,['Catalogue ECTS',c=>c.catalogEcts]);
 const courseView={query:'',department:'',status:'',scheduleStatus:'',min:'',max:''};
-const proposalControls={};
 const proposalSort={};
-let lastProposalRoute=null;
 const timetableView={weekends:false};
 timetableFilters={course:'',instructor:'',classroom:''};
 
@@ -87,42 +85,10 @@ staffInScope=function(){
 };
 const roomScopeBeforeProposal=roomsInScope;
 roomsInScope=function(){const page=currentRoute().split('/')[0];return roomScopeBeforeProposal().sort((a,b)=>compareRecords(a,b,proposalSort[page]||'code'));};
-function applyViewSort(page){
-  // Only Rules is still sorted here; the React list pages sort in their models.
-  const sort=proposalSort[page]||sortOptions(page)[0]?.[0];if(!sort||page!=='rules')return;
-  for(const grid of main.querySelectorAll('.constraint-grid')){
-    const groupSort=sort==='default'?(grid.closest('.soft')?'importance-desc':'name'):sort;
-    const constraint=row=>data[row.dataset.constraintKey][Number(row.dataset.constraintIndex)];
-    [...grid.children].filter(row=>row.dataset.constraintKey)
-      .sort((a,b)=>compareRecords(constraint(a),constraint(b),groupSort)).forEach(row=>grid.append(row));
-  }
-}
-function addViewControls(page,route){
-  // React pages draw their own filter and sort controls.
-  if(main.querySelector('[data-react-root]'))return;
-  const parts=[];
-  const choices=sortOptions(page);
-  if(!parts.length&&!choices.length)return;
-  const state=proposalControls[route]||={filters:false,sort:false};
-  const holder=document.createElement('section');holder.className='view-controls';
-  const count=activeFilters(page);
-  holder.innerHTML=`<div class="view-control-buttons">${parts.length?`<button data-toggle-controls="filters" aria-expanded="${state.filters}" aria-controls="view-filter-panel">☷ Filters${count?' · '+count+' active':''}</button>`:''}${choices.length?`<button data-toggle-controls="sort" aria-expanded="${state.sort}" aria-controls="view-sort-panel">↕ Sort</button>`:''}${count?'<button class="text-link" data-clear-view>Clear filters</button>':'<span class="muted">Showing all records. Open filters to narrow the view.</span>'}</div><div id="view-filter-panel" ${state.filters?'':'hidden'}></div><div id="view-sort-panel" class="sort-panel" ${state.sort?'':'hidden'}>${choices.length?`<label>Sort by<select id="view-sort">${choices.map(([value,label])=>`<option value="${value}" ${(proposalSort[page]||choices[0][0])===value?'selected':''}>${label}</option>`).join('')}</select></label><small>Sorting changes the view; your saved records keep their order.</small>`:''}</div>`;
-  const firstPanel=holder.querySelector('#view-filter-panel');
-  // Moving existing controls keeps their bound handlers and input state intact.
-  parts.forEach(part=>firstPanel.append(part));
-  main.querySelector('.page-heading')?.after(holder);
-  holder.querySelectorAll('[data-toggle-controls]').forEach(button=>{
-    const type=button.dataset.toggleControls,panel=holder.querySelector(type==='filters'?'#view-filter-panel':'#view-sort-panel');
-    button.onclick=()=>{state[type]=!state[type];button.setAttribute('aria-expanded',String(state[type]));panel.hidden=!state[type];};
-  });
-  holder.querySelector('[data-clear-view]')?.addEventListener('click',()=>{resetViewFilters(page);render();});
-  holder.querySelector('#view-sort')?.addEventListener('change',event=>{proposalSort[page]=event.target.value;applyViewSort(page);});
-  applyViewSort(page);
-}
-
 function decorateDataTables(){
   main.querySelectorAll('.data-table').forEach((wrapper,tableIndex)=>{
-    if(wrapper.dataset.key==='courses'&&currentRoute()==='courses')return;
+    // React tables (Courses, Rules) have their own search and sorting.
+    if(wrapper.closest('[data-react-root]'))return;
     const toolbar=wrapper.querySelector('.toolbar'),search=toolbar?.querySelector('.search');if(!search)return;
     const id='table-controls-'+tableIndex,key=wrapper.dataset.key;
     const toggle=document.createElement('button');toggle.type='button';toggle.textContent='☷ Filters';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',id);
@@ -462,12 +428,6 @@ loadPresentationExample=function(skipConfirm=false){
   if(saved)notify('Conflict scenario loaded. Generate candidate placements in Schedule review.');
 };
 
-function addRelationshipConversions(){
-  for(const key of ['standardRules','orderRules'])main.querySelectorAll(`.data-table[data-key="${key}"] tbody tr`).forEach(row=>{
-    const index=Number(row.dataset.rowIndex),rule=data[key][index],button=document.createElement('button');
-    button.textContent='Make '+(rule.enforcement==='Hard'?'soft':'hard');button.dataset.convertRule=key;button.dataset.index=index;row.querySelector('.actions')?.prepend(button);
-  });
-}
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
   if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
@@ -484,40 +444,10 @@ document.addEventListener('click',event=>{
     const replacement=main.querySelector(`[data-course-schedule="${index}"]`);if(replacement&&!replacement.closest('tr')?.hidden)replacement.focus({preventScroll:true});
     notify(saved?`${course.code} is ${course.scheduleStatus} for this semester’s schedule. Assignments are kept.`:'Change is in memory only. Export data to keep it.');
   }
-  const conversion=event.target.closest('[data-convert-rule]');
-  if(conversion){
-    const key=conversion.dataset.convertRule,index=Number(conversion.dataset.index),record=data[key]?.[index];if(!record)return;
-    checkpoint();record.enforcement=record.enforcement==='Hard'?'Soft':'Hard';
-    const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
-  }
   const nav=event.target.closest('#sidebar nav a');
   if(nav){
-    event.preventDefault();const page=nav.hash.slice(1);resetViewFilters(page);proposalControls[page]={filters:false,sort:false};
+    event.preventDefault();const page=nav.hash.slice(1);resetViewFilters(page);
     if(location.hash!==nav.hash)location.hash=nav.hash;else render();
-  }
-});
-document.addEventListener('change',event=>{
-  const select=event.target.closest('[data-constraint-type]');
-  if(select){
-    const key=select.dataset.constraintType,index=Number(select.dataset.index),record=data[key]?.[index];
-    const target=select.value==='Hard'?'hardConstraints':'softConstraints';
-    if(!record||key===target)return;
-    if(data[target].some(rule=>rule.name===record.name)){
-      select.value=key==='hardConstraints'?'Hard':'Soft';
-      notify('A constraint with this name already exists in the other group. Rename it first.');
-      return;
-    }
-    checkpoint();data[key].splice(index,1);data[target].push({...record,importance:record.importance??50});
-    const saved=persist();render();
-    main.querySelector(`[data-constraint-type="${target}"][data-index="${data[target].length-1}"]`)?.focus();
-    if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
-    return;
-  }
-  if(event.target.matches('[data-rule-importance]')){
-    const rule=data.softConstraints[Number(event.target.dataset.ruleImportance)],value=event.target.valueAsNumber;
-    if(!rule)return;
-    if(!Number.isInteger(value)||value<0||value>100){event.target.value=rule.importance;notify('Importance must be a whole number from 0 to 100.');return;}
-    if(value===rule.importance)return;const idx=event.target.dataset.ruleImportance;checkpoint();rule.importance=value;const saved=persist();render();main.querySelector(`[data-rule-importance="${idx}"]`)?.focus();if(saved)notify('Importance saved');
   }
 });
 
@@ -546,8 +476,6 @@ function showIntroCatalogueBackup(){
 const renderBeforeProposal=render;
 render=function(){
   if(currentRoute()==='exams/allocate')history.replaceState(null,'','#exam-allocation');
-  const requestedRoute=currentRoute();
-  if(requestedRoute!==lastProposalRoute){proposalControls[requestedRoute]={filters:false,sort:false};lastProposalRoute=requestedRoute;}
   renderBeforeProposal();
   const route=currentRoute(),[page,action,reference]=route.split('/');
   if(page==='help')guidePage();
@@ -568,8 +496,6 @@ render=function(){
   if(page==='general'){
     const notice=main.querySelector('.notice');if(notice)notice.innerHTML='<strong>Planning foundations.</strong> Teaching blocks run for 50 minutes, from :40 to :30. A meeting can span up to three consecutive blocks. Saturday and Sunday support substitute classes. Confirm term-specific windows, event blocks, and registration dates before scheduling classes.';
   }
-  addRelationshipConversions();
-  addViewControls(page,route);
   decorateDataTables();
   document.title='Defterdar · '+(main.querySelector('h1')?.textContent||'Sabancı University');
 };

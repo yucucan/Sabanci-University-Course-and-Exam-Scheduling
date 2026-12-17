@@ -257,14 +257,6 @@ const planningStages=[
 function planningWorkflow(){
   return `<section class="panel planning-workflow"><div class="section-heading"><div><span class="eyebrow">SABANCI UNIVERSITY ACADEMIC PLANNING CYCLE</span><h2>From course intake to publication</h2></div><span class="tag">University-wide · Cross-faculty</span></div><div class="panel-content"><p class="muted">Plan for roughly 3–4 months overall. Review courses across faculties together so students can take classes in different departments.</p><ol class="planning-stages">${planningStages.map(([title,owner,text])=>`<li><h3>${title}</h3><small>${owner}</small><p>${text}</p></li>`).join('')}</ol><div class="workflow-links"><a class="text-link" href="#planning">Review schedule →</a> · <a class="text-link" href="#planning/counterfactual">Compare capacity →</a> · <a class="text-link" href="#rules">Review hard and soft constraints →</a></div></div></section>`;
 }
-function constraintStaffLinks(rule){
-  if(!Array.isArray(rule.staffEmails)||!rule.staffEmails.length)return '';
-  const links=data.instructors.flatMap((person,index)=>rule.staffEmails.includes(person.email)
-    ?[`<li><a class="text-link" href="#instructors/edit/${index}">${esc(staffName(person))}</a> · ${esc(staffRole(person))}</li>`]
-    :[]);
-  return links.length?`<div class="constraint-staff"><strong>Linked teaching staff</strong><ul>${links.join('')}</ul></div>`:'';
-}
-
 function staffConstraintsPanel(person){
   const links=['hardConstraints','softConstraints'].flatMap(key=>data[key].flatMap((rule,index)=>
     Array.isArray(rule.staffEmails)&&rule.staffEmails.includes(person.email)
@@ -274,24 +266,47 @@ function staffConstraintsPanel(person){
     '<p>No constraints linked. Add this person to a constraint under <a class="text-link" href="#rules">Rules</a>.</p>',true);
 }
 
-function constraintSection(key,description){
-  const hard=key==='hardConstraints';
-  return `<section class="panel constraint-section ${hard?'hard':'soft'}" aria-labelledby="${key}-heading"><div class="section-heading"><div><span class="constraint-kind">${hard?'MANDATORY RESTRICTIONS':'WEIGHTED PREFERENCES'}</span><h2 id="${key}-heading">${titles[key]} <span class="count-badge">${data[key].length}</span></h2></div><button class="${hard?'primary':''}" data-action="add" data-key="${key}">+ Add ${hard?'hard':'soft'} constraint</button></div><div class="panel-content"><p>${description}</p><div class="constraint-grid">${data[key].map((rule,index)=>`<article class="constraint-card" data-constraint-index="${index}" data-constraint-key="${key}"><h3>${esc(rule.name)}</h3><small class="constraint-scope">${esc(rule.scope)}</small><p>${esc(rule.requirement)}</p>${constraintStaffLinks(rule)}${hard?'':`<label class="importance-editor">Priority <input type="number" min="0" max="100" step="1" value="${rule.importance}" data-rule-importance="${index}" aria-label="Importance of ${esc(rule.name)}"><span class="priority-scale">/ 100</span></label>`}<div class="constraint-card-bottom"><label class="constraint-strength">Constraint type<select data-constraint-type="${key}" data-index="${index}" aria-label="Constraint type for ${esc(rule.name)}"><option ${hard?'selected':''}>Hard</option><option ${hard?'':'selected'}>Soft</option></select></label><div class="actions"><button data-action="edit" data-key="${key}" data-index="${index}" aria-label="Edit ${esc(rule.name)}">Edit</button><button class="danger" data-action="delete" data-key="${key}" data-index="${index}" aria-label="Delete ${esc(rule.name)}">Delete</button></div></div></article>`).join('')||'<p class="empty">No constraints in this group. Add one above.</p>'}</div></div></section>`;
+// The Rules page (#rules) is drawn by React (frontend/src/rules, via rules-bridge.js). These are
+// its models.
+
+// Constraint order: by name or importance (missing last), -desc for descending, then by name.
+function compareConstraints(a,b,sort){
+  const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
+  const byName=String(a.name||'').localeCompare(String(b.name||''),'en',{numeric:true,sensitivity:'base'});
+  let result=byName;
+  if(key==='importance'){
+    const emptyA=a.importance===''||a.importance===undefined,emptyB=b.importance===''||b.importance===undefined;
+    if(emptyA!==emptyB)return emptyA?1:-1;
+    result=Number(a.importance||0)-Number(b.importance||0);
+  }
+  return result*(descending?-1:1)||byName;
 }
-function renderBlockAndStaffPolicyPanel(){
-  const blockRows=[];
-  (data.standardRules||[]).forEach((rule,idx)=>{
+// One group of constraints (hardConstraints or softConstraints) as cards, in `sort` order
+// (proposalSort.rules: 'default' lists hard ones by name and soft ones by importance, highest first).
+function constraintGroupModel(key,sort='default'){
+  const groupSort=sort==='default'?(key==='softConstraints'?'importance-desc':'name'):sort;
+  const rules=data[key].map((rule,index)=>({
+    index,name:rule.name,scope:rule.scope,requirement:rule.requirement,importance:rule.importance,
+    staff:Array.isArray(rule.staffEmails)?data.instructors.flatMap((person,personIndex)=>rule.staffEmails.includes(person.email)?[{index:personIndex,name:staffName(person),role:staffRole(person)}]:[]):[]
+  }));
+  return {key,title:titles[key],hard:key==='hardConstraints',count:rules.length,rules:rules.sort((a,b)=>compareConstraints(a,b,groupSort))};
+}
+
+// Academic blocks (Different Time standard rules and the workbook's blocks) with their overlap
+// policies and synthetic cohort checks, and the courses whose staff policies can be set in batch.
+function blockPolicyModel(){
+  const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only'];
+  const status=check=>check.coursesChecked.length<=1
+    ?`Single scheduled course (${check.coursesChecked[0]||'none scheduled'})`
+    :check.feasible
+      ?`Feasible (${check.validPathsCount>=25?'25+':check.validPathsCount} conflict-free cohort path${check.validPathsCount===1?'':'s'})`
+      :`Infeasible${check.bottleneckCourses.length?' · bottleneck: '+check.bottleneckCourses.join(', '):''}`;
+  const blocks=[];
+  (data.standardRules||[]).forEach((rule,index)=>{
     if(rule.type!=='Different Time')return;
     const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
-    const check=checkBlockCohortFeasibility(data,tokens);
-    blockRows.push({
-      kind:'standardRule',
-      index:idx,
-      id:rule.name,
-      courses:tokens.join(', '),
-      policy:rule.blockPolicy||'All-Pairs',
-      check
-    });
+    blocks.push({kind:'standardRule',index,id:rule.name,courses:tokens.join(', '),policy:rule.blockPolicy||'All-Pairs',
+      options:policyOpts.map(value=>({value,label:value==='All-Pairs'?'All-Pairs (default)':value})),status:status(checkBlockCohortFeasibility(data,tokens))});
   });
   if(data.modelInputs?.course?.tables?.academic_blocks?.length){
     const byBlock=new Map();
@@ -299,51 +314,83 @@ function renderBlockAndStaffPolicyPanel(){
       if(!byBlock.has(row.block))byBlock.set(row.block,[]);
       if(!byBlock.get(row.block).includes(row.course))byBlock.get(row.block).push(row.course);
     }
-    for(const [blockId,codes] of byBlock.entries()){
-      blockRows.push({
-        kind:'workbookBlock',
-        id:blockId,
-        courses:codes.join(', '),
-        policy:workbookBlockPolicy(blockId),
-        check:checkBlockCohortFeasibility(data,codes)
-      });
-    }
+    for(const [blockId,codes] of byBlock.entries())blocks.push({kind:'workbookBlock',id:blockId,courses:codes.join(', '),policy:workbookBlockPolicy(blockId),
+      options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?'Team rule (default)':value})),status:status(checkBlockCohortFeasibility(data,codes))});
   }
-  const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only'];
-  const multiCourses=data.courses
-    .map((c,idx)=>({c,idx}))
-    .filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0));
-
-  return `<section class="panel" id="role-block-policy-panel"><div class="section-heading"><div><span class="eyebrow">POLICY &amp; COHORT STUDIO</span><h2>Multi-section academic blocks &amp; role-aware staff policies</h2></div><span class="tag">${blockRows.length} block(s)</span></div><div class="panel-content">
-    <p class="muted">Configure whether each academic conflict block enforces strict <strong>All-Pairs</strong> separation, <strong>Lectures Only</strong>, or <strong>Multi-Section Choice</strong> (allowing parallel sections to overlap when a synthetic student cohort can still form a complete conflict-free timetable). Workbook blocks without a choice follow the <strong>Team rule</strong>, like the solver's default run: sections every block student must attend stay apart, and each multi-section course keeps one lecture section clear of each single-section course. Configure per-course <strong>Coordinator Only</strong> or <strong>Team-Taught Pool</strong> staff modes below or inside any section editor.</p>
-    ${blockRows.length?`<div class="table-wrap"><table id="block-policy-table"><thead><tr><th>Academic block</th><th>Courses / elements</th><th>Block overlap policy</th><th>Synthetic cohort check</th></tr></thead><tbody>${blockRows.map(b=>{
-      const statusText=b.check.coursesChecked.length<=1
-        ?`Single scheduled course (${b.check.coursesChecked[0]||'none scheduled'})`
-        :b.check.feasible
-          ?`Feasible (${b.check.validPathsCount>=25?'25+':b.check.validPathsCount} conflict-free cohort path${b.check.validPathsCount===1?'':'s'})`
-          :`Infeasible${b.check.bottleneckCourses.length?' · bottleneck: '+b.check.bottleneckCourses.join(', '):''}`;
-      const attr=b.kind==='standardRule'?`data-std-block-policy="${b.index}"`:`data-wb-block-policy="${esc(b.id)}"`;
-      const opts=b.kind==='workbookBlock'?[BLOCK_TEAM_RULE,...policyOpts]:policyOpts;
-      const label=opt=>opt===BLOCK_TEAM_RULE?'Team rule (default)':opt==='All-Pairs'&&b.kind==='standardRule'?'All-Pairs (default)':opt;
-      return `<tr><td><strong>${esc(b.id)}</strong></td><td>${esc(b.courses)}</td><td><select ${attr} aria-label="Block overlap policy for ${esc(b.id)}">${opts.map(opt=>`<option value="${esc(opt)}" ${b.policy===opt?'selected':''}>${esc(label(opt))}</option>`).join('')}</select></td><td><span class="tag">${esc(statusText)}</span></td></tr>`;
-    }).join('')}</tbody></table></div>`:'<p class="empty">No Different Time academic blocks configured yet.</p>'}
-    ${multiCourses.length?`<details class="relax-details"><summary>Role-aware teaching staff policy batch controls (${multiCourses.length} course(s) with labs or multiple sections)</summary><div class="table-wrap"><table id="staff-policy-batch-table"><thead><tr><th>Course</th><th>Lectures</th><th>Labs / recitations</th><th>Batch staff conflict policy</th></tr></thead><tbody>${multiCourses.map(({c,idx})=>{
-      const lecPols=[...new Set(c.sections.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
-      const labPols=[...new Set(c.labs.map(l=>l.staffPolicy||'Check Conflicts'))].join(', ')||'—';
-      return `<tr><td><a class="text-link" href="#courses/edit/${idx}">${esc(c.code)}</a></td><td>${c.sections.length} (${esc(lecPols)})</td><td>${c.labs.length} (${esc(labPols)})</td><td><div class="actions">${c.labs.length?`<button type="button" data-batch-staff-policy="labs-coordinator" data-course-idx="${idx}">Labs → Coordinator Only</button>`:''}${c.sections.length>1?`<button type="button" data-batch-staff-policy="lecs-team" data-course-idx="${idx}">Lectures → Team-Taught Pool</button>`:''}<button type="button" data-batch-staff-policy="reset" data-course-idx="${idx}">Reset to Check Conflicts</button></div></td></tr>`;
-    }).join('')}</tbody></table></div></details>`:''}
-  </div></section>`;
+  const policies=list=>[...new Set(list.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
+  const courses=data.courses.map((c,index)=>({c,index})).filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0))
+    .map(({c,index})=>({index,code:c.code,sections:c.sections.length,sectionPolicies:policies(c.sections),labs:c.labs.length,labPolicies:policies(c.labs)}));
+  return {blocks,courses};
+}
+function setBlockPolicy(block,value){
+  checkpoint();
+  if(block.kind==='standardRule'){
+    const rule=data.standardRules[block.index];
+    if(value==='All-Pairs')delete rule.blockPolicy;else rule.blockPolicy=value;
+  }else{
+    data.modelInputs||={};data.modelInputs.course||={};data.modelInputs.course.blockPolicies||={};
+    // Unset means the team rule (the solver's default); every other choice is stored explicitly.
+    if(value===BLOCK_TEAM_RULE)delete data.modelInputs.course.blockPolicies[block.id];
+    else data.modelInputs.course.blockPolicies[block.id]=value;
+  }
+  const saved=persist();render();
+  if(saved)notify(block.kind==='standardRule'?`Updated block policy for "${block.id}".`:`Updated block policy for ${block.id}.`);
+}
+// Batch staff conflict policies for one course: labs-coordinator, lecs-team or reset.
+function setCourseStaffPolicies(index,mode){
+  const course=data.courses[index];if(!course)return;
+  checkpoint();
+  if(mode==='labs-coordinator')course.labs.forEach(l=>{l.staffPolicy='Coordinator Only';});
+  else if(mode==='lecs-team')course.sections.forEach(s=>{s.staffPolicy='Team-Taught Pool';});
+  else{course.sections.forEach(s=>{delete s.staffPolicy;});course.labs.forEach(l=>{delete l.staffPolicy;});}
+  const saved=persist();render();
+  if(saved)notify(`Updated staff conflict policies for ${course.code}.`);
 }
 
+// A course relationship table (standardRules or orderRules): its columns and the rows matching
+// `query`, in `sort` order (a column key, with -desc for descending).
+function relationshipTableModel(key,query='',sort=''){
+  const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
+  const q=foldSearch(query.trim()),descending=sort.endsWith('-desc'),prop=sort.replace('-desc','');
+  const rows=data[key].map((rule,index)=>({index,enforcement:rule.enforcement,cells:columns.map(c=>rule[c.key]??''),raw:rule}))
+    .filter(row=>!q||foldSearch(row.cells.join(' ')).includes(q));
+  if(prop)rows.sort((a,b)=>{
+    const x=a.raw[prop]??'',y=b.raw[prop]??'';
+    return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(descending?-1:1);
+  });
+  return {key,title:titles[key],columns,total:data[key].length,rows:rows.map(({raw,...row})=>({...row,cells:row.cells.map(String)}))};
+}
+
+// Hard ⇄ Soft for a constraint: it moves to the other group (keeping its importance, 50 if none).
+// Refused when the other group has a constraint of the same name. Returns the new index, or -1.
+function moveConstraint(key,index){
+  const record=data[key]?.[index],target=key==='hardConstraints'?'softConstraints':'hardConstraints';
+  if(!record)return -1;
+  if(data[target].some(rule=>rule.name===record.name)){notify('A constraint with this name already exists in the other group. Rename it first.');return -1;}
+  checkpoint();data[key].splice(index,1);data[target].push({...record,importance:record.importance??50});
+  const saved=persist();render();
+  if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
+  return data[target].length-1;
+}
+// A soft constraint's importance: a whole number from 0 to 100. Returns false when refused.
+function setConstraintImportance(index,value){
+  const rule=data.softConstraints[index];if(!rule)return false;
+  const number=value===''?NaN:Number(value);
+  if(!Number.isInteger(number)||number<0||number>100){notify('Importance must be a whole number from 0 to 100.');return false;}
+  if(number===rule.importance)return true;
+  checkpoint();rule.importance=number;const saved=persist();render();if(saved)notify('Importance saved');
+  return true;
+}
+// A course relationship's Hard/Soft strength.
+function toggleRelationshipStrength(key,index){
+  const record=data[key]?.[index];if(!record)return;
+  checkpoint();record.enforcement=record.enforcement==='Hard'?'Soft':'Hard';
+  const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
+}
+
+// Shown until the React bundle loads.
 function rulesPage(){
-  main.innerHTML=heading('Scheduling rules','Record mandatory restrictions and weighted preferences.')+
-    `<div class="constraint-intro"><div><span class="eyebrow">UNIVERSITY-WIDE SCHEDULING</span><h2>Requirements and preferences</h2><p>Hard restrictions describe requirements for a schedule. Soft restrictions record preferences for faculty review.</p></div><div class="constraint-totals"><button data-constraint-jump="hardConstraints-heading"><strong>${data.hardConstraints.length}</strong><span>Hard constraints</span></button><button data-constraint-jump="softConstraints-heading"><strong>${data.softConstraints.length}</strong><span>Soft objectives</span></button></div></div>`+
-    `<div class="notice"><strong>Manage constraints.</strong> Choose Hard or Soft on each constraint. By default, soft constraints are listed from highest to lowest priority.</div>`+
-    constraintSection('hardConstraints','Review institutional and physical restrictions before publishing the timetable.')+
-    constraintSection('softConstraints','Use these priorities during faculty review. Schedule review ranks rooms using its seat fit and building preference settings.')+
-    renderBlockAndStaffPolicyPanel()+
-    panel('Course & academic block relationships',`<p class="muted">Define cross-faculty academic conflict blocks (Same/Different Time or Day) and lecture-before-lab ordering constraints.</p>`+panel('Standard relationships (Academic blocks)',table('standardRules'),true)+panel('Order relationships (Prerequisite sequence in week)',table('orderRules'),true))+
-    `<section class="panel"><div class="panel-content"><h2>Schedule checks</h2><p><a class="text-link" href="#issues">Schedule checks</a> evaluates room capacity, availability, resource overlaps, travel, turnaround gaps, cohort overlaps, and structured course relationships. Review other policy requirements with faculty before publishing.</p></div></section>`;
+  main.innerHTML=heading('Scheduling rules','Record mandatory restrictions and weighted preferences.');
 }
 
 const intakeColumns=[
@@ -384,53 +431,4 @@ render=function(){
   if(page==='general')main.insertAdjacentHTML('afterbegin','<div class="notice"><strong>University Inventory Spreadsheet (#1):</strong> configure campuses, buildings, classroom capacities & attributes, turnaround gaps, inter-building travel times, and the 08:40–19:30 academic time structure across all faculties. <a href="#rules">Review hard constraints and soft objectives →</a></div>');
   if(page==='help')main.insertAdjacentHTML('afterbegin',planningWorkflow());
 };
-document.addEventListener('click',event=>{
-  const target=event.target.closest('[data-constraint-jump]');
-  if(target)document.getElementById(target.dataset.constraintJump)?.scrollIntoView({behavior:'smooth',block:'start'});
-  const batchBtn=event.target.closest('[data-batch-staff-policy]');
-  if(batchBtn){
-    const idx=Number(batchBtn.dataset.courseIdx),mode=batchBtn.dataset.batchStaffPolicy,course=data.courses[idx];
-    if(!course)return;
-    checkpoint();
-    if(mode==='labs-coordinator'){
-      course.labs.forEach(l=>{l.staffPolicy='Coordinator Only';});
-    }else if(mode==='lecs-team'){
-      course.sections.forEach(s=>{s.staffPolicy='Team-Taught Pool';});
-    }else if(mode==='reset'){
-      course.sections.forEach(s=>{delete s.staffPolicy;});
-      course.labs.forEach(l=>{delete l.staffPolicy;});
-    }
-    const saved=persist();
-    render();
-    if(saved)notify(`Updated staff conflict policies for ${course.code}.`);
-  }
-});
-document.addEventListener('change',event=>{
-  const stdSel=event.target.closest('[data-std-block-policy]');
-  if(stdSel){
-    const idx=Number(stdSel.dataset.stdBlockPolicy),rule=data.standardRules?.[idx];
-    if(!rule)return;
-    checkpoint();
-    if(stdSel.value==='All-Pairs')delete rule.blockPolicy;
-    else rule.blockPolicy=stdSel.value;
-    const saved=persist();
-    render();
-    if(saved)notify(`Updated block policy for "${rule.name}".`);
-    return;
-  }
-  const wbSel=event.target.closest('[data-wb-block-policy]');
-  if(wbSel){
-    const blockId=wbSel.dataset.wbBlockPolicy;
-    checkpoint();
-    data.modelInputs||={};
-    data.modelInputs.course||={};
-    data.modelInputs.course.blockPolicies||={};
-    // Unset means the team rule (the solver's default); every other choice is stored explicitly.
-    if(wbSel.value===BLOCK_TEAM_RULE)delete data.modelInputs.course.blockPolicies[blockId];
-    else data.modelInputs.course.blockPolicies[blockId]=wbSel.value;
-    const saved=persist();
-    render();
-    if(saved)notify(`Updated block policy for ${blockId}.`);
-  }
-});
 render();

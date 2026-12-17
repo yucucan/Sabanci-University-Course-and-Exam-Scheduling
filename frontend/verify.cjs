@@ -208,31 +208,52 @@ try {
   assert.equal(evaluate('validateImport(clone(data)).instructors.length'),13);
 
   // Email-derived policies are editable, persisted, undoable, and kept in their group.
+  // The Rules page is a React page (checked in verify-proposal.cjs); here its models and the record
+  // dialogs, opened with the same [data-action] buttons it draws.
   route('rules');
+  const recordAction=(action,key,index)=>{
+    const button=document.createElement('button');
+    Object.assign(button.dataset,{action,key,...(index===undefined?{}:{index:String(index)})});
+    document.body.append(button);button.click();button.remove();
+  };
   const planningRuleCounts={hard:evaluate('planningRuleExamples.hardConstraints.length'),soft:evaluate('planningRuleExamples.softConstraints.length')};
-  assert.equal(document.querySelectorAll('.hard .constraint-card').length,planningRuleCounts.hard);
-  assert.equal(document.querySelectorAll('.soft .constraint-card').length,planningRuleCounts.soft);
-  assert.ok(document.querySelector('.hard').textContent.includes('Registration & Add/Drop schedule freeze'));
-  document.querySelector('[data-action="add"][data-key="softConstraints"]').click();
+  assert.equal(evaluate("constraintGroupModel('hardConstraints').count"),planningRuleCounts.hard);
+  assert.equal(evaluate("constraintGroupModel('softConstraints').rules.length"),planningRuleCounts.soft);
+  assert.ok(evaluate("constraintGroupModel('hardConstraints').rules.some(r=>r.name.includes('Registration & Add/Drop schedule freeze'))"));
+  // By default hard constraints are listed by name and soft ones from highest to lowest importance.
+  const softOrder=JSON.parse(evaluate("JSON.stringify(constraintGroupModel('softConstraints').rules.map(r=>r.importance))"));
+  assert.deepEqual(softOrder,[...softOrder].sort((a,b)=>b-a));
+  const hardOrder=JSON.parse(evaluate("JSON.stringify(constraintGroupModel('hardConstraints').rules.map(r=>r.name))"));
+  assert.deepEqual(hardOrder,[...hardOrder].sort((a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'})));
+  recordAction('add','softConstraints');
   let editor=document.querySelector('#edit-form');
   for(const [key,value] of Object.entries({name:'Example preference',scope:'Example course',requirement:'Use a preferred room when feasible.',importance:'50'}))editor.elements[key].value=value;
   editor.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
   assert.equal(evaluate('data.softConstraints.length'),planningRuleCounts.soft+1);
   assert.equal(evaluate('JSON.parse(localStorage.getItem(STORAGE_KEY)).softConstraints.length'),planningRuleCounts.soft+1);
-  assert.equal(document.querySelectorAll('.soft .constraint-card').length,planningRuleCounts.soft+1);
+  assert.equal(evaluate("constraintGroupModel('softConstraints').count"),planningRuleCounts.soft+1);
   document.querySelector('#undo').click();
   assert.equal(evaluate('data.softConstraints.length'),planningRuleCounts.soft);
-  document.querySelector('[data-action="edit"][data-key="hardConstraints"]').click();
+  recordAction('edit','hardConstraints',0);
   editor=document.querySelector('#edit-form');
   editor.elements.requirement.value='Test revision <script>bad</script>';
   editor.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
-  assert.ok(document.querySelector('.hard .constraint-card p').textContent.includes('<script>bad</script>'));
-  assert.equal(document.querySelectorAll('.constraint-card script').length,0);
+  assert.equal(evaluate('data.hardConstraints[0].requirement'),'Test revision <script>bad</script>');
   document.querySelector('#undo').click();
-  document.querySelector('[data-action="delete"][data-key="softConstraints"]').click();
+  recordAction('delete','softConstraints',0);
   assert.equal(evaluate('data.softConstraints.length'),planningRuleCounts.soft-1);
   document.querySelector('#undo').click();
   assert.equal(evaluate('data.softConstraints.length'),planningRuleCounts.soft);
+  // Hard ⇄ Soft keeps the importance; a whole number from 0 to 100; relationships and Undo.
+  assert.equal(evaluate("moveConstraint('hardConstraints',0)"),planningRuleCounts.soft);
+  assert.equal(evaluate('data.softConstraints.at(-1).importance'),50);
+  assert.equal(evaluate(`setConstraintImportance(${planningRuleCounts.soft},'101')`),false);
+  assert.equal(evaluate(`setConstraintImportance(${planningRuleCounts.soft},'0')`),true);
+  assert.equal(evaluate("moveConstraint('softConstraints',data.softConstraints.length-1)"),planningRuleCounts.hard-1);
+  assert.equal(evaluate('data.hardConstraints.at(-1).importance'),0);
+  for(let i=0;i<3;i++)document.querySelector('#undo').click();
+  assert.equal(evaluate('data.hardConstraints.length'),planningRuleCounts.hard);
+  assert.equal(evaluate("relationshipTableModel('standardRules').rows.length"),evaluate('data.standardRules.length'));
 
   // Faculty metadata preserves unknown numbers as blank; decimal credits round-trip.
   // The Courses list is a React page (checked in verify-proposal.cjs); here its model and the add dialog.

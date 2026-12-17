@@ -13,6 +13,7 @@ import StaffFinderPage from './staff/StaffFinderPage.jsx';
 import StaffHeatmapPage from './staff/StaffHeatmapPage.jsx';
 import StaffSchedulePage from './staff/StaffSchedulePage.jsx';
 import CoursesPage from './courses/CoursesPage.jsx';
+import RulesPage from './rules/RulesPage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
 import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
@@ -30,6 +31,7 @@ const pages = {
   'occupancy/room': RoomTimetablePage,
   classrooms: ClassroomFinderPage,
   courses: CoursesPage,
+  rules: RulesPage,
   instructors: StaffFinderPage,
   'instructors/occupancy': StaffHeatmapPage,
   'instructors/schedule': StaffSchedulePage,

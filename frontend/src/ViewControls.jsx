@@ -29,7 +29,7 @@ export default function ViewControls({ view, active, onClear, sorts, sort, onSor
             {t('Clear filters')}
           </button>
         ) : (
-          <span className="muted">{t('Showing all records. Open filters to narrow the view.')}</span>
+          children && <span className="muted">{t('Showing all records. Open filters to narrow the view.')}</span>
         )}
       </div>
       {children && (
