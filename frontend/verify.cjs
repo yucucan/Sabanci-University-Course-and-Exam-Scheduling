@@ -71,27 +71,22 @@ try {
   evaluate('roomView.minSeats=100');
   assert.equal(evaluate('roomsInScope().length'), 2);
   evaluate("Object.assign(roomView,{types:[],minSeats:0})");
-  route('classrooms');
-  change('#finder-status', 'occupied');
-  assert.equal(document.querySelectorAll('.room-result').length, 1);
-  assert.ok(document.querySelector('.room-name').hash.startsWith('#occupancy/room/'));
-  change('#finder-status', '');
-  change('#finder-end', '08:00');
-  assert.equal(document.querySelectorAll('.room-result').length, 0);
-  assert.ok(document.querySelector('[role=alert]'));
-  change('#finder-end', '10:30');
-  change('#finder-day', '');
-  assert.equal(document.querySelectorAll('.room-result').length, 9);
-  change('#finder-day', 'MONDAY');
-
-  // Search can be broadened after another filter has caused a render.
-  let search = document.querySelector('#finder-search');
-  search.value = 'TH-101'; search.dispatchEvent(new window.Event('input', {bubbles:true}));
-  change('#room-min-seats', '10');
-  search = document.querySelector('#finder-search');
-  search.value = ''; search.dispatchEvent(new window.Event('input', {bubbles:true}));
-  assert.equal([...document.querySelectorAll('.room-result')].filter(row => !row.hidden).length, 9);
-  evaluate('roomView.minSeats=0');
+  // The classroom finder is drawn by React (tested in verify-proposal.cjs); here its model.
+  const finder = () => evaluate('classroomFinderModel()');
+  evaluate("roomView.status = 'occupied'");
+  assert.equal(finder().rows.length, 1);
+  assert.ok(finder().rows[0].href.startsWith('#occupancy/room/'));
+  evaluate("Object.assign(roomView, {status: '', end: '08:00'})");
+  assert.equal(finder().valid, false);
+  assert.equal(finder().rows.length, 0);
+  evaluate("Object.assign(roomView, {end: '10:30', day: ''})");
+  assert.equal(finder().rows.length, 9);
+  // Search narrows the rooms, and is cleared without losing other filters.
+  evaluate("Object.assign(roomView, {day: 'MONDAY', query: 'TH-101', minSeats: 10})");
+  assert.equal(finder().rows.length, 1);
+  evaluate("roomView.query = ''");
+  assert.equal(finder().rows.length, 9);
+  evaluate("Object.assign(roomView, {minSeats: 0, day: '', start: '08:40', end: '19:30'})");
 
   // The heatmap and room pages are drawn by React (tested in verify-proposal.cjs); here their models.
   const monday = evaluate("occupancyModel().rows.flatMap(row => row.cells).find(cell => cell.day === 'MONDAY' && cell.start === '09:30')");

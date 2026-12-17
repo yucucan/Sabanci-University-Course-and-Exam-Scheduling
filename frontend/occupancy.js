@@ -106,28 +106,8 @@ function selectControl(id, label, values, value, placeholder) {
   }).join('')}</select></label>`;
 }
 
-function scopeFilters(extra = '') {
-  const buildings = data.buildings.filter(building => !roomView.campus || building.campus === roomView.campus);
-  return `<section class="panel scope-panel"><div class="panel-content">
-    <div class="filter-bar">
-      ${selectControl('room-campus', 'Campus', data.campuses.map(c => c.name), roomView.campus, 'All campuses')}
-      ${selectControl('room-building', 'Building', buildings.map(b => b.name), roomView.building, 'All buildings')}
-      <label>Minimum seats<input id="room-min-seats" type="number" min="0" step="1" value="${roomView.minSeats}" placeholder="Any capacity"></label>
-      ${extra}<button id="reset-room-filters">Clear filters</button>
-    </div>
-    <fieldset class="type-filters"><legend>Classroom types <span>Choose any combination · none selected means all types</span></legend>
-      ${data.classroomTypes.map(type => `<label class="type-chip"><input type="checkbox" data-room-type="${esc(type.name)}" ${roomView.types.includes(type.name) ? 'checked' : ''}><span>${esc(roomTitle(type.name))}</span></label>`).join('')}
-    </fieldset>
-  </div></section>`;
-}
-
 function statCards(items) {
   return `<div class="stats occupancy-stats">${items.map(([label, value, note]) => `<div class="stat"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></div>`).join('')}</div>`;
-}
-
-function unscheduledNotice() {
-  const unscheduled = allSessions().filter(session => !isScheduled(session));
-  return unscheduled.length ? `<div class="notice">${unscheduled.length} session(s) have no day/time and are excluded from occupancy. <a href="#timetable">Review unassigned sessions →</a></div>` : '';
 }
 
 function timeBounds(sessions = scheduledSessions()) {
@@ -200,60 +180,34 @@ function slotInspectorModel() {
   })};
 }
 
-function bindScopeFilters() {
-  document.querySelector('#room-campus').onchange = event => { roomView.campus = event.target.value; roomView.building = ''; render(); };
-  document.querySelector('#room-building').onchange = event => { roomView.building = event.target.value; render(); };
-  document.querySelector('#room-min-seats').onchange = event => { roomView.minSeats = Math.max(0, Number(event.target.value) || 0); render(); };
-  document.querySelectorAll('[data-room-type]').forEach(input => { input.onchange = () => {
-    roomView.types = [...document.querySelectorAll('[data-room-type]:checked')].map(el => el.dataset.roomType); render();
-  }; });
-  document.querySelector('#reset-room-filters').onclick = () => {
-    Object.assign(roomView, {types: [], campus: '', building: '', minSeats: 0, status: '', query: ''}); render();
+// The classroom finder (#classrooms) is drawn by React (frontend/src/occupancy) from this model,
+// through occupancy-bridge.js: rooms in scope that are free, occupied or unavailable during a window.
+function classroomFinderModel() {
+  const valid = (!roomView.day || dayCodes().includes(roomView.day)) && windowValid(roomView.start, roomView.end);
+  const scope = roomsInScope();
+  const states = valid ? scope.map(room => ({room, ...roomWindow(room, roomView.day, roomView.start, roomView.end)})) : [];
+  const query = foldSearch(roomView.query);
+  const rows = states
+    .filter(state => !roomView.status || (roomView.status === 'free' ? state.free : roomView.status === 'occupied' ? state.occupied : state.blocked))
+    .filter(state => foldSearch(`${state.room.code} ${state.room.name} ${roomTitle(state.room.type)} ${state.room.building}`).includes(query))
+    .map(state => {
+      const room = state.room, [style, label] = statusLabel(state);
+      return {room, index: data.classrooms.indexOf(room), code: room.code, href: roomHref(room.code), name: room.name, type: roomTitle(room.type),
+        building: room.building, capacity: room.capacity, style, label, occupied: state.occupied, blocked: state.blocked,
+        seatFill: state.seatFill, peakDemand: state.peakDemand, over: state.peakDemand > room.capacity,
+        sessions: state.sessions.map(s => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end}))};
+    });
+  return {
+    valid, day: roomView.day, start: roomView.start, end: roomView.end, status: roomView.status, query: roomView.query,
+    matching: scope.length, free: states.filter(s => s.free).length, occupied: states.filter(s => s.occupied).length,
+    blocked: states.filter(s => s.blocked && !s.occupied).length,
+    unscheduled: allSessions().filter(session => !isScheduled(session)).length,
+    rows
   };
 }
 
 function classroomFinder() {
-  const valid = (!roomView.day||dayCodes().includes(roomView.day)) && windowValid(roomView.start, roomView.end);
-  const scope = roomsInScope();
-  const states = valid ? scope.map(room => ({room, ...roomWindow(room, roomView.day, roomView.start, roomView.end)})) : [];
-  const visible = states.filter(state => !roomView.status || (roomView.status === 'free' ? state.free : roomView.status === 'occupied' ? state.occupied : state.blocked));
-  const matchesSearch = state => foldSearch(`${state.room.code} ${state.room.name} ${roomTitle(state.room.type)} ${state.room.building}`).includes(foldSearch(roomView.query));
-  const shownCount = visible.filter(matchesSearch).length;
-  main.innerHTML = heading('Classrooms', 'Choose a day and time to see which rooms are occupied, free, or unavailable.') +
-    `<div class="view-switch"><a class="selected" href="#classrooms">Find a classroom</a><a href="#occupancy">Weekly occupancy</a><button class="primary" data-action="add" data-key="classrooms">+ Add classroom</button></div>` +
-    `<section class="panel time-picker"><div class="panel-content"><div class="section-kicker">CHECK A TIME WINDOW</div><div class="filter-bar">
-      ${selectControl('finder-day', 'Day', days.map((day, i) => [dayCodes()[i], day]), roomView.day, 'All days')}
-      <label>From<input id="finder-start" type="time" value="${esc(roomView.start)}" required></label>
-      <label>Until<input id="finder-end" type="time" value="${esc(roomView.end)}" required></label>
-      ${selectControl('finder-status', 'Room status', [['free','Free rooms'],['occupied','Occupied rooms'],['blocked','Unavailable rooms']], roomView.status, 'All statuses')}
-      <button id="show-finder-heatmap">Show this slot in heatmap</button>
-    </div><small>Free means no class or availability restriction overlaps any part of this interval. Unassigned sessions are excluded.</small></div></section>` +
-    scopeFilters() +
-    (valid ? statCards([['Matching rooms', scope.length, `${roomView.start}–${roomView.end} · ${roomView.day||'All days'}`],['Free rooms',states.filter(s => s.free).length,'Available for the entire selected interval'],['Occupied rooms',states.filter(s => s.occupied).length,'At least one scheduled class overlaps'],['Unavailable rooms',states.filter(s => s.blocked && !s.occupied).length,'Restricted by room availability']]) : '<div class="notice" role="alert">Choose a day and an end time later than the start time.</div>') +
-    unscheduledNotice() +
-    `<section class="panel"><div class="section-heading"><h2>Room availability</h2><span id="finder-count">${shownCount} rooms shown</span></div><div class="panel-content"><label class="room-search">Search rooms<input id="finder-search" type="search" value="${esc(roomView.query)}" placeholder="Code, name, building, or type"></label>
-    <div class="table-wrap"><table class="room-results"><thead><tr><th scope="col">Classroom</th><th scope="col">Type / location</th><th scope="col">Status</th><th scope="col">Seat fill</th><th scope="col">Scheduled classes</th><th scope="col">Actions</th></tr></thead><tbody>${visible.map(state => {
-      const room = state.room, index = data.classrooms.indexOf(room), [style, label] = statusLabel(state);
-      return `<tr class="room-result ${style}" ${matchesSearch(state) ? '' : 'hidden'}><td><a class="room-name" href="${esc(roomHref(room.code))}"><strong>${esc(room.code)} ↗</strong><span>${esc(room.name)}</span></a></td><td><span>${esc(roomTitle(room.type))}</span><small>${esc(room.building)}</small></td><td><span class="room-status ${style}">${label}</span></td><td><strong>${state.occupied ? state.seatFill + '%' : '—'}</strong><small>${state.peakDemand} / ${room.capacity} seats${state.peakDemand > room.capacity ? ' · Over capacity' : ''}</small></td><td>${state.sessions.map(s => `<a class="class-link" href="#courses/edit/${s.courseIndex}">${esc(s.name)}<small>${esc(s.day)} · ${esc(s.start)}–${esc(s.end)}</small></a>`).join('') || `<span class="muted">${state.blocked ? 'Availability restriction' : 'No class in this interval'}</span>`}</td><td><div class="actions"><a class="tag" href="${esc(roomHref(room.code))}">Timetable</a><a class="tag" href="#classrooms/edit/${index}">Details</a><button data-action="edit" data-key="classrooms" data-index="${index}">Edit</button><button class="danger" data-action="delete" data-key="classrooms" data-index="${index}">Delete</button></div></td></tr>`;
-    }).join('')}</tbody></table></div><p id="finder-empty" class="empty" ${shownCount ? 'hidden' : ''}>${valid ? 'No rooms match these filters. Try a different type, capacity, or time.' : 'Select a valid time window to check rooms.'}</p></div></section>`;
-  bindScopeFilters();
-  for (const [id, prop] of [['finder-day','day'],['finder-start','start'],['finder-end','end'],['finder-status','status']]) {
-    document.getElementById(id).onchange = event => { roomView[prop] = event.target.value; render(); };
-  }
-  document.querySelector('#finder-search').oninput = event => {
-    roomView.query = event.target.value;
-    let count = 0;
-    document.querySelectorAll('.room-result').forEach(row => {
-      row.hidden = !foldSearch(row.textContent).includes(foldSearch(roomView.query)); if (!row.hidden) count++;
-    });
-    document.querySelector('#finder-count').textContent = `${count} rooms shown`;
-    document.querySelector('#finder-empty').hidden = count > 0;
-  };
-  document.querySelector('#show-finder-heatmap').onclick = () => {
-    if (!valid || !dayCodes().includes(roomView.day)) { notify('Choose a valid day and time first.'); return; }
-    if(['SATURDAY','SUNDAY'].includes(roomView.day))roomView.weekends=true;
-    roomView.selectedSlot = {day: roomView.day, start: roomView.start, end: roomView.end}; location.hash = 'occupancy';
-  };
+  main.innerHTML = heading('Classrooms', 'Choose a day and time to see which rooms are occupied, free, or unavailable.') + '<p role="status">Loading…</p>';
 }
 
 function layoutEvents(sessions) {

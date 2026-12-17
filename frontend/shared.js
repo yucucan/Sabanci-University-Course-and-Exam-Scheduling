@@ -779,9 +779,12 @@
     if (term && role === 'viewer')
       main
         .querySelectorAll(
-          '[data-action="add"],[data-action="edit"],[data-action="delete"],[data-action="availability"],button[type="submit"]:not([data-react-root] button)',
+          '[data-action="add"],[data-action="edit"],[data-action="delete"],[data-action="availability"],button[type="submit"]',
         )
-        .forEach((b) => (b.disabled = true));
+        // React pages disable their own controls for viewers.
+        .forEach((b) => {
+          if (!b.closest('[data-react-root]')) b.disabled = true;
+        });
     if (term && role === 'viewer')
       document.querySelector('#fall-final-periods')?.setAttribute('disabled', '');
     for (const id of ['#import', '#reset', '#spreadsheets-btn']) {

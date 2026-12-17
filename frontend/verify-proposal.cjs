@@ -278,6 +278,26 @@ try{
   assert.ok(document.querySelectorAll('.room-result').length<8);
   document.querySelector('nav a[href="#classrooms"]').click();evaluate('render()');
   assert.equal(document.querySelectorAll('.room-result').length,8);
+  // Search applies as you type; "Show this slot in heatmap" opens the block; Delete uses the record dialog flow.
+  const finderSearch=document.querySelector('#finder-search');
+  finderSearch.value='DEMO-201';finderSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.equal(document.querySelectorAll('.room-result').length,1);
+  assert.equal(document.querySelector('#finder-count').textContent,'1 rooms shown');
+  finderSearch.value='';finderSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.equal(document.querySelectorAll('.room-result').length,8);
+  change('#finder-day','TUESDAY');change('#finder-start','09:40');change('#finder-end','10:30');
+  document.querySelector('#show-finder-heatmap').click();
+  assert.equal(window.location.hash,'#occupancy');evaluate('render()');
+  assert.equal(document.querySelector('#slot-heading').textContent.replace(/\s/g,''),'TUESDAY·09:40–10:30');
+  evaluate("resetViewFilters('classrooms')");route('classrooms');
+  const spare=evaluate("data.classrooms.findIndex((r,i)=>!deletionBlock('classrooms',i))");
+  assert.ok(spare>=0);
+  const spareCode=evaluate(`data.classrooms[${spare}].code`);
+  document.querySelector(`[data-action="delete"][data-index="${spare}"]`).click();
+  assert.equal(evaluate(`data.classrooms.some(r=>r.code===${JSON.stringify(spareCode)})`),false);
+  assert.equal(document.querySelectorAll('.room-result').length,7);
+  document.querySelector('#undo').click();
+  assert.equal(document.querySelectorAll('.room-result').length,8);
   assert.equal(document.querySelector('#view-filter-panel').hidden,true);
 
   // Course filters support arbitrary capacities, unknown values, keyboard search and sorting.

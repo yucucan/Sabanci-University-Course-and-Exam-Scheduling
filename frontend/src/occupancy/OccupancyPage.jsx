@@ -1,7 +1,8 @@
-import { useState } from 'react';
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
+import ViewControls from '../ViewControls.jsx';
+import ScopeFilters from './ScopeFilters.jsx';
 import { occupancy, useOccupancy } from './store.js';
 
 // Room occupancy (#occupancy): the share of rooms in scope that each teaching block occupies, the
@@ -17,7 +18,9 @@ export default function OccupancyPage() {
         </a>
         <a href="#classrooms">{t('Find a classroom')}</a>
       </div>
-      <Scope v={v} />
+      <ViewControls view={v} active={v.scope.active} onClear={() => occupancy().clearScope()}>
+        <ScopeFilters view={v} scope={v.scope} onClear={() => occupancy().clearScope()} />
+      </ViewControls>
       <div className="stats occupancy-stats">
         <Stat label={t('Matching rooms')} value={v.rooms.length} note={`${v.seats} ${t('seats in the selected scope')}`} />
         <Stat
@@ -40,81 +43,6 @@ export default function OccupancyPage() {
       </section>
       <RoomLinks v={v} />
     </div>
-  );
-}
-
-// Campus, building, minimum seats and classroom types, behind a Filters button as on other pages.
-function Scope({ v }) {
-  const [open, setOpen] = useState(false);
-  const s = v.scope;
-  const campus = useField(v, s.campus, (el) => occupancy().setScope('campus', el.value));
-  const building = useField(v, s.building, (el) => occupancy().setScope('building', el.value));
-  const seats = useField(v, s.minSeats, (el) => occupancy().setScope('minSeats', el.value));
-  const toggleType = (type) =>
-    occupancy().setScope(
-      'types',
-      s.types.filter((x) => (x.value === type ? !x.checked : x.checked)).map((x) => x.value),
-    );
-  return (
-    <section className="view-controls">
-      <div className="view-control-buttons">
-        <button type="button" aria-expanded={open} aria-controls="occupancy-filters" onClick={() => setOpen(!open)}>
-          ☷ {t('Filters')}
-          {s.active ? ` · ${s.active} ${t('active')}` : ''}
-        </button>
-        {s.active ? (
-          <button type="button" className="text-link" onClick={() => occupancy().clearScope()}>
-            {t('Clear filters')}
-          </button>
-        ) : (
-          <span className="muted">{t('Showing all records. Open filters to narrow the view.')}</span>
-        )}
-      </div>
-      <div id="occupancy-filters" hidden={!open}>
-        <section className="panel scope-panel">
-          <div className="panel-content">
-            <div className="filter-bar">
-              <label>
-                {t('Campus')}
-                <select id="room-campus" ref={campus}>
-                  <option value="">{t('All campuses')}</option>
-                  {s.campuses.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('Building')}
-                <select id="room-building" ref={building}>
-                  <option value="">{t('All buildings')}</option>
-                  {s.buildings.map((b) => (
-                    <option key={b}>{b}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('Minimum seats')}
-                <input id="room-min-seats" type="number" min="0" step="1" placeholder={t('Any capacity')} ref={seats} />
-              </label>
-              <button id="reset-room-filters" type="button" onClick={() => occupancy().clearScope()}>
-                {t('Clear filters')}
-              </button>
-            </div>
-            <fieldset className="type-filters">
-              <legend>
-                {t('Classroom types')} <span>{t('Choose any combination · none selected means all types')}</span>
-              </legend>
-              {s.types.map((type) => (
-                <label className="type-chip" key={type.value}>
-                  <input type="checkbox" data-room-type={type.value} checked={type.checked} onChange={() => toggleType(type.value)} />
-                  <span>{t(type.label)}</span>
-                </label>
-              ))}
-            </fieldset>
-          </div>
-        </section>
-      </div>
-    </section>
   );
 }
 

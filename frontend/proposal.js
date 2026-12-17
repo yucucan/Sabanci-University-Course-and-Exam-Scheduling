@@ -64,7 +64,6 @@ function sortOptions(page){
   if(currentRoute().includes('/')&&currentRoute()!=='instructors/occupancy')return [];
   if(page==='instructors')return [['name','Name: A–Z'],['name-desc','Name: Z–A'],['hours-desc','Teaching hours: highest first'],['hours','Teaching hours: lowest first']];
   if(page==='courses')return [['code','Course code: A–Z'],['name','Course title: A–Z'],['name-desc','Course title: Z–A'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
-  if(page==='classrooms')return [['code','Room code: A–Z'],['name','Room name: A–Z'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
   if(page==='rules')return [['default','Priority and name'],['name','Constraint name: A–Z'],['name-desc','Constraint name: Z–A'],['importance-desc','Importance: highest first'],['importance','Importance: lowest first']];
   return [];
 }
@@ -93,8 +92,6 @@ function applyViewSort(page){
     if(currentRoute()==='instructors/occupancy'){
       rows=[...main.querySelectorAll('#staff-slot-inspector .slot-room')];record=row=>staffSortRecord(data.instructors.find(person=>staffHref(person)===row.getAttribute('href')));
     }else{rows=[...main.querySelectorAll('.staff-result')];record=row=>staffSortRecord(data.instructors[Number(row.querySelector('[data-action="edit"]').dataset.index)]);}
-  }else if(page==='classrooms'){
-    rows=[...main.querySelectorAll('.room-result')];record=row=>data.classrooms[Number(row.querySelector('[data-action="edit"]').dataset.index)];
   }else if(page==='rules'){
     for(const grid of main.querySelectorAll('.constraint-grid')){
       const groupSort=sort==='default'?(grid.closest('.soft')?'importance-desc':'name'):sort;
@@ -111,7 +108,7 @@ function applyViewSort(page){
 function addViewControls(page,route){
   // React pages draw their own filter and sort controls.
   if(main.querySelector('[data-react-root]'))return;
-  const selectors=page==='courses'?'.course-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':'';
+  const selectors=page==='courses'?'.course-filter-panel':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':'';
   const parts=selectors?[...main.querySelectorAll(selectors)]:[];
   const choices=sortOptions(page);
   if(!parts.length&&!choices.length)return;
@@ -568,7 +565,7 @@ document.addEventListener('change',event=>{
   }
 });
 document.addEventListener('input',event=>{
-  if(event.target.matches('#staff-search,#finder-search'))updateFilterCount(currentRoute().split('/')[0]);
+  if(event.target.matches('#staff-search'))updateFilterCount(currentRoute().split('/')[0]);
 });
 
 function replacePersonalCalendar(page,action,reference){

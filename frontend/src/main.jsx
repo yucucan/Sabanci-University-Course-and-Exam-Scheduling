@@ -8,6 +8,7 @@ import ScheduleReviewPage from './planning/ScheduleReviewPage.jsx';
 import FitDiagnostics from './planning/FitDiagnostics.jsx';
 import OccupancyPage from './occupancy/OccupancyPage.jsx';
 import RoomTimetablePage from './occupancy/RoomTimetablePage.jsx';
+import ClassroomFinderPage from './occupancy/ClassroomFinderPage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
 import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
@@ -23,6 +24,7 @@ const pages = {
   timetable: TimetablePage,
   occupancy: OccupancyPage,
   'occupancy/room': RoomTimetablePage,
+  classrooms: ClassroomFinderPage,
 };
 const islands = { 'fit-diagnostics': FitDiagnostics };
 
