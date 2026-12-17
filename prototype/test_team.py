@@ -127,6 +127,8 @@ class TeamModelTests(unittest.TestCase):
         team = result["teamModel"]
         self.assertEqual(team["modelErrors"], [])
         self.assertTrue(team["blocksFeasible"])
+        self.assertEqual(team["leftOut"], [])
+        self.assertEqual(team["keptFromBuiltin"], [])
         self.assertEqual(verify_courses(result["candidate"]), [])
         placed = meetings(result["candidate"])
         self.assertEqual(len(placed), 4)
@@ -217,6 +219,8 @@ class TeamModelTests(unittest.TestCase):
         weekend = [m for m in meetings(result["candidate"]) if m[1] == "SATURDAY"]
         self.assertEqual([m[0][:3] for m in weekend], ["C3-"])
         self.assertTrue(any("keep the built-in search's time and room" in f for f in result["findings"]))
+        self.assertEqual(result["teamModel"]["keptFromBuiltin"], [m[0] for m in weekend])
+        self.assertEqual(result["teamModel"]["leftOut"], [])
 
     def test_neighbourhood_search_keeps_a_valid_timetable(self):
         # Big terms are improved with short HiGHS neighbourhood solves instead of one full

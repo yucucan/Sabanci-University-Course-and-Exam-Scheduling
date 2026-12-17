@@ -315,656 +315,39 @@
         });
     }
   }
-  function rows(items) {
-    if (!items?.length) return '<p>No records.</p>';
-    const cols = [...new Set(items.flatMap((item) => Object.keys(item)))];
-    return (
-      '<div class="table-wrap"><table><thead><tr>' +
-      cols.map((k) => '<th>' + esc(k) + '</th>').join('') +
-      '</tr></thead><tbody>' +
-      items
-        .map((item) => '<tr>' + cols.map((k) => '<td>' + esc(item[k]) + '</td>').join('') + '</tr>')
-        .join('') +
-      '</tbody></table></div>'
-    );
+  // The Shared semesters page is drawn by React (frontend/src/semesters). This module keeps the
+  // semester session, saving and run polling, and hands React a snapshot of that state.
+  const listeners = new Set();
+  let pollNote = '';
+  function snapshot() {
+    return {
+      initialized,
+      error,
+      message,
+      user,
+      choosingAccount,
+      loginEmail,
+      terms,
+      term,
+      savedName,
+      role,
+      revision,
+      pending: Boolean(pending),
+      saving,
+      busy,
+      jobs,
+      revisions,
+      report,
+      comparison,
+      historicalArchive,
+      inspectedSection,
+      pollNote,
+    };
   }
-  const button = (action, label, attrs = '') =>
-    '<button type="button" data-sem="' + action + '" ' + attrs + '>' + esc(label) + '</button>';
-  function sectionEvidenceInspector(run) {
-    const r = run.report || {},
-      diag = r.diagnostics,
-      cards = diag?.sectionEvidence || [],
-      cert = diag?.certifiedSummary,
-      stale = revision !== run.revision;
-    if (!cards.length && !cert?.minTotalOmitted) return '';
-    let out = '';
-    if (stale) {
-      out +=
-        '<div class="notice"><strong>Stale evidence warning:</strong> Semester inputs are now at revision ' +
-        esc(String(revision)) +
-        ', while these bounds and blockers were computed on revision ' +
-        esc(String(run.revision)) +
-        ' (input hash <code>' +
-        esc(diag?.inputHash || r.provenance?.inputHash || '') +
-        '</code>). Re-run preview to recompute after input or rule edits.</div>';
-    }
-    if (cert?.minTotalOmitted > 0) {
-      out +=
-        '<details open class="relax-details"><summary>Certified combinatorial capacity bounds (upper bound: ' +
-        esc(String(cert.upperBoundPlaced)) +
-        ' / ' +
-        esc(String(cert.totalSections)) +
-        ' sections, at least ' +
-        esc(String(cert.minTotalOmitted)) +
-        ' omitted)</summary>' +
-        '<p><strong>Proof scope (revision ' +
-        esc(String(run.revision)) +
-        ', input hash <code>' +
-        esc(diag?.inputHash || '') +
-        '</code>):</strong> Disjoint counting bounds establish that at least <strong>' +
-        esc(String(cert.minTotalOmitted)) +
-        '</strong> section(s) cannot fit simultaneously under the supplied inputs and strict rules' +
-        (cert.meetsCertifiedUpperBound
-          ? ' — this run achieved the exact certified upper bound of <strong>' +
-            esc(String(cert.placedSections)) +
-            '</strong> placed sections.'
-          : '.') +
-        ' Counting bounds do <strong>not</strong> select which specific named section must be omitted.</p>' +
-        (cert.disjointBounds?.length
-          ? '<ul>' +
-            cert.disjointBounds
-              .map(
-                (b) =>
-                  '<li><strong>' +
-                  esc(b.scope) +
-                  ' (at least ' +
-                  esc(String(b.minOmitted)) +
-                  ' omitted):</strong> ' +
-                  esc(b.arithmetic) +
-                  '</li>',
-              )
-              .join('') +
-            '</ul>'
-          : '') +
-        '</details>';
-    }
-    if (!cards.length) return out;
-    const preferred =
-      cards.find((c) => c.section === inspectedSection) ||
-      cards.find((c) => c.course.startsWith('SPS 101')) ||
-      cards[0];
-    inspectedSection = preferred.section;
-    const ruleSummary = Object.entries(preferred.eliminationCounts?.byRule || {})
-      .map(([rule, cnt]) => esc(rule) + ': ' + esc(String(cnt)))
-      .join(' · ');
-    const canAct = role !== 'viewer' && !stale && run.kind === 'courses';
-    out +=
-      '<details open class="relax-details evidence-inspector"><summary>Why wasn’t this section placed? · Section &amp; policy evidence (' +
-      esc(String(cards.length)) +
-      ' unplaced)</summary>' +
-      '<div class="evidence-picker"><label>Select unplaced section <select data-sem-inspect-section>' +
-      cards
-        .map(
-          (c) =>
-            '<option value="' +
-            esc(c.section) +
-            '"' +
-            (c.section === preferred.section ? ' selected' : '') +
-            '>' +
-            esc(c.section + ' · ' + c.course + ' (' + c.activityType + ') — ' + c.tierLabel.split('·')[0].trim()) +
-            '</option>',
-        )
-        .join('') +
-      '</select></label></div>' +
-      '<div class="evidence-card">' +
-      '<p><span class="tag">' +
-      esc(preferred.tierLabel) +
-      '</span> <span class="tag">' +
-      esc(
-        preferred.sectionInevitable
-          ? 'Individually impossible under current inputs'
-          : preferred.canFitWithoutMovingOthers
-            ? 'Semester can fit +1 section now'
-            : 'Could replace another placed section (not individually inevitable)',
-      ) +
-      '</span></p>' +
-      '<div class="table-wrap"><table><tbody>' +
-      '<tr><th>Section &amp; type</th><td>' +
-      esc(preferred.section + ' · ' + preferred.course + ' · ' + preferred.activityType) +
-      ' (demand ' +
-      esc(String(preferred.demand)) +
-      ', needs ' +
-      esc(String(preferred.neededSeats)) +
-      ' seats, parts: ' +
-      esc((preferred.partLengths || []).join('+') + ' block(s)') +
-      ', ' +
-      esc(preferred.dateRange) +
-      ')</td></tr>' +
-      '<tr><th>Linked activities</th><td>' +
-      esc(preferred.linkedActivities) +
-      '</td></tr>' +
-      '<tr><th>Imported instructor &amp; role</th><td><strong>' +
-      esc(preferred.instructor) +
-      '</strong> — ' +
-      esc(preferred.instructorRoleNote) +
-      '</td></tr>' +
-      '<tr><th>Academic blocks</th><td>' +
-      esc(preferred.academicBlocks?.length ? preferred.academicBlocks.join(', ') : 'None') +
-      '</td></tr>' +
-      '<tr><th>Eligible rooms</th><td>' +
-      esc(String(preferred.eligibleRooms?.count ?? 0)) +
-      ' compatible room(s) (max ' +
-      esc(String(preferred.eligibleRooms?.maxCompatibleCapacity ?? 0)) +
-      ' seats, type: ' +
-      esc(preferred.eligibleRooms?.requiredType || 'Any') +
-      (preferred.eligibleRooms?.sampleRooms?.length
-        ? ' · e.g. ' + esc(preferred.eligibleRooms.sampleRooms.join(', '))
-        : '') +
-      ')</td></tr>' +
-      '<tr><th>What this establishes</th><td>' +
-      esc(preferred.verdict) +
-      ' <em>(' +
-      esc(preferred.proofScope) +
-      ')</em></td></tr>' +
-      '<tr><th>What this does NOT establish</th><td>' +
-      esc(preferred.whatItDoesNotEstablish) +
-      '</td></tr>' +
-      '<tr><th>Decision needed</th><td><strong>' +
-      esc(preferred.decisionNeeded) +
-      '</strong></td></tr>' +
-      '</tbody></table></div>' +
-      '<p><strong>Candidate time-window breakdown (Part ' +
-      esc(String((preferred.inspectedPartIndex ?? 0) + 1)) +
-      ', ' +
-      esc(String(preferred.inspectedPartBlocks ?? 1)) +
-      ' block(s)):</strong> ' +
-      esc(String(preferred.eliminationCounts?.totalGridWindows ?? 0)) +
-      ' grid windows · ' +
-      esc(String(preferred.eliminationCounts?.selfValidWindows ?? 0)) +
-      ' self-feasible · ' +
-      esc(String(preferred.eliminationCounts?.openWindows ?? 0)) +
-      ' open now' +
-      (ruleSummary ? ' (' + ruleSummary + ')' : '') +
-      '</p>' +
-      (preferred.candidateWindows?.length
-        ? '<details><summary>Inspect all ' +
-          esc(String(preferred.candidateWindows.length)) +
-          ' candidate time windows &amp; eliminating rules</summary><div class="table-wrap"><table><thead><tr><th>Window</th><th>Status</th><th>Rule</th><th>Blocking assignment or open rooms</th></tr></thead><tbody>' +
-          preferred.candidateWindows
-            .map(
-              (w) =>
-                '<tr><td>' +
-                esc(w.window) +
-                '</td><td>' +
-                esc(w.status) +
-                '</td><td>' +
-                esc(w.rule) +
-                '</td><td>' +
-                esc(w.detail) +
-                '</td></tr>',
-            )
-            .join('') +
-          '</tbody></table></div></details>'
-        : '') +
-      (canAct
-        ? '<p>' +
-          (preferred.instructorRoleStatus === 'uncertain_coordinator'
-            ? button(
-                'preview-scope',
-                'Preview hypothetical: non-lecture coordinator / TA role',
-                'data-id="' + esc(run.id + ':coordinator') + '"',
-              )
-            : '') +
-          (preferred.academicBlocks?.length
-            ? button(
-                'preview-scope',
-                'Preview hypothetical: multi-section block choice',
-                'data-id="' + esc(run.id + ':blocks_choice') + '"',
-              )
-            : '') +
-          '<a class="button" href="#courses">Verify course &amp; instructor records →</a></p>'
-        : '') +
-      '</div></details>';
-    return out;
+  function emit() {
+    for (const listener of listeners) listener();
   }
-  function diagnosticsView(run) {
-    const r = run.report || {},
-      diag = r.diagnostics,
-      rel = r.relaxationReport,
-      totalItems = r.metrics?.sections ?? r.metrics?.exams ?? 0,
-      placedItems = r.metrics?.placed ?? 0,
-      budgetSec = r.provenance?.configuredBudgetSeconds ?? run.settings?.seconds ?? 30;
-    let out = '';
-    if (rel?.activeRelaxations?.length) {
-      const strictUnp = rel.strictBaselineUnplaced;
-      const startUnp = rel.unplacedWithStartingSettings;
-      const comparisonLine =
-        strictUnp !== null && strictUnp !== undefined
-          ? '<p><strong>Side-by-side comparison:</strong> Strict baseline placed <strong>' +
-            esc(String(totalItems - strictUnp)) +
-            '/' +
-            esc(String(totalItems)) +
-            '</strong> (' +
-            esc(String(strictUnp)) +
-            ' unplaced, 0 exceptions) vs. <strong>Best scenario found within ' +
-            esc(String(budgetSec)) +
-            ' seconds</strong> placing <strong>' +
-            esc(String(placedItems)) +
-            '/' +
-            esc(String(totalItems)) +
-            '</strong> (' +
-            esc(String(rel.totalExceptions ?? 0)) +
-            ' audited exceptions). <em>Hypothetical relaxation preview — not approved university policy.</em></p>'
-          : startUnp !== undefined
-            ? '<p><strong>Unplaced with your starting settings:</strong> <strong>' +
-              esc(String(startUnp)) +
-              '</strong> (no separate strict baseline was run because starting settings already relaxed rules). Final preview placed <strong>' +
-              esc(String(placedItems)) +
-              '/' +
-              esc(String(totalItems)) +
-              '</strong> within ' +
-              esc(String(budgetSec)) +
-              ' seconds. <em>Hypothetical relaxation preview — not approved university policy.</em></p>'
-            : '<p><em>Hypothetical relaxation preview — not approved university policy.</em></p>';
-      out +=
-        '<details open class="relax-details"><summary>Hypothetical constraint changes &amp; exceptions (' +
-        esc(String(rel.totalExceptions ?? 0)) +
-        ' exception(s))</summary>' +
-        comparisonLine +
-        '<h3>Rules changed in this preview</h3><ul>' +
-        rel.activeRelaxations.map((label) => '<li>' + esc(label) + '</li>').join('') +
-        '</ul><h3>Audited rule exceptions</h3>' +
-        (rel.exceptions?.length
-          ? rows(rel.exceptions)
-          : '<p>No rule exceptions were required in the final placement.</p>') +
-        (diag?.strictUnplacedGroups?.length
-          ? '<details><summary>Sessions unplaced under strict baseline (' +
-            esc(String(strictUnp ?? diag.strictUnplacedGroups.length)) +
-            ')</summary>' +
-            rows(diag.strictUnplacedGroups) +
-            '</details>'
-          : diag?.startingUnplacedGroups?.length
-            ? '<details><summary>Sessions unplaced with your starting settings (' +
-              esc(String(startUnp ?? diag.startingUnplacedGroups.length)) +
-              ')</summary>' +
-              rows(diag.startingUnplacedGroups) +
-              '</details>'
-            : '') +
-        '</details>';
-    }
-    out += sectionEvidenceInspector(run);
-    if (diag?.unplacedGroups?.length) {
-      out +=
-        '<details open class="relax-details"><summary>Grouped unplaced summary &amp; hypothetical ways to fit (' +
-        esc(String(diag.unplacedCount ?? diag.unplacedGroups.length)) +
-        ' unplaced)</summary><p>' +
-        esc(diag.summary || '') +
-        '</p>' +
-        rows(diag.unplacedGroups) +
-        (diag.waysToFitAll?.length
-          ? '<h3>Possible policy / input changes to preview</h3><ul>' +
-            diag.waysToFitAll.map((w) => '<li>' + esc(w) + '</li>').join('') +
-            '</ul>'
-          : '') +
-        (role !== 'viewer' && revision === run.revision && ['courses', 'exams'].includes(run.kind)
-          ? '<p>' +
-            button(
-              'fit-all',
-              'Best scenario within 30s (preview hypothetical relaxations)',
-              'class="primary" data-id="' + esc(run.id) + '"',
-            ) +
-            '</p>'
-          : '') +
-        '</details>';
-    }
-    return out;
-  }
-  function reportView(run) {
-    if (!run) return '';
-    const r = run.report || {};
-    return (
-      '<section class="panel"><div class="panel-content"><h2>Run review</h2><p>' +
-      esc(run.kind) +
-      ' · revision ' +
-      run.revision +
-      ' · ' +
-      esc(run.status) +
-      '</p>' +
-      rows(Object.entries(r.metrics || {}).map(([metric, value]) => ({ metric, value }))) +
-      '<p>' +
-      esc(
-        [
-          r.method,
-          r.coverage,
-          r.version,
-          r.searchAttempts ? r.searchAttempts + ' search attempt(s)' : '',
-          r.elapsedSeconds !== undefined ? r.elapsedSeconds + ' seconds' : '',
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      ) +
-      '</p>' +
-      (r.disruption
-        ? '<details open class="relax-details"><summary>Disruption scorecard (' +
-          esc(String(r.disruption.unchangedMeetings)) +
-          ' unchanged · ' +
-          esc(String(r.disruption.roomOnlyChanges)) +
-          ' room-only · ' +
-          esc(String(r.disruption.sameDayTimeShifts)) +
-          ' same-day shift · ' +
-          esc(String(r.disruption.dayChanges)) +
-          ' day change · ' +
-          esc(String(r.disruption.newlyPlacedMeetings)) +
-          ' newly placed)</summary>' +
-          rows([
-            { category: 'Unchanged meetings (exact day, time & room)', count: r.disruption.unchangedMeetings },
-            { category: 'Room-only swaps (same day & time, different room)', count: r.disruption.roomOnlyChanges },
-            { category: 'Same-day time shifts (same day, shifted hours)', count: r.disruption.sameDayTimeShifts },
-            { category: 'Day changes (moved to another weekday)', count: r.disruption.dayChanges },
-            { category: 'Newly placed meetings', count: r.disruption.newlyPlacedMeetings },
-            { category: 'Displaced meetings', count: r.disruption.displacedMeetings },
-            { category: 'Affected teaching staff', count: (r.disruption.affectedInstructors || []).length },
-            { category: 'Affected departments', count: (r.disruption.affectedDepartments || []).join(', ') || 'None' },
-          ]) +
-          '</details>'
-        : '') +
-      diagnosticsView(run) +
-      (r.provenance
-        ? '<details><summary>Run provenance &amp; input traceability (input hash ' +
-          esc(r.provenance.inputHash || '') +
-          ')</summary>' +
-          rows(
-            Object.entries(r.provenance).map(([field, value]) => ({
-              field,
-              value: value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''),
-            })),
-          ) +
-          '</details>'
-        : '') +
-      (r.teamModel
-        ? '<details open><summary>Team model · ' +
-          esc(
-            (r.teamModel.solver === 'highs'
-              ? 'solved with HiGHS (no full Gurobi licence on this computer)'
-              : 'solved with ' + (r.teamModel.solver || 'no solver')) +
-              (typeof r.teamModel.gap === 'number'
-                ? ' · Stage 1 gap ' + (100 * r.teamModel.gap).toFixed(2) + '%'
-                : r.teamModel.solver
-                  ? ' · Stage 1 gap unknown (no lower bound yet; a longer run can improve this timetable)'
-                  : ''),
-          ) +
-          '</summary>' +
-          rows(
-            [
-              ['Objective (team model weights)', r.teamModel.objective],
-              ['Stage 1 objective', r.teamModel.stage1],
-              ['Solve time (seconds)', r.teamModel.seconds],
-              ['Block check: every student can get a clash-free set of sections', r.teamModel.blocksFeasible ? 'yes' : 'no'],
-              ...Object.entries(r.teamModel.soft || {}).map(([k, v]) => ['Soft rule · ' + k, v]),
-              ...Object.entries(r.teamModel.weights || {}).map(([k, v]) => ['Weight · ' + k, v]),
-            ].map(([measure, value]) => ({ measure, value: value ?? '' })),
-          ) +
-          (r.teamModel.notes?.length ? '<p>' + r.teamModel.notes.map(esc).join('<br>') + '</p>' : '') +
-          '</details>'
-        : '') +
-      (r.roomStage
-        ? '<details><summary>Room optimization · ' +
-          esc(r.roomStage.status) +
-          '</summary>' +
-          rows(Object.entries(r.roomStage).map(([measure, value]) => ({ measure, value }))) +
-          '</details>'
-        : '') +
-      (r.weights
-        ? '<details><summary>Scenario weights</summary>' +
-          rows(Object.entries(r.weights).map(([weight, value]) => ({ weight, value }))) +
-          '</details>'
-        : '') +
-      (r.comparisons?.length
-        ? '<details><summary>Workbook references and generated scenario</summary>' +
-          rows(r.comparisons) +
-          '</details>'
-        : '') +
-      (r.changes?.length
-        ? '<details><summary>Proposed changes (' +
-          r.changes.length +
-          ')</summary>' +
-          rows(r.changes) +
-          '</details>'
-        : '') +
-      (r.allocations?.length
-        ? '<details><summary>Room assignments and proctor coverage</summary>' +
-          rows(r.allocations) +
-          '</details>'
-        : '') +
-      (r.findings?.length || r.violations?.length
-        ? '<details' +
-          (r.violations?.length || !r.diagnostics?.unplacedGroups?.length ? ' open' : '') +
-          '><summary>Findings (' +
-          ((r.violations?.length || 0) + (r.findings?.length || 0)) +
-          ')</summary><ul>' +
-          [...(r.violations || []), ...(r.findings || [])].map((f) => '<li>' + esc(f) + '</li>').join('') +
-          '</ul></details>'
-        : '') +
-      (run.status === 'ready' && role !== 'viewer'
-        ? revision === run.revision
-          ? button('apply', 'Apply reviewed result')
-          : '<p>This preview uses an older revision. Generate a new run to apply changes.</p>'
-        : '') +
-      '</div></section>'
-    );
-  }
-  function comparisonView() {
-    if (!comparison || !report) return '';
-    const a = report.report?.metrics || {},
-      b = comparison.report?.metrics || {};
-    return (
-      '<h3>Scenario comparison · revision ' +
-      report.revision +
-      '</h3>' +
-      rows(
-        [...new Set([...Object.keys(a), ...Object.keys(b)])].map((metric) => ({
-          metric,
-          selected: a[metric],
-          comparison: b[metric],
-          difference:
-            typeof a[metric] === 'number' && typeof b[metric] === 'number' ? a[metric] - b[metric] : '',
-        })),
-      )
-    );
-  }
-  function page() {
-    const options = terms
-      .map(
-        (t) =>
-          '<option value="' +
-          esc(t.id) +
-          '" ' +
-          (t.id === term ? 'selected' : '') +
-          '>' +
-          esc(t.name) +
-          ' · ' +
-          esc(t.role) +
-          '</option>',
-      )
-      .join('');
-    let html = heading(
-      'Shared semesters',
-      'Invite planners, edit semester records, and review scheduling runs.',
-    );
-    if (!initialized) {
-      main.innerHTML = html + '<p role="status">Opening the local database…</p>';
-      return;
-    }
-    if (error) html += '<p class="notice" role="alert">' + esc(error) + '</p>';
-    if (message) html += '<p class="notice" role="status">' + esc(message) + '</p>';
-    if (user === undefined && error) {
-      main.innerHTML = html;
-      return;
-    }
-    if (!user || choosingAccount) {
-      html +=
-        '<section class="panel"><div class="panel-content"><h2>Sign in</h2><form data-sem-form="login"><label>Email <input name="email" type="email" autocomplete="email" required value="' +
-        esc(loginEmail) +
-        '"></label> ' +
-        (loginEmail
-          ? '<label>Sign-in code <input name="code" autocomplete="one-time-code" inputmode="numeric" required></label> '
-          : '') +
-        '<button class="primary">' +
-        (loginEmail ? 'Sign in' : 'Get sign-in code') +
-        '</button></form>' +
-        (loginEmail ? button('restart', 'Use another email') : '') +
-        (choosingAccount ? button('cancel-login', 'Continue with local planner') : '') +
-        '</div></section>';
-    } else {
-      html +=
-        '<p>' +
-        esc(user.email) +
-        ' ' +
-        (user.local ? button('choose-account', 'Use a planner account') : button('logout', 'Sign out')) +
-        '</p><section class="panel"><div class="panel-content"><h2>Semester access</h2>' +
-        (terms.length
-          ? '<form data-sem-form="open"><label>Semester <select name="id">' +
-            options +
-            '</select></label> <button>Open semester</button></form>'
-          : '') +
-        '<form data-sem-form="create"><label>New semester <input name="name" required maxlength="120"></label> <label><input type="checkbox" name="copy"> Copy current workspace</label> <label>Or choose workspace JSON <input type="file" name="starter" accept=".json,application/json"></label> <button>Create semester</button></form>' +
-        (historicalArchive?.terms?.length
-          ? '<form data-sem-form="import-historical" class="historical-import-form"><label>Historical BannerWeb archive (1999–2026) <select name="termCode">' +
-            historicalArchive.terms
-              .map(
-                (ht) =>
-                  '<option value="' +
-                  esc(ht.term) +
-                  '">' +
-                  esc(ht.term + ' · ' + ht.label.replace(' (View only)', '') + ' (' + ht.courses + ' courses, ' + ht.sections + ' sections)') +
-                  '</option>',
-              )
-              .join('') +
-            '</select></label> <button class="primary">Load historical semester into database</button>' +
-            (historicalArchive.benchmarkSummary
-              ? '<small class="muted">Verified across ' +
-                esc(String(historicalArchive.benchmarkSummary.filesVerified)) +
-                ' historical files · the scheduler placed ' +
-                esc(String(historicalArchive.benchmarkSummary.strictPlacementRatePct)) +
-                '% of past sections with ' +
-                esc(String(historicalArchive.benchmarkSummary.totalHardViolations)) +
-                ' conflicts · avg solver time ' +
-                esc(String(historicalArchive.benchmarkSummary.avgStrictSolveMsPerSemester)) +
-                ' ms/term.</small>'
-              : '') +
-            '</form>'
-          : '') +
-        '<form data-sem-form="join"><label>Invitation code <input name="invite" required></label> <button>Join semester</button></form></div></section>';
-    }
-    if (term && !choosingAccount) {
-      html +=
-        '<section class="panel"><div class="panel-content"><h2>' +
-        esc(savedName) +
-        '</h2><p>' +
-        esc(role) +
-        ' · revision ' +
-        revision +
-        '</p>' +
-        (pending
-          ? button('retry', 'Retry save') +
-            button('export', 'Download draft') +
-            button('discard', 'Discard draft and reload')
-          : button('reload', 'Refresh semester') + button('leave', 'Return to local workspace')) +
-        (role === 'owner'
-          ? '<form data-sem-form="invite"><label>Invite as <select name="role"><option>editor</option><option>viewer</option></select></label> <button>Create invitation code</button></form>'
-          : '') +
-        '</div></section>';
-      if (role !== 'viewer' && !pending)
-        html +=
-          '<section class="panel"><div class="panel-content"><h2>Import or schedule</h2>' +
-          '<form data-sem-form="import"><label>Workbook (course, exam, team model or university room list) <input type="file" name="book" accept=".xlsx" required></label> <button>Preview workbook</button></form>' +
-          '<form data-sem-form="run"><label>Schedule <select name="kind"><option value="courses">Courses</option><option value="exams">Exams</option></select></label> ' +
-          '<label>Course scheduler <select name="engine"><option value="builtin">Built-in search (fast)</option><option value="team">Team model · comet_sighted (Gurobi, or HiGHS without a licence)</option></select></label> ' +
-          '<label>Search seconds <input name="seconds" type="number" min="1" max="900" value="30" required></label> <label>Course seat margin (%) <input name="capacityMargin" type="number" min="0" max="100" value="0"></label> ' +
-          '<label><input name="freezeTimes" type="checkbox"> Freeze current course times</label> <label><input name="repairMode" type="checkbox"> Repair published schedule (minimal disruption)</label> <label><input name="avoidTeaching" type="checkbox" checked> Avoid teaching during exams</label> <label><input name="reschedule" type="checkbox"> Reallocate assigned exams</label> ' +
-          '<label><input name="fitAll" type="checkbox"> Fit all sessions (find minimum constraint relaxations)</label>' +
-          '<details><summary>Constraint relaxations (to fit unplaced sessions)</summary><div class="relax-controls">' +
-          '<label>Academic blocks <select name="rel_academicBlocks"><option value="lectures_single">Team model rule (sections every block student must attend stay apart; each multi-section course keeps a free section)</option><option value="strict">Stricter (every section, recitation &amp; lab apart)</option><option value="soft">Soft (allow overlaps with penalty)</option></select></label> ' +
-          '<label><input name="rel_nonLectureStaff" type="checkbox"> TA-staffed labs, recitations &amp; discussions</label> ' +
-          '<label><input name="rel_teamLectures" type="checkbox"> Allow published team-taught parallel lectures</label> ' +
-          '<label><input name="rel_unlockFixedTimes" type="checkbox"> Unlock fixed/frozen times if needed</label> ' +
-          '<label><input name="rel_sameDayParts" type="checkbox"> Allow split meetings on same day</label> ' +
-          '<label><input name="rel_hardRulesToSoft" type="checkbox"> Treat hard relationship &amp; travel rules as soft</label> ' +
-          '<label><input name="rel_allowOverflow" type="checkbox"> Allow room capacity overflow</label> ' +
-          '<label><input name="rel_ignoreUnavailability" type="checkbox"> Override unavailable calendar slots as last resort</label> ' +
-          '<label><input name="rel_examSoftConflicts" type="checkbox"> Exams: allow shared-student or &gt;2/day group exceptions</label> ' +
-          '<label><input name="rel_examAllowOverflow" type="checkbox"> Exams: allow exam seat capacity overflow</label>' +
-          '</div></details>' +
-          '<details><summary>Scenario weights</summary><label>Weight overrides (JSON) <textarea name="weights" rows="2" placeholder=\'{"unplaced":1000}\'></textarea></label><p>Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. The team model also uses faculty_hour, order, samecode, spread_lec and spread_other. Exams use unplaced, same_day, next_day, grading and room.</p></details> <button class="primary">Generate preview</button></form></div></section>';
-      html +=
-        '<section class="panel"><div class="panel-content"><h2>Scheduling runs</h2><div id="semester-jobs"></div>' +
-        comparisonView() +
-        '</div></section>' +
-        reportView(report) +
-        '<details class="panel"><summary>Revision history</summary><div class="panel-content">' +
-        revisions
-          .map(
-            (r) =>
-              '<p>' +
-              esc(
-                r.revision +
-                  ' · ' +
-                  r.label +
-                  ' · ' +
-                  r.email +
-                  ' · ' +
-                  new Date(r.saved_at).toLocaleString(),
-              ) +
-              ' ' +
-              button('export-revision', 'Download revision', 'data-id="' + r.revision + '"') +
-              (r.revision > 1 && role !== 'viewer'
-                ? button('undo', 'Undo change', 'data-id="' + r.revision + '"')
-                : '') +
-              '</p>',
-          )
-          .join('') +
-        '</div></details>';
-    }
-    main.innerHTML = html;
-    jobList();
-  }
-  function jobList() {
-    const box = main.querySelector('#semester-jobs');
-    if (!box) return;
-    box.innerHTML = jobs.length
-      ? jobs
-          .map(
-            (j) =>
-              '<p>' +
-              esc(
-                j.kind +
-                  ' · revision ' +
-                  j.revision +
-                  ' · ' +
-                  j.status +
-                  (j.metrics?.placed !== undefined && (j.metrics?.sections || j.metrics?.exams)
-                    ? ' · ' + j.metrics.placed + '/' + (j.metrics.sections || j.metrics.exams) + ' placed'
-                    : '') +
-                  (j.settings?.fitAll ? ' · fit-all' : '') +
-                  (j.settings?.engine === 'team' ? ' · team model' : ''),
-              ) +
-              (j.error ? ' · ' + esc(j.error) : '') +
-              ' ' +
-              button('review', 'Review', 'data-id="' + esc(j.id) + '"') +
-              (report &&
-              report.id !== j.id &&
-              report.kind === j.kind &&
-              report.revision === j.revision &&
-              j.metrics
-                ? button('compare', 'Compare', 'data-id="' + esc(j.id) + '"')
-                : '') +
-              (role !== 'viewer' && ['ready', 'queued', 'running'].includes(j.status)
-                ? button('cancel', 'Discard run', 'data-id="' + esc(j.id) + '"')
-                : '') +
-              '</p>',
-          )
-          .join('')
-      : '<p>No runs yet.</p>';
+  function syncPoll() {
     clearTimeout(refreshTimer);
     if (jobs.some((j) => ['queued', 'running'].includes(j.status))) schedulePoll();
   }
@@ -995,23 +378,19 @@
             revisions = (await api('history')).history;
           } catch {}
           notify('A scheduling run finished. Review it under Shared semesters.');
-          render();
-        } else jobList();
+        }
+        pollNote = '';
+        syncPoll();
+        emit();
       }
     } catch (e) {
-      // Keep the page as it is (no full re-render, which would steal focus); retry with a growing delay.
+      // Keep the page as it is and retry with a growing delay.
       pollFailures++;
-      const box = current() ? main.querySelector('#semester-jobs') : null;
-      if (box) {
-        let note = box.querySelector('.poll-status');
-        if (!note) {
-          note = document.createElement('p');
-          note.className = 'poll-status muted';
-          box.append(note);
-        }
-        note.textContent = 'Could not refresh run status (' + e.message + '). Retrying…';
+      pollNote = 'Could not refresh run status (' + e.message + '). Retrying…';
+      if (current() && stamp === generation) {
+        schedulePoll();
+        emit();
       }
-      if (current() && stamp === generation) schedulePoll();
     } finally {
       refreshing = false;
     }
@@ -1200,14 +579,15 @@
       const source = jobs.find((j) => j.id === id) || report;
       if (!source || !['courses', 'exams'].includes(source.kind))
         throw Error('Select a course or exam run first.');
-      const baseSettings = source.settings || {};
+      // The team model has no relaxation ladder: fit-all always runs the built-in search.
+      const { engine: _engine, ...baseSettings } = source.settings || {};
       await api('enqueue', {
         operation: feedbackKey(),
         revision,
         kind: source.kind,
         settings: {
           ...baseSettings,
-          seconds: Math.max(20, Number(baseSettings.seconds || 30)),
+          seconds: Math.min(120, Math.max(20, Number(baseSettings.seconds || 30))),
           fitAll: true,
         },
       });
@@ -1267,7 +647,7 @@
           repairMode: form.has('repairMode'),
           avoidTeaching: form.has('avoidTeaching'),
           reschedule: form.has('reschedule'),
-          fitAll: form.has('fitAll'),
+          fitAll: !engine && form.has('fitAll'),
           weights,
           ...(Object.keys(relaxations).length ? { relaxations } : {}),
         };
@@ -1289,6 +669,7 @@
     busy = true;
     main.setAttribute('aria-busy', 'true');
     main.inert = true;
+    emit();
     try {
       await act(action, form, id);
     } catch (e) {
@@ -1301,32 +682,37 @@
       render();
     }
   }
-  main.addEventListener('submit', (event) => {
-    const form = event.target.closest('[data-sem-form]');
-    if (form) {
-      event.preventDefault();
-      void handle(form.dataset.semForm, new FormData(form));
+  let reactHost;
+  function mountPage() {
+    const react = window.DefterdarReact;
+    if (!react) {
+      // The React bundle (build/react-app.js) loads after the classic scripts and renders again.
+      main.innerHTML =
+        heading('Shared semesters', 'Invite planners, edit semester records, and review scheduling runs.') +
+        '<p role="status">Loading…</p>';
+      return;
     }
-  });
-  main.addEventListener('click', (event) => {
-    const b = event.target.closest('[data-sem]');
-    if (b) void handle(b.dataset.sem, null, b.dataset.id);
-  });
-  main.addEventListener('change', (event) => {
-    const engine = event.target.closest('form[data-sem-form="run"] select[name="engine"]');
-    if (engine) {
-      // The team model solves a MIP: suggest a budget long enough for HiGHS to find a timetable.
-      const seconds = engine.form.elements.seconds;
-      if (engine.value === 'team' && Number(seconds.value) < 300) seconds.value = '300';
-      if (engine.value !== 'team' && Number(seconds.value) > 120) seconds.value = '30';
+    if (!reactHost) {
+      reactHost = document.createElement('div');
+      reactHost.id = 'semesters-root';
+      reactHost.dataset.reactRoot = '';
+      react.mountSemesters(reactHost);
     }
-    const sel = event.target.closest('[data-sem-inspect-section]');
-    if (sel) {
-      inspectedSection = sel.value;
-      render();
-      main.querySelector('[data-sem-inspect-section]')?.focus();
-    }
-  });
+    main.replaceChildren(reactHost);
+  }
+  window.DefterdarShared = {
+    snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    handle,
+    inspect(section) {
+      inspectedSection = section;
+      emit();
+    },
+    rerender: () => render(),
+  };
   document.querySelector('#undo').onclick = function (event) {
     if (!term) return localUndo.call(this, event);
     if (!pending && ownRevisions.length) void handle('undo', null, ownRevisions.at(-1));
@@ -1350,8 +736,10 @@
     updateHeaderBar();
     if (current()) {
       document.title = 'Defterdar · Shared semesters';
-      page();
+      mountPage();
       init();
+      syncPoll();
+      emit();
     } else if (['#planning', '#exam-allocation'].includes(location.hash)) {
       main
         .querySelector('.page-heading')

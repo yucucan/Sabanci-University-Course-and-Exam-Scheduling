@@ -195,7 +195,8 @@
     ];
     document.querySelectorAll('.db-pill').forEach((el) => swapOwnText(el, (t) => EXACT_TR[t]));
     document.querySelectorAll(exactSelectors.join(',')).forEach((el) => {
-      if (el.children.length > 0) return;
+      // React pages translate their own text: changing their DOM here would confuse React.
+      if (el.children.length > 0 || el.closest('[data-react-root]')) return;
       const txt = el.textContent.trim();
       if (EXACT_TR[txt]) swapText(el, EXACT_TR[txt]);
       else if (DAY_TR[txt]) swapText(el, DAY_TR[txt]);

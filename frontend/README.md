@@ -21,7 +21,17 @@ Defterdar provides a workspace for faculty intake, teaching teams, classroom cap
 - `schedule-review.js`: candidate placements, review and apply, and capacity comparison.
 - `spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
+- `shared.js`: shared semester session (PostgreSQL revisions, saving, run polling); its page is drawn by React (see below).
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
+
+## React
+
+The frontend is moving to React one page at a time. React pages live in `frontend/src` and are built with Vite into `frontend/build` (not committed): `npm run build`, or `npm run dev:frontend` to rebuild on every change. `npm start` and `npm run setup:local` build them first. The other pages are still the classic scripts listed in `index.html`; they load first, then `build/react-app.js`.
+
+- `src/main.jsx`: entry point; exposes `window.DefterdarReact`.
+- `src/semesters/`: **Shared semesters** (sign-in, semester access, imports, run settings, run list, run review, revision history). `shared.js` still owns the semester session (opening, saving, polling, actions) and hands React a snapshot through `window.DefterdarShared` (`snapshot`, `subscribe`, `handle`).
+
+The run form follows the two course engines in `prototype/run_job.py`: with the team model (`model/comet_sighted.py`) the budget goes up to 900 seconds, and Fit all, Repair, the academic block setting and the relaxations the team model does not read are switched off. The run review shows the team model's solver and gap, how many sections it placed, which left-out sections keep the built-in search's placement (`teamModel.keptFromBuiltin`) and which stay unplaced with the reason (`teamModel.leftOut`), and the model's own checks. "Best scenario" on a team run starts the built-in search's relaxation ladder.
 
 ## Finding and ordering records
 

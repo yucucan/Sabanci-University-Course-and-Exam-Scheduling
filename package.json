@@ -4,6 +4,9 @@
   "private": true,
   "description": "Defterdar · Sabancı University course, classroom, and exam scheduling workspace",
   "scripts": {
+    "build": "vite build",
+    "dev:frontend": "vite build --watch",
+    "prestart": "vite build",
     "start": "tsx scripts/dev.ts",
     "setup:local": "node scripts/setup-local.cjs",
     "semester:prepare": "tsx scripts/prepare-semester.ts",
@@ -18,18 +21,23 @@
     "test:browser": "tsx --test tests/feedback.browser.ts tests/planner.browser.ts",
     "test": "node frontend/verify.cjs && node frontend/verify-proposal.cjs",
     "verify": "node frontend/verify.cjs",
-    "verify:proposal": "node frontend/verify-proposal.cjs"
+    "verify:proposal": "node frontend/verify-proposal.cjs",
+    "pretest:browser": "vite build"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
+    "@vitejs/plugin-react": "^4.7.0",
     "playwright-core": "^1.65.1",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^6.4.6"
   },
   "dependencies": {
     "jsdom": "^20.0.3",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

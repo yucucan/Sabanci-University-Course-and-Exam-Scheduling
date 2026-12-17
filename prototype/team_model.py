@@ -582,6 +582,9 @@ def course_run_team(state, settings, deadline):
         "changes": changes,
         "weights": weights_for_report,
         "teamModel": {
+            # Structured copies of what the findings say, for the website's run review.
+            "leftOut": [{"section": n, "reason": why} for n, why in sorted(unplaced.items())],
+            "keptFromBuiltin": sorted(filled),
             "weights": dict(M.DEFAULT_WEIGHTS, **weights_used),
             "solver": out["solver"] if out else None,
             "objective": _rounded(out["objective"]) if out else None,

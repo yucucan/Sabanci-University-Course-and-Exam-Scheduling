@@ -1,6 +1,6 @@
 # Defterdar · Sabancı University course scheduling
 
-Run `npm run setup:local` once, then `npm start` from the repository root. Open [Shared semesters](http://127.0.0.1:3000/#semesters) to create a semester, import workbooks, and schedule courses and exams. The local planner opens automatically. Choose **Use a planner account** for an existing private semester or individual revision history. [Installation, optional sign-in, recovery and roadmap](./docs/LOCAL_IMPLEMENTATION.md)
+Run `npm run setup:local` once, then `npm start` from the repository root (it builds the React pages in `frontend/src` first). Open [Shared semesters](http://127.0.0.1:3000/#semesters) to create a semester, import workbooks, and schedule courses and exams. The local planner opens automatically. Choose **Use a planner account** for an existing private semester or individual revision history. [Installation, optional sign-in, recovery and roadmap](./docs/LOCAL_IMPLEMENTATION.md)
 
 > **Team documentation**
 > - [Teammate handoff, verification commands, and continuation prompt](./docs/TEAM_HANDOFF.md)
@@ -26,6 +26,8 @@ The files below live in `frontend/`. The November workbooks, model source, noteb
 - `spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
+
+The **Shared semesters** page is written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
 
 ## Finding and ordering records
 

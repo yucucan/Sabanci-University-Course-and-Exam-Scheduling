@@ -4,6 +4,9 @@
 # Testing & coverage
 /coverage
 
+# React build output (npm run build)
+/frontend/build/
+
 # OS & editor files
 .DS_Store
 Thumbs.db

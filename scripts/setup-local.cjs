@@ -37,6 +37,13 @@ try {
     if (result.error) throw result.error;
     if (result.status !== 0) throw Error('npm ci exited with status ' + result.status);
   }
+  // Build the React pages (frontend/src -> frontend/build); npm start also rebuilds them.
+  if (process.env.npm_execpath) run(process.execPath, [process.env.npm_execpath, 'run', 'build']);
+  else {
+    const result = spawnSync(win ? 'npm.cmd' : 'npm', ['run', 'build'], { stdio: 'inherit', shell: win });
+    if (result.error) throw result.error;
+    if (result.status !== 0) throw Error('npm run build exited with status ' + result.status);
+  }
   console.log('Setup complete. Run npm start and open http://127.0.0.1:3000/#semesters');
 } catch (error) {
   console.error(error.message);
