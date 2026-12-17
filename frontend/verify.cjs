@@ -134,28 +134,29 @@ try {
   assert.equal(evaluate("data.instructors.filter(p=>staffRole(p)==='Learning Assistant').length"),2);
   assert.equal(evaluate("staffWindow(data.instructors.find(p=>p.email==='deniz.kaya@example.com'),'MONDAY','09:30','10:30').busy"),true);
   assert.equal(evaluate("staffWindow(data.instructors.find(p=>p.email==='deniz.kaya@example.com'),'MONDAY','11:20','12:20').free"),true);
+  // The staff pages are drawn by React (tested in verify-proposal.cjs); here their models.
+  const deniz = evaluate("staffScheduleModel('deniz.kaya@example.com')");
+  assert.equal(evaluate("staffName(staffScheduleModel('deniz.kaya@example.com').person)"), 'Deniz Kaya');
+  assert.ok(deniz.assigned.some(s => s.assignment === 'Teaching Assistant' && s.classroom === 'TH-101'));
   route('instructors/schedule/deniz.kaya%40example.com');
   assert.equal(document.querySelector('h1').textContent,'Deniz Kaya');
-  assert.ok(document.querySelector('.room-event').textContent.includes('Teaching Assistant'));
-  assert.ok(document.querySelector('.room-event').textContent.includes('TH-101'));
-  assert.equal(document.querySelectorAll('.room-day-track').length,7);
   route('instructors/schedule/not-found');
   assert.equal(document.querySelector('h1').textContent,'Staff member not found');
   route('instructors/schedule/%E0%A4%A');
   assert.equal(document.querySelector('h1').textContent,'Staff member not found');
-  route('instructors/occupancy');
-  document.querySelector('[data-staff-slot-day=MONDAY][data-staff-slot-start="09:30"]').click();
-  assert.equal(document.querySelectorAll('#staff-slot-inspector .slot-room').length,13);
-  assert.equal(document.querySelectorAll('#staff-slot-inspector .slot-room.occupied').length,3);
+  evaluate("staffView.slot={day:'MONDAY',start:'09:30',end:'10:30'}");
+  assert.equal(evaluate('staffHeatmapModel().inspector.people.length'),13);
+  assert.equal(evaluate("staffHeatmapModel().inspector.people.filter(p=>p.style==='occupied').length"),3);
+  evaluate('staffView.slot=null');
   route('instructors');
   assert.equal(document.querySelector('h1').textContent,'Teaching staff');
-  assert.ok(document.querySelector('.room-name').hash.startsWith('#instructors/schedule/'));
-  evaluate("staffView.roles=['Teaching Assistant','Learning Assistant'];render()");
-  assert.equal(document.querySelectorAll('.staff-result').length,4);
-  change('#staff-status','busy');
-  assert.equal(document.querySelectorAll('.staff-result').length,2);
-  change('#staff-start','10:30');change('#staff-end','09:30');
-  assert.ok(document.querySelector('[role=alert]'));
+  assert.ok(evaluate('staffFinderModel().rows[0].href').startsWith('#instructors/schedule/'));
+  evaluate("staffView.roles=['Teaching Assistant','Learning Assistant']");
+  assert.equal(evaluate('staffFinderModel().rows.length'),4);
+  evaluate("staffView.status='busy'");
+  assert.equal(evaluate('staffFinderModel().rows.length'),2);
+  evaluate("Object.assign(staffView,{start:'10:30',end:'09:30'})");
+  assert.equal(evaluate('staffFinderModel().valid'),false);
   evaluate("Object.assign(staffView,{roles:[],day:'MONDAY',start:'09:30',end:'10:30',status:''})");
 
   // Teacher filters in the existing timetable include assistant assignments.

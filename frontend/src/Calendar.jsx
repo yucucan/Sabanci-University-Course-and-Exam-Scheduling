@@ -89,6 +89,7 @@ function SessionCard({ card, onSelect }) {
       <span>{card.course}</span>
       <small>{card.line1}</small>
       {card.line2 && <small>{card.line2}</small>}
+      {card.note && <small className="assignment-role">{card.note}</small>}
     </a>
   );
 }

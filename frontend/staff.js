@@ -132,107 +132,99 @@ function staffInScope() {
   return data.instructors.filter(person => (!staffView.roles.length || staffView.roles.includes(staffRole(person))) &&
     (!staffView.faculty || person.faculty === staffView.faculty) && (!staffView.department || person.department === staffView.department));
 }
-function staffFilters() {
-  return `<section class="panel staff-filter-panel"><div class="panel-content"><div class="filter-bar">
-    ${selectControl('staff-faculty', 'Faculty', data.faculties.map(f => f.name), staffView.faculty, 'All faculties')}
-    ${selectControl('staff-department', 'Department', data.departments.filter(d => !staffView.faculty || d.faculty === staffView.faculty).map(d => [d.abbreviation, d.name]), staffView.department, 'All departments')}
-    <button id="clear-staff-filters">Clear filters</button></div>
-    <fieldset class="type-filters"><legend>Staff roles <span>Select any combination · none selected means all roles</span></legend>${staffRoles.map(role => `<label class="type-chip"><input type="checkbox" data-staff-role="${role}" ${staffView.roles.includes(role) ? 'checked' : ''}><span>${role}</span></label>`).join('')}</fieldset>
-    </div></section>`;
+// The three teaching-staff pages are drawn by React (frontend/src/staff) from these models, through
+// staff-bridge.js: the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
+// and a person's schedule (#instructors/schedule/EMAIL). The page functions below only stand in
+// until React is loaded.
+function staffUnscheduledCount(people) {
+  const emails = new Set(people.map(person => person.email));
+  return allSessions().filter(s => !isScheduled(s) && sessionStaff(s).some(p => emails.has(p.email))).length;
 }
-function bindStaffFilters() {
-  document.querySelector('#staff-faculty').onchange = e => { staffView.faculty = e.target.value; staffView.department = ''; render(); };
-  document.querySelector('#staff-department').onchange = e => { staffView.department = e.target.value; render(); };
-  document.querySelectorAll('[data-staff-role]').forEach(input => { input.onchange = () => {
-    staffView.roles = [...document.querySelectorAll('[data-staff-role]:checked')].map(i => i.dataset.staffRole); render();
-  }; });
-  document.querySelector('#clear-staff-filters').onclick = () => { Object.assign(staffView, {roles: [], faculty: '', department: '', status: '', query: ''}); render(); };
+const staffSessionView = (person, s) => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end,
+  classroom: s.classroom, assignment: staffAssignment(person, s)});
+
+// Everything in the finder except the search box: the bridge keeps it while the user types,
+// so each keystroke only filters these rows again.
+function staffFinderBase() {
+  const valid = (!staffView.day || dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope();
+  const schedMap = valid ? staffSessionMap(true) : new Map();
+  const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end, '', schedMap.get(person.email) || [])})) : [];
+  const rows = states
+    .filter(state => !staffView.status || (staffView.status === 'free' ? state.free : staffView.status === 'busy' ? state.busy : staffView.status === 'conflict' ? state.collision || state.busy && state.blocked : state.blocked))
+    .map(state => {
+      const person = state.person, [style, label] = staffStatus(state);
+      const personSessions = (schedMap.get(person.email) || []).filter(s => !staffView.day || s.day === staffView.day);
+      // The maximum is per day: with "All days" compare the busiest day, not the week's total.
+      const busiestDay = Math.max(0, ...dayCodes().map(day => occupiedMinutes(personSessions.filter(s => s.day === day)) / 60));
+      return {index: data.instructors.indexOf(person), email: person.email, href: staffHref(person), name: staffName(person), role: staffRole(person),
+        department: person.department, faculty: person.faculty, style, label, hours: (occupiedMinutes(personSessions) / 60).toFixed(1),
+        min: person.min, max: person.max, aboveMax: busiestDay > person.max, sessions: state.sessions.map(s => staffSessionView(person, s)),
+        search: foldSearch(`${staffName(person)} ${person.email} ${staffRole(person)} ${person.faculty} ${person.department}`)};
+    });
+  return {
+    valid, day: staffView.day, start: staffView.start, end: staffView.end, status: staffView.status,
+    matching: people.length, free: states.filter(s => s.free).length, teaching: states.filter(s => s.busy).length,
+    blocked: states.filter(s => s.blocked && !s.busy).length, unscheduled: staffUnscheduledCount(people),
+    noAssistants: !data.instructors.some(p => staffRole(p) !== 'Instructor'), rows
+  };
 }
-function staffViewSwitch(active) {
-  return `<div class="view-switch"><a class="${active === 'finder' ? 'selected' : ''}" href="#instructors">Find teaching staff</a><a class="${active === 'heatmap' ? 'selected' : ''}" href="#instructors/occupancy">Weekly staff availability</a><button class="primary" data-action="add" data-key="instructors">+ Add staff member</button></div>`;
+
+function staffFinderModel(base = staffFinderBase()) {
+  const query = foldSearch(staffView.query);
+  return {...base, query: staffView.query, rows: query ? base.rows.filter(row => row.search.includes(query)) : base.rows};
 }
-function staffUnscheduledNotice(people) {
-  const count = allSessions().filter(s => !isScheduled(s) && sessionStaff(s).some(p => people.some(person => person.email === p.email))).length;
-  return count ? `<div class="notice">${count} assigned session(s) have no day/time and are excluded from availability. <a href="#timetable">Review unassigned sessions →</a></div>` : '';
+
+function staffSlotInspectorModel() {
+  const slot = staffView.slot;
+  if (!slot) return null;
+  const schedMap = staffSessionMap(true);
+  const states = staffInScope().map(person => ({person, ...staffWindow(person, slot.day, slot.start, slot.end, '', schedMap.get(person.email) || [])}));
+  return {...slot, free: states.filter(s => s.free).length, teaching: states.filter(s => s.busy).length, people: states.map(state => {
+    const [style, label] = staffStatus(state);
+    return {email: state.person.email, href: staffHref(state.person), name: staffName(state.person), role: staffRole(state.person), style, label,
+      detail: state.sessions.map(s => s.name).join(', ') || (state.blocked ? 'Personal availability restriction' : 'Free for the entire interval')};
+  })};
+}
+
+function staffHeatmapModel() {
+  const people = staffInScope(), selected = staffView.slot, schedMap = staffSessionMap(true);
+  const rows = teachingHeatmapRows(days).map(({start, end, days: configured}) => ({start, end, cells: dayCodes().map(day => {
+    if (!configured.has(day)) return {day, none: true};
+    const states = people.map(p => staffWindow(p, day, start, end, '', schedMap.get(p.email) || []));
+    const busy = states.filter(s => s.busy).length, percent = percentage(busy, people.length);
+    return {day, start, end, busy, percent, free: states.filter(s => s.free).length, blocked: states.filter(s => s.blocked && !s.busy).length,
+      level: busy ? Math.max(1, Math.ceil(percent / 25)) : 0, selected: selected?.day === day && selected?.start === start};
+  })}));
+  return {days, people: people.length, rows, unscheduled: staffUnscheduledCount(people), inspector: staffSlotInspectorModel()};
+}
+
+// A person's assignments and week; null when no staff member has this email.
+function staffScheduleModel(email) {
+  const person = data.instructors.find(p => p.email === email);
+  if (!person) return null;
+  const assigned = sessionsForStaff(person), sessions = assigned.filter(isScheduled);
+  // Parallel classes a Coordinator Only or Team-Taught Pool policy allows are not conflicts.
+  const allowed = (a, b) => staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b);
+  const conflicts = dayCodes().reduce((n, day) => n + sessions.filter(s => s.day === day).filter((s, i, list) => list.slice(i + 1).some(other =>
+    overlaps(minutes(s.start), minutes(s.end), minutes(other.start), minutes(other.end)) && calendarsMeet(s, other) && !allowed(s, other))).length, 0);
+  return {
+    person, index: data.instructors.indexOf(person), sessions, conflicts,
+    assigned: assigned.map(s => ({...staffSessionView(person, s), scheduled: isScheduled(s), instructor: s.instructor, roomHref: s.classroom ? roomHref(s.classroom) : ''})),
+    hours: (occupiedMinutes(sessions) / 60).toFixed(1), unscheduled: staffUnscheduledCount([person])
+  };
 }
 
 function staffFinder() {
-  const valid = (!staffView.day||dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope();
-  const schedMap = valid ? staffSessionMap(true) : new Map();
-  const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end, '', schedMap.get(person.email) || [])})) : [];
-  const visible = states.filter(state => !staffView.status || (staffView.status === 'free' ? state.free : staffView.status === 'busy' ? state.busy : staffView.status === 'conflict' ? state.collision || state.busy && state.blocked : state.blocked));
-  const searchText = person => foldSearch(`${staffName(person)} ${person.email} ${staffRole(person)} ${person.faculty} ${person.department}`);
-  const matches = person => searchText(person).includes(foldSearch(staffView.query));
-  const count = visible.filter(s => matches(s.person)).length;
-  main.innerHTML = heading('Teaching staff', 'Find instructors, teaching assistants, and learning assistants, or open their weekly schedules.') + staffViewSwitch('finder') +
-    `<section class="panel time-picker"><div class="panel-content"><div class="section-kicker">CHECK STAFF AVAILABILITY</div><div class="filter-bar">
-      ${selectControl('staff-day','Day',days.map((d,i)=>[dayCodes()[i],d]),staffView.day,'All days')}
-      <label>From<input id="staff-start" type="time" value="${esc(staffView.start)}"></label><label>Until<input id="staff-end" type="time" value="${esc(staffView.end)}"></label>
-      ${selectControl('staff-status','Status',[['free','Free'],['busy','Teaching'],['blocked','Unavailable'],['conflict','Schedule conflict']],staffView.status,'All statuses')}
-      <button id="staff-show-heatmap">Show in weekly view</button></div><small>Free means no assigned class or unavailability overlaps the full interval. Includes lead, TA, and LA assignments.</small></div></section>` + staffFilters() +
-    (valid ? statCards([['Matching staff',people.length,'Within the selected roles and departments'],['Free staff',states.filter(s=>s.free).length,'Available for the whole requested interval'],['Teaching',states.filter(s=>s.busy).length,'At least one assigned class overlaps'],['Unavailable',states.filter(s=>s.blocked&&!s.busy).length,'Restricted by personal availability']]) : '<div class="notice" role="alert">Choose a day and an end time later than the start time.</div>') +
-    staffUnscheduledNotice(people) +
-    (!data.instructors.some(p=>staffRole(p)!=='Instructor') ? '<div class="notice">Add a staff member with the Teaching Assistant or Learning Assistant role to assign assistants to sessions.</div>' : '') +
-    `<section class="panel"><div class="section-heading"><h2>Teaching team</h2><span id="staff-count">${count} people shown</span></div><div class="panel-content"><label class="room-search">Search teaching staff<input id="staff-search" type="search" value="${esc(staffView.query)}" placeholder="Name, email, role, or department"></label>
-    <div class="table-wrap"><table class="staff-results"><thead><tr><th scope="col">Staff member</th><th scope="col">Role / department</th><th scope="col">Status</th><th scope="col">Teaching hours${staffView.day?' · selected day':' · weekly'}</th><th scope="col">Classes in this interval</th><th scope="col">Actions</th></tr></thead><tbody>${visible.map(state=>{
-      const person=state.person,[style,label]=staffStatus(state),index=data.instructors.indexOf(person),personSessions=(schedMap.get(person.email)||[]).filter(s=>!staffView.day||s.day===staffView.day),hours=occupiedMinutes(personSessions)/60,
-        // The maximum is per day: with "All days" compare the busiest day, not the week's total.
-        busiestDay=Math.max(0,...dayCodes().map(day=>occupiedMinutes(personSessions.filter(s=>s.day===day))/60));
-      return `<tr class="staff-result" data-staff-search="${esc(searchText(person))}" ${matches(person)?'':'hidden'}><td><a class="room-name" href="${esc(staffHref(person))}"><strong>${esc(staffName(person))} ↗</strong><span>${esc(person.email)}</span></a></td><td><strong>${esc(staffRole(person))}</strong><small>${esc(person.department)} · ${esc(person.faculty)}</small></td><td><span class="room-status ${style}">${label}</span></td><td>${hours.toFixed(1)} hours<small>${person.min}–${person.max} hours/day target${busiestDay>person.max?' · Above maximum':''}</small></td><td>${state.sessions.map(s=>`<a class="class-link" href="#courses/edit/${s.courseIndex}">${esc(s.name)}<small>${esc(s.day)} · ${s.start}–${s.end} · ${esc(s.classroom)} · ${esc(staffAssignment(person,s))}</small></a>`).join('')||'<span class="muted">No assigned class in this interval</span>'}</td><td><div class="actions"><a class="tag" href="${esc(staffHref(person))}">Schedule</a><a class="tag" href="#instructors/edit/${index}">Details</a><button data-action="edit" data-key="instructors" data-index="${index}">Edit</button><button class="danger" data-action="delete" data-key="instructors" data-index="${index}">Delete</button></div></td></tr>`;
-    }).join('')}</tbody></table></div><p id="staff-empty" class="empty" ${count?'hidden':''}>${valid?'No staff match these filters. Try another role, department, or time.':'Select a valid day and time window.'}</p></div></section>`;
-  bindStaffFilters();
-  for(const [id,key] of [['staff-day','day'],['staff-start','start'],['staff-end','end'],['staff-status','status']])document.getElementById(id).onchange=e=>{staffView[key]=e.target.value;render();};
-  document.querySelector('#staff-search').oninput=e=>{
-    staffView.query=e.target.value;let shown=0;
-    document.querySelectorAll('.staff-result').forEach(row=>{row.hidden=!row.dataset.staffSearch.includes(foldSearch(staffView.query));if(!row.hidden)shown++;});
-    document.querySelector('#staff-count').textContent=`${shown} people shown`;document.querySelector('#staff-empty').hidden=shown>0;
-  };
-  document.querySelector('#staff-show-heatmap').onclick=()=>{
-    if(!valid||!staffView.day){notify('Select a single day to highlight a slot in the weekly view.');return;}
-    staffView.slot={day:staffView.day,start:staffView.start,end:staffView.end};location.hash='instructors/occupancy';
-  };
-}
-
-function staffSlotInspector() {
-  const slot=staffView.slot;if(!slot)return '<div class="slot-hint">Select a time slot above to inspect teaching-staff availability.</div>';
-  const states=staffInScope().map(person=>({person,...staffWindow(person,slot.day,slot.start,slot.end)}));
-  return `<section class="panel"><div class="section-heading"><div><h2 id="staff-slot-heading" tabindex="-1">${esc(slot.day)} · ${slot.start}–${slot.end}</h2><small>${states.filter(s=>s.free).length} free · ${states.filter(s=>s.busy).length} teaching</small></div><button id="staff-find-this-slot">Find staff for this time →</button></div><div class="panel-content slot-room-list">${states.map(state=>{
-    const [style,label]=staffStatus(state);
-    return `<a class="slot-room ${style}" href="${esc(staffHref(state.person))}"><div><strong>${esc(staffName(state.person))}</strong><small>${esc(staffRole(state.person))}</small></div><span class="room-status ${style}">${label}</span><small>${state.sessions.map(s=>esc(s.name)).join(', ')||(state.blocked?'Personal availability restriction':'Free for the entire interval')}</small></a>`;
-  }).join('')||'<p>No staff match these filters.</p>'}</div></section>`;
+  main.innerHTML = heading('Teaching staff', 'Find instructors, teaching assistants, and learning assistants, or open their weekly schedules.') + '<p role="status">Loading…</p>';
 }
 function staffHeatmap() {
-  const people=staffInScope(),slots=teachingHeatmapRows(days);
-  main.innerHTML=heading('Weekly staff availability','See how many people are teaching in each slot, then open an individual schedule.')+staffViewSwitch('heatmap')+staffFilters()+
-    `<div class="toolbar"><button id="print-staff-heatmap">Print view</button></div>`+
-    staffUnscheduledNotice(people)+`<section class="panel"><div class="section-heading"><h2>Teaching-staff heatmap</h2><small>${people.length} people · teaching ÷ matching staff</small></div><div class="heat-legend"><span>Less busy</span><i class="heat-0"></i><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i><i class="heat-4"></i><span>More busy</span></div>${people.length?`<div class="occupancy-scroll"><table class="heatmap"><caption class="sr-only">Teaching staff availability by day and time</caption><thead><tr><th scope="col">Time</th>${days.map(d=>`<th scope="col">${d}</th>`).join('')}</tr></thead><tbody>${slots.map(({start,end,days:configuredDays})=>`<tr><th scope="row">${start}<small>${end}</small></th>${dayCodes().map(day=>{
-      if(!configuredDays.has(day))return '<td aria-label="No teaching block">—</td>';
-      const states=people.map(p=>staffWindow(p,day,start,end)),busy=states.filter(s=>s.busy).length,free=states.filter(s=>s.free).length,blocked=states.filter(s=>s.blocked&&!s.busy).length,pct=percentage(busy,people.length),level=busy?Math.max(1,Math.ceil(pct/25)):0,selected=staffView.slot?.day===day&&staffView.slot?.start===start;
-      return `<td><button class="heat-cell heat-${level} ${selected?'is-selected':''}" data-staff-slot-day="${day}" data-staff-slot-start="${start}" data-staff-slot-end="${end}" aria-pressed="${selected}" aria-label="${day} ${start}: ${busy} of ${people.length} teaching, ${free} free"><strong>${pct}%</strong><span>${busy} / ${people.length} teaching</span><small>${free} free${blocked?' · '+blocked+' unavailable':''}</small></button></td>`;
-    }).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="empty">No staff match these filters.</p>'}</section><section id="staff-slot-inspector" aria-live="polite">${staffSlotInspector()}</section>`;
-  bindStaffFilters();document.querySelector('#print-staff-heatmap').onclick=()=>window.print();
+  main.innerHTML = heading('Weekly staff availability', 'See how many people are teaching in each slot, then open an individual schedule.') + '<p role="status">Loading…</p>';
 }
-
 function staffSchedule(email) {
-  const person=data.instructors.find(p=>p.email===email);
-  if(!person){main.innerHTML=heading('Staff member not found','This person may have been renamed or removed.')+'<a class="button primary" href="#instructors">Return to teaching staff</a>';return;}
-  const assigned=sessionsForStaff(person),sessions=assigned.filter(isScheduled),bounds=timeBounds(sessions),hours=(bounds.end-bounds.start)/60,rowHeight=76;
-  // Parallel classes a Coordinator Only or Team-Taught Pool policy allows are not conflicts.
-  const allowed=(a,b)=>staffAssignment(person,a)==='Lead instructor'&&staffAssignment(person,b)==='Lead instructor'&&!leadPairConflictsChecked(a,b);
-  const conflictCount=dayCodes().reduce((n,day)=>n+sessions.filter(s=>s.day===day).filter((s,i,list)=>list.slice(i+1).some(other=>overlaps(minutes(s.start),minutes(s.end),minutes(other.start),minutes(other.end))&&calendarsMeet(s,other)&&!allowed(s,other))).length,0);
-  main.innerHTML=`<a class="back" href="#instructors">← Teaching staff</a>`+heading(staffName(person),`${staffRole(person)} · ${person.department} · ${person.faculty}`)+
-    `<div class="view-switch"><a href="#instructors">Find teaching staff</a><a href="#instructors/occupancy">Weekly staff availability</a><a href="#instructors/edit/${data.instructors.indexOf(person)}">Details & availability</a><button id="print-person-schedule">Print schedule</button></div>`+
-    `<section class="panel"><div class="panel-content">${selectControl('staff-switcher','Staff member',data.instructors.map(p=>[p.email,`${staffName(p)} · ${staffRole(p)}`]),person.email,'Choose a staff member')}</div></section>`+
-    statCards([['Role',staffRole(person),'Includes all lead, TA, and LA assignments'],['Assigned sessions',assigned.length,`${assigned.length-sessions.length} still need a time`],['Scheduled teaching',(occupiedMinutes(sessions)/60).toFixed(1)+' h','Weekly booked time; overlaps count once'],['Overlapping sessions',conflictCount,'Review conflicts before finalizing']])+
-    staffUnscheduledNotice([person])+
-    `<section class="panel"><div class="section-heading"><div><h2>Weekly teaching schedule</h2><small>${esc(person.email)} · classes include role and classroom</small></div><div class="schedule-legend"><span>▣ Lecture</span><span>▤ Lab</span><span>▧ Unavailable</span></div></div><div class="room-calendar-scroll"><div class="room-calendar" style="--hours:${hours};--hour-height:${rowHeight}px"><div class="calendar-corner">Time</div>${days.map(d=>`<div class="room-day-heading">${d}</div>`).join('')}<div class="room-time-axis" style="height:${hours*rowHeight}px">${Array.from({length:Math.ceil(hours)},(_,i)=>`<span style="top:${i*rowHeight}px">${clock(bounds.start+i*60)}</span>`).join('')}</div>${dayCodes().map((day,dayIndex)=>`<div class="room-day-track" style="height:${hours*rowHeight}px" aria-label="${days[dayIndex]} staff schedule">${Array.from({length:Math.ceil(hours)},(_,i)=>person.availability?.[`${dayIndex}-${Math.floor(bounds.start/60)+i}`]==='Unavailable'?`<div class="unavailable-block" style="top:${i*rowHeight}px;height:${rowHeight}px"><span>Unavailable</span></div>`:'').join('')}${layoutEvents(sessions.filter(s=>s.day===day)).map(({session:s,lane,columns})=>{
-      const top=(minutes(s.start)-bounds.start)/60*rowHeight,height=(minutes(s.end)-minutes(s.start))/60*rowHeight;
-      return `<a class="room-event ${s.kind==='Lab'?'lab-event':''} ${columns>1?'overlap-event':''} ${height<65?'short-event':''}" href="#courses/edit/${s.courseIndex}" style="top:${top}px;height:${height}px;left:calc(${lane/columns*100}% + 3px);width:calc(${100/columns}% - 6px)" title="${esc(`${s.name} · ${s.start}–${s.end} · ${s.classroom} · ${staffAssignment(person,s)}`)}"><span class="event-time">${s.start}–${s.end} · ${esc(sessionType(s))}</span><strong>${esc(s.name)}</strong><span class="event-course">${esc(data.courses[s.courseIndex].name)}</span><small>${esc(s.classroom)} · ${esc(staffAssignment(person,s))}</small><small>${columns>1?'SCHEDULE OVERLAP':''}</small></a>`;
-    }).join('')}</div>`).join('')}</div></div></section>`+
-    panel('Assigned classes',`<div class="table-wrap"><table><thead><tr><th>Class</th><th>Assignment</th><th>Day / time</th><th>Classroom</th><th>Lead instructor</th></tr></thead><tbody>${assigned.map(s=>`<tr><td><a class="text-link" href="#courses/edit/${s.courseIndex}">${esc(s.name)}</a></td><td>${esc(staffAssignment(person,s))}</td><td>${isScheduled(s)?`${esc(s.day)} · ${s.start}–${s.end}`:'Time not assigned'}</td><td>${s.classroom?`<a class="text-link" href="${esc(roomHref(s.classroom))}">${esc(s.classroom)}</a>`:'No room'}</td><td>${esc(s.instructor)}</td></tr>`).join('')}</tbody></table></div>${assigned.length?'':'<p>No classes assigned yet. Open a course to assign this person as lead instructor, TA, or LA.</p>'}`,true)+
-    `<div class="notice">Personal availability is edited in <a href="#instructors/edit/${data.instructors.indexOf(person)}">Details & availability</a>. Unscheduled sessions do not count as teaching time. All scheduled sessions are treated as occurring every week.</div>`;
-  document.querySelector('#staff-switcher').onchange=e=>{location.hash=e.target.value?staffHref({email:e.target.value}):'#instructors';};
-  document.querySelector('#print-person-schedule').onclick=()=>window.print();
+  const model = staffScheduleModel(email);
+  main.innerHTML = model
+    ? heading(staffName(model.person), 'Loading the weekly teaching schedule…')
+    : heading('Staff member not found', 'This person may have been renamed or removed.') + '<a class="button primary" href="#instructors">Return to teaching staff</a>';
 }
 
 const validateBeforeStaff=validate;
@@ -316,12 +308,6 @@ function addAssistantExamples(){
   if(!examples.length){notify('No compatible example assistants to add. Use Add staff member.');return;}
   checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(`${examples.length} example assistants added. Assign them inside a course’s sections or labs.`);
 }
-
-document.addEventListener('click',event=>{
-  const cell=event.target.closest('[data-staff-slot-day]');
-  if(cell){staffView.slot={day:cell.dataset.staffSlotDay,start:cell.dataset.staffSlotStart,end:cell.dataset.staffSlotEnd};document.querySelectorAll('[data-staff-slot-day]').forEach(button=>{button.classList.toggle('is-selected',button===cell);button.setAttribute('aria-pressed',String(button===cell));});document.querySelector('#staff-slot-inspector').innerHTML=staffSlotInspector();document.querySelector('#staff-slot-heading')?.focus();}
-  if(event.target.closest('#staff-find-this-slot')){Object.assign(staffView,{day:staffView.slot.day,start:staffView.slot.start,end:staffView.slot.end});location.hash='instructors';}
-});
 
 const renderBeforeStaff=render;
 render=function(){

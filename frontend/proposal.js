@@ -61,8 +61,7 @@ function activeFilters(page){
   return 0;
 }
 function sortOptions(page){
-  if(currentRoute().includes('/')&&currentRoute()!=='instructors/occupancy')return [];
-  if(page==='instructors')return [['name','Name: A–Z'],['name-desc','Name: Z–A'],['hours-desc','Teaching hours: highest first'],['hours','Teaching hours: lowest first']];
+  if(currentRoute().includes('/'))return [];
   if(page==='courses')return [['code','Course code: A–Z'],['name','Course title: A–Z'],['name-desc','Course title: Z–A'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
   if(page==='rules')return [['default','Priority and name'],['name','Constraint name: A–Z'],['name-desc','Constraint name: Z–A'],['importance-desc','Importance: highest first'],['importance','Importance: lowest first']];
   return [];
@@ -78,9 +77,14 @@ function compareRecords(a,b,sort){
   }else result=String(av||'').localeCompare(String(bv||''),'en',{numeric:true,sensitivity:'base'});
   return result*(descending?-1:1)||String(a.code||a.name||'').localeCompare(String(b.code||b.name||''),'en',{numeric:true});
 }
-function staffSortRecord(person){return {name:staffName(person),hours:occupiedMinutes(sessionsForStaff(person,true).filter(s=>!staffView.day||s.day===staffView.day))/60};}
+function staffSortRecord(person,sessions=sessionsForStaff(person,true)){return {name:staffName(person),hours:occupiedMinutes(sessions.filter(s=>!staffView.day||s.day===staffView.day))/60};}
 const staffScopeBeforeProposal=staffInScope;
-staffInScope=function(){return staffScopeBeforeProposal().sort((a,b)=>compareRecords(staffSortRecord(a),staffSortRecord(b),proposalSort.instructors||'name'));};
+// Each person's sort record is worked out once (teaching hours only when sorting by them).
+staffInScope=function(){
+  const sort=proposalSort.instructors||'name',byEmail=sort.startsWith('hours')?staffSessionMap(true):null;
+  return staffScopeBeforeProposal().map(person=>({person,record:byEmail?staffSortRecord(person,byEmail.get(person.email)||[]):{name:staffName(person)}}))
+    .sort((a,b)=>compareRecords(a.record,b.record,sort)).map(({person})=>person);
+};
 const roomScopeBeforeProposal=roomsInScope;
 roomsInScope=function(){const page=currentRoute().split('/')[0];return roomScopeBeforeProposal().sort((a,b)=>compareRecords(a,b,proposalSort[page]||'code'));};
 function applyViewSort(page){
@@ -88,10 +92,6 @@ function applyViewSort(page){
   let rows=[],record=()=>({});
   if(page==='courses'){
     rows=[...main.querySelectorAll('.data-table[data-key="courses"] tbody tr')];record=row=>data.courses[Number(row.dataset.rowIndex)];
-  }else if(page==='instructors'){
-    if(currentRoute()==='instructors/occupancy'){
-      rows=[...main.querySelectorAll('#staff-slot-inspector .slot-room')];record=row=>staffSortRecord(data.instructors.find(person=>staffHref(person)===row.getAttribute('href')));
-    }else{rows=[...main.querySelectorAll('.staff-result')];record=row=>staffSortRecord(data.instructors[Number(row.querySelector('[data-action="edit"]').dataset.index)]);}
   }else if(page==='rules'){
     for(const grid of main.querySelectorAll('.constraint-grid')){
       const groupSort=sort==='default'?(grid.closest('.soft')?'importance-desc':'name'):sort;
@@ -108,7 +108,7 @@ function applyViewSort(page){
 function addViewControls(page,route){
   // React pages draw their own filter and sort controls.
   if(main.querySelector('[data-react-root]'))return;
-  const selectors=page==='courses'?'.course-filter-panel':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':'';
+  const selectors=page==='courses'?'.course-filter-panel':'';
   const parts=selectors?[...main.querySelectorAll(selectors)]:[];
   const choices=sortOptions(page);
   if(!parts.length&&!choices.length)return;
@@ -564,32 +564,7 @@ document.addEventListener('change',event=>{
     if(value===rule.importance)return;const idx=event.target.dataset.ruleImportance;checkpoint();rule.importance=value;const saved=persist();render();main.querySelector(`[data-rule-importance="${idx}"]`)?.focus();if(saved)notify('Importance saved');
   }
 });
-document.addEventListener('input',event=>{
-  if(event.target.matches('#staff-search'))updateFilterCount(currentRoute().split('/')[0]);
-});
 
-function replacePersonalCalendar(page,action,reference){
-  const old=main.querySelector('.room-calendar-scroll');if(!old)return;
-  let entity,sessions,card;
-  if(page==='instructors'&&action==='schedule'){
-    let email;try{email=decodeURIComponent(reference);}catch(_){return;}
-    entity=data.instructors.find(p=>p.email===email);if(!entity)return;
-    sessions=sessionsForStaff(entity,true);
-    card=s=>sessionCard(s,{hideInstructor:true}).replace('</a>',`<small class="assignment-role">${esc(staffAssignment(entity,s))}</small></a>`);
-    old.outerHTML=`<div class="filter-bar room-switcher-bar"><label class="weekend-switch"><input id="staff-weekends-toggle" type="checkbox" ${staffView.weekends?'checked':''}> Show weekends</label><button type="button" class="primary" id="staff-edit-studio-btn">Edit in Timetable Studio →</button></div>`+
-      weeklyCalendar(sessions,{entity,card,weekends:Boolean(staffView.weekends),label:'Personal weekly timetable'});
-    main.querySelector('#staff-weekends-toggle').onchange=e=>{staffView.weekends=e.target.checked;render();main.querySelector('#staff-weekends-toggle')?.focus();};
-    main.querySelector('#staff-edit-studio-btn').onclick=()=>{
-      timetableStudio.mode='instructor';
-      timetableStudio.showAllCampus=false;
-      timetableStudio.selectedKey='';
-      timetableStudio.targetSlot=null;
-      timetableFilters={course:'',instructor:staffName(entity),classroom:''};
-      location.hash='timetable';
-    };
-    return;
-  }
-}
 function showLegacyRestore(){
   let legacy;try{legacy=localStorage.getItem('kitai-static-demo-v1');}catch(_){return;}
   if(!legacy)return;
@@ -637,7 +612,6 @@ render=function(){
   if(page==='general'){
     const notice=main.querySelector('.notice');if(notice)notice.innerHTML='<strong>Planning foundations.</strong> Teaching blocks run for 50 minutes, from :40 to :30. A meeting can span up to three consecutive blocks. Saturday and Sunday support substitute classes. Confirm term-specific windows, event blocks, and registration dates before scheduling classes.';
   }
-  replacePersonalCalendar(page,action,reference);
   addRelationshipConversions();
   addViewControls(page,route);
   decorateDataTables();

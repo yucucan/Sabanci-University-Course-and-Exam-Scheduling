@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
+import { HeatLegend, HeatmapTable } from '../Heatmap.jsx';
 import { occupancy, useOccupancy } from './store.js';
 
 // Room occupancy (#occupancy): the share of rooms in scope that each teaching block occupies, the
@@ -64,69 +65,34 @@ function Heatmap({ v }) {
           </button>
         </div>
       </div>
-      <div className="heat-legend">
-        <span>{t('Less occupied')}</span>
-        {[0, 1, 2, 3, 4].map((level) => (
-          <i key={level} className={'heat-' + level} />
-        ))}
-        <span>{t('More occupied')}</span>
-        <span>{t('Each cell also lists free rooms.')}</span>
-      </div>
+      <HeatLegend less="Less occupied" more="More occupied" note="Each cell also lists free rooms." />
       {v.rooms.length && v.rows.length ? (
-        <div className="occupancy-scroll">
-          <table className="heatmap">
-            <caption className="sr-only">{t('Room occupancy by day and teaching block')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('Time')}</th>
-                {v.days.map((day) => (
-                  <th scope="col" key={day}>
-                    {t(day)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {v.rows.map((row) => (
-                <tr key={row.start + row.end}>
-                  <th scope="row">
-                    {row.start}
-                    <small>{row.end}</small>
-                  </th>
-                  {row.cells.map((c) =>
-                    c.none ? (
-                      <td key={c.day} aria-label={t('No teaching block')}>
-                        —
-                      </td>
-                    ) : (
-                      <td key={c.day}>
-                        <button
-                          type="button"
-                          className={`heat-cell heat-${c.level}${c.selected ? ' is-selected' : ''}`}
-                          data-inspect-day={c.day}
-                          data-inspect-start={c.start}
-                          data-inspect-end={c.end}
-                          aria-pressed={c.selected}
-                          aria-label={`${t(c.day)} ${c.start}–${c.end}, ${c.occupied} / ${v.rooms.length} ${t('rooms occupied')}, ${c.free} ${t('free')}`}
-                          onClick={() => o.inspect(c.day, c.start, c.end)}
-                        >
-                          <strong>{c.percent}%</strong>
-                          <span>
-                            {c.occupied} / {v.rooms.length} {t('occupied')}
-                          </span>
-                          <small>
-                            {c.free} {t('free')}
-                            {c.blocked ? ` · ${c.blocked} ${t('unavailable')}` : ''}
-                          </small>
-                        </button>
-                      </td>
-                    ),
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <HeatmapTable
+          caption="Room occupancy by day and teaching block"
+          days={v.days}
+          rows={v.rows}
+          renderCell={(c) => (
+            <button
+              type="button"
+              className={`heat-cell heat-${c.level}${c.selected ? ' is-selected' : ''}`}
+              data-inspect-day={c.day}
+              data-inspect-start={c.start}
+              data-inspect-end={c.end}
+              aria-pressed={c.selected}
+              aria-label={`${t(c.day)} ${c.start}–${c.end}, ${c.occupied} / ${v.rooms.length} ${t('rooms occupied')}, ${c.free} ${t('free')}`}
+              onClick={() => o.inspect(c.day, c.start, c.end)}
+            >
+              <strong>{c.percent}%</strong>
+              <span>
+                {c.occupied} / {v.rooms.length} {t('occupied')}
+              </span>
+              <small>
+                {c.free} {t('free')}
+                {c.blocked ? ` · ${c.blocked} ${t('unavailable')}` : ''}
+              </small>
+            </button>
+          )}
+        />
       ) : (
         <div className="empty">
           {t(v.rooms.length ? 'No teaching blocks are configured for these days.' : 'No rooms match these filters. Clear a filter to see the heatmap.')}
