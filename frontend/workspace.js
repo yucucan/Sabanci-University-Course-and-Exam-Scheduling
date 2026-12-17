@@ -277,7 +277,8 @@ document.addEventListener('change',e=>{
 // View sorting changes only the visible rows, preserving their edit/delete indices.
 document.addEventListener('click',e=>{
   const button=e.target.closest('[data-sort]');
-  if(!button)return;
+  // React tables (the Courses list) sort in their own models.
+  if(!button||button.closest('[data-react-root]'))return;
   const wrapper=button.closest('.data-table'),key=wrapper.dataset.key;
   const parent=wrapper.dataset.parent===undefined?undefined:Number(wrapper.dataset.parent);
   const records=rowsFor(key,parent),prop=button.dataset.sort,th=button.closest('th');

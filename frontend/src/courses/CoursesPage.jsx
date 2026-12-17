@@ -1,0 +1,233 @@
+import { useField } from '../fields.js';
+import { t } from '../i18n.js';
+import { PageHeading } from '../ui.jsx';
+import ViewControls from '../ViewControls.jsx';
+import { courses, useCourses } from './store.js';
+
+// The Courses list (#courses): the catalogue with its filters and sort, each course's In schedule
+// switch, and the faculty intake register. Model: courseListModel (proposal.js). The switches and
+// the Add, Edit and Delete buttons use the classic click handlers ([data-course-schedule] in
+// proposal.js, [data-action] in app.js); a course record (#courses/edit/N) is still classic.
+const OPEN_STATUSES = ['Not specified', 'Planned', 'Open', 'Closed'];
+
+export default function CoursesPage() {
+  const [v, ref] = useCourses((c) => c.view());
+  const c = courses();
+  return (
+    <div ref={ref}>
+      <PageHeading title="Courses" description="Explore the course catalogue and collect the inputs needed for a teaching plan." />
+      <p className="course-schedule-hint">
+        <strong>{t('Semester planning:')}</strong>{' '}
+        {t(
+          'switch a course Off to leave its sections and labs out of this plan. Its records and assignments are kept so you can switch it back On for another semester. This setting is separate from the faculty’s Open status.',
+        )}
+      </p>
+      <ViewControls view={v} active={v.active} onClear={() => c.clearFilters()} sorts={v.sorts} sort={v.sort} onSort={(value) => c.setSort(value)}>
+        <Filters v={v} />
+      </ViewControls>
+      <section className="panel">
+        <div className="panel-content">
+          <CourseTable v={v} />
+        </div>
+      </section>
+      <IntakeRegister register={v.register} />
+    </div>
+  );
+}
+
+function Select({ id, label, value, options, placeholder, onChange, view }) {
+  const field = useField(view, value, (el) => onChange(el.value));
+  return (
+    <label>
+      {t(label)}
+      <select id={id} ref={field}>
+        <option value="">{t(placeholder)}</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {t(o.label)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Filters({ v }) {
+  const c = courses();
+  const f = v.filters;
+  const search = useField(v, f.query, (el) => c.setQuery(el.value), 'input');
+  const min = useField(v, f.min, (el) => c.setFilter('min', el.value));
+  const max = useField(v, f.max, (el) => c.setFilter('max', el.value));
+  const plain = (values) => values.map((value) => ({ value, label: value }));
+  return (
+    <section className="panel course-filter-panel">
+      <div className="panel-content filter-bar">
+        <label>
+          {t('Search courses')}
+          <input id="course-search" type="search" placeholder={t('Course code, title, or notes')} ref={search} />
+        </label>
+        <Select id="course-department" label="Subject" value={f.department} options={v.departments} placeholder="All subjects" onChange={(value) => c.setFilter('department', value)} view={v} />
+        <Select id="course-status" label="Open status" value={f.status} options={plain(OPEN_STATUSES)} placeholder="All statuses" onChange={(value) => c.setFilter('status', value)} view={v} />
+        <Select
+          id="course-schedule-status"
+          label="In this semester’s schedule"
+          value={f.scheduleStatus}
+          options={plain(['On', 'Off'])}
+          placeholder="All courses"
+          onChange={(value) => c.setFilter('scheduleStatus', value)}
+          view={v}
+        />
+        <label>
+          {t('Minimum capacity')}
+          <input id="course-min" type="number" min="0" step="1" placeholder={t('Any')} ref={min} />
+        </label>
+        <label>
+          {t('Maximum capacity')}
+          <input id="course-max" type="number" min="0" step="1" placeholder={t('Any')} ref={max} />
+        </label>
+      </div>
+    </section>
+  );
+}
+
+function CourseTable({ v }) {
+  const c = courses();
+  const order = (key) => (v.sort === key ? 'ascending' : v.sort === key + '-desc' ? 'descending' : 'none');
+  return (
+    <div className="data-table" data-key="courses">
+      <div className="toolbar">
+        <button type="button" className="primary" data-action="add" data-key="courses" disabled={v.readOnly}>
+          + {t('Add course')}
+        </button>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {v.columns.map((col) => (
+                <th scope="col" aria-sort={order(col.key)} key={col.key}>
+                  <button type="button" className="sort-button" data-sort={col.key} onClick={() => c.sortColumn(col.key)}>
+                    {t(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓' }[order(col.key)] || '↕'}</span>
+                  </button>
+                </th>
+              ))}
+              <th>{t('Actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {v.rows.map((row) => (
+              <CourseRow row={row} columns={v.columns} readOnly={v.readOnly} key={row.index} />
+            ))}
+          </tbody>
+        </table>
+        {!v.rows.length && (
+          <p id="courses-empty" className="empty">
+            {t(v.total ? 'No courses match these filters. Clear a filter or broaden the capacity range.' : 'No records yet. Add the first one above.')}
+          </p>
+        )}
+      </div>
+      <small className="row-count">
+        {v.rows.length} {t('of')} {v.total} {t('courses')}
+      </small>
+    </div>
+  );
+}
+
+function CourseRow({ row, columns, readOnly }) {
+  const cell = (key) => {
+    if (key === 'name')
+      return (
+        <>
+          {row.name}
+          <br />
+          <a className="text-link" href={'#courses/edit/' + row.index}>
+            {row.sections ? `${row.sections} ${t(row.sections === 1 ? 'section' : 'sections')}` : t('Add sections')}
+          </a>
+        </>
+      );
+    if (key === 'scheduleStatus')
+      return (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={row.enabled}
+          aria-label={`${t('Include')} ${row.code} ${t('in this semester’s schedule')}`}
+          data-course-schedule={row.index}
+          className={'course-schedule-switch' + (row.enabled ? ' is-on' : '')}
+          disabled={readOnly}
+        >
+          <span className="switch-track" aria-hidden="true" />
+          <span>{t(row.enabled ? 'On' : 'Off')}</span>
+        </button>
+      );
+    return String(row.cells[key]);
+  };
+  return (
+    <tr data-row-index={row.index} className={row.enabled ? undefined : 'course-excluded'}>
+      {columns.map((col) => (
+        <td key={col.key}>{cell(col.key)}</td>
+      ))}
+      <td>
+        <div className="actions">
+          <a className="tag" href={'#courses/edit/' + row.index}>
+            {t('Open')}
+          </a>
+          <button type="button" data-action="edit" data-key="courses" data-index={row.index} disabled={readOnly}>
+            {t('Edit')}
+          </button>
+          <button type="button" className="danger" data-action="delete" data-key="courses" data-index={row.index} disabled={readOnly}>
+            {t('Delete')}
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+// Folded away at first; it keeps whatever the user opened while the list redraws.
+function IntakeRegister({ register }) {
+  return (
+    <details className="panel">
+      <summary>{t('Faculty intake register · Department spreadsheet (#2) columns')}</summary>
+      <div className="panel-content">
+        <p className="muted">
+          {t(
+            'Mirrors the 18 columns collected from faculties via the internal intake system alongside catalogue ECTS. Instructor and Room columns record initial faculty requests; review placements in Schedule review or edit them per section.',
+          )}
+        </p>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Faculty intake register; scroll horizontally for all columns')}>
+          <table className="intake-register">
+            <thead>
+              <tr>
+                {register.columns.map((label) => (
+                  <th scope="col" key={label}>
+                    {t(label)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {register.rows.map((row) => (
+                <tr data-intake-index={row.index} key={row.index}>
+                  {row.cells.map((value, column) => (
+                    <td key={column}>
+                      {column === 0 ? (
+                        <a className="text-link" href={'#courses/edit/' + row.index}>
+                          {value}
+                        </a>
+                      ) : value !== '' ? (
+                        value
+                      ) : (
+                        <span className="muted">{t('Not supplied')}</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  );
+}

@@ -88,28 +88,19 @@ staffInScope=function(){
 const roomScopeBeforeProposal=roomsInScope;
 roomsInScope=function(){const page=currentRoute().split('/')[0];return roomScopeBeforeProposal().sort((a,b)=>compareRecords(a,b,proposalSort[page]||'code'));};
 function applyViewSort(page){
-  const sort=proposalSort[page]||sortOptions(page)[0]?.[0];if(!sort)return;
-  let rows=[],record=()=>({});
-  if(page==='courses'){
-    rows=[...main.querySelectorAll('.data-table[data-key="courses"] tbody tr')];record=row=>data.courses[Number(row.dataset.rowIndex)];
-  }else if(page==='rules'){
-    for(const grid of main.querySelectorAll('.constraint-grid')){
-      const groupSort=sort==='default'?(grid.closest('.soft')?'importance-desc':'name'):sort;
-      const constraint=row=>data[row.dataset.constraintKey][Number(row.dataset.constraintIndex)];
-      [...grid.children].filter(row=>row.dataset.constraintKey)
-        .sort((a,b)=>compareRecords(constraint(a),constraint(b),groupSort)).forEach(row=>grid.append(row));
-    }
-    return;
+  // Only Rules is still sorted here; the React list pages sort in their models.
+  const sort=proposalSort[page]||sortOptions(page)[0]?.[0];if(!sort||page!=='rules')return;
+  for(const grid of main.querySelectorAll('.constraint-grid')){
+    const groupSort=sort==='default'?(grid.closest('.soft')?'importance-desc':'name'):sort;
+    const constraint=row=>data[row.dataset.constraintKey][Number(row.dataset.constraintIndex)];
+    [...grid.children].filter(row=>row.dataset.constraintKey)
+      .sort((a,b)=>compareRecords(constraint(a),constraint(b),groupSort)).forEach(row=>grid.append(row));
   }
-  if(!rows.length)return;
-  const parent=rows[0].parentElement;
-  rows.sort((a,b)=>compareRecords(record(a),record(b),sort)).forEach(row=>parent.append(row));
 }
 function addViewControls(page,route){
   // React pages draw their own filter and sort controls.
   if(main.querySelector('[data-react-root]'))return;
-  const selectors=page==='courses'?'.course-filter-panel':'';
-  const parts=selectors?[...main.querySelectorAll(selectors)]:[];
+  const parts=[];
   const choices=sortOptions(page);
   if(!parts.length&&!choices.length)return;
   const state=proposalControls[route]||={filters:false,sort:false};
@@ -160,57 +151,22 @@ function filteredCourseIndices(){
     (courseView.max===''||c.capacity!==''&&c.capacity!==undefined&&Number(c.capacity)<=Number(courseView.max))
   ).map(({index})=>index);
 }
-function updateCourseRows(){
-  const matches=new Set(filteredCourseIndices());
-  main.querySelectorAll('.data-table[data-key="courses"] tbody tr').forEach(row=>row.hidden=!matches.has(Number(row.dataset.rowIndex)));
-  main.querySelectorAll('[data-intake-index]').forEach(row=>row.hidden=!matches.has(Number(row.dataset.intakeIndex)));
-  const count=main.querySelector('.data-table[data-key="courses"] .row-count');if(count)count.textContent=`${matches.size} of ${data.courses.length} courses`;
-  const empty=main.querySelector('#courses-empty');if(empty)empty.hidden=matches.size>0;
-}
-coursesPage=function(){
-  const visible=['code','name','scheduleStatus','department','catalogEcts','credits','openStatus','patterns','capacity','plannedSections'];
-  const all=schemas.courses;let content;
-  try{schemas.courses=visible.map(key=>all.find(spec=>spec.key===key));content=table('courses');}finally{schemas.courses=all;}
-  main.innerHTML=heading('Courses','Explore the course catalogue and collect the inputs needed for a teaching plan.')+
-    `<section class="panel course-filter-panel"><div class="panel-content filter-bar"><label>Search courses<input id="course-search" type="search" value="${esc(courseView.query)}" placeholder="Course code, title, or notes"></label>${selectControl('course-department','Subject',data.departments.map(d=>[d.abbreviation,d.abbreviation+' · '+d.name]),courseView.department,'All subjects')}${selectControl('course-status','Open status',['Not specified','Planned','Open','Closed'],courseView.status,'All statuses')}<label>Minimum capacity<input id="course-min" type="number" min="0" step="1" value="${courseView.min}" placeholder="Any"></label><label>Maximum capacity<input id="course-max" type="number" min="0" step="1" value="${courseView.max}" placeholder="Any"></label></div></section>`+
-    `<section class="panel"><div class="panel-content">${content}</div></section>`+facultyIntakeRegister();
-  main.querySelector('.data-table .search')?.remove();
-  const scheduleSort=main.querySelector('[data-sort="scheduleStatus"]');scheduleSort.firstChild.textContent='In schedule ';
-  const scheduleColumn=scheduleSort.closest('th').cellIndex;
-  main.querySelectorAll('.data-table[data-key="courses"] tbody tr').forEach(row=>{
-    const index=Number(row.dataset.rowIndex),course=data.courses[index],enabled=courseIsEnabled(course);
-    row.cells[scheduleColumn].innerHTML=courseScheduleSwitch(course,index);
-    const count=course.sections.length;
-    row.cells[1].insertAdjacentHTML('beforeend',`<br><a class="text-link" href="#courses/edit/${index}">${count?count+' section'+(count===1?'':'s'):'Add sections'}</a>`);
-    row.classList.toggle('course-excluded',!enabled);
+// The Courses list (#courses), drawn by React (frontend/src/courses): the filtered courses in the
+// chosen order, the table's columns, and the faculty intake register for the same courses.
+const courseListColumns=['code','name','scheduleStatus','department','catalogEcts','credits','openStatus','patterns','capacity','plannedSections'];
+function courseListModel(){
+  const sort=proposalSort.courses||'code',matches=filteredCourseIndices();
+  const columns=courseListColumns.map(key=>({key,label:key==='scheduleStatus'?'In schedule':schemas.courses.find(spec=>spec.key===key).label}));
+  const rows=matches.map(index=>data.courses[index]).sort((a,b)=>compareRecords(a,b,sort)).map(course=>{
+    const index=data.courses.indexOf(course);
+    return {index,code:course.code,name:course.name,sections:course.sections.length,enabled:courseIsEnabled(course),
+      cells:Object.fromEntries(courseListColumns.map(key=>[key,course[key]??'']))};
   });
-  main.querySelector('#course-status').closest('label').insertAdjacentHTML('afterend',selectControl('course-schedule-status','In this semester’s schedule',['On','Off'],courseView.scheduleStatus,'All courses'));
-  main.querySelector('.page-heading').insertAdjacentHTML('afterend','<p class="course-schedule-hint"><strong>Semester planning:</strong> switch a course Off to leave its sections and labs out of this plan. Its records and assignments are kept so you can switch it back On for another semester. This setting is separate from the faculty’s Open status.</p>');
-  main.querySelector('.data-table .table-wrap').insertAdjacentHTML('beforeend','<p id="courses-empty" class="empty" hidden>No courses match these filters. Clear a filter or broaden the capacity range.</p>');
-  main.querySelector('#course-search').oninput=event=>{courseView.query=event.target.value;updateCourseRows();updateFilterCount('courses');};
-  for(const [id,key]of [['course-department','department'],['course-status','status'],['course-schedule-status','scheduleStatus'],['course-min','min'],['course-max','max']])main.querySelector('#'+id).onchange=event=>{
-    if(['min','max'].includes(key)&&event.target.value!==''&&(!Number.isInteger(event.target.valueAsNumber)||event.target.valueAsNumber<0)){notify('Enter a nonnegative whole capacity, or leave it blank.');event.target.value=courseView[key];return;}
-    const next={...courseView,[key]:event.target.value};
-    if(next.min!==''&&next.max!==''&&Number(next.min)>Number(next.max)){notify('Minimum capacity cannot exceed maximum capacity.');event.target.value=courseView[key];return;}
-    courseView[key]=event.target.value;render();
+  return {
+    filters:{...courseView},total:data.courses.length,sort,columns,rows,
+    departments:data.departments.map(d=>({value:d.abbreviation,label:d.abbreviation+' · '+d.name})),
+    register:intakeRegisterModel(matches)
   };
-  updateCourseRows();
-};
-function courseScheduleSwitch(course,index){
-  const enabled=courseIsEnabled(course);
-  return `<button type="button" role="switch" aria-checked="${enabled}" aria-label="Include ${esc(course.code)} in this semester’s schedule" data-course-schedule="${index}" class="course-schedule-switch ${enabled?'is-on':''}"><span class="switch-track" aria-hidden="true"></span><span>${enabled?'On':'Off'}</span></button>`;
-}
-function updateFilterCount(page){
-  const button=main.querySelector('[data-toggle-controls="filters"]');if(!button)return;
-  const count=activeFilters(page);button.textContent='☷ Filters'+(count?' · '+count+' active':'');
-  const group=button.parentElement;
-  if(count){
-    group.querySelector('.muted')?.remove();
-    if(!group.querySelector('[data-clear-view]')){const clear=document.createElement('button');clear.className='text-link';clear.dataset.clearView='';clear.textContent='Clear filters';clear.onclick=()=>{resetViewFilters(page);render();};group.append(clear);}
-  }else{
-    group.querySelector('[data-clear-view]')?.remove();
-    if(!group.querySelector('.muted')){const note=document.createElement('span');note.className='muted';note.textContent='Showing all records. Open filters to narrow the view.';group.append(note);}
-  }
 }
 
 const timetableStudio={mode:'classroom',building:'',department:'',selectedKey:'',paintMode:false,targetSlot:null,showAllCampus:false};

@@ -342,7 +342,26 @@ try{
   assert.equal(document.querySelector('.data-table[data-key="courses"] tbody tr').cells[0].textContent,'MATH101');
   change('#course-min','99999');
   assert.equal(visible('.data-table[data-key="courses"] tbody tr').length,0);
-  evaluate("resetViewFilters('courses')");
+  assert.equal(document.querySelector('#courses-empty').textContent,'No courses match these filters. Clear a filter or broaden the capacity range.');
+  assert.equal(document.querySelector('.data-table[data-key="courses"] .row-count').textContent,'0 of 40 courses');
+  // A refused capacity is undone; a column heading sorts ascending, then descending.
+  change('#course-min','');change('#course-max','-3');
+  assert.equal(document.querySelector('#course-max').value,'');
+  change('#course-min','50');change('#course-max','10');
+  assert.equal(document.querySelector('#course-max').value,'');
+  assert.equal(evaluate('courseView.max'),'');
+  change('#course-min','');
+  document.querySelector('[data-sort="name"]').click();
+  assert.equal(document.querySelector('[data-sort="name"]').closest('th').getAttribute('aria-sort'),'ascending');
+  const titles=()=>[...document.querySelectorAll('.data-table[data-key="courses"] tbody tr')].map(row=>row.cells[1].firstChild.textContent);
+  assert.deepEqual(titles(),[...titles()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'})));
+  document.querySelector('[data-sort="name"]').click();
+  assert.equal(document.querySelector('[data-sort="name"]').closest('th').getAttribute('aria-sort'),'descending');
+  assert.equal(document.querySelector('#view-sort').value,'name-desc');
+  document.querySelector('[data-sort="credits"]').click();
+  assert.equal(document.querySelector('#view-sort').value,'credits');
+  assert.match(document.querySelector('#view-sort').selectedOptions[0].textContent,/SU credit|credit/i);
+  evaluate("resetViewFilters('courses');delete proposalSort.courses");
 
   // Rule conversions preserve text and importance, support zero, and participate in Undo/import.
   route('rules');

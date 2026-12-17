@@ -354,18 +354,15 @@ const intakeColumns=[
   ['Course coreq. rel.',c=>c.corequisites],['Instructors',c=>c.instructorRequest],['Class reqs',c=>c.classRequirements],
   ['Correction status',c=>c.correctionStatus],['Room',c=>c.roomRequest],['In schedule',c=>c.scheduleStatus||'On']
 ];
-function facultyIntakeRegister(){
-  return panel('Faculty intake register · Department spreadsheet (#2) columns',`<p class="muted">Mirrors the 18 columns collected from faculties via the internal intake system alongside catalogue ECTS. Instructor and Room columns record initial faculty requests; review placements in Schedule review or edit them per section.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Faculty intake register; scroll horizontally for all columns"><table class="intake-register"><thead><tr>${intakeColumns.map(([label])=>`<th scope="col">${esc(label)}</th>`).join('')}</tr></thead><tbody>${data.courses.map((course,index)=>`<tr data-intake-index="${index}">${intakeColumns.map(([,value],column)=>`<td>${column===0?`<a class="text-link" href="#courses/edit/${index}">${esc(value(course))}</a>`:value(course)!==''&&value(course)!==undefined?esc(value(course)):'<span class="muted">Not supplied</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,false);
+// The faculty intake register under the Courses list: one row per course, in catalogue order.
+function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){
+  return {columns:intakeColumns.map(([label])=>label),rows:indices.map(index=>({index,cells:intakeColumns.map(([,value])=>{
+    const cell=value(data.courses[index]);return cell===undefined?'':String(cell);})}))};
 }
+// The Courses list is a React page (frontend/src/courses, via courses-bridge.js); this is all that
+// shows before the React bundle loads.
 function coursesPage(){
-  const visible=['code','name','department','openStatus','patterns','weeklyHours','capacity','plannedSections'];
-  const all=schemas.courses;
-  let content;
-  // The full schema remains available in add/detail forms and the intake register.
-  try{schemas.courses=visible.map(key=>all.find(spec=>spec.key===key));content=table('courses');}finally{schemas.courses=all;}
-  main.innerHTML=heading('Courses','Manage faculty intake submissions, alternative weekly patterns, and section enrollments.')+
-    `<div class="notice"><strong>Department course intake.</strong> Faculties submit weekly hour patterns (e.g., 2+2, 3+1), section counts, capacities, double-coded links, corequisites, and room/instructor requests.</div>`+
-    `<section class="panel"><div class="panel-content">${content}</div></section>`+facultyIntakeRegister();
+  main.innerHTML=heading('Courses','Explore the course catalogue and collect the inputs needed for a teaching plan.');
 }
 
 const renderBeforePlanning=render;

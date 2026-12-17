@@ -235,9 +235,10 @@ try {
   assert.equal(evaluate('data.softConstraints.length'),planningRuleCounts.soft);
 
   // Faculty metadata preserves unknown numbers as blank; decimal credits round-trip.
+  // The Courses list is a React page (checked in verify-proposal.cjs); here its model and the add dialog.
   route('courses');
-  assert.equal(document.querySelectorAll('.intake-register th').length,19);
-  document.querySelector('[data-action="add"][data-key="courses"]').click();
+  assert.equal(evaluate('intakeRegisterModel().columns.length'),19);
+  evaluate("edit('courses')");
   assert.equal(document.querySelector('#edit-form [name="plannedSections"]').value,'');
   document.querySelector('#cancel').click();
   route('courses/edit/0');
