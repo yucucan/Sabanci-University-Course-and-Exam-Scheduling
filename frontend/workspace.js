@@ -602,6 +602,27 @@ function scheduleIssues() {
   return issues;
 }
 function issueCards(issues){return issues.map(issue=>`<a class="issue-card ${issue.severity}" href="#courses/edit/${issue.courseIndex}"><span class="issue-symbol" aria-hidden="true">${issue.severity==='error'?'!':'i'}</span><div><strong>${esc(issue.title)}</strong><p>${esc(issue.description)}</p></div><span aria-hidden="true">↗</span></a>`).join('')||'<div class="empty"><strong>No schedule issues found by these checks.</strong><p>Open Capacity comparison to inspect room availability.</p></div>';}
+// A list of records (data[key]) as a React table draws it: the schema's columns, and the rows whose
+// text includes `query`, in `sort` order (a column key, -desc for descending; otherwise `order`, or
+// the records' own order). `cell(record,key)` can show a column differently; search and sorting use
+// what is shown, and a sort by a number column compares numbers.
+function recordTableModel(key,{query='',sort='',order=null,cell=null}={}){
+  const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
+  const show=(record,column)=>String((cell?cell(record,column):undefined)??record[column]??'');
+  const q=foldSearch(query.trim()),descending=sort.endsWith('-desc'),prop=sort.replace('-desc','');
+  const rows=data[key].map((record,index)=>({index,record,cells:columns.map(c=>show(record,c.key))}))
+    .filter(row=>!q||foldSearch(row.cells.join(' ')).includes(q));
+  if(prop){
+    const column=columns.findIndex(c=>c.key===prop);
+    rows.sort((a,b)=>{
+      const x=a.record[prop],y=b.record[prop];
+      const result=typeof x==='number'&&typeof y==='number'?x-y:a.cells[column].localeCompare(b.cells[column],undefined,{numeric:true});
+      return result*(descending?-1:1)||a.index-b.index;
+    });
+  }else if(order)rows.sort((a,b)=>order(a.record,b.record)||a.index-b.index);
+  return {key,title:titles[key],columns,total:data[key].length,rows:rows.map(({index,cells})=>({index,cells}))};
+}
+
 // Schedule checks (#issues) is drawn by React (frontend/src/checks, via checks-bridge.js). This is
 // its model: every finding, the counts per category and severity, and the sidebar badge's summary.
 function scheduleChecksModel(){

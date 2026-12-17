@@ -14,6 +14,8 @@ import StaffSchedulePage from './staff/StaffSchedulePage.jsx';
 import CoursesPage from './courses/CoursesPage.jsx';
 import RulesPage from './rules/RulesPage.jsx';
 import ChecksPage from './checks/ChecksPage.jsx';
+import ExamsPage from './exams/ExamsPage.jsx';
+import ExamAllocationPage from './exams/ExamAllocationPage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
 import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
@@ -33,6 +35,8 @@ const pages = {
   courses: CoursesPage,
   rules: RulesPage,
   issues: ChecksPage,
+  exams: ExamsPage,
+  'exam-allocation': ExamAllocationPage,
   instructors: StaffFinderPage,
   'instructors/occupancy': StaffHeatmapPage,
   'instructors/schedule': StaffSchedulePage,

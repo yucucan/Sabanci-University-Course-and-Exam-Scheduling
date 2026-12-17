@@ -347,18 +347,10 @@ function setCourseStaffPolicies(index,mode){
   if(saved)notify(`Updated staff conflict policies for ${course.code}.`);
 }
 
-// A course relationship table (standardRules or orderRules): its columns and the rows matching
-// `query`, in `sort` order (a column key, with -desc for descending).
+// A course relationship table (standardRules or orderRules), with each rule's Hard/Soft strength.
 function relationshipTableModel(key,query='',sort=''){
-  const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
-  const q=foldSearch(query.trim()),descending=sort.endsWith('-desc'),prop=sort.replace('-desc','');
-  const rows=data[key].map((rule,index)=>({index,enforcement:rule.enforcement,cells:columns.map(c=>rule[c.key]??''),raw:rule}))
-    .filter(row=>!q||foldSearch(row.cells.join(' ')).includes(q));
-  if(prop)rows.sort((a,b)=>{
-    const x=a.raw[prop]??'',y=b.raw[prop]??'';
-    return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(descending?-1:1);
-  });
-  return {key,title:titles[key],columns,total:data[key].length,rows:rows.map(({raw,...row})=>({...row,cells:row.cells.map(String)}))};
+  const table=recordTableModel(key,{query,sort});
+  return {...table,rows:table.rows.map(row=>({...row,enforcement:data[key][row.index].enforcement}))};
 }
 
 // Hard ⇄ Soft for a constraint: it moves to the other group (keeping its importance, 50 if none).

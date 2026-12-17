@@ -187,6 +187,51 @@ try{
   })`),true);
   route(document.querySelector('#main a[href="#exams"]').hash);
   assert.match(document.querySelector('[data-key="exams"] tbody').textContent,/2026-12-19.*13:00.*14:30/);
+  // Exams are listed by date unless a column is chosen; search; checks; proctor choice; final periods.
+  const examDates=()=>[...document.querySelectorAll('[data-key="exams"] tbody tr')].map(row=>row.cells[6].textContent);
+  assert.deepEqual(examDates().filter(Boolean),[...examDates().filter(Boolean)].sort());
+  document.querySelector('[data-key="exams"] [data-sort="demand"]').click();
+  document.querySelector('[data-key="exams"] [data-sort="demand"]').click();
+  assert.equal(document.querySelector('[data-key="exams"] tbody tr').cells[3].textContent,'500');
+  const examSearch=document.querySelector('[data-key="exams"] .search');
+  examSearch.value='Final';examSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.equal(document.querySelectorAll('[data-key="exams"] tbody tr').length,1);
+  assert.match(document.querySelector('[data-key="exams"] .row-count').textContent,/^1 of 4 records$/);
+  examSearch.value='';examSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.equal(document.querySelectorAll('[data-key="exams"] tbody tr').length,4);
+  assert.ok(document.querySelector('#download-exam-allocations'));
+  assert.match(document.querySelector('[data-key="exams"] tbody').textContent,/Awaiting allocation/);
+  const proctorSelect=document.querySelector('[data-proctor-booking]');
+  if(proctorSelect&&proctorSelect.options.length>1){
+    const bookingExam=Number(proctorSelect.dataset.proctorBooking),choice=proctorSelect.options[1].value;
+    change('[data-proctor-booking]',choice);
+    assert.equal(evaluate(`data.exams[${bookingExam}].invigilator`),choice);
+    document.querySelector('#undo').click();
+  }
+  document.querySelector('#fall-final-periods').click();
+  assert.equal(evaluate('data.examWindows.length'),42);
+  assert.equal(document.querySelectorAll('[data-key="examWindows"] tbody tr').length,42);
+  document.querySelector('#undo').click();
+  assert.equal(evaluate('data.examWindows.length'),2);
+  route('exam-allocation');
+  document.querySelector('#exam-avoid-classes').click();
+  assert.equal(evaluate('avoidExamTeachingConflicts'),false);
+  assert.equal(document.activeElement,document.querySelector('#exam-avoid-classes'));
+  document.querySelector('#exam-avoid-classes').click();
+  assert.equal(evaluate('avoidExamTeachingConflicts'),true);
+  assert.equal(document.querySelectorAll('.backend-solver-link').length,1);
+  evaluate('render()');
+  assert.equal(document.querySelectorAll('.backend-solver-link').length,1);
+  // With a shared semester open the buttons queue server runs; a viewer cannot start them.
+  evaluate("globalThis.realSharedSnapshot=window.DefterdarShared.snapshot;window.DefterdarShared.snapshot=()=>({...realSharedSnapshot(),term:'fall',role:'viewer',pending:false});render()");
+  assert.equal(document.querySelector('#generate-exam-review').textContent,'Generate shared exam allocation (HiGHS)');
+  assert.equal(document.querySelector('#generate-exam-review').disabled,true);
+  assert.equal(document.querySelector('#fit-all-exams-btn').textContent,'Fit all shared exams (relax constraints)');
+  evaluate("window.DefterdarShared.snapshot=()=>({...realSharedSnapshot(),term:'fall',role:'editor',pending:false});render()");
+  assert.equal(document.querySelector('#generate-exam-review').disabled,false);
+  evaluate("window.DefterdarShared.snapshot=realSharedSnapshot;render()");
+  assert.equal(document.querySelector('#generate-exam-review').textContent,'Generate allocations');
+  route('exams');
   assert.equal(evaluate('validateImport(clone(data)).examWindows.length'),2);
   assert.equal(evaluate('validateImport(clone(data)).exams[2].preferredClassroomType'),preferredClassroomType);
   assert.equal(evaluate("validateImport((()=>{const old=clone(data);delete old.exams[0].duration;return old})()).exams[0].duration"),60);

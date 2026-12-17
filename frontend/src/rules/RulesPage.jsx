@@ -1,5 +1,6 @@
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
+import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { rules, useRules } from './store.js';
@@ -284,58 +285,18 @@ function BlockPolicyPanel({ v }) {
 
 function RelationshipTable({ v, table }) {
   const r = rules();
-  const search = useField(v, table.query, (el) => r.tableQuery(table.key, el.value), 'input');
-  const order = (key) => (table.sort === key ? 'ascending' : table.sort === key + '-desc' ? 'descending' : 'none');
   return (
-    <div className="data-table" data-key={table.key}>
-      <div className="toolbar">
-        <input className="search" type="search" aria-label={`${t('Search')} ${t(table.title)}`} placeholder={`${t('Search')} ${t(table.title).toLowerCase()}…`} ref={search} />
-        <button type="button" className="primary" data-action="add" data-key={table.key} disabled={v.readOnly}>
-          + {t('Add')} {t(table.title)}
+    <RecordTable
+      view={v}
+      table={table}
+      readOnly={v.readOnly}
+      onQuery={(value) => r.tableQuery(table.key, value)}
+      onSort={(column) => r.sortTable(table.key, column)}
+      actions={(row) => (
+        <button type="button" data-convert-rule={table.key} data-index={row.index} disabled={v.readOnly} onClick={() => r.toggleStrength(table.key, row.index)}>
+          {t(row.enforcement === 'Hard' ? 'Make soft' : 'Make hard')}
         </button>
-      </div>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              {table.columns.map((col) => (
-                <th scope="col" aria-sort={order(col.key)} key={col.key}>
-                  <button type="button" className="sort-button" data-sort={col.key} onClick={() => r.sortTable(table.key, col.key)}>
-                    {t(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓' }[order(col.key)] || '↕'}</span>
-                  </button>
-                </th>
-              ))}
-              <th>{t('Actions')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row) => (
-              <tr data-row-index={row.index} key={row.index}>
-                {row.cells.map((cell, i) => (
-                  <td key={table.columns[i].key}>{cell}</td>
-                ))}
-                <td>
-                  <div className="actions">
-                    <button type="button" data-convert-rule={table.key} data-index={row.index} disabled={v.readOnly} onClick={() => r.toggleStrength(table.key, row.index)}>
-                      {t(row.enforcement === 'Hard' ? 'Make soft' : 'Make hard')}
-                    </button>
-                    <button type="button" data-action="edit" data-key={table.key} data-index={row.index} disabled={v.readOnly}>
-                      {t('Edit')}
-                    </button>
-                    <button type="button" className="danger" data-action="delete" data-key={table.key} data-index={row.index} disabled={v.readOnly}>
-                      {t('Delete')}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!table.rows.length && <p className="empty">{t(table.total ? 'No records match this search.' : 'No records yet. Add the first one above.')}</p>}
-      </div>
-      <small className="row-count">
-        {table.rows.length === table.total ? `${table.total} ${t('records')}` : `${table.rows.length} ${t('of')} ${table.total} ${t('records')}`}
-      </small>
-    </div>
+      )}
+    />
   );
 }

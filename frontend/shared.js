@@ -742,39 +742,6 @@
       init();
       syncPoll();
       emit();
-    } else if (location.hash === '#exam-allocation') {
-      // Schedule review (#planning) is React's and queues shared runs itself (planning-bridge.js).
-      main
-        .querySelector('.page-heading')
-        ?.insertAdjacentHTML(
-          'afterend',
-          '<p class="backend-solver-link"><a href="#semesters">Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →</a></p>',
-        );
-      if (term) {
-        const avoid = () => main.querySelector('#exam-avoid-classes')?.checked;
-        const queue = (fields) => async () => {
-          const form = new FormData();
-          form.set('kind', 'exams');
-          form.set('seconds', '30');
-          for (const [k, v] of Object.entries(fields)) form.set(k, v);
-          if (avoid()) form.set('avoidTeaching', 'on');
-          location.hash = 'semesters';
-          await handle('run', form);
-        };
-        const generate = main.querySelector('#generate-exam-review');
-        if (generate) {
-          generate.disabled = role === 'viewer' || Boolean(pending);
-          generate.textContent = 'Generate shared exam allocation (HiGHS)';
-          generate.onclick = queue({});
-        }
-        const fitBtn = main.querySelector('[data-fit-all-schedule]');
-        if (fitBtn) {
-          fitBtn.removeAttribute('data-fit-all-schedule');
-          fitBtn.disabled = role === 'viewer' || Boolean(pending);
-          fitBtn.textContent = 'Fit all shared exams (relax constraints)';
-          fitBtn.onclick = queue({ fitAll: 'on' });
-        }
-      }
     }
     if (term && role === 'viewer')
       main
@@ -785,8 +752,6 @@
         .forEach((b) => {
           if (!b.closest('[data-react-root]')) b.disabled = true;
         });
-    if (term && role === 'viewer')
-      document.querySelector('#fall-final-periods')?.setAttribute('disabled', '');
     for (const id of ['#import', '#reset', '#spreadsheets-btn']) {
       const control = document.querySelector(id);
       if (control) control.disabled = Boolean(term && role === 'viewer');
