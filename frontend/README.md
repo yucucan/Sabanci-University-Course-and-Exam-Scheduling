@@ -17,7 +17,7 @@ Defterdar provides a workspace for faculty intake, teaching teams, classroom cap
 - `workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
 - `occupancy.js`, `staff.js`: resource availability, heatmaps, room ranking (`roomCandidates`, `applyRoomCandidate`), and staff roles.
 - `planning.js`: intake schema, constraints, normalization, and planning workflow.
-- `proposal.js`: Overview and Guide, complete timetables, filters, sorting, and course views.
+- `proposal.js`: Overview and Guide, the timetable studio state and checks (`studioCommit`), the weekly calendar model (`calendarModel`, also drawn as HTML on room and staff pages), filters, sorting, and course views.
 - `schedule-review.js`: candidate placements, review and apply, and the capacity measures (`computeScheduleMetrics`, `roomTypeCapacity`).
 - `spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
@@ -30,6 +30,8 @@ The frontend is moving to React one page at a time. React pages live in `fronten
 
 - `src/main.jsx`: entry point; exposes `window.DefterdarReact`.
 - `src/planning/`: **Schedule review** (`#planning`: settings, candidate review and Apply, disruption scorecard, current placements and time locks) and the **ways to fit everything** panel, which Schedule checks also shows as a React island. The scheduling engine stays in `schedule-review.js`; `planning-bridge.js` hands React a view of it and its actions through `window.DefterdarPlanning`. With a shared semester open, Generate, Repair and Fit all queue a run on the server. **Capacity comparison** (`#planning/counterfactual`) and **Room comparison** (`#planning/session`) are React pages too, over the same bridge (`capacity`, `rooms`, `applyRoom`). `common.jsx` holds the parts the three pages share, including `useField`, which commits a field on its native `change` event so the jsdom checks can drive it.
+- `src/timetable/`: **Weekly timetable** (`#timetable`: focus modes, building and department filters, steppers, Paint Availability, the calendar, the Edit Placement and Assign panels, and sessions awaiting a time). `timetable-bridge.js` hands React a view of the studio and its actions through `window.DefterdarTimetable`. When you pick another day in Edit Placement, the time-slot list now shows that day's blocks.
+- `src/bridge.js`, `src/fields.js`: the hook that reads a bridge view, and the field hooks (`useCommit`, `useField`) shared by the pages.
 - `src/i18n.js`: Turkish labels for React pages, from the table in `ui-enhancements.js`.
 - `src/semesters/`: **Shared semesters** (sign-in, semester access, imports, run settings, run list, run review, revision history). `shared.js` still owns the semester session (opening, saving, polling, actions) and hands React a snapshot through `window.DefterdarShared` (`snapshot`, `subscribe`, `handle`).
 

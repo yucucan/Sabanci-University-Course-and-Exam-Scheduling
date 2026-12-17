@@ -21,13 +21,13 @@ The files below live in `frontend/`. The November workbooks, model source, noteb
 - `workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
 - `occupancy.js`, `staff.js`: resource availability, heatmaps, room ranking, and staff roles.
 - `planning.js`: intake schema, constraints, normalization, and planning workflow.
-- `proposal.js`: Overview and Guide, complete timetables, filters, sorting, and course views.
+- `proposal.js`: Overview and Guide, timetable studio state and calendar model, filters, sorting, and course views.
 - `schedule-review.js`: candidate placements, review and apply, and capacity measures.
 - `spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
 
-The **Shared semesters** page and the three **Schedule & Repair** pages (Schedule review, Capacity comparison, Room comparison) are written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
+The **Shared semesters** page and the three **Schedule & Repair** pages (Schedule review, Capacity comparison, Room comparison) and the **Weekly timetable** are written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
 
 ## Finding and ordering records
 
