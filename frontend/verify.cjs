@@ -295,7 +295,7 @@ try {
     assert.equal(vm.runInContext('data.courses[0].credits',restoredContext),'');
   } finally { restoredDom.window.close(); }
 
-  route('dashboard');
+  route('help');
   assert.equal(document.querySelectorAll('.planning-stages li').length,6);
   assert.ok(document.querySelector('.planning-workflow').textContent.includes('3–4 months'));
   console.log('PASS: routes, occupancy boundaries, peak seat fill, room conflicts, availability, type/capacity/status filters, search, heatmap drill-down, scaled timetable, event layout, recommendations, room assignment, undo, import, and reference guards.');

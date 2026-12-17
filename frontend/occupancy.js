@@ -358,11 +358,6 @@ render=function(){
     const link=document.createElement('a');link.className='button primary room-detail-timetable';link.href=roomHref(data.classrooms[Number(code)].code);link.textContent='Open classroom timetable →';
     document.querySelector('.page-heading')?.after(link);
   }
-  if(page==='dashboard'){
-    const intro=document.createElement('section');intro.className='occupancy-entry panel';
-    intro.innerHTML='<div><span class="section-kicker">CLASSROOM CAPACITY PLANNING</span><h2>Which rooms are free, and when?</h2><p>Explore the weekly occupancy map, find a suitable room, or compare room assignments.</p></div><div><a class="button primary" href="#occupancy">Open room occupancy →</a><a class="button" href="#planning">Planning lab</a></div>';
-    document.querySelector('.welcome')?.after(intro);
-  }
   if(page==='help')main.insertAdjacentHTML('afterbegin','<div class="notice"><strong>New: classroom occupancy.</strong> Open Room occupancy for the heatmap; select a cell to inspect rooms. In Classrooms, choose day, start/end time, and room types. Click any room to see its classes on a scaled timetable. Planning lab compares and applies alternative room assignments.</div>');
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
 };

@@ -91,6 +91,30 @@
     'Review schedule →': 'Programı incele →',
     'Compare capacity →': 'Kapasite karşılaştır →',
     'All checks →': 'Tüm kontroller →',
+    'Scheduling and capacity overview': 'Planlama ve kapasite özeti',
+    'Live academic timetable, classroom inventory, and exam readiness for Sabancı University.': 'Sabancı Üniversitesi için güncel akademik ders programı, derslik envanteri ve sınav hazırlığı.',
+    'Overview': 'Genel Bakış',
+    'Weekly Timetable (:40)': 'Haftalık Program (:40)',
+    'Course, Classroom & Exam Scheduling': 'Ders, Derslik ve Sınav Planlama',
+    'Open Weekly Timetable →': 'Haftalık Programı Aç →',
+    'Schedule & Repair (HiGHS)': 'Planlama & Onarım (HiGHS)',
+    'Exams & Proctors': 'Sınavlar & Gözetmenler',
+    'WEEKLY ROOM LOAD (:40 GRID)': 'HAFTALIK DERSLİK YOĞUNLUĞU (:40)',
+    'peak': 'zirve',
+    'Schedule & feasibility checks': 'Program ve fizibilite kontrolleri',
+    'Quick workspace actions': 'Hızlı çalışma alanı işlemleri',
+    'HiGHS + PostgreSQL →': 'HiGHS + PostgreSQL →',
+    'Active courses': 'Aktif dersler',
+    'Booked seat fill': 'Doluluk oranı',
+    'Classrooms & labs': 'Derslik & lab',
+    'Schedule checks': 'Program kontrolü',
+    'Schedule & Repair': 'Planlama & Onarım',
+    'Generate placements, run minimal-disruption repair, or compare ways to fit all sessions.': 'Yerleşim oluşturun, en az bozulmayla onarım yapın veya sığdırma yollarını karşılaştırın.',
+    'Allocate exam windows, split large rooms, and balance proctor coverage.': 'Sınav pencerelerini atayın, büyük salonları bölün ve gözetmen dağılımını dengeleyin.',
+    'Role & Block Studio': 'Rol & Blok Stüdyosu',
+    'Configure Coordinator / Team-Taught staff modes and Multi-Section Choice blocks.': 'Koordinatör / Ortak Ders öğretim modlarını ve Çok Şubeli Seçim bloklarını yönetin.',
+    'Historical Archive': 'Geçmiş Dönem Arşivi',
+    'Load any of the 83 Sabancı BannerWeb semesters (1999–2026) into PostgreSQL.': '83 Sabancı BannerWeb döneminden (1999–2026) istediğinizi PostgreSQL veritabanına yükleyin.',
     'Exam scheduling': 'Sınav planlaması',
     'Manage midterms, finals, and the windows when they can be scheduled.': 'Ara sınavları, finalleri ve planlanabilecekleri zaman aralıklarını yönetin.',
     'Allowed exam windows': 'İzin verilen sınav aralıkları',
@@ -168,14 +192,16 @@
   window.addEventListener('beforeprint', () => { if (currentTheme === 'dark') document.documentElement.dataset.theme = 'light'; });
   window.addEventListener('afterprint', () => { document.documentElement.dataset.theme = currentTheme; });
 
+  // React pages translate their own text (frontend/src/i18n.js): changing their DOM would confuse React.
   function swapText(el, trValue) {
-    if (!el) return;
+    if (!el || el.closest('[data-react-root]')) return;
     if (el.dataset.enOrig === undefined) el.dataset.enOrig = el.textContent;
     el.textContent = currentLang === 'tr' ? trValue : el.dataset.enOrig;
   }
 
   // Translate only an element's own text, keeping child elements such as the status dot.
   function swapOwnText(el, translate) {
+    if (el.closest('[data-react-root]')) return;
     const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
     if (!node) return;
     if (el.dataset.enText === undefined) el.dataset.enText = node.textContent;
@@ -234,34 +260,6 @@
       swapText(btn, btn.textContent.replace('Sort', 'Sırala'));
     });
     document.querySelectorAll('.weekend-switch').forEach((lbl) => swapOwnText(lbl, (t) => EXACT_TR[t]));
-
-    // Overview KPI cards & Quick actions
-    const statTitles = {
-      'Active courses': 'Aktif dersler',
-      'Booked seat fill': 'Doluluk oranı',
-      'Classrooms & labs': 'Derslik & lab',
-      'Schedule checks': 'Program kontrolü'
-    };
-    document.querySelectorAll('.stat > span').forEach((el) => {
-      const t = el.textContent.trim();
-      if (statTitles[t]) swapText(el, statTitles[t]);
-    });
-    const actionMap = {
-      'Schedule & Repair': ['Planlama & Onarım', 'Yerleşim oluşturun, en az bozulmayla onarım yapın veya sığdırma yollarını karşılaştırın.'],
-      'Exams & Proctors': ['Sınavlar & Gözetmenler', 'Sınav pencerelerini atayın, büyük salonları bölün ve gözetmen dağılımını dengeleyin.'],
-      'Role & Block Studio': ['Rol & Blok Stüdyosu', 'Koordinatör / Ortak Ders öğretim modlarını ve Çok Şubeli Seçim bloklarını yönetin.'],
-      'Historical Archive': ['Geçmiş Dönem Arşivi', '83 Sabancı BannerWeb döneminden (1999–2026) istediğinizi PostgreSQL veritabanına yükleyin.']
-    };
-    document.querySelectorAll('.overview-action-card').forEach((card) => {
-      const h = card.querySelector('h3');
-      const p = card.querySelector('p');
-      if (!h) return;
-      const rawTitle = h.textContent.replace(' ↗', '').trim();
-      if (actionMap[rawTitle]) {
-        swapText(h, actionMap[rawTitle][0] + ' ↗');
-        if (p) swapText(p, actionMap[rawTitle][1]);
-      }
-    });
   }
 
   let issuesTimer = 0;

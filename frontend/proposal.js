@@ -330,45 +330,62 @@ function computeScheduleMetrics(precomputedIssues=null){
 }
 
 
-function dashboardMiniHeatmap(){
-  const miniDays=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];
-  const miniSlots=[['08:40','10:30'],['10:40','12:30'],['13:40','15:30'],['15:40','17:30']];
-  let peakPct=0;
-  const rows=miniSlots.map(([start,end])=>{
-    const cells=miniDays.map(([day,shortDay])=>{
-      const occ=slotOccupancy(data.classrooms,day,start,end);
-      if(occ.percent>peakPct)peakPct=occ.percent;
-      const lvl=occ.collisions?'warn':occ.percent>=65?'l3':occ.percent>=35?'l2':occ.percent>0?'l1':'';
-      return `<a class="mini-cell ${lvl}" href="#occupancy" title="${shortDay} ${start}–${end}: ${occ.occupied}/${occ.total} rooms (${occ.percent}%)${occ.collisions?' · '+occ.collisions+' conflict(s)':''}" aria-label="${shortDay} ${start} ${occ.percent}% occupied"></a>`;
-    }).join('');
-    return `<div class="mini-time">${start}</div>${cells}`;
-  }).join('');
-  return `<div class="hero-mini-load"><div class="hero-mini-head"><span data-i18n="hero.miniTitle">WEEKLY ROOM LOAD (:40 GRID)</span><strong>${peakPct}% <span data-i18n="hero.peak">peak</span></strong></div><div class="mini-grid"><div></div>${miniDays.map(([,d])=>`<div class="mini-day">${d}</div>`).join('')}${rows}</div></div>`;
-}
-
-dashboard=function(){
+// The Overview (#dashboard) is drawn by React (frontend/src/overview, via overview-bridge.js). This is
+// its model: the headline numbers, a weekday room-load grid, the KPI cards, the first schedule
+// findings, the planning cycle, and notices about earlier workspaces kept in this browser.
+const OVERVIEW_DAYS=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];
+const OVERVIEW_SLOTS=[['08:40','10:30'],['10:40','12:30'],['13:40','15:30'],['15:40','17:30']];
+const WORKSPACE_BACKUPS=[
+  {suffix:'-before-intro-catalogue',id:'download-catalogue-backup',filename:'defterdar-before-intro-catalogue.json',
+    title:'Your catalogue was reduced to the introductory selection.',button:'Download earlier catalogue backup'},
+  {suffix:'-before-fall2026',id:'download-demo-backup',filename:'defterdar-before-fall2026.json',
+    title:'The demonstration workspace was replaced by the Fall 2026 data.',button:'Download earlier workspace'}
+];
+const LEGACY_WORKSPACE_KEY='kitai-static-demo-v1';
+const storedItem=key=>{try{return localStorage.getItem(key);}catch(_){return null;}};
+function overviewModel(){
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues(),m=computeScheduleMetrics(issues);
   window.__lastIssuesSummary={len:issues.length,hard:m.hardErrors};
-  const totalSeats=data.classrooms.reduce((n,r)=>n+r.capacity,0);
+  const seats=data.classrooms.reduce((n,r)=>n+r.capacity,0);
   const enabledCourses=data.courses.filter(courseIsEnabled).length;
-  const coursePct=data.courses.length?Math.round(enabledCourses/data.courses.length*100):0;
-  const placedPct=sessions.length?Math.round(scheduled.length/sessions.length*100):0;
-  const checkBarPct=Math.min(100,issues.length?Math.max(14,issues.length*8):0);
-  const allocatedExams=data.exams.filter(examIsAssigned).length;
-  main.innerHTML=`<div class="page-heading overview-page-head"><div><h1 data-i18n="overview.heading">Scheduling and capacity overview</h1><p data-i18n="overview.sub">Live academic timetable, classroom inventory, and exam readiness for Sabancı University.</p></div><div class="overview-view-tabs" role="tablist" aria-label="Overview switch"><a href="#dashboard" class="is-active" data-i18n="overview.tabOverview">Overview</a><a href="#timetable" data-i18n="overview.tabTimetable">Weekly Timetable (:40)</a></div></div>`+
-    `<section class="welcome proposal-welcome"><div><span class="eyebrow">SABANCI UNIVERSITY · DEFTERDAR</span><h2 data-i18n="hero.title">Course, Classroom &amp; Exam Scheduling</h2><p>${scheduled.length} of ${sessions.length} teaching sessions placed across ${data.classrooms.length} rooms (${totalSeats.toLocaleString('en')} seats)${data.exams.length?` · ${allocatedExams}/${data.exams.length} exams allocated`:''}.</p><div class="welcome-actions"><a class="button primary" href="#timetable" data-i18n="hero.ctaTimetable">Open Weekly Timetable →</a><a class="button welcome-secondary" href="#planning" data-i18n="hero.ctaPlanning">Schedule &amp; Repair (HiGHS)</a><a class="button welcome-secondary" href="#exams" data-i18n="hero.ctaExams">Exams &amp; Proctors</a></div></div>${dashboardMiniHeatmap()}</section>`+
-    `<div class="stats">${[
-      ['Active courses',enabledCourses+' / '+data.courses.length,'courses',sessions.length+' teaching sessions',coursePct,''],
-      ['Booked seat fill',m.seatFillPct+'%','planning/counterfactual',m.wastedSeatHours+' unused seat-hrs',Math.min(100,Math.max(0,m.seatFillPct)),'is-emerald'],
-      ['Classrooms & labs',data.classrooms.length,'classrooms',totalSeats.toLocaleString('en')+' total seats',placedPct,''],
-      ['Schedule checks',issues.length,'issues',m.hardErrors?m.hardErrors+' hard conflict(s)':'0 hard errors',checkBarPct,m.hardErrors?'is-crimson':'is-emerald']
-    ].map(([label,count,href,note,pct,tone])=>`<a class="stat ${tone}" href="#${href}"><span>${label}</span><strong>${count}</strong><small>${note} ↗</small><div class="stat-progress"><i style="width:${pct}%"></i></div></a>`).join('')}</div>`+
-    `<div class="dashboard-columns"><section class="panel"><div class="section-heading"><h2><span data-i18n="overview.checksTitle">Schedule &amp; feasibility checks</span> <span class="count-badge">${issues.length}</span></h2><a href="#issues" data-i18n="overview.allChecks">All checks →</a></div><div class="panel-content">${(m.unplacedSessions||m.hardErrors)?`<div class="notice"><strong>${m.unplacedSessions} unplaced session(s) · ${m.hardErrors} hard conflict(s).</strong> <button type="button" class="primary" data-open-fit-all>Find ways to fit all sessions →</button></div>`:''}${issueCards(issues.slice(0,5))}</div></section><section class="panel"><div class="section-heading"><h2 data-i18n="overview.quickTitle">Quick workspace actions</h2><a href="#semesters" data-i18n="overview.sharedDb">HiGHS + PostgreSQL →</a></div><div class="panel-content"><div class="overview-action-grid">${[
-      ['01','Schedule & Repair','Generate placements, run minimal-disruption repair, or compare ways to fit all sessions.','planning'],
-      ['02','Exams & Proctors','Allocate exam windows, split large rooms, and balance proctor coverage.','exams'],
-      ['03','Role & Block Studio','Configure Coordinator / Team-Taught staff modes and Multi-Section Choice blocks.','rules'],
-      ['04','Historical Archive','Load any of the 83 Sabancı BannerWeb semesters (1999–2026) into PostgreSQL.','semesters']
-    ].map(([n,title,text,href])=>`<a class="overview-action-card" href="#${href}"><span>${n}</span><h3>${title} ↗</h3><p>${text}</p></a>`).join('')}</div></div></section></div>`;
+  let peak=0;
+  const rows=OVERVIEW_SLOTS.map(([start,end])=>({start,end,cells:OVERVIEW_DAYS.map(([day,short])=>{
+    const occ=slotOccupancy(data.classrooms,day,start,end);
+    peak=Math.max(peak,occ.percent);
+    return {day,short,occupied:occ.occupied,total:occ.total,percent:occ.percent,collisions:occ.collisions,
+      level:occ.collisions?'warn':occ.percent>=65?'l3':occ.percent>=35?'l2':occ.percent>0?'l1':''};
+  })}));
+  const pct=(part,whole)=>whole?Math.round(part/whole*100):0;
+  return {
+    sessions:sessions.length,scheduled:scheduled.length,rooms:data.classrooms.length,seats,
+    exams:data.exams.length,allocatedExams:data.exams.filter(examIsAssigned).length,
+    load:{days:OVERVIEW_DAYS.map(([,short])=>short),rows,peak},
+    stats:[
+      {label:'Active courses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:sessions.length+' teaching sessions',pct:pct(enabledCourses,data.courses.length),tone:''},
+      {label:'Booked seat fill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:m.wastedSeatHours+' unused seat-hrs',pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
+      {label:'Classrooms & labs',value:data.classrooms.length,href:'classrooms',note:seats.toLocaleString('en')+' total seats',pct:pct(scheduled.length,sessions.length),tone:''},
+      {label:'Schedule checks',value:issues.length,href:'issues',note:m.hardErrors?m.hardErrors+' hard conflict(s)':'0 hard errors',
+        pct:Math.min(100,issues.length?Math.max(14,issues.length*8):0),tone:m.hardErrors?'is-crimson':'is-emerald'}
+    ],
+    checks:{total:issues.length,unplaced:m.unplacedSessions,hardErrors:m.hardErrors,top:issues.slice(0,5).map((issue,key)=>({...issue,key}))},
+    stages:planningStages.map(([title,owner,text])=>({title,owner,text})),
+    legacyWorkspace:Boolean(storedItem(LEGACY_WORKSPACE_KEY)),
+    backups:WORKSPACE_BACKUPS.filter(b=>storedItem(STORAGE_KEY+b.suffix))
+  };
+}
+// The workspace an older version of this page kept in this browser, after confirmation (Undo restores).
+function restoreLegacyWorkspace(){
+  const legacy=storedItem(LEGACY_WORKSPACE_KEY);if(!legacy)return;
+  try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();data=restored;const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
+}
+function downloadWorkspaceBackup(suffix){
+  const backup=storedItem(STORAGE_KEY+suffix),entry=WORKSPACE_BACKUPS.find(b=>b.suffix===suffix);if(!backup||!entry)return;
+  const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download=entry.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+// Shown until the React bundle loads.
+dashboard=function(){
+  main.innerHTML=heading('Scheduling and capacity overview','Live academic timetable, classroom inventory, and exam readiness for Sabancı University.');
 };
 
 function guidePage(){
@@ -451,28 +468,6 @@ document.addEventListener('click',event=>{
   }
 });
 
-function showLegacyRestore(){
-  let legacy;try{legacy=localStorage.getItem('kitai-static-demo-v1');}catch(_){return;}
-  if(!legacy)return;
-  const note=document.createElement('div');note.className='notice';note.innerHTML='<strong>An earlier workspace is available.</strong> <button id="restore-earlier-demo">Restore the earlier workspace</button>';
-  main.append(note);note.querySelector('button').onclick=()=>{
-    try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();data=restored;const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
-  };
-}
-function showWorkspaceBackup(suffix,html,filename){
-  let backup;try{backup=localStorage.getItem(STORAGE_KEY+suffix);}catch(_){return;}
-  if(!backup)return;
-  const note=document.createElement('div');note.className='notice';
-  note.innerHTML=html;
-  main.append(note);note.querySelector('button').onclick=()=>{
-    const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
-    const link=document.createElement('a');link.href=url;link.download=filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-  };
-}
-function showIntroCatalogueBackup(){
-  showWorkspaceBackup('-before-intro-catalogue','<strong>Your catalogue was reduced to the introductory selection.</strong> The earlier workspace is kept as a backup. <button id="download-catalogue-backup">Download earlier catalogue backup</button>','defterdar-before-intro-catalogue.json');
-  showWorkspaceBackup('-before-fall2026','<strong>The demonstration workspace was replaced by the Fall 2026 data.</strong> The earlier workspace is kept as a backup. <button id="download-demo-backup">Download earlier workspace</button>','defterdar-before-fall2026.json');
-}
 const renderBeforeProposal=render;
 render=function(){
   if(currentRoute()==='exams/allocate')history.replaceState(null,'','#exam-allocation');
@@ -492,7 +487,6 @@ render=function(){
     sections.querySelector('[data-action="add"]').textContent='+ Add section';
     labs.querySelector('[data-action="add"]').textContent='+ Add lab or recitation';
   }
-  if(page==='dashboard'){main.querySelector('.occupancy-entry')?.remove();showLegacyRestore();showIntroCatalogueBackup();}
   if(page==='general'){
     const notice=main.querySelector('.notice');if(notice)notice.innerHTML='<strong>Planning foundations.</strong> Teaching blocks run for 50 minutes, from :40 to :30. A meeting can span up to three consecutive blocks. Saturday and Sunday support substitute classes. Confirm term-specific windows, event blocks, and registration dates before scheduling classes.';
   }

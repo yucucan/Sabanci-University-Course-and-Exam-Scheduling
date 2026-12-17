@@ -1,4 +1,5 @@
 import { t } from '../i18n.js';
+import IssueCard from '../IssueCard.jsx';
 import FitDiagnostics from '../planning/FitDiagnostics.jsx';
 import { PageHeading } from '../ui.jsx';
 import { checks, useChecks } from './store.js';
@@ -69,16 +70,7 @@ export default function ChecksPage() {
         </div>
         <div className="panel-content" id="issues-list-body">
           {v.shown.map((issue) => (
-            <a className={'issue-card ' + issue.severity} href={'#courses/edit/' + issue.courseIndex} key={issue.key}>
-              <span className="issue-symbol" aria-hidden="true">
-                {issue.severity === 'error' ? '!' : 'i'}
-              </span>
-              <div>
-                <strong>{t(issue.title)}</strong>
-                <p>{issue.description}</p>
-              </div>
-              <span aria-hidden="true">↗</span>
-            </a>
+            <IssueCard issue={issue} key={issue.key} />
           ))}
           {!v.shown.length && (
             <div className="empty">

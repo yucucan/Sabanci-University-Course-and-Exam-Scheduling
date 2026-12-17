@@ -833,6 +833,7 @@ try{
     restored.window.localStorage.setItem('kitai-static-demo-v1',legacyWorkspace);
     const reloadContext=restored.getInternalVMContext();
     for(const script of scripts)vm.runInContext(fs.readFileSync(path.join(__dirname,script),'utf8'),reloadContext);
+    vm.runInContext(fs.readFileSync(reactBundle,'utf8'),reloadContext);
     assert.equal(vm.runInContext('JSON.stringify(data)',reloadContext),savedWorkspace);
     assert.equal(vm.runInContext("data.courses.find(c=>c.code==='CS202').scheduleStatus",reloadContext),'Off');
     restored.window.document.querySelector('#restore-earlier-demo').click();
@@ -920,6 +921,17 @@ try{
   assert.equal(document.querySelectorAll('.ways-comparison-table tbody tr').length,5);
   route('dashboard');
   assert.ok(document.querySelector('[data-open-fit-all]'));
+  // The Overview is drawn by React: one host, the room-load grid, KPI cards, findings and actions.
+  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.equal(document.querySelectorAll('.overview-view-tabs a.is-active').length,1);
+  assert.equal(document.querySelectorAll('.hero-mini-load .mini-cell').length,20);
+  assert.ok(document.querySelectorAll('.stats a.stat').length>=4);
+  assert.equal(document.querySelectorAll('.overview-action-grid .overview-action-card').length,4);
+  assert.equal(document.querySelectorAll('.planning-workflow .planning-stages li').length,6);
+  assert.ok(document.querySelectorAll('.dashboard-columns .issue-card').length<=5);
+  assert.equal(document.querySelector('.dashboard-columns .count-badge').textContent,String(evaluate('scheduleIssues().length')));
+  evaluate('render()');
+  assert.equal(document.querySelectorAll('.planning-workflow').length,1);
   route('timetable');
   assert.ok(document.querySelector('[data-open-fit-all]'));
   route('issues');
@@ -1087,6 +1099,7 @@ try{
       if(migratedAlready)upgrade.window.localStorage.setItem('defterdar-proposal-v2-intro-catalogue-v1','done');
       const upgradeContext=upgrade.getInternalVMContext();
       for(const script of scripts)vm.runInContext(fs.readFileSync(path.join(__dirname,script),'utf8'),upgradeContext);
+      vm.runInContext(fs.readFileSync(reactBundle,'utf8'),upgradeContext);
       assert.equal(vm.runInContext('data.courses.length',upgradeContext),migratedAlready?346:40);
       assert.equal(vm.runInContext("data.courses.find(c=>c.code==='CS201').scheduleStatus",upgradeContext),'Off');
       assert.equal(vm.runInContext("data.courses.find(c=>c.code==='CS201').notes",upgradeContext),'Retained faculty edits');

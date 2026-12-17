@@ -16,6 +16,7 @@ import RulesPage from './rules/RulesPage.jsx';
 import ChecksPage from './checks/ChecksPage.jsx';
 import ExamsPage from './exams/ExamsPage.jsx';
 import ExamAllocationPage from './exams/ExamAllocationPage.jsx';
+import OverviewPage from './overview/OverviewPage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
 import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
@@ -24,6 +25,7 @@ import './planning/planning.css';
 import './occupancy/occupancy.css';
 
 const pages = {
+  dashboard: OverviewPage,
   semesters: SemestersPage,
   planning: ScheduleReviewPage,
   'planning/counterfactual': CapacityPage,
