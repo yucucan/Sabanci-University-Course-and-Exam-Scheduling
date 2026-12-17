@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit",
     "test:api": "tsx --test --test-concurrency=1 tests/feedback.test.ts tests/planner.test.ts tests/local-database.test.ts",
     "test:browser": "tsx --test tests/feedback.browser.ts tests/planner.browser.ts",
+    "pretest": "vite build",
     "test": "node frontend/verify.cjs && node frontend/verify-proposal.cjs",
     "verify": "node frontend/verify.cjs",
     "verify:proposal": "node frontend/verify-proposal.cjs",

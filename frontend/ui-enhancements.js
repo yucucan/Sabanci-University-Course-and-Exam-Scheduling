@@ -131,6 +131,8 @@
   } catch (_) {}
 
   window.getDefterdarLang = () => currentLang;
+  // React pages translate their own labels with the same table (frontend/src/i18n.js).
+  window.translateDefterdar = (text) => (currentLang === 'tr' && (EXACT_TR[text] || DAY_TR[text])) || text;
   window.trText = (en, tr) => (currentLang === 'tr' ? tr : en);
 
   function applyTheme(theme) {

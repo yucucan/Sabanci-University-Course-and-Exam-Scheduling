@@ -436,25 +436,6 @@ function computeFitWaysComparison(stage = scheduleSettings.stage, seatWeight = s
   return fitWaysComparison;
 }
 
-function renderFitWaysComparisonBlock() {
-  const curHash = workspaceInputHash(data);
-  const freshWays = fitWaysComparison && fitWaysComparison.inputHash === curHash ? fitWaysComparison : null;
-  if (!freshWays) {
-    return `<div class="ways-finder"><p><button type="button" data-compare-fit-ways>Compare all ways to fit sessions &amp; relax constraints</button></p></div>`;
-  }
-  return `<div class="ways-finder"><h3>Compared ways to fit sessions (input hash ${esc(curHash)})</h3>
-    <div class="table-wrap"><table class="ways-comparison-table"><thead><tr><th>Possible way / constraint change</th><th>Placed</th><th>Unplaced</th><th>Unrelaxed errors</th><th>Changes</th><th>Action</th></tr></thead><tbody>
-      ${freshWays.options.map((opt, idx) => `<tr>
-        <td><strong>${esc(opt.title)}</strong></td>
-        <td>${opt.placed} / ${opt.total}${opt.unplaced === 0 && opt.unrelaxedHard === 0 ? ' <span class="tag">Fits all</span>' : ''}</td>
-        <td>${opt.unplaced}</td>
-        <td>${opt.unrelaxedHard}</td>
-        <td>${opt.moves} move(s) · ${opt.ruleChanges} rule/split change(s)</td>
-        <td><button type="button" data-preview-fit-way="${idx}">Preview way →</button></td>
-      </tr>`).join('')}
-    </tbody></table></div></div>`;
-}
-
 // Room type a session needs. A lab keeps the type of its current room; an unplaced lab
 // takes the type used by the other labs of the same course, so it is not moved into a
 // lecture room just because its room was cleared.
@@ -624,44 +605,9 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
   });
 }
 
-function renderFitDiagnosticsPanel(surface = 'planning') {
-  const diag = diagnoseWorkspaceFit();
-  if (!diag.problemRows.length) return '';
-  const actionButton = surface === 'issues'
-    ? `<button type="button" class="primary" data-open-fit-all>Best scenario (preview constraint changes in Schedule review) →</button>`
-    : `<button type="button" class="primary" data-fit-all-schedule>Fit all sessions (preview hypothetical constraint changes)</button>`;
-  const knownLabels = new Set(allSessions().map(sessionLabel));
-  const inspectableRows = diag.problemRows.filter(r => knownLabels.has(r.session));
-  const inspectableSet = new Set(inspectableRows.map(r => r.session));
-  const visibleRows = diag.problemRows.slice(0, 30);
-  const selectedRow = inspectableRows.find(r => r.session === inspectedWorkspaceSession) || inspectableRows[0];
-  if (selectedRow) inspectedWorkspaceSession = selectedRow.session;
-  const ev = selectedRow ? inspectWorkspaceSection(selectedRow.session) : null;
-  const ruleTally = ev ? Object.entries(ev.byRule).map(([k, v]) => `${esc(k)}: ${v}`).join(' · ') : '';
-
-  return `<section class="panel" id="fit-diagnostics-panel"><div class="section-heading"><h2>Errors, unplaced sessions &amp; ways to fit everything</h2><span>${diag.unplacedCount} unplaced · ${diag.errorCount} hard error(s)</span></div><div class="panel-content">
-    <p>${esc(diag.summary)}${diag.problemRows.length > visibleRows.length ? ` Showing first ${visibleRows.length} of ${diag.problemRows.length} rows (all ${inspectableRows.length} sessions are selectable in the inspector below).` : ''}</p>
-    <div class="table-wrap"><table><thead><tr><th>Session</th><th>Course</th><th>Problem</th><th>Possible way to fit</th><th>Evidence</th></tr></thead><tbody>${visibleRows.map(r => `<tr><td>${esc(r.session)}</td><td>${esc(r.course)}</td><td>${esc(r.problem)}</td><td>${esc(r.wayToFit)}</td><td>${inspectableSet.has(r.session) ? `<button type="button" data-inspect-session="${esc(r.session)}">Explain</button>` : '—'}</td></tr>`).join('')}</tbody></table></div>
-    ${ev ? `<details open class="relax-details evidence-inspector"><summary>Why wasn’t this section placed / clean? · ${esc(ev.section)} (input hash ${esc(ev.inputHash)})</summary>
-      <div class="evidence-picker"><label>Select session to inspect <select id="workspace-inspect-section">${inspectableRows.map(r => `<option value="${esc(r.session)}" ${r.session === ev.section ? 'selected' : ''}>${esc(r.session)} · ${esc(r.course)} (${esc(r.problem)})</option>`).join('')}</select></label></div>
-      <div class="evidence-card">
-        <p><span class="tag">${esc(ev.tierLabel)}</span> <span class="tag">${esc(ev.sectionInevitable ? 'Individually impossible under current inputs' : ev.canFitWithoutMovingOthers ? 'Semester can fit +1 section now' : 'Could replace another placed section')}</span></p>
-        <div class="table-wrap"><table><tbody>
-          <tr><th>Session &amp; demand</th><td>${esc(ev.section)} · ${esc(ev.course)} · ${esc(ev.activityType)} (${ev.demand} students · ${esc(ev.linkedActivities)})</td></tr>
-          <tr><th>Instructor &amp; role</th><td><strong>${esc(ev.instructor)}</strong> — ${esc(ev.instructorRoleNote)}</td></tr>
-          <tr><th>Eligible rooms</th><td>${ev.eligibleRoomsCount} room(s) seat ≥ ${ev.demand} (max compatible: ${ev.maxRoomCapacity} seats, type: ${esc(ev.requiredType)}${ev.sampleRooms.length ? ' · ' + esc(ev.sampleRooms.join(', ')) : ''})</td></tr>
-          <tr><th>What this establishes</th><td>${esc(ev.verdict)} <em>(${esc(ev.proofScope)})</em></td></tr>
-          <tr><th>What this does NOT establish</th><td>${esc(ev.whatItDoesNotEstablish)}</td></tr>
-          <tr><th>Decision needed</th><td><strong>${esc(ev.decisionNeeded)}</strong></td></tr>
-        </tbody></table></div>
-        <p><strong>Candidate windows (${ev.totalGridWindows} total):</strong> ${ev.selfValidWindows} self-feasible · ${ev.openWindows} open right now${ruleTally ? ` (${ruleTally})` : ''}</p>
-        ${ev.candidateWindows.length ? `<details><summary>Inspect all ${ev.candidateWindows.length} candidate time windows &amp; eliminating rules</summary><div class="table-wrap"><table><thead><tr><th>Window</th><th>Status</th><th>Rule</th><th>Detail</th></tr></thead><tbody>${ev.candidateWindows.map(w => `<tr><td>${esc(w.window)}</td><td>${esc(w.status)}</td><td>${esc(w.rule)}</td><td>${esc(w.detail)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
-      </div>
-    </details>` : ''}
-    ${diag.waysToFitAll.length ? `<h3>Recommended ways to fit all sessions</h3><ul>${diag.waysToFitAll.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    ${renderFitWaysComparisonBlock()}
-    <div class="toolbar">${actionButton}<button type="button" data-quick-relax="splitOversizedSections">Split oversized</button><button type="button" data-quick-relax="softRulesAndCohorts">Soften blocking rules</button><button type="button" data-quick-relax="allowRoomOverflow">Allow overflow</button></div>
-  </div></section>`;
+// Drawn by React (frontend/src/planning/FitDiagnostics.jsx); planning-bridge.js replaces this.
+function renderFitDiagnosticsPanel() {
+  return '';
 }
 
 function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
@@ -1087,70 +1033,8 @@ function planningSubnav(active) {
   ].map(([key, route, name]) => `<a ${active===key?'class="selected" aria-current="page"':''} href="#${route}">${name}</a>`).join('')}</div>`;
 }
 
-function scheduleReviewPage() {
-  const sessions = allSessions();
-  const metrics = computeScheduleMetrics();
-  const review = scheduleReview;
-  const fresh = review?.baseline === JSON.stringify(data);
-  const issueCount = review?.issues.length ?? 0;
-  const relaxState = scheduleSettings.relax ||= {};
-  const activeDisruptionFilter = scheduleSettings.disruptionFilter || '';
-  const visibleChanges = review?.changes
-    ? (activeDisruptionFilter ? review.changes.filter(c => c.changeType === activeDisruptionFilter) : review.changes)
-    : [];
-  const canApply = Boolean(fresh && (review?.changes.length || review?.constraintChanges?.length));
-  const reviewUnplaced = review?.after?.unplacedSessions ?? 0;
-  const reviewHard = review ? review.issues.filter(i => i.severity === 'error').length : 0;
-  main.innerHTML = heading('Schedule review','Generate candidate placements and review the changes before applying them.') + planningSubnav('planning') +
-    statCards([
-      ['Active sections and labs',sessions.length,`${metrics.unplacedSessions} awaiting a time`],
-      ['Schedule errors',metrics.hardErrors,'Review the current schedule before changing assignments'],
-      ['Booked seat fill',`${metrics.seatFillPct}%`,`${metrics.wastedSeatHours} unused seat-hours`]
-    ]) +
-    `<section class="panel"><div class="section-heading"><h2>Placement settings</h2><button type="button" data-open-spreadsheets>Spreadsheet import and export</button></div><div class="panel-content">
-      <div class="form-grid"><label>Planning stage<select id="schedule-stage">${[
-        ['initial','Initial placement'],['review','Faculty review'],['repair','Published schedule repair (minimal disruption)'],['postreg','Room changes after registration']
-      ].map(([value,label])=>`<option value="${value}" ${scheduleSettings.stage===value?'selected':''}>${label}</option>`).join('')}</select></label>
-      <label>Seat fit weight (%)<input id="schedule-seat-weight" type="number" min="0" max="100" step="1" value="${scheduleSettings.seatWeight}"></label></div>
-      <details class="relax-details"><summary>Constraint relaxations (to fit unplaced or conflicting sessions)</summary><div class="relax-controls">${Object.entries(RELAX_OPTION_LABELS).map(([key, label]) => `<label><input type="checkbox" data-relax-option="${key}" ${relaxState[key] ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div></details>
-      <p>Fixed times stay in place unless unlocked above. Published schedule repair locks conflict-free sessions to their published times and prioritizes room-only swaps before same-day or weekday shifts. Room changes after registration preserve every meeting time.</p>
-      <p>Seat fit and building preference rank suitable rooms. The search evaluates individual session moves within the configured teaching blocks.</p>
-      <div class="toolbar"><button class="primary" type="button" data-generate-schedule>Generate schedule</button><button type="button" data-repair-schedule>Minimal-disruption repair</button><button type="button" data-fit-all-schedule>Fit all sessions</button><button type="button" data-export-schedule-csv>Export CSV</button></div>
-    </div></section>` +
-    (review ? `<section class="panel" id="schedule-changes" tabindex="-1"><div class="section-heading"><h2>Review schedule changes</h2><span>${review.changes.length} changed · ${reviewUnplaced} unplaced · ${issueCount} findings remain</span></div><div class="panel-content">
-      <p>${fresh?'Review the candidate against your current schedule.':'The current schedule has changed. Generate a new candidate to continue.'} ${review.limitReached?'The search reached its evaluation limit.':''}</p>
-      ${renderDisruptionScorecard(review.disruption, activeDisruptionFilter, review.changes.length > 0)}
-      ${review.activeRelaxLabels?.length ? `<div class="notice"><strong>Best scenario found within search budget — hypothetical relaxation preview (${review.activeRelaxLabels.length} rule change(s), not approved university policy):</strong><p>Starting schedule had <strong>${review.before.unplacedSessions}</strong> unplaced session(s) and <strong>${review.before.hardErrors}</strong> hard error(s) → Preview places <strong>${review.after.scheduledCount}/${review.after.totalSessions}</strong> session(s) (${review.after.unplacedSessions} unplaced).</p><ul>${review.activeRelaxLabels.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${review.constraintChanges?.length ? `<p><strong>Constraint changes &amp; audited exceptions (${review.constraintChanges.length}):</strong></p><div class="table-wrap"><table class="constraint-changes-table"><thead><tr><th>Constraint</th><th>Change</th><th>Affected sessions / scope</th></tr></thead><tbody>${review.constraintChanges.map(c => `<tr><td>${esc(c.constraint)}</td><td>${esc(c.change)}</td><td>${esc(c.scope)}</td></tr>`).join('')}</tbody></table></div>` : '<p>All sessions fit without needing any rule or lock exceptions.</p>'}</div>` : ''}
-      ${review.changes.length ? (visibleChanges.length ? `<div class="table-wrap"><table><thead><tr><th>Section</th><th>Disruption tier</th><th>Current placement</th><th>Candidate placement</th><th>Reason</th></tr></thead><tbody>${visibleChanges.map(c=>`<tr><td>${esc(c.name)}</td><td><span class="tag">${esc(c.changeType || 'Changed')}</span></td><td>${esc(c.before)}</td><td>${esc(c.after)}</td><td>${esc(c.reason)}</td></tr>`).join('')}</tbody></table></div>` : '<p>No changes in this disruption tier.</p>') : (review.constraintChanges?.length ? '<p>Existing session times and rooms stay in place; review the constraint changes above to resolve blocking rules.</p>' : '<p>No improving placements were found within the current settings.</p>')}
-      ${!review.activeRelaxLabels?.length && (reviewUnplaced > 0 || reviewHard > 0) ? `<p><button type="button" data-fit-all-schedule>Find constraint changes to fit remaining sessions</button></p>` : ''}
-      <h3>Remaining findings</h3>${issueCount ? issueCards(review.issues) : '<p>The candidate passes the schedule checks.</p>'}
-      <div class="toolbar"><button class="primary" type="button" data-apply-schedule-review ${canApply?'':'disabled'}>Apply reviewed changes</button><button type="button" data-discard-schedule-review>Discard candidate</button></div>
-    </div></section>` : renderFitDiagnosticsPanel('planning')) +
-    `<section class="panel"><div class="section-heading"><h2>Current placements</h2><a class="text-link" href="#timetable">Open timetable →</a></div><div class="panel-content"><div class="table-wrap"><table><thead><tr><th>Section</th><th>Placement</th><th>Demand</th><th>Time lock</th></tr></thead><tbody>${sessions.map(s=>`<tr><td><a href="#courses/edit/${s.courseIndex}" class="text-link">${esc(sessionLabel(s))}</a></td><td>${esc(placementText(s))}</td><td>${s.demand}</td><td><button type="button" aria-pressed="${s.fixedTime===true}" data-pin-session="${esc(sessionKey(s))}">${s.fixedTime===true?'Fixed time':'Movable'}</button></td></tr>`).join('')}</tbody></table></div></div></section>` +
-    panel('Practice scenario','<p>Load a separate set of records with capacity, travel, and placement conflicts to practice reviewing changes. Use Undo to recover your current workspace.</p><button type="button" data-trigger-demo-scenario>Load conflict scenario</button>');
-  main.querySelector('#schedule-stage').onchange = event => {
-    scheduleSettings.stage = event.target.value;
-    scheduleReview = null;
-    render();
-  };
-  main.querySelector('#schedule-seat-weight').onchange = event => {
-    const weight = event.target.valueAsNumber;
-    if (!Number.isInteger(weight) || weight < 0 || weight > 100) {
-      event.target.value = scheduleSettings.seatWeight;
-      notify('Enter a whole percentage from 0 to 100.');
-      return;
-    }
-    scheduleSettings.seatWeight = weight;
-    scheduleReview = null;
-    render();
-  };
-  main.querySelectorAll('[data-relax-option]').forEach(box => {
-    box.onchange = () => {
-      relaxState[box.dataset.relaxOption] = box.checked;
-      scheduleReview = null;
-    };
-  });
-}
+// Drawn by React (frontend/src/planning/ScheduleReviewPage.jsx); planning-bridge.js replaces this.
+function scheduleReviewPage() {}
 
 function generateScheduleCandidate() {
   const relax = scheduleSettings.relax && Object.values(scheduleSettings.relax).some(Boolean)

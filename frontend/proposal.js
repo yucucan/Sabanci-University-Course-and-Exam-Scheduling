@@ -742,77 +742,11 @@ function addRelationshipConversions(){
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
   if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
-  if(event.target.closest('[data-generate-schedule]')){generateScheduleCandidate();return;}
-  if(event.target.closest('[data-repair-schedule]')){
-    scheduleSettings.stage='repair';
-    generateScheduleCandidate();
-    return;
-  }
-  const disruptionFilterBtn=event.target.closest('[data-disruption-filter]');
-  if(disruptionFilterBtn){
-    scheduleSettings.disruptionFilter=disruptionFilterBtn.dataset.disruptionFilter;
-    render();
-    return;
-  }
-  if(event.target.closest('[data-fit-all-schedule]')){
-    if(currentRoute()!=='exam-allocation'){generateFitAllCandidate();return;}
-  }
-  if(event.target.closest('[data-compare-fit-ways]')){
-    computeFitWaysComparison(scheduleSettings.stage,scheduleSettings.seatWeight);
-    render();
-    return;
-  }
-  const previewWayBtn=event.target.closest('[data-preview-fit-way]');
-  if(previewWayBtn){
-    const idx=Number(previewWayBtn.dataset.previewFitWay);
-    const chosen=fitWaysComparison?.options?.[idx];
-    if(chosen){
-      scheduleReview=chosen.review;
-      if(currentRoute()!=='planning')location.hash='planning';
-      render();
-      main.querySelector('#schedule-changes')?.focus();
-    }
-    return;
-  }
-  const quickRelaxBtn=event.target.closest('[data-quick-relax]');
-  if(quickRelaxBtn){
-    const key=quickRelaxBtn.dataset.quickRelax;
-    scheduleSettings.relax||={};
-    Object.keys(RELAX_OPTION_LABELS).forEach(k=>{scheduleSettings.relax[k]=(k===key);});
-    generateScheduleCandidate();
-    return;
-  }
-  const inspectBtn=event.target.closest('[data-inspect-session]');
-  if(inspectBtn){
-    inspectedWorkspaceSession=inspectBtn.dataset.inspectSession;
-    render();
-    document.querySelector('#workspace-inspect-section')?.focus();
-    return;
-  }
-  if(event.target.closest('[data-open-fit-all]')){
-    location.hash='planning';
-    render();
-    const sharedFit=main.querySelector('button');
-    const sharedRedirect=[...main.querySelectorAll('button')].find(b=>b.textContent.includes('Fit all shared sessions'));
-    if(sharedRedirect){sharedRedirect.click();return;}
-    generateFitAllCandidate();
-    return;
-  }
-  if(event.target.closest('[data-apply-schedule-review]')){applyScheduleReview();return;}
-  if(event.target.closest('[data-discard-schedule-review]')){scheduleReview=null;render();return;}
+  // Schedule review buttons are React's (frontend/src/planning); these links open it from other pages.
+  if(event.target.closest('[data-open-fit-all]')){window.DefterdarPlanning.openFitAll();return;}
   if(event.target.closest('[data-export-uni-csv]')){exportUniversitySpreadsheetCsv();return;}
   if(event.target.closest('[data-export-dept-csv]')){exportDepartmentIntakeCsv();return;}
   if(event.target.closest('[data-export-schedule-csv]')){exportScheduleCsv();return;}
-  const pinBtn=event.target.closest('[data-pin-session]');
-  if(pinBtn){
-    const session=allSessions().find(s=>sessionKey(s)===pinBtn.dataset.pinSession);
-    if(!session)return;
-    const record=sessionRecord(data,session);
-    checkpoint();record.fixedTime=record.fixedTime!==true;scheduleReview=null;
-    const saved=persist();render();
-    if(saved)notify(record.fixedTime?'Meeting time fixed.':'Meeting time unlocked.');
-    return;
-  }
   const courseSwitch=event.target.closest('[data-course-schedule]');
   if(courseSwitch){
     const index=Number(courseSwitch.dataset.courseSchedule),course=data.courses[index];if(!course)return;
@@ -834,12 +768,6 @@ document.addEventListener('click',event=>{
   }
 });
 document.addEventListener('change',event=>{
-  if(event.target.matches('#workspace-inspect-section')){
-    inspectedWorkspaceSession=event.target.value;
-    render();
-    document.querySelector('#workspace-inspect-section')?.focus();
-    return;
-  }
   const select=event.target.closest('[data-constraint-type]');
   if(select){
     const key=select.dataset.constraintType,index=Number(select.dataset.index),record=data[key]?.[index];

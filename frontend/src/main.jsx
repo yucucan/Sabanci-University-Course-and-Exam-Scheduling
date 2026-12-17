@@ -1,19 +1,36 @@
 // React entry point. The classic scripts in index.html still draw most pages; React draws the
-// pages listed here. frontend/shared.js calls mountSemesters when #semesters opens.
+// pages and panels listed here. Classic code mounts them through window.DefterdarReact:
+// shared.js (Shared semesters) and planning-bridge.js (Schedule review, fit-all panel).
 import { createRoot } from 'react-dom/client';
-import { StrictMode } from 'react';
+import { flushSync } from 'react-dom';
 import SemestersPage from './semesters/SemestersPage.jsx';
+import ScheduleReviewPage from './planning/ScheduleReviewPage.jsx';
+import FitDiagnostics from './planning/FitDiagnostics.jsx';
 import './semesters/semesters.css';
+import './planning/planning.css';
+
+const pages = { semesters: SemestersPage, planning: ScheduleReviewPage };
+const islands = { 'fit-diagnostics': FitDiagnostics };
+
+function show(element, Component, props = {}) {
+  const root = createRoot(element);
+  // Drawn at once: classic code reads or focuses the page right after it asks for it.
+  flushSync(() => root.render(<Component {...props} />));
+  return root;
+}
 
 window.DefterdarReact = {
-  mountSemesters(element) {
-    createRoot(element).render(
-      <StrictMode>
-        <SemestersPage />
-      </StrictMode>,
-    );
+  mount(name, element) {
+    show(element, pages[name]);
+  },
+  mountIsland(name, element, props) {
+    const root = show(element, islands[name], props);
+    return () => root.unmount();
+  },
+  flush(update) {
+    flushSync(update);
   },
 };
 
-// This module loads after the classic scripts; draw the page again now that React is here.
-if (location.hash.split('/')[0] === '#semesters') window.DefterdarShared?.rerender();
+// This bundle loads after the classic scripts: draw the current page again now that React is here.
+window.dispatchEvent(new Event('defterdar-react-ready'));

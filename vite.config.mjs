@@ -13,12 +13,21 @@ export default defineConfig({
     sourcemap: true,
     rollupOptions: {
       input: 'frontend/src/main.jsx',
-      output: {
-        format: 'es',
-        entryFileNames: 'react-app.js',
-        chunkFileNames: 'react-[name].js',
-        assetFileNames: 'react-app[extname]',
-      },
+      output: [
+        {
+          format: 'es',
+          entryFileNames: 'react-app.js',
+          chunkFileNames: 'react-[name].js',
+          assetFileNames: 'react-app[extname]',
+        },
+        // The same bundle as a classic script, for the DOM checks (frontend/verify-proposal.cjs),
+        // which run the page's scripts in jsdom without ES modules.
+        {
+          format: 'iife',
+          entryFileNames: 'react-app.iife.js',
+          assetFileNames: 'react-app[extname]',
+        },
+      ],
     },
   },
 });

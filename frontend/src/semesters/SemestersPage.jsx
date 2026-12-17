@@ -1,4 +1,5 @@
-import { handle, lang, useShared } from './store.js';
+import { handle, useShared } from './store.js';
+import { t } from '../i18n.js';
 import RunForm from './RunForm.jsx';
 import RunReview, { ComparisonView } from './RunReview.jsx';
 
@@ -17,11 +18,10 @@ export function Button({ action, id, children, className }) {
 
 export default function SemestersPage() {
   const s = useShared();
-  const tr = lang() === 'tr';
   const head = (
     <div className="page-heading">
       <div>
-        <h1>{tr ? 'Paylaşılan dönemler' : 'Shared semesters'}</h1>
+        <h1>{t('Shared semesters')}</h1>
         <p>Invite planners, edit semester records, and review scheduling runs.</p>
       </div>
     </div>

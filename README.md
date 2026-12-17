@@ -27,7 +27,7 @@ The files below live in `frontend/`. The November workbooks, model source, noteb
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
 
-The **Shared semesters** page is written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
+The **Shared semesters** and **Schedule review** pages are written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
 
 ## Finding and ordering records
 

@@ -10,5 +10,3 @@ export function useShared() {
 }
 
 export const handle = (action, form = null, id) => shared().handle(action, form, id);
-
-export const lang = () => (typeof window.getDefterdarLang === 'function' ? window.getDefterdarLang() : 'en');

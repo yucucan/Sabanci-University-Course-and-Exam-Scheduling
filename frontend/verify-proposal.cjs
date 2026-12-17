@@ -13,6 +13,10 @@ window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
 window.HTMLDialogElement.prototype.close=function(){this.open=false;};
 const scripts=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
 for(const script of scripts)evaluate(fs.readFileSync(path.join(__dirname,script),'utf8'));
+// React pages (Shared semesters, Schedule review): the classic-script build of frontend/src (npm run build).
+const reactBundle=path.join(__dirname,'build','react-app.iife.js');
+if(!fs.existsSync(reactBundle))throw Error('Run npm run build first: '+reactBundle+' is missing.');
+evaluate(fs.readFileSync(reactBundle,'utf8'));
 const route=hash=>{window.location.hash=hash;evaluate('render()');};
 const change=(selector,value)=>{const input=document.querySelector(selector);assert.ok(input,selector);input.value=value;input.dispatchEvent(new window.Event('change',{bubbles:true}));};
 const visible=selector=>[...document.querySelectorAll(selector)].filter(el=>!el.hidden);

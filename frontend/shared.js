@@ -696,11 +696,13 @@
       reactHost = document.createElement('div');
       reactHost.id = 'semesters-root';
       reactHost.dataset.reactRoot = '';
-      react.mountSemesters(reactHost);
+      react.mount('semesters', reactHost);
     }
     main.replaceChildren(reactHost);
   }
   window.DefterdarShared = {
+    // The local server is there (shared semesters can be used), not a file or a test page.
+    online: isHttpHost,
     snapshot,
     subscribe(listener) {
       listeners.add(listener);
@@ -740,7 +742,8 @@
       init();
       syncPoll();
       emit();
-    } else if (['#planning', '#exam-allocation'].includes(location.hash)) {
+    } else if (location.hash === '#exam-allocation') {
+      // Schedule review (#planning) is React's and queues shared runs itself (planning-bridge.js).
       main
         .querySelector('.page-heading')
         ?.insertAdjacentHTML(
@@ -748,60 +751,35 @@
           '<p class="backend-solver-link"><a href="#semesters">Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →</a></p>',
         );
       if (term) {
-        const exams = location.hash === '#exam-allocation';
-        const generate = main.querySelector(exams ? '#generate-exam-review' : '[data-generate-schedule]');
+        const avoid = () => main.querySelector('#exam-avoid-classes')?.checked;
+        const queue = (fields) => async () => {
+          const form = new FormData();
+          form.set('kind', 'exams');
+          form.set('seconds', '30');
+          for (const [k, v] of Object.entries(fields)) form.set(k, v);
+          if (avoid()) form.set('avoidTeaching', 'on');
+          location.hash = 'semesters';
+          await handle('run', form);
+        };
+        const generate = main.querySelector('#generate-exam-review');
         if (generate) {
-          generate.removeAttribute('data-generate-schedule');
           generate.disabled = role === 'viewer' || Boolean(pending);
-          generate.textContent = exams
-            ? 'Generate shared exam allocation (HiGHS)'
-            : 'Generate shared course schedule (HiGHS)';
-          generate.onclick = async () => {
-            const form = new FormData();
-            form.set('kind', exams ? 'exams' : 'courses');
-            form.set('seconds', '30');
-            if (!exams || main.querySelector('#exam-avoid-classes')?.checked) form.set('avoidTeaching', 'on');
-            location.hash = 'semesters';
-            await handle('run', form);
-          };
-        }
-        const repairBtn = !exams ? main.querySelector('[data-repair-schedule]') : null;
-        if (repairBtn) {
-          repairBtn.removeAttribute('data-repair-schedule');
-          repairBtn.disabled = role === 'viewer' || Boolean(pending);
-          repairBtn.textContent = 'Repair shared schedule (minimal disruption)';
-          repairBtn.onclick = async () => {
-            const form = new FormData();
-            form.set('kind', 'courses');
-            form.set('seconds', '30');
-            form.set('repairMode', 'on');
-            location.hash = 'semesters';
-            await handle('run', form);
-          };
+          generate.textContent = 'Generate shared exam allocation (HiGHS)';
+          generate.onclick = queue({});
         }
         const fitBtn = main.querySelector('[data-fit-all-schedule]');
         if (fitBtn) {
           fitBtn.removeAttribute('data-fit-all-schedule');
           fitBtn.disabled = role === 'viewer' || Boolean(pending);
-          fitBtn.textContent = exams
-            ? 'Fit all shared exams (relax constraints)'
-            : 'Fit all shared sessions (relax constraints)';
-          fitBtn.onclick = async () => {
-            const form = new FormData();
-            form.set('kind', exams ? 'exams' : 'courses');
-            form.set('seconds', '30');
-            form.set('fitAll', 'on');
-            if (!exams || main.querySelector('#exam-avoid-classes')?.checked) form.set('avoidTeaching', 'on');
-            location.hash = 'semesters';
-            await handle('run', form);
-          };
+          fitBtn.textContent = 'Fit all shared exams (relax constraints)';
+          fitBtn.onclick = queue({ fitAll: 'on' });
         }
       }
     }
     if (term && role === 'viewer')
       main
         .querySelectorAll(
-          '[data-action="add"],[data-action="edit"],[data-action="delete"],[data-action="availability"],button[type="submit"]:not([data-sem-form] button)',
+          '[data-action="add"],[data-action="edit"],[data-action="delete"],[data-action="availability"],button[type="submit"]:not([data-react-root] button)',
         )
         .forEach((b) => (b.disabled = true));
     if (term && role === 'viewer')
