@@ -15,10 +15,10 @@ Defterdar provides a workspace for faculty intake, teaching teams, classroom cap
 - `index.html`, `defterdar.svg`: shell, branding, navigation, and editor.
 - `app.js`: shared CRUD, fields, availability, and local saving.
 - `workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
-- `occupancy.js`, `staff.js`: resource availability, heatmaps, room comparison, and staff roles.
+- `occupancy.js`, `staff.js`: resource availability, heatmaps, room ranking (`roomCandidates`, `applyRoomCandidate`), and staff roles.
 - `planning.js`: intake schema, constraints, normalization, and planning workflow.
 - `proposal.js`: Overview and Guide, complete timetables, filters, sorting, and course views.
-- `schedule-review.js`: candidate placements, review and apply, and capacity comparison.
+- `schedule-review.js`: candidate placements, review and apply, and the capacity measures (`computeScheduleMetrics`, `roomTypeCapacity`).
 - `spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `shared.js`: shared semester session (PostgreSQL revisions, saving, run polling); its page is drawn by React (see below).
@@ -29,7 +29,7 @@ Defterdar provides a workspace for faculty intake, teaching teams, classroom cap
 The frontend is moving to React one page at a time. React pages live in `frontend/src` and are built with Vite into `frontend/build` (not committed): `npm run build`, or `npm run dev:frontend` to rebuild on every change. `npm start` and `npm run setup:local` build them first. The other pages are still the classic scripts listed in `index.html`; they load first, then `build/react-app.js`. `npm test` builds first too: the DOM checks load `build/react-app.iife.js`, the same bundle as a classic script.
 
 - `src/main.jsx`: entry point; exposes `window.DefterdarReact`.
-- `src/planning/`: **Schedule review** (`#planning`: settings, candidate review and Apply, disruption scorecard, current placements and time locks) and the **ways to fit everything** panel, which Schedule checks also shows as a React island. The scheduling engine stays in `schedule-review.js`; `planning-bridge.js` hands React a view of it and its actions through `window.DefterdarPlanning`. With a shared semester open, Generate, Repair and Fit all queue a run on the server. Capacity comparison and Room comparison (`#planning/counterfactual`, `#planning/session`) are still classic pages.
+- `src/planning/`: **Schedule review** (`#planning`: settings, candidate review and Apply, disruption scorecard, current placements and time locks) and the **ways to fit everything** panel, which Schedule checks also shows as a React island. The scheduling engine stays in `schedule-review.js`; `planning-bridge.js` hands React a view of it and its actions through `window.DefterdarPlanning`. With a shared semester open, Generate, Repair and Fit all queue a run on the server. **Capacity comparison** (`#planning/counterfactual`) and **Room comparison** (`#planning/session`) are React pages too, over the same bridge (`capacity`, `rooms`, `applyRoom`). `common.jsx` holds the parts the three pages share, including `useField`, which commits a field on its native `change` event so the jsdom checks can drive it.
 - `src/i18n.js`: Turkish labels for React pages, from the table in `ui-enhancements.js`.
 - `src/semesters/`: **Shared semesters** (sign-in, semester access, imports, run settings, run list, run review, revision history). `shared.js` still owns the semester session (opening, saving, polling, actions) and hands React a snapshot through `window.DefterdarShared` (`snapshot`, `subscribe`, `handle`).
 

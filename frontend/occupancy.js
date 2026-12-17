@@ -353,28 +353,21 @@ function roomCandidates(session, requiredType, spaceWeight) {
   }).sort((a,b)=>Number(a.reasons.length>0)-Number(b.reasons.length>0)||b.score-a.score||a.room.code.localeCompare(b.room.code));
 }
 
+// Room comparison (#planning/session) is drawn by React (frontend/src/planning/RoomComparisonPage.jsx);
+// planning-bridge.js replaces this placeholder once the page has loaded.
 function planningPage() {
-  const sessions=allSessions();
-  let session=sessions.find(s=>sessionKey(s)===planningView.session)||sessions.find(isScheduled);
-  if(session)planningView.session=sessionKey(session);
-  const candidates=session?roomCandidates(session,planningView.requiredType,planningView.spaceWeight):[];
-  main.innerHTML=heading('Planning lab','Compare room choices and explain the checks behind an assignment.')+
-    `<div class="notice">Compare rooms for a selected session. Suitable rooms are ranked by seat fit and department building preference.</div>`+
-    `<section class="panel"><div class="section-heading"><h2>Choose a teaching session</h2></div><div class="panel-content"><div class="form-grid">
-      ${selectControl('planning-session','Teaching session',sessions.map(s=>[sessionKey(s),`${s.name} · ${s.day||'No day'} ${s.start||''}`]),planningView.session,'Choose a session')}
-      ${selectControl('planning-type','Required classroom type',data.classroomTypes.map(t=>[t.name,roomTitle(t.name)]),planningView.requiredType,'Any classroom type')}
-    </div><div class="weight-control"><label for="planning-weight">Preference balance</label><input id="planning-weight" type="range" min="0" max="100" value="${planningView.spaceWeight}"><div class="weight-numbers"><label>Seat fit (%)<input id="planning-seat-weight" type="number" min="0" max="100" step="1" value="${planningView.spaceWeight}"></label><label>Building preference (%)<input id="planning-building-weight" type="number" min="0" max="100" step="1" value="${100-planningView.spaceWeight}"></label></div><span>${planningView.spaceWeight}% seat fit · ${100-planningView.spaceWeight}% building preference</span></div>
-    <small>Room capacity, type, overlapping classes, room/instructor availability, and room turnaround are feasibility checks. The slider ranks the remaining choices.</small></div></section>`+
-    (session?statCards([['Selected session',session.name,`${session.day||'No day'} · ${session.start||'—'}–${session.end||'—'}`],['Student demand',session.demand,'Required seats'],['Current classroom',session.classroom,'Assignment stays unchanged until you apply a room'],['Suitable rooms',candidates.filter(c=>!c.reasons.length).length,'Pass the checks listed above']]):'')+
-    `<section class="panel"><div class="section-heading"><h2>Room comparison</h2></div><div class="panel-content">${session&&isScheduled(session)?`<div class="table-wrap"><table><thead><tr><th>Classroom</th><th>Capacity / seat fit</th><th>Building preference</th><th>Score</th><th>Feasibility</th><th>Action</th></tr></thead><tbody>${candidates.map(candidate=>`<tr><td><a class="text-link" href="${esc(roomHref(candidate.room.code))}">${esc(candidate.room.code)}</a><small>${esc(roomTitle(candidate.room.type))}</small></td><td>${candidate.room.capacity} seats<small>${candidate.seatScore}% seat fit</small></td><td>${candidate.buildingPreference} / 100<small>${esc(candidate.room.building)}</small></td><td><strong>${candidate.score}</strong> / 100</td><td>${candidate.reasons.length?candidate.reasons.map(reason=>`<span class="reason">${esc(reason)}</span>`).join(''):'<span class="room-status free">Passes these checks</span>'}</td><td><button class="${!candidate.reasons.length?'primary':''}" data-apply-room="${esc(candidate.room.code)}" ${candidate.reasons.length||candidate.room.code===session.classroom?'disabled':''}>${candidate.room.code===session.classroom?'Current room':'Apply room'}</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Select a session with an assigned day and time. Add or edit a course to create one.</p>'}</div></section>`;
-  document.querySelector('#planning-session').onchange=e=>{planningView.session=e.target.value;render();};
-  document.querySelector('#planning-type').onchange=e=>{planningView.requiredType=e.target.value;render();};
-  document.querySelector('#planning-weight').onchange=e=>{planningView.spaceWeight=Number(e.target.value);render();};
-  for(const [id,inverse]of [['planning-seat-weight',false],['planning-building-weight',true]])document.getElementById(id).onchange=e=>{
-    const value=e.target.valueAsNumber;
-    if(!Number.isInteger(value)||value<0||value>100){notify('Enter a whole percentage between 0 and 100.');e.target.value=inverse?100-planningView.spaceWeight:planningView.spaceWeight;return;}
-    planningView.spaceWeight=inverse?100-value:value;render();
-  };
+  main.innerHTML=heading('Room comparison','Compare room choices for a teaching session and explain the checks behind each one.')+'<p role="status">Loading…</p>';
+}
+
+// Assigns the room to the session chosen in Room comparison, if the room still passes the checks.
+function applyRoomCandidate(code) {
+  const session=allSessions().find(s=>sessionKey(s)===planningView.session);
+  const candidate=session&&roomCandidates(session,planningView.requiredType,planningView.spaceWeight).find(c=>c.room.code===code);
+  if(!candidate||candidate.reasons.length){notify('This room no longer passes the checks. Refresh the comparison.');return false;}
+  checkpoint();
+  sessionRecord(data,session).classroom=candidate.room.code;
+  const saved=persist();render();if(saved)notify(`${session.name} assigned to ${candidate.room.code}. Undo is available.`);
+  return true;
 }
 
 function loadPresentationExample() {
@@ -413,15 +406,6 @@ document.addEventListener('click',event=>{
   if(event.target.closest('#show-slot-rooms')){
     Object.assign(roomView,{day:roomView.selectedSlot.day,start:roomView.selectedSlot.start,end:roomView.selectedSlot.end});
     location.hash='classrooms';
-  }
-  const apply=event.target.closest('[data-apply-room]');
-  if(apply&&!apply.disabled){
-    const session=allSessions().find(s=>sessionKey(s)===planningView.session);
-    const candidate=session&&roomCandidates(session,planningView.requiredType,planningView.spaceWeight).find(c=>c.room.code===apply.dataset.applyRoom);
-    if(!candidate||candidate.reasons.length){notify('This room no longer passes the checks. Refresh the comparison.');return;}
-    checkpoint();
-    sessionRecord(data,session).classroom=candidate.room.code;
-    const saved=persist();render();if(saved)notify(`${session.name} assigned to ${candidate.room.code}. Undo is available.`);
   }
 });
 

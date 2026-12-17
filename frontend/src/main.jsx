@@ -6,10 +6,17 @@ import { flushSync } from 'react-dom';
 import SemestersPage from './semesters/SemestersPage.jsx';
 import ScheduleReviewPage from './planning/ScheduleReviewPage.jsx';
 import FitDiagnostics from './planning/FitDiagnostics.jsx';
+import CapacityPage from './planning/CapacityPage.jsx';
+import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
 import './semesters/semesters.css';
 import './planning/planning.css';
 
-const pages = { semesters: SemestersPage, planning: ScheduleReviewPage };
+const pages = {
+  semesters: SemestersPage,
+  planning: ScheduleReviewPage,
+  'planning/counterfactual': CapacityPage,
+  'planning/session': RoomComparisonPage,
+};
 const islands = { 'fit-diagnostics': FitDiagnostics };
 
 function show(element, Component, props = {}) {

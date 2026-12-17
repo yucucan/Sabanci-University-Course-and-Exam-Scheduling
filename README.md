@@ -19,15 +19,15 @@ The files below live in `frontend/`. The November workbooks, model source, noteb
 - `index.html`, `defterdar.svg`: shell, branding, navigation, and editor.
 - `app.js`: shared CRUD, fields, availability, and local saving.
 - `workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
-- `occupancy.js`, `staff.js`: resource availability, heatmaps, room comparison, and staff roles.
+- `occupancy.js`, `staff.js`: resource availability, heatmaps, room ranking, and staff roles.
 - `planning.js`: intake schema, constraints, normalization, and planning workflow.
 - `proposal.js`: Overview and Guide, complete timetables, filters, sorting, and course views.
-- `schedule-review.js`: candidate placements, review and apply, and capacity comparison.
+- `schedule-review.js`: candidate placements, review and apply, and capacity measures.
 - `spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
 
-The **Shared semesters** and **Schedule review** pages are written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
+The **Shared semesters** page and the three **Schedule & Repair** pages (Schedule review, Capacity comparison, Room comparison) are written in React (`frontend/src`, built with Vite into `frontend/build`); the other pages are still the classic scripts. See [the frontend README](./frontend/README.md#react).
 
 ## Finding and ordering records
 

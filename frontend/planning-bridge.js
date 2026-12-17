@@ -6,11 +6,13 @@
   const listeners = new Map();
   let cachedView = null,
     cachedFit = null,
-    host,
+    cachedCapacity = null,
+    cachedRooms = null,
+    hosts = {},
     islands = [];
 
   function emit() {
-    cachedView = cachedFit = null;
+    cachedView = cachedFit = cachedCapacity = cachedRooms = null;
     const run = () => {
       for (const [listener, visible] of listeners) if (visible()) listener();
     };
@@ -65,7 +67,7 @@
     return cachedFit;
   }
 
-  function planningView() {
+  function reviewView() {
     if (cachedView) return cachedView;
     const sessions = allSessions();
     const metrics = computeScheduleMetrics();
@@ -128,6 +130,90 @@
     return cachedView;
   }
 
+  // Capacity comparison: saved before/after measurements and free room capacity by type.
+  const MEASURES = [
+    ['Booked seat fill', 'seatFillPct', '%'],
+    ['Unused booked capacity', 'wastedSeatHours', ' seat-hours'],
+    ['Sections over capacity', 'overflowSections', ''],
+    ['Unplaced sessions', 'unplacedSessions', ''],
+    ['Travel and turnaround findings', 'travelViolations', ''],
+    ['Cohort and rule findings', 'cohortClashes', ''],
+    ['Building preference score', 'avgBuildingScore', ' / 100'],
+  ];
+  function capacityView() {
+    if (cachedCapacity) return cachedCapacity;
+    const current = computeScheduleMetrics();
+    const comparison = scheduleComparison;
+    const daySlots = data.timeStructure.filter((slot) => !scheduleSettings.capacityDay || slot.day === scheduleSettings.capacityDay);
+    const blocks = [...new Set(daySlots.map((slot) => `${slot.start}–${slot.end}`))].sort();
+    if (!blocks.includes(scheduleSettings.capacitySlot)) scheduleSettings.capacitySlot = '';
+    const slots = daySlots
+      .filter((slot) => !scheduleSettings.capacitySlot || `${slot.start}–${slot.end}` === scheduleSettings.capacitySlot)
+      .sort((a, b) => a.start.localeCompare(b.start));
+    cachedCapacity = {
+      measures: MEASURES.map(([label, key, unit]) => ({
+        label,
+        unit,
+        before: comparison?.before[key],
+        after: comparison?.after[key],
+        current: current[key],
+      })),
+      comparison: comparison && { appliedAt: comparison.appliedAt, disruption: comparison.disruption || null },
+      days,
+      blocks,
+      day: scheduleSettings.capacityDay,
+      block: scheduleSettings.capacitySlot,
+      surge: scheduleSettings.surgePercent,
+      capacities: roomTypeCapacity(slots),
+    };
+    return cachedCapacity;
+  }
+
+  // Room comparison: rooms for one session, ranked by seat fit and building preference
+  // (roomCandidates in occupancy.js, with the staff checks of staff.js).
+  let roomSort = 'score-desc';
+  function roomsView() {
+    if (cachedRooms) return cachedRooms;
+    const sessions = allSessions();
+    const session = sessions.find((s) => sessionKey(s) === planningView.session) || sessions.find(isScheduled);
+    if (session) planningView.session = sessionKey(session);
+    const candidates = session ? roomCandidates(session, planningView.requiredType, planningView.spaceWeight) : [];
+    const rows = candidates.map((c) => ({
+      code: c.room.code,
+      href: roomHref(c.room.code),
+      type: roomTitle(c.room.type),
+      capacity: c.room.capacity,
+      building: c.room.building,
+      seatScore: c.seatScore,
+      buildingPreference: c.buildingPreference,
+      score: c.score,
+      reasons: c.reasons,
+      current: Boolean(session && c.room.code === session.classroom),
+    }));
+    // Rooms that pass the checks first, then the chosen order.
+    if (roomSort !== 'score-desc') rows.sort((a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0) || compareRecords(a, b, roomSort));
+    cachedRooms = {
+      sessions: sessions.map((s) => ({ key: sessionKey(s), label: `${s.name} · ${s.day || 'No day'} ${s.start || ''}` })),
+      types: data.classroomTypes.map((t) => ({ value: t.name, label: roomTitle(t.name) })),
+      session: session && {
+        key: sessionKey(session),
+        name: session.name,
+        day: session.day,
+        start: session.start,
+        end: session.end,
+        demand: session.demand,
+        classroom: session.classroom,
+        scheduled: isScheduled(session),
+      },
+      requiredType: planningView.requiredType,
+      weight: planningView.spaceWeight,
+      sort: roomSort,
+      rows,
+      suitable: rows.filter((r) => !r.reasons.length).length,
+    };
+    return cachedRooms;
+  }
+
   function focusChanges() {
     document.querySelector('#schedule-changes')?.focus();
   }
@@ -158,7 +244,7 @@
   }
 
   window.DefterdarPlanning = {
-    view: planningView,
+    view: reviewView,
     fit: fitView,
     subscribe(listener, visible = () => true) {
       listeners.set(listener, visible);
@@ -238,27 +324,56 @@
       generateFitAllCandidate();
       focusChanges();
     },
+    capacity: capacityView,
+    setCapacity(field, value) {
+      if (field === 'surge') scheduleSettings.surgePercent = Number(value);
+      else scheduleSettings[field === 'day' ? 'capacityDay' : 'capacitySlot'] = value;
+      render();
+    },
+    rooms: roomsView,
+    setRooms(field, value) {
+      if (field === 'sort') roomSort = value;
+      else if (field === 'weight') {
+        if (!Number.isInteger(value) || value < 0 || value > 100) {
+          notify('Enter a whole percentage between 0 and 100.');
+          emit();
+          return false;
+        }
+        planningView.spaceWeight = value;
+      } else planningView[field] = value;
+      render();
+      return true;
+    },
+    applyRoom: (code) => applyRoomCandidate(code),
     exportCsv: () => exportScheduleCsv(),
     openSpreadsheets: () => openSpreadsheetModal(),
     loadPractice: () => loadPresentationExample(),
   };
 
-  scheduleReviewPage = function () {
+  // #planning, #planning/counterfactual and #planning/session: one React page each, kept between visits.
+  const PAGES = {
+    planning: ['planning-root', 'Schedule review', 'Generate candidate placements and review the changes before applying them.'],
+    'planning/counterfactual': ['capacity-root', 'Capacity comparison', 'Review saved schedule results and room availability for the current timetable.'],
+    'planning/session': ['rooms-root', 'Room comparison', 'Compare room choices for a teaching session and explain the checks behind each one.'],
+  };
+  planningPage = function () {
+    const route = PAGES[currentRoute()] ? currentRoute() : 'planning';
+    const [id, title, description] = PAGES[route];
     const react = window.DefterdarReact;
     if (!react) {
       // The React bundle loads after the classic scripts and renders the page again.
-      main.innerHTML =
-        heading('Schedule review', 'Generate candidate placements and review the changes before applying them.') +
-        '<p role="status">Loading…</p>';
+      main.innerHTML = heading(title, description) + '<p role="status">Loading…</p>';
       return;
     }
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'planning-root';
-      host.dataset.reactRoot = '';
-      react.mount('planning', host);
+    if (!hosts[route]) {
+      const element = document.createElement('div');
+      element.id = id;
+      element.dataset.reactRoot = '';
+      react.mount(route, element);
+      hosts[route] = element;
     }
-    main.replaceChildren(host);
+    // Re-inserting the same node would drop focus from the field just committed.
+    if (main.childElementCount !== 1 || main.firstElementChild !== hosts[route]) main.replaceChildren(hosts[route]);
   };
 
   // Other pages (Schedule checks) place the panel as an island that React fills in.

@@ -114,11 +114,12 @@ try {
   evaluate('loadPresentationExample()');
   assert.equal(evaluate("slotOccupancy(data.classrooms,'MONDAY','09:30','10:30').occupied"), 5);
   assert.equal(evaluate('validateImport(clone(data)).courses.length'), 12);
-  route('planning');
-  const apply = document.querySelector('[data-apply-room="AH-101"]');
-  assert.equal(apply.disabled, false);
-  assert.ok(document.querySelector('[data-apply-room="TH-201"]').disabled);
-  apply.click();
+  // Room comparison is drawn by React (tested in verify-proposal.cjs); here the engine behind it.
+  evaluate("globalThis.candidates=roomCandidates(allSessions().find(s=>sessionKey(s)===planningView.session),'',planningView.spaceWeight)");
+  assert.equal(evaluate("candidates.find(c=>c.room.code==='AH-101').reasons.length"), 0);
+  assert.ok(evaluate("candidates.find(c=>c.room.code==='TH-201').reasons.length") > 0);
+  assert.equal(evaluate("applyRoomCandidate('TH-201')"), false);
+  assert.equal(evaluate("applyRoomCandidate('AH-101')"), true);
   assert.equal(evaluate("data.courses[5].sections[0].classroom"), 'AH-101');
   assert.equal(evaluate("roomWindow(data.classrooms.find(r=>r.code==='TH-201'),'MONDAY','09:30','10:30').free"), true);
   document.querySelector('#undo').click();

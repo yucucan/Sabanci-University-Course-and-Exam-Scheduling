@@ -2,6 +2,7 @@ import { useState } from 'react';
 import FitDiagnostics from './FitDiagnostics.jsx';
 import { planning, useBridge } from './store.js';
 import { t } from '../i18n.js';
+import { Disruption, PlanningNav, Stat } from './common.jsx';
 
 const STAGES = [
   ['initial', 'Initial placement'],
@@ -23,13 +24,7 @@ export default function ScheduleReviewPage() {
           <p>{t("Generate candidate placements and review the changes before applying them.")}</p>
         </div>
       </div>
-      <div className="view-switch" role="navigation" aria-label="Schedule planning">
-        <a className="selected" aria-current="page" href="#planning">
-          {t("Schedule review")}
-        </a>
-        <a href="#planning/counterfactual">{t("Capacity comparison")}</a>
-        <a href="#planning/session">{t("Room comparison")}</a>
-      </div>
+      <PlanningNav active="planning" />
       {v.online && (
         <p className="backend-solver-link">
           <a href="#semesters">Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →</a>
@@ -55,16 +50,6 @@ export default function ScheduleReviewPage() {
           </button>
         </div>
       </details>
-    </div>
-  );
-}
-
-function Stat({ label, value, note }) {
-  return (
-    <div className="stat">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{note}</small>
     </div>
   );
 }
@@ -160,49 +145,6 @@ function Settings({ v }) {
         </div>
       </div>
     </section>
-  );
-}
-
-const TIERS = [
-  ['', 'All moved', (d) => d.roomOnlyCount + d.sameDayTimeCount + d.dayChangeCount + d.newlyPlacedCount + d.displacedCount],
-  ['Room only', 'Room only', (d) => d.roomOnlyCount],
-  ['Same-day shift', 'Same-day shift', (d) => d.sameDayTimeCount],
-  ['Day change', 'Day change', (d) => d.dayChangeCount],
-  ['Newly placed', 'Newly placed', (d) => d.newlyPlacedCount],
-];
-
-function Disruption({ d, filter, interactive }) {
-  return (
-    <div className="disruption-scorecard" id="disruption-scorecard">
-      <p>
-        <strong>Minimal-perturbation disruption scorecard:</strong> <strong>{d.unchangedCount}</strong> unchanged ·{' '}
-        <strong>{d.roomOnlyCount}</strong> room-only · <strong>{d.sameDayTimeCount}</strong> same-day shift ·{' '}
-        <strong>{d.dayChangeCount}</strong> day change · <strong>{d.newlyPlacedCount}</strong> newly placed
-        {d.displacedCount ? (
-          <>
-            {' '}
-            · <strong>{d.displacedCount}</strong> displaced
-          </>
-        ) : null}{' '}
-        · <strong>{d.affectedInstructors.length}</strong> instructor(s) &amp; <strong>{d.affectedDepartments.length}</strong>{' '}
-        dept(s) affected.
-      </p>
-      {interactive && (
-        <div className="actions">
-          {TIERS.map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              className={filter === value ? 'primary' : ''}
-              aria-pressed={filter === value}
-              onClick={() => planning().filter(value)}
-            >
-              {label} ({count(d)})
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

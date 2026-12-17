@@ -56,18 +56,16 @@ function currentRoute(){return (location.hash.slice(1)||'dashboard');}
 function activeFilters(page){
   if(page==='courses')return Object.values(courseView).filter(v=>v!=='').length;
   if(page==='timetable')return Object.values(timetableFilters).filter(Boolean).length;
-  if(page==='planning')return Number(Boolean(planningView.requiredType));
   if(page==='instructors')return staffView.roles.length+[staffView.faculty,staffView.department,staffView.day,staffView.status,staffView.query].filter(Boolean).length+Number(staffView.start!=='08:40'||staffView.end!=='19:30');
   if(['classrooms','occupancy'].includes(page))return roomView.types.length+[roomView.campus,roomView.building,roomView.status,roomView.query,roomView.day].filter(Boolean).length+Number(roomView.minSeats>0)+Number(roomView.start!=='08:40'||roomView.end!=='19:30');
   return 0;
 }
 function sortOptions(page){
-  if(currentRoute().includes('/')&&!['instructors/occupancy','planning/session'].includes(currentRoute()))return [];
+  if(currentRoute().includes('/')&&currentRoute()!=='instructors/occupancy')return [];
   if(page==='instructors')return [['name','Name: A–Z'],['name-desc','Name: Z–A'],['hours-desc','Teaching hours: highest first'],['hours','Teaching hours: lowest first']];
   if(page==='courses')return [['code','Course code: A–Z'],['name','Course title: A–Z'],['name-desc','Course title: Z–A'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
   if(['occupancy','classrooms'].includes(page))return [['code','Room code: A–Z'],['name','Room name: A–Z'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
   if(page==='rules')return [['default','Priority and name'],['name','Constraint name: A–Z'],['name-desc','Constraint name: Z–A'],['importance-desc','Importance: highest first'],['importance','Importance: lowest first']];
-  if(currentRoute()==='planning/session')return [['score-desc','Recommendation score: highest first'],['code','Room code: A–Z'],['capacity','Capacity: lowest first'],['capacity-desc','Capacity: highest first']];
   return [];
 }
 function compareRecords(a,b,sort){
@@ -107,15 +105,15 @@ function applyViewSort(page){
         .sort((a,b)=>compareRecords(constraint(a),constraint(b),groupSort)).forEach(row=>grid.append(row));
     }
     return;
-  }else if(currentRoute()==='planning/session'){
-    rows=[...main.querySelectorAll('table tbody tr')];record=row=>({code:row.cells[0].textContent.trim(),capacity:Number(row.cells[1].textContent.match(/^\d+/)?.[0]),score:Number(row.cells[3].querySelector('strong')?.textContent)});
   }
   if(!rows.length)return;
   const parent=rows[0].parentElement;
   rows.sort((a,b)=>compareRecords(record(a),record(b),sort)).forEach(row=>parent.append(row));
 }
 function addViewControls(page,route){
-  const selectors=page==='courses'?'.course-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':page==='occupancy'?'.scope-panel':route==='planning/session'?'label:has(#planning-type)':'';
+  // React pages draw their own filter and sort controls.
+  if(main.querySelector('[data-react-root]'))return;
+  const selectors=page==='courses'?'.course-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':page==='occupancy'?'.scope-panel':'';
   const parts=selectors?[...main.querySelectorAll(selectors)]:[];
   const choices=sortOptions(page);
   if(!parts.length&&!choices.length)return;
@@ -623,17 +621,6 @@ function computeScheduleMetrics(precomputedIssues=null){
   };
 }
 
-const originalPlanningPage=planningPage;
-planningPage=function(){
-  const route=currentRoute();
-  if(route==='planning/counterfactual'){counterfactualPage();return;}
-  if(route==='planning/session'){
-    originalPlanningPage();
-    main.querySelector('.page-heading')?.insertAdjacentHTML('afterend',planningSubnav('session'));
-    return;
-  }
-  scheduleReviewPage();
-};
 
 function dashboardMiniHeatmap(){
   const miniDays=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];

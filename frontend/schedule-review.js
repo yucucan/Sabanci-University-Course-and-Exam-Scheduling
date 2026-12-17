@@ -1011,31 +1011,6 @@ function applyScheduleReview() {
   notify(saved ? 'Schedule changes applied. Use Undo to restore the previous schedule.' : 'Schedule changes applied for this session. Export data to keep them.');
 }
 
-function renderDisruptionScorecard(disruption, filterValue = '', interactive = false) {
-  if (!disruption) return '';
-  const pills = [
-    ['', `All moved (${disruption.roomOnlyCount + disruption.sameDayTimeCount + disruption.dayChangeCount + disruption.newlyPlacedCount + disruption.displacedCount})`],
-    ['Room only', `Room only (${disruption.roomOnlyCount})`],
-    ['Same-day shift', `Same-day shift (${disruption.sameDayTimeCount})`],
-    ['Day change', `Day change (${disruption.dayChangeCount})`],
-    ['Newly placed', `Newly placed (${disruption.newlyPlacedCount})`]
-  ];
-  return `<div class="disruption-scorecard" id="disruption-scorecard">
-    <p><strong>Minimal-perturbation disruption scorecard:</strong> <strong>${disruption.unchangedCount}</strong> unchanged · <strong>${disruption.roomOnlyCount}</strong> room-only · <strong>${disruption.sameDayTimeCount}</strong> same-day shift · <strong>${disruption.dayChangeCount}</strong> day change · <strong>${disruption.newlyPlacedCount}</strong> newly placed${disruption.displacedCount ? ` · <strong>${disruption.displacedCount}</strong> displaced` : ''} · <strong>${disruption.affectedInstructors.length}</strong> instructor(s) &amp; <strong>${disruption.affectedDepartments.length}</strong> dept(s) affected.</p>
-    ${interactive ? `<div class="actions">${pills.map(([val, lbl]) => `<button type="button" class="${filterValue === val ? 'primary' : ''}" data-disruption-filter="${esc(val)}">${esc(lbl)}</button>`).join('')}</div>` : ''}
-  </div>`;
-}
-
-function planningSubnav(active) {
-  return `<div class="view-switch" role="navigation" aria-label="Schedule planning">${[
-    ['planning','planning','Schedule review'], ['counterfactual','planning/counterfactual','Capacity comparison'],
-    ['session','planning/session','Room comparison']
-  ].map(([key, route, name]) => `<a ${active===key?'class="selected" aria-current="page"':''} href="#${route}">${name}</a>`).join('')}</div>`;
-}
-
-// Drawn by React (frontend/src/planning/ScheduleReviewPage.jsx); planning-bridge.js replaces this.
-function scheduleReviewPage() {}
-
 function generateScheduleCandidate() {
   const relax = scheduleSettings.relax && Object.values(scheduleSettings.relax).some(Boolean)
     ? {...scheduleSettings.relax}
@@ -1078,41 +1053,4 @@ function roomTypeCapacity(slots) {
     },0);
     return {type:type.name, rooms:rooms.length, roomHours:Math.round(roomMinutes/6)/10, seatHours:Math.round(seatMinutes/60), additionalSeats};
   });
-}
-
-function counterfactualPage() {
-  const current = computeScheduleMetrics();
-  const comparison = scheduleComparison;
-  const metrics = [
-    ['Booked seat fill','seatFillPct','%'],['Unused booked capacity','wastedSeatHours',' seat-hours'],
-    ['Sections over capacity','overflowSections',''],['Unplaced sessions','unplacedSessions',''],
-    ['Travel and turnaround findings','travelViolations',''],['Cohort and rule findings','cohortClashes',''],
-    ['Building preference score','avgBuildingScore',' / 100']
-  ];
-  const daySlots = data.timeStructure.filter(slot=>!scheduleSettings.capacityDay || slot.day===scheduleSettings.capacityDay);
-  const slotOptions = [...new Set(daySlots.map(slot=>`${slot.start}–${slot.end}`))].sort();
-  if (!slotOptions.includes(scheduleSettings.capacitySlot)) scheduleSettings.capacitySlot = '';
-  const slots = daySlots.filter(slot=>!scheduleSettings.capacitySlot || `${slot.start}–${slot.end}`===scheduleSettings.capacitySlot)
-    .sort((a,b)=>a.start.localeCompare(b.start));
-  const capacities = roomTypeCapacity(slots);
-  main.innerHTML = heading('Capacity comparison','Review saved schedule results and room availability for the current timetable.') + planningSubnav('counterfactual') +
-    `<section class="panel"><div class="section-heading"><h2>Schedule measurements</h2></div><div class="panel-content">
-      ${comparison?`<p>Last applied comparison · ${esc(new Date(comparison.appliedAt).toLocaleDateString())}. The current column reflects subsequent edits and Undo.</p>${renderDisruptionScorecard(comparison.disruption,'',false)}`:'<p>Apply a reviewed schedule to save its before and after measurements here.</p>'}
-      <div class="table-wrap"><table><thead><tr><th>Measure</th>${comparison?'<th>Before changes</th><th>After changes</th>':''}<th>Current schedule</th></tr></thead><tbody>${metrics.map(([label,key,unit])=>`<tr><th scope="row">${label}</th>${comparison?`<td>${esc(comparison.before[key])}${unit}</td><td>${esc(comparison.after[key])}${unit}</td>`:''}<td>${current[key]}${unit}</td></tr>`).join('')}</tbody></table></div></div></section>` +
-    `<section class="panel"><div class="section-heading"><h2>Available capacity by room type</h2></div><div class="panel-content"><p>Counts configured time blocks that are free of bookings and room unavailability. Seat-hours measure seat capacity over time.</p>
-      <div class="form-grid">${selectControl('capacity-day','Day',days,scheduleSettings.capacityDay,'All days')}${selectControl('capacity-slot','Time block',slotOptions,scheduleSettings.capacitySlot,'All configured blocks')}</div>
-      <label>Demand increase per scheduled session (%)<input id="cf-surge-slider" type="range" min="0" max="50" step="5" value="${scheduleSettings.surgePercent}"><output id="cf-surge-value">${scheduleSettings.surgePercent}%</output></label>
-      <p>The shortfall shows the additional seats needed in currently assigned rooms during the selected blocks. Review room changes separately.</p>
-      <div class="table-wrap"><table><thead><tr><th>Room type</th><th>Rooms</th><th>Free room-hours</th><th>Free seat-hours</th><th>Seat shortfall at this demand</th></tr></thead><tbody>${capacities.map(r=>`<tr><th scope="row">${esc(r.type)}</th><td>${r.rooms}</td><td>${r.roomHours}</td><td>${r.seatHours}</td><td>${r.additionalSeats}</td></tr>`).join('')}</tbody></table></div>
-    </div></section>`;
-  const slider = main.querySelector('#cf-surge-slider');
-  slider.oninput = () => { main.querySelector('#cf-surge-value').value = `${slider.value}%`; };
-  slider.onchange = () => { scheduleSettings.surgePercent = Number(slider.value); render(); main.querySelector('#cf-surge-slider')?.focus(); };
-  for (const [id,key] of [['capacity-day','capacityDay'],['capacity-slot','capacitySlot']]) {
-    main.querySelector(`#${id}`).onchange = event => {
-      scheduleSettings[key] = event.target.value;
-      render();
-      main.querySelector(`#${id}`)?.focus();
-    };
-  }
 }
