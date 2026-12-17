@@ -2,7 +2,7 @@ import { planning, useBridge } from './store.js';
 import { t } from '../i18n.js';
 
 // "Errors, unplaced sessions & ways to fit everything": on Schedule review (surface "planning")
-// and, as an island, on Schedule checks (surface "issues"). Engine: diagnoseWorkspaceFit,
+// and on Schedule checks (surface "issues"). Engine: diagnoseWorkspaceFit,
 // inspectWorkspaceSection and computeFitWaysComparison in schedule-review.js.
 export default function FitDiagnostics({ surface = 'planning', sharedName }) {
   const [fit, ref] = useBridge((p) => p.fit());

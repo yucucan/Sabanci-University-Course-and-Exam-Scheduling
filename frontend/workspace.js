@@ -602,6 +602,21 @@ function scheduleIssues() {
   return issues;
 }
 function issueCards(issues){return issues.map(issue=>`<a class="issue-card ${issue.severity}" href="#courses/edit/${issue.courseIndex}"><span class="issue-symbol" aria-hidden="true">${issue.severity==='error'?'!':'i'}</span><div><strong>${esc(issue.title)}</strong><p>${esc(issue.description)}</p></div><span aria-hidden="true">↗</span></a>`).join('')||'<div class="empty"><strong>No schedule issues found by these checks.</strong><p>Open Capacity comparison to inspect room availability.</p></div>';}
+// Schedule checks (#issues) is drawn by React (frontend/src/checks, via checks-bridge.js). This is
+// its model: every finding, the counts per category and severity, and the sidebar badge's summary.
+function scheduleChecksModel(){
+  const issues=scheduleIssues(),errors=issues.filter(i=>i.severity==='error').length;
+  window.__lastIssuesSummary={len:issues.length,hard:errors};
+  const count=category=>issues.filter(i=>category==='capacity'?i.category==='capacity'||!i.category:i.category===category).length;
+  return {
+    issues:issues.map((issue,index)=>({...issue,key:index})),
+    counts:{capacity:count('capacity'),travel:count('travel'),cohort:count('cohort'),waste:count('waste'),errors,warnings:issues.length-errors,total:issues.length}
+  };
+}
+// Shown until the React bundle loads.
+function issuesPage(){
+  main.innerHTML=heading('Schedule checks & feasibility verification','Detect room overflows, wasted classroom capacity, unreachable consecutive buildings, and same-term student cohort clashes.');
+}
 function dashboard() {
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues();
   const seats=data.classrooms.reduce((n,r)=>n+r.capacity,0);
@@ -637,28 +652,7 @@ render=function() {
   });
   if(page==='dashboard')dashboard();
   if(page==='timetable')timetable();
-  if(page==='issues'){
-    const issues=scheduleIssues();
-    window.__lastIssuesSummary={len:issues.length,hard:issues.filter(i=>i.severity==='error').length};
-    const capCount=issues.filter(i=>i.category==='capacity'||!i.category).length;
-    const travelCount=issues.filter(i=>i.category==='travel').length;
-    const cohortCount=issues.filter(i=>i.category==='cohort').length;
-    const wasteCount=issues.filter(i=>i.category==='waste').length;
-    const errCount=issues.filter(i=>i.severity==='error').length;
-    const warnCount=issues.length-errCount;
-    main.innerHTML=heading('Schedule checks & feasibility verification','Detect room overflows, wasted classroom capacity, unreachable consecutive buildings, and same-term student cohort clashes.')+
-      `<div class="view-switch"><a class="button primary" href="#planning">Review schedule →</a><a href="#planning/counterfactual">Compare capacity →</a></div>`+
-      `<div class="stats"><div class="stat"><span>Capacity &amp; overlaps</span><strong>${capCount}</strong><small>Room overflows, double-bookings &amp; unavailability</small></div><div class="stat"><span>Travel &amp; turnaround</span><strong>${travelCount}</strong><small>Unreachable back-to-back buildings &amp; room gaps</small></div><div class="stat"><span>Cohort &amp; rule clashes</span><strong>${cohortCount}</strong><small>Same-dept/term clashes &amp; academic blocks</small></div><div class="stat"><span>Wasted seats &amp; unplaced</span><strong>${wasteCount}</strong><small>Half-empty large halls &amp; unplaced sections</small></div></div><div class="notice"><strong>Schedule checks.</strong> Checks evaluate classroom capacity overflow, severe seat under-utilization, room &amp; teaching-team overlaps, inter-building travel times, room turnaround gaps, unavailable calendar windows, cross-faculty academic blocks, same-department/term student cohort clashes, and daily teaching limits.</div>`+
-      (typeof renderFitDiagnosticsPanel==='function'?renderFitDiagnosticsPanel('issues'):'')+
-      `<section class="panel"><div class="section-heading"><h2>All findings <span class="count-badge">${issues.length}</span></h2><div class="view-switch" id="issue-severity-filter" style="margin:0"><button type="button" class="selected" data-issue-sev="all">All (${issues.length})</button><button type="button" data-issue-sev="error">Hard conflicts (${errCount})</button><button type="button" data-issue-sev="warning">Advisories (${warnCount})</button></div></div><div class="panel-content" id="issues-list-body">${issueCards(issues)}</div></section>`;
-    document.querySelectorAll('[data-issue-sev]').forEach(btn=>btn.onclick=()=>{
-      const sev=btn.dataset.issueSev;
-      document.querySelectorAll('[data-issue-sev]').forEach(b=>b.classList.toggle('selected',b===btn));
-      document.querySelectorAll('#issues-list-body .issue-card').forEach(card=>{
-        card.hidden=sev!=='all'&&!card.classList.contains(sev);
-      });
-    });
-  }
+  if(page==='issues')issuesPage();
   if(page==='help')main.innerHTML=heading('Workspace guide','Set up your workspace and plan the teaching week.')+`<div class="guide-grid">${[
     ['1. Set up the university','Start in General with campuses, buildings, faculties, departments, and the daily time structure. Linked names update when you rename a record.'],
     ['2. Add people and rooms','Create instructors and classrooms, then open a record to set availability. Click a calendar cell to cycle its status.'],

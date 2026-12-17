@@ -605,11 +605,6 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
   });
 }
 
-// Drawn by React (frontend/src/planning/FitDiagnostics.jsx); planning-bridge.js replaces this.
-function renderFitDiagnosticsPanel() {
-  return '';
-}
-
 function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
   const relax = relaxOptions ? {...relaxOptions} : {};
   const anyRelax = Object.values(relax).some(Boolean);

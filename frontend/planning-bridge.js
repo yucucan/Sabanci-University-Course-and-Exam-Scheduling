@@ -7,8 +7,7 @@
   let cachedView = null,
     cachedFit = null,
     cachedCapacity = null,
-    cachedRooms = null,
-    islands = [];
+    cachedRooms = null;
 
   function emit() {
     cachedView = cachedFit = cachedCapacity = cachedRooms = null;
@@ -353,29 +352,9 @@
     showReactPage(route, id, heading(title, description));
   };
 
-  // Other pages (Schedule checks) place the panel as an island that React fills in.
-  renderFitDiagnosticsPanel = function (surface = 'planning') {
-    return '<div data-react-island="fit-diagnostics" data-surface="' + esc(surface) + '" data-react-root></div>';
-  };
-
-  function mountIslands() {
-    const react = window.DefterdarReact;
-    islands = islands.filter((island) => {
-      if (island.element.isConnected) return true;
-      island.unmount();
-      return false;
-    });
-    if (!react) return;
-    for (const element of document.querySelectorAll('[data-react-island]:not([data-mounted])')) {
-      element.dataset.mounted = '';
-      islands.push({ element, unmount: react.mountIsland(element.dataset.reactIsland, element, { ...element.dataset }) });
-    }
-  }
-
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();
-    mountIslands();
     emit();
   };
   window.addEventListener('defterdar-react-ready', () => render());

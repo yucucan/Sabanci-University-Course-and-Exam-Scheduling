@@ -55,7 +55,7 @@ th[aria-sort=ascending] .sort-button, th[aria-sort=descending] .sort-button { co
 #toast { background: var(--navy); }
 .view-switch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: -5px 0 23px; }
 .view-switch>a { padding: 9px 14px; border: 1px solid var(--border); background: white; border-radius: 6px; color: var(--navy); font-size: 12px; }
-.view-switch>a.selected { background: var(--navy); color: white; border-color: var(--navy); }
+.view-switch>a.selected, .view-switch>button.selected { background: var(--navy); color: white; border-color: var(--navy); }
 .view-switch>button { margin-left: auto; }
 .section-kicker { font-size: 10px; font-weight: 700; letter-spacing: 1.4px; color: var(--navy); margin-bottom: 12px; }
 .type-filters { border: 0; border-top: 1px solid var(--border); padding: 14px 0 0; margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }

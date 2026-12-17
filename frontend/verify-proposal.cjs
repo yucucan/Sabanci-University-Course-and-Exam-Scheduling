@@ -841,6 +841,24 @@ try{
   const beforeFitAll=evaluate('JSON.stringify(data)');
   route('issues');
   assert.ok(document.querySelector('#fit-diagnostics-panel'));
+  // Findings, their counts, and the severity filter (kept while the page redraws, reset on leaving).
+  const findings=evaluate('scheduleIssues().length'),hardFindings=evaluate("scheduleIssues().filter(i=>i.severity==='error').length");
+  assert.ok(findings>hardFindings&&hardFindings>0);
+  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,findings);
+  assert.equal(document.querySelector('[data-issue-sev="error"]').textContent,`Hard conflicts (${hardFindings})`);
+  document.querySelector('[data-issue-sev="error"]').click();
+  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,hardFindings);
+  assert.ok([...document.querySelectorAll('#issues-list-body .issue-card')].every(card=>card.classList.contains('error')));
+  assert.equal(document.querySelector('[data-issue-sev="error"]').getAttribute('aria-pressed'),'true');
+  evaluate('render()');
+  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,hardFindings);
+  document.querySelector('[data-issue-sev="warning"]').click();
+  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,findings-hardFindings);
+  const categoryTotal=[...document.querySelectorAll('[data-check-category] strong')].reduce((n,el)=>n+Number(el.textContent),0);
+  assert.ok(categoryTotal<=findings);
+  assert.equal(evaluate('window.__lastIssuesSummary.len'),findings);
+  route('dashboard');route('issues');
+  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,findings);
   assert.match(document.querySelector('#fit-diagnostics-panel').textContent,/CS201\.B/);
   assert.match(document.querySelector('#fit-diagnostics-panel').textContent,/Capacity\/type shortfall/);
   // Section inspector distinguishes individual impossibility from open/frozen cases and invalidates hash on input edit.
