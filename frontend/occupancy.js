@@ -148,43 +148,37 @@ function teachingHeatmapRows(visibleDays) {
   return [...rows.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
 }
 
-function occupancyPage() {
+// The campus heatmap (#occupancy) is drawn by React (frontend/src/occupancy) from these models,
+// through occupancy-bridge.js. The page functions below only stand in until React is loaded.
+function occupancyModel() {
   const rooms = roomsInScope();
   const visibleDays = roomView.weekends ? days : days.slice(0,5);
-  const slots = teachingHeatmapRows(visibleDays);
-  const cells = slots.flatMap(slot => [...slot.days].map(day=>slotOccupancy(rooms,day,slot.start,slot.end)));
-  const totalRoomSlots = rooms.length * cells.length;
-  const busyRoomSlots = cells.reduce((total, cell) => total + cell.occupied, 0);
-  const peak = cells.reduce((highest, cell) => Math.max(highest, cell.percent), 0);
-  main.innerHTML = heading('Room occupancy', 'See how full each time slot is, then open a classroom’s weekly schedule.') +
-    `<div class="view-switch"><a class="selected" href="#occupancy">Campus heatmap</a><a href="#classrooms">Find a classroom</a></div>` +
-    scopeFilters() +
-    statCards([['Matching rooms', rooms.length, `${rooms.reduce((total, room) => total + room.capacity, 0)} seats in the selected scope`],
-      ['Occupied room slots', `${percentage(busyRoomSlots, totalRoomSlots)}%`, `${busyRoomSlots} / ${totalRoomSlots} room slots overlap a class`],
-      ['Peak slot occupancy', `${peak}%`, 'Busiest slot in this filtered week'],
-      ['Scheduled sessions', scheduledSessions().filter(s => visibleDays.some(day=>day.toUpperCase()===s.day)&&rooms.some(r => r.code === s.classroom)).length, 'Lecture and lab meetings on the displayed days']]) +
-    unscheduledNotice() +
-    `<section class="panel"><div class="section-heading"><div><h2>Weekly occupancy heatmap</h2><small>Occupied rooms ÷ matching rooms · select a teaching block to inspect it</small></div><div class="actions"><button id="occupancy-weekends" type="button" aria-pressed="${roomView.weekends}">${roomView.weekends?'Hide weekends':'Show weekends'}</button><button id="print-occupancy">Print view</button></div></div>
-      <div class="heat-legend"><span>Less occupied</span><i class="heat-0"></i><i class="heat-1"></i><i class="heat-2"></i><i class="heat-3"></i><i class="heat-4"></i><span>More occupied</span><span>Each cell also lists free rooms.</span></div>
-      ${rooms.length && slots.length ? `<div class="occupancy-scroll"><table class="heatmap"><caption class="sr-only">Room occupancy by day and teaching block</caption><thead><tr><th scope="col">Time</th>${visibleDays.map(day => `<th scope="col">${day}</th>`).join('')}</tr></thead><tbody>
-      ${slots.map(({start,end,days:configuredDays}) => `<tr><th scope="row">${start}<small>${end}</small></th>${visibleDays.map(label => {
-        const day = label.toUpperCase();
-        if(!configuredDays.has(day))return '<td aria-label="No teaching block">—</td>';
-        const cell = slotOccupancy(rooms, day, start, end);
-        const level = cell.occupied ? Math.max(1, Math.ceil(cell.percent / 25)) : 0;
-        const selected = roomView.selectedSlot?.day === day && roomView.selectedSlot?.start === start && roomView.selectedSlot?.end === end;
-        return `<td><button class="heat-cell heat-${level} ${selected ? 'is-selected' : ''}" data-inspect-day="${day}" data-inspect-start="${start}" data-inspect-end="${end}" aria-pressed="${selected}" aria-label="${day} ${start}–${end}, ${cell.occupied} of ${rooms.length} rooms occupied, ${cell.free} free"><strong>${cell.percent}%</strong><span>${cell.occupied} / ${rooms.length} occupied</span><small>${cell.free} free${cell.blocked ? ` · ${cell.blocked} unavailable` : ''}</small></button></td>`;
-      }).join('')}</tr>`).join('')}</tbody></table></div>` : `<div class="empty">${rooms.length?'No teaching blocks are configured for these days.':'No rooms match these filters. Clear a filter to see the heatmap.'}</div>`}
-    </section><section id="slot-inspector" aria-live="polite">${roomView.selectedSlot ? slotInspector() : '<div class="slot-hint">Select a time slot above to compare occupied and free rooms.</div>'}</section>` +
-    `<section class="panel"><div class="section-heading"><h2>Open a room timetable</h2><small>${rooms.length} rooms</small></div><div class="room-shortcuts">${rooms.map(room => `<a href="${esc(roomHref(room.code))}"><strong>${esc(room.code)}</strong><span>${esc(room.name && room.name !== room.code ? room.name : room.building)}</span><small>${esc(roomTitle(room.type))} · ${room.capacity} seats</small><span class="text-link">View timetable →</span></a>`).join('') || '<p>No matching rooms.</p>'}</div></section>`;
-  bindScopeFilters();
-  document.querySelector('#occupancy-weekends').onclick = () => {
-    roomView.weekends = !roomView.weekends;
-    if(!roomView.weekends && ['SATURDAY','SUNDAY'].includes(roomView.selectedSlot?.day))roomView.selectedSlot=null;
-    render();
-    document.querySelector('#occupancy-weekends').focus({preventScroll:true});
+  const selected = roomView.selectedSlot;
+  let busyRoomSlots = 0, cellCount = 0, peak = 0;
+  const rows = teachingHeatmapRows(visibleDays).map(({start, end, days: configured}) => ({start, end, cells: visibleDays.map(label => {
+    const day = label.toUpperCase();
+    if (!configured.has(day)) return {day, none: true};
+    const cell = slotOccupancy(rooms, day, start, end);
+    cellCount++; busyRoomSlots += cell.occupied; peak = Math.max(peak, cell.percent);
+    return {day, start, end, percent: cell.percent, occupied: cell.occupied, free: cell.free, blocked: cell.blocked,
+      level: cell.occupied ? Math.max(1, Math.ceil(cell.percent / 25)) : 0,
+      selected: selected?.day === day && selected?.start === start && selected?.end === end};
+  })}));
+  const totalRoomSlots = rooms.length * cellCount;
+  return {
+    days: visibleDays, rows, weekends: roomView.weekends,
+    rooms: rooms.map(room => ({code: room.code, href: roomHref(room.code), name: room.name, label: room.name && room.name !== room.code ? room.name : room.building,
+      type: roomTitle(room.type), capacity: room.capacity, building: room.building})),
+    seats: rooms.reduce((total, room) => total + room.capacity, 0),
+    busyRoomSlots, totalRoomSlots, occupiedPercent: percentage(busyRoomSlots, totalRoomSlots), peak,
+    scheduled: scheduledSessions().filter(s => visibleDays.some(day => day.toUpperCase() === s.day) && rooms.some(r => r.code === s.classroom)).length,
+    unscheduled: allSessions().filter(session => !isScheduled(session)).length,
+    inspector: selected ? slotInspectorModel() : null
   };
-  document.querySelector('#print-occupancy').onclick = () => window.print();
+}
+
+function occupancyPage() {
+  main.innerHTML = heading('Room occupancy', 'See how full each time slot is, then open a classroom’s weekly schedule.') + '<p role="status">Loading…</p>';
 }
 
 function statusLabel(state) {
@@ -195,14 +189,15 @@ function statusLabel(state) {
   return ['free', 'Free'];
 }
 
-function slotInspector() {
+function slotInspectorModel() {
   const slot = roomView.selectedSlot;
-  if (!slot) return '';
+  if (!slot) return null;
   const summary = slotOccupancy(roomsInScope(), slot.day, slot.start, slot.end);
-  return `<section class="panel"><div class="section-heading"><div><h2 tabindex="-1" id="slot-heading">${esc(slot.day)} · ${slot.start}–${slot.end}</h2><small>${summary.free} free · ${summary.occupied} occupied · ${summary.blocked} unavailable</small></div><button id="show-slot-rooms">Find rooms for this time →</button></div><div class="panel-content"><div class="slot-room-list">${summary.states.map(state => {
+  return {...slot, free: summary.free, occupied: summary.occupied, blocked: summary.blocked, rooms: summary.states.map(state => {
     const [style, label] = statusLabel(state);
-    return `<a class="slot-room ${style}" href="${esc(roomHref(state.room.code))}"><div><strong>${esc(state.room.code)}</strong><small>${esc(state.room.name)} · ${state.room.capacity} seats</small></div><span class="room-status ${style}">${label}</span><small>${state.sessions.map(s => esc(s.name)).join(', ') || (state.blocked ? 'Room availability restriction' : 'Free for the complete interval')}</small></a>`;
-  }).join('') || '<p>No rooms in this scope.</p>'}</div></div></section>`;
+    return {code: state.room.code, href: roomHref(state.room.code), name: state.room.name, capacity: state.room.capacity, style, label,
+      detail: state.sessions.map(s => s.name).join(', ') || (state.blocked ? 'Room availability restriction' : 'Free for the complete interval')};
+  })};
 }
 
 function bindScopeFilters() {
@@ -285,11 +280,12 @@ function layoutEvents(sessions) {
   return result;
 }
 
-function roomTimetable(code) {
+// A classroom's week (#occupancy/room/CODE); null when no room has this code.
+function roomTimetableModel(code) {
   const room = data.classrooms.find(r => r.code === code);
-  if (!room) { main.innerHTML = heading('Classroom not found', 'The room may have been renamed or removed.') + '<a class="button primary" href="#classrooms">Return to classrooms</a>'; return; }
-  const sessions = scheduledSessions().filter(s => s.classroom === code), bounds = timeBounds(sessions);
-  const hours = (bounds.end - bounds.start) / 60, rowHeight = 76;
+  if (!room) return null;
+  const sessions = scheduledSessions().filter(s => s.classroom === code).sort((a, b) => dayCodes().indexOf(a.day) - dayCodes().indexOf(b.day) || a.start.localeCompare(b.start));
+  const bounds = timeBounds(sessions);
   const bookedMinutes = dayCodes().reduce((sum, day) => {
     const intervals = sessions.filter(s => s.day === day).map(s => [minutes(s.start), minutes(s.end)]).sort((a,b) => a[0]-b[0]);
     let total = 0, end = -1;
@@ -298,25 +294,21 @@ function roomTimetable(code) {
   }, 0);
   const demandMinutes = sessions.reduce((sum,s) => sum + s.demand * (minutes(s.end) - minutes(s.start)), 0);
   const sessionMinutes = sessions.reduce((sum,s) => sum + minutes(s.end) - minutes(s.start), 0);
-  const roomLabel = room.name && room.name !== room.code ? `${room.code} · ${room.name}` : room.code;
-  main.innerHTML = `<a class="back" href="#occupancy">← All room occupancy</a>` + heading(roomLabel, `${roomTitle(room.type)} · ${room.building} · ${room.campus}`) +
-    `<div class="view-switch"><a href="#occupancy">Campus heatmap</a><a class="selected" href="${esc(roomHref(code))}">Classroom timetable</a><a href="#classrooms/edit/${data.classrooms.indexOf(room)}">Room details & availability</a><button id="print-room">Print timetable</button></div>` +
-    `<section class="panel"><div class="panel-content">${selectControl('room-switcher','Classroom',data.classrooms.map(r => [r.code, r.name && r.name !== r.code ? `${r.code} · ${r.name}` : `${r.code} (${r.capacity} seats · ${r.building})`]),code,'Choose a classroom')}</div></section>` +
-    statCards([['Room capacity',room.capacity,'Seats available in this classroom'],['Scheduled sessions',sessions.length,'Sessions with assigned day and time'],['Time utilization',percentage(bookedMinutes, (bounds.end-bounds.start)*days.length)+'%',`${(bookedMinutes/60).toFixed(1)} booked hours across the displayed week`],['Seat fill during classes',sessionMinutes ? Math.round(demandMinutes/(sessionMinutes*room.capacity)*100)+'%' : '—','Demand weighted by each session’s duration']]) +
-    `<section class="panel"><div class="section-heading"><div><h2>Weekly classroom timetable</h2><small>Class blocks follow their actual start and end times. Open a class to edit it.</small></div><div class="schedule-legend"><span>▣ Lecture</span><span>▤ Lab</span><span>▧ Unavailable</span></div></div>
-    <div class="room-calendar-scroll"><div class="room-calendar" style="--hours:${hours};--hour-height:${rowHeight}px"><div class="calendar-corner">Time</div>${days.map(d=>`<div class="room-day-heading">${d}</div>`).join('')}
-    <div class="room-time-axis" style="height:${hours*rowHeight}px">${Array.from({length:Math.ceil(hours)},(_,i)=>`<span style="top:${i*rowHeight}px">${clock(bounds.start+i*60)}</span>`).join('')}</div>
-    ${dayCodes().map((day,dayIndex)=>`<div class="room-day-track" style="height:${hours*rowHeight}px" aria-label="${days[dayIndex]} timetable">${Array.from({length:Math.ceil(hours)},(_,i)=>{
-      const hour=Math.floor(bounds.start/60)+i;
-      return room.availability?.[`${dayIndex}-${hour}`]==='Unavailable'?`<div class="unavailable-block" style="top:${i*rowHeight}px;height:${rowHeight}px"><span>Unavailable</span></div>`:'';
-    }).join('')}${layoutEvents(sessions.filter(s=>s.day===day)).map(({session:s,lane,columns})=>{
-      const height=(minutes(s.end)-minutes(s.start))/60*rowHeight,top=(minutes(s.start)-bounds.start)/60*rowHeight;
-      return `<a class="room-event ${s.kind==='Lab'?'lab-event':''} ${columns>1?'overlap-event':''} ${height<65?'short-event':''}" href="#courses/edit/${s.courseIndex}" style="top:${top}px;height:${height}px;left:calc(${lane/columns*100}% + 3px);width:calc(${100/columns}% - 6px)" title="${esc(s.name+' · '+s.start+'–'+s.end+' · '+s.instructor+' · '+s.demand+'/'+room.capacity+' seats')}"><span class="event-time">${s.start}–${s.end} · ${esc(sessionType(s))}</span><strong>${esc(s.name)}</strong><span class="event-course">${esc(data.courses[s.courseIndex].name)}</span><small>${esc(s.instructor)}</small><small>${s.demand} / ${room.capacity} seats${s.demand>room.capacity?' · OVER CAPACITY':''}${columns>1?' · OVERLAP':''}</small></a>`;
-    }).join('')}</div>`).join('')}</div></div></section>` +
-    panel('Class details',`<div class="table-wrap"><table><thead><tr><th>Class</th><th>Day & time</th><th>Instructor</th><th>Demand / capacity</th><th>Seat fill</th></tr></thead><tbody>${sessions.map(s=>`<tr><td><a class="text-link" href="#courses/edit/${s.courseIndex}">${esc(s.name)}</a></td><td>${esc(s.day)} · ${s.start}–${s.end}</td><td>${esc(s.instructor)}</td><td>${s.demand} / ${room.capacity}</td><td>${percentage(s.demand,room.capacity)}%</td></tr>`).join('')}</tbody></table></div>${sessions.length?'':'<p>No scheduled classes in this room.</p>'}`,true) +
-    `<div class="notice">Room occupancy is time used; seat fill is student demand ÷ capacity. Neither measures live attendance. <a href="#planning">Compare alternative classrooms →</a></div>`;
-  document.querySelector('#room-switcher').onchange = event => { location.hash = event.target.value ? roomHref(event.target.value) : '#occupancy'; };
-  document.querySelector('#print-room').onclick = () => window.print();
+  const index = data.classrooms.indexOf(room), count = data.classrooms.length;
+  return {
+    room, index, sessions,
+    title: room.name && room.name !== room.code ? `${room.code} · ${room.name}` : room.code,
+    subtitle: `${roomTitle(room.type)} · ${room.building} · ${room.campus}`,
+    previous: data.classrooms[(index - 1 + count) % count].code, next: data.classrooms[(index + 1) % count].code,
+    utilization: percentage(bookedMinutes, (bounds.end - bounds.start) * days.length), bookedHours: (bookedMinutes / 60).toFixed(1),
+    seatFill: sessionMinutes ? Math.round(demandMinutes / (sessionMinutes * room.capacity) * 100) : null
+  };
+}
+
+function roomTimetable(code) {
+  main.innerHTML = roomTimetableModel(code)
+    ? heading(code, 'Loading the classroom timetable…')
+    : heading('Classroom not found', 'The room may have been renamed or removed.') + '<a class="button primary" href="#classrooms">Return to classrooms</a>';
 }
 
 // Single-session classroom evaluator used in the Session Room Explorer tab.
@@ -396,17 +388,6 @@ function loadPresentationExample() {
 
 document.addEventListener('click',event=>{
   if(event.target.closest('.skip-link')){event.preventDefault();main.focus();return;}
-  const cell=event.target.closest('[data-inspect-day]');
-  if(cell){
-    roomView.selectedSlot={day:cell.dataset.inspectDay,start:cell.dataset.inspectStart,end:cell.dataset.inspectEnd};
-    document.querySelectorAll('.heat-cell').forEach(button=>{button.classList.toggle('is-selected',button===cell);button.setAttribute('aria-pressed',String(button===cell));});
-    document.querySelector('#slot-inspector').innerHTML=slotInspector();
-    document.querySelector('#slot-heading')?.focus();
-  }
-  if(event.target.closest('#show-slot-rooms')){
-    Object.assign(roomView,{day:roomView.selectedSlot.day,start:roomView.selectedSlot.start,end:roomView.selectedSlot.end});
-    location.hash='classrooms';
-  }
 });
 
 const renderBeforeOccupancy=render;

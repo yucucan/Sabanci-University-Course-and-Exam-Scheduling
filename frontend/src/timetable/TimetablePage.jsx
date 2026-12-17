@@ -1,7 +1,7 @@
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { studio, useTimetable } from './store.js';
-import Calendar from './Calendar.jsx';
+import Calendar from '../Calendar.jsx';
 import Editor from './Editor.jsx';
 
 // Weekly timetable (#timetable): focus on a classroom, a teacher or a course and edit placements on
@@ -43,7 +43,7 @@ export default function TimetablePage() {
               )}
             </small>
           </div>
-          <Calendar model={v.calendar} />
+          <Calendar model={v.calendar} onSelect={(key) => studio().select(key, true)} onSlot={(slot) => studio().clickSlot(slot)} />
         </section>
         <Editor editor={v.editor} />
       </div>

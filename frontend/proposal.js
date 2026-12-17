@@ -64,7 +64,7 @@ function sortOptions(page){
   if(currentRoute().includes('/')&&currentRoute()!=='instructors/occupancy')return [];
   if(page==='instructors')return [['name','Name: A–Z'],['name-desc','Name: Z–A'],['hours-desc','Teaching hours: highest first'],['hours','Teaching hours: lowest first']];
   if(page==='courses')return [['code','Course code: A–Z'],['name','Course title: A–Z'],['name-desc','Course title: Z–A'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
-  if(['occupancy','classrooms'].includes(page))return [['code','Room code: A–Z'],['name','Room name: A–Z'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
+  if(page==='classrooms')return [['code','Room code: A–Z'],['name','Room name: A–Z'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
   if(page==='rules')return [['default','Priority and name'],['name','Constraint name: A–Z'],['name-desc','Constraint name: Z–A'],['importance-desc','Importance: highest first'],['importance','Importance: lowest first']];
   return [];
 }
@@ -95,8 +95,6 @@ function applyViewSort(page){
     }else{rows=[...main.querySelectorAll('.staff-result')];record=row=>staffSortRecord(data.instructors[Number(row.querySelector('[data-action="edit"]').dataset.index)]);}
   }else if(page==='classrooms'){
     rows=[...main.querySelectorAll('.room-result')];record=row=>data.classrooms[Number(row.querySelector('[data-action="edit"]').dataset.index)];
-  }else if(page==='occupancy'){
-    rows=[...main.querySelectorAll('.room-shortcuts>a')];record=row=>data.classrooms.find(r=>roomHref(r.code)===row.getAttribute('href'))||{};
   }else if(page==='rules'){
     for(const grid of main.querySelectorAll('.constraint-grid')){
       const groupSort=sort==='default'?(grid.closest('.soft')?'importance-desc':'name'):sort;
@@ -113,7 +111,7 @@ function applyViewSort(page){
 function addViewControls(page,route){
   // React pages draw their own filter and sort controls.
   if(main.querySelector('[data-react-root]'))return;
-  const selectors=page==='courses'?'.course-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':page==='occupancy'?'.scope-panel':'';
+  const selectors=page==='courses'?'.course-filter-panel':page==='classrooms'?'.time-picker,.scope-panel,.room-search':page==='instructors'?'.time-picker,.staff-filter-panel,.room-search':'';
   const parts=selectors?[...main.querySelectorAll(selectors)]:[];
   const choices=sortOptions(page);
   if(!parts.length&&!choices.length)return;
@@ -131,16 +129,6 @@ function addViewControls(page,route){
   });
   holder.querySelector('[data-clear-view]')?.addEventListener('click',()=>{resetViewFilters(page);render();});
   holder.querySelector('#view-sort')?.addEventListener('change',event=>{proposalSort[page]=event.target.value;applyViewSort(page);});
-  if(page==='occupancy'){
-    const rooms=main.querySelector('.room-shortcuts');
-    if(rooms){
-      const roomControls=document.createElement('div');roomControls.className='view-controls';
-      const buttons=document.createElement('div');buttons.className='view-control-buttons';
-      buttons.append(holder.querySelector('[data-toggle-controls="sort"]'));
-      roomControls.append(buttons,holder.querySelector('#view-sort-panel'));
-      rooms.before(roomControls);
-    }
-  }
   applyViewSort(page);
 }
 
@@ -586,40 +574,7 @@ document.addEventListener('input',event=>{
 function replacePersonalCalendar(page,action,reference){
   const old=main.querySelector('.room-calendar-scroll');if(!old)return;
   let entity,sessions,card;
-  if(page==='occupancy'&&action==='room'){
-    let code;try{code=decodeURIComponent(reference);}catch(_){return;}
-    entity=data.classrooms.find(r=>r.code===code);if(!entity)return;
-    sessions=scheduledSessions().filter(s=>s.classroom===code);
-    card=s=>sessionCard(s,{hideClassroom:true,roomCapacity:entity.capacity});
-    const switcher=main.querySelector('#room-switcher');
-    if(switcher){
-      const panelBody=switcher.closest('.panel-content');
-      if(panelBody){
-        panelBody.classList.add('room-switcher-bar');
-        const idx=data.classrooms.indexOf(entity);
-        const prevRoom=data.classrooms[(idx-1+data.classrooms.length)%data.classrooms.length];
-        const nextRoom=data.classrooms[(idx+1)%data.classrooms.length];
-        panelBody.insertAdjacentHTML('beforeend',
-          `<div class="studio-step-btns"><button type="button" id="room-prev-btn" title="Previous classroom">◀ Prev</button><button type="button" id="room-next-btn" title="Next classroom">Next ▶</button></div>`+
-          `<label class="weekend-switch"><input id="room-weekends-toggle" type="checkbox" ${roomView.weekends?'checked':''}> Show weekends</label>`+
-          `<button type="button" class="primary" id="room-edit-studio-btn">Edit in Timetable Studio →</button>`
-        );
-        panelBody.querySelector('#room-prev-btn').onclick=()=>{location.hash=roomHref(prevRoom.code);};
-        panelBody.querySelector('#room-next-btn').onclick=()=>{location.hash=roomHref(nextRoom.code);};
-        panelBody.querySelector('#room-weekends-toggle').onchange=e=>{roomView.weekends=e.target.checked;render();};
-        panelBody.querySelector('#room-edit-studio-btn').onclick=()=>{
-          timetableStudio.mode='classroom';
-          timetableStudio.showAllCampus=false;
-          timetableStudio.selectedKey='';
-          timetableStudio.targetSlot=null;
-          timetableFilters={course:'',instructor:'',classroom:entity.code};
-          location.hash='timetable';
-        };
-      }
-    }
-    old.outerHTML=weeklyCalendar(sessions,{entity,card,weekends:Boolean(roomView.weekends),label:'Personal weekly timetable'});
-    return;
-  }else if(page==='instructors'&&action==='schedule'){
+  if(page==='instructors'&&action==='schedule'){
     let email;try{email=decodeURIComponent(reference);}catch(_){return;}
     entity=data.instructors.find(p=>p.email===email);if(!entity)return;
     sessions=sessionsForStaff(entity,true);

@@ -3,22 +3,16 @@
 // are drawn by React (frontend/src/planning). The scheduling engine stays in schedule-review.js;
 // this bridge hands React a view of it and the actions it needs, as window.DefterdarPlanning.
 (() => {
-  const listeners = new Map();
+  const channel = reactChannel();
   let cachedView = null,
     cachedFit = null,
     cachedCapacity = null,
     cachedRooms = null,
-    hosts = {},
     islands = [];
 
   function emit() {
     cachedView = cachedFit = cachedCapacity = cachedRooms = null;
-    const run = () => {
-      for (const [listener, visible] of listeners) if (visible()) listener();
-    };
-    // React draws at once, so code that runs right after render() (focus, tests) sees the page.
-    if (window.DefterdarReact?.flush) window.DefterdarReact.flush(run);
-    else run();
+    channel.notify();
   }
 
   // The shared semester open in this browser, when there is one (frontend/shared.js).
@@ -246,10 +240,7 @@
   window.DefterdarPlanning = {
     view: reviewView,
     fit: fitView,
-    subscribe(listener, visible = () => true) {
-      listeners.set(listener, visible);
-      return () => listeners.delete(listener);
-    },
+    subscribe: channel.subscribe,
     setStage(stage) {
       scheduleSettings.stage = stage;
       scheduleReview = null;
@@ -359,21 +350,7 @@
   planningPage = function () {
     const route = PAGES[currentRoute()] ? currentRoute() : 'planning';
     const [id, title, description] = PAGES[route];
-    const react = window.DefterdarReact;
-    if (!react) {
-      // The React bundle loads after the classic scripts and renders the page again.
-      main.innerHTML = heading(title, description) + '<p role="status">Loading…</p>';
-      return;
-    }
-    if (!hosts[route]) {
-      const element = document.createElement('div');
-      element.id = id;
-      element.dataset.reactRoot = '';
-      react.mount(route, element);
-      hosts[route] = element;
-    }
-    // Re-inserting the same node would drop focus from the field just committed.
-    if (main.childElementCount !== 1 || main.firstElementChild !== hosts[route]) main.replaceChildren(hosts[route]);
+    showReactPage(route, id, heading(title, description));
   };
 
   // Other pages (Schedule checks) place the panel as an island that React fills in.

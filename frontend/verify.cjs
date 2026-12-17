@@ -93,15 +93,15 @@ try {
   assert.equal([...document.querySelectorAll('.room-result')].filter(row => !row.hidden).length, 9);
   evaluate('roomView.minSeats=0');
 
-  route('occupancy');
-  document.querySelector('[data-inspect-day=MONDAY][data-inspect-start="09:30"]').click();
-  assert.ok(document.querySelector('#slot-heading').textContent.includes('09:30'));
-  assert.equal(document.querySelectorAll('.slot-room').length, 9);
-  assert.equal(document.querySelectorAll('.slot-room.occupied').length, 1);
-  route('occupancy/room/TH-101');
-  assert.equal(document.querySelectorAll('.room-day-track').length, 7);
-  assert.ok(Math.abs(parseFloat(document.querySelector('.room-event').style.top)-(50/60*76))<0.001);
-  assert.ok(document.querySelector('.room-event').textContent.includes('CS101.01'));
+  // The heatmap and room pages are drawn by React (tested in verify-proposal.cjs); here their models.
+  const monday = evaluate("occupancyModel().rows.flatMap(row => row.cells).find(cell => cell.day === 'MONDAY' && cell.start === '09:30')");
+  assert.equal(monday.occupied, 1);
+  evaluate(`roomView.selectedSlot = {day: 'MONDAY', start: '09:30', end: ${JSON.stringify(monday.end)}}`);
+  assert.equal(evaluate('occupancyModel().inspector.rooms.length'), 9);
+  assert.equal(evaluate("occupancyModel().inspector.rooms.filter(room => room.style === 'occupied').length"), 1);
+  evaluate('roomView.selectedSlot = null');
+  assert.ok(evaluate("roomTimetableModel('TH-101').sessions.some(s => s.name === 'CS101.01')"));
+  assert.equal(evaluate("roomTimetableModel('does-not-exist')"), null);
 
   // No overlapping event is hidden behind another event in a room timetable.
   evaluate("const a=allSessions()[0]; globalThis.placed=layoutEvents([a,{...a,start:'10:00',end:'12:00'},{...a,start:'12:00',end:'13:00'}])");

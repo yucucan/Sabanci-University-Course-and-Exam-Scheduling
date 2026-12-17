@@ -1,0 +1,12 @@
+/* Room occupancy (React). The heatmap, room list and calendar use the classic styles. */
+#occupancy-root .section-heading .inline-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: normal;
+}
+#occupancy-root .section-heading .inline-sort select {
+  width: auto;
+}

@@ -456,6 +456,35 @@ try{
   document.querySelector('#occupancy-weekends').click();
   assert.equal(document.querySelector('#slot-heading'),null);
   assert.equal(document.querySelectorAll('.heat-cell').length,53);
+  // Inspecting a block lists every room in scope; scope filters, sorting and the room page follow.
+  document.querySelector('[data-inspect-day="MONDAY"][data-inspect-start="08:40"]').click();
+  assert.equal(document.activeElement,document.querySelector('#slot-heading'));
+  assert.equal(document.querySelectorAll('#slot-inspector .slot-room').length,evaluate('data.classrooms.length'));
+  change('#room-min-seats','82');
+  assert.equal(document.querySelectorAll('.room-shortcuts>a').length,2);
+  assert.equal(document.querySelectorAll('#slot-inspector .slot-room').length,2);
+  document.querySelector('#reset-room-filters').click();
+  assert.equal(document.querySelectorAll('.room-shortcuts>a').length,evaluate('data.classrooms.length'));
+  change('#occupancy-sort','capacity-desc');
+  assert.ok(document.querySelector('.room-shortcuts>a').textContent.includes('DEMO-201'));
+  evaluate("proposalSort.occupancy='code';roomView.selectedSlot=null");
+  route('occupancy/room/DEMO-101');
+  assert.equal(document.querySelector('h1').textContent,evaluate("(r=>r.name&&r.name!==r.code?r.code+' · '+r.name:r.code)(data.classrooms.find(r=>r.code==='DEMO-101'))"));
+  assert.equal(document.querySelectorAll('.proposal-day-track').length,5);
+  const roomCards=evaluate("scheduledSessions().filter(s=>s.classroom==='DEMO-101').length");
+  assert.ok(roomCards>0);
+  assert.equal(document.querySelectorAll('.proposal-calendar .session-card').length,roomCards);
+  assert.equal(document.querySelectorAll('.proposal-calendar .session-card.is-selected').length,0);
+  assert.equal(document.querySelector('#room-switcher').value,'DEMO-101');
+  document.querySelector('#room-weekends-toggle').click();
+  assert.equal(document.querySelectorAll('.proposal-day-track').length,7);
+  document.querySelector('#room-weekends-toggle').click();
+  document.querySelector('#room-edit-studio-btn').click();
+  assert.equal(window.location.hash,'#timetable');evaluate('render()');
+  assert.equal(document.querySelector('#timetable-classroom').value,'DEMO-101');
+  evaluate("resetViewFilters('timetable')");
+  route('occupancy/room/NOPE');
+  assert.equal(document.querySelector('h1').textContent,'Classroom not found');
   evaluate('data=clone(window.EXAMPLE_DATA)');
 
   // Create sections directly from a catalogue course before staffing or scheduling.

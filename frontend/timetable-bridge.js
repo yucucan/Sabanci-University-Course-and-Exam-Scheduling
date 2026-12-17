@@ -4,17 +4,12 @@
 // proposal.js; this bridge hands React a view of them and the studio's actions, as
 // window.DefterdarTimetable.
 (() => {
-  const listeners = new Map();
-  let cached = null,
-    host = null;
+  const channel = reactChannel();
+  let cached = null;
 
   function emit() {
     cached = null;
-    const run = () => {
-      for (const [listener, visible] of listeners) if (visible()) listener();
-    };
-    if (window.DefterdarReact?.flush) window.DefterdarReact.flush(run);
-    else run();
+    channel.notify();
   }
 
   const noFocus = () => ({ course: '', instructor: '', classroom: '' });
@@ -218,10 +213,7 @@
   }
 
   window.DefterdarTimetable = {
-    subscribe(listener, visible = () => true) {
-      listeners.set(listener, visible);
-      return () => listeners.delete(listener);
-    },
+    subscribe: channel.subscribe,
     view,
     slots(day) {
       const s = selected();
@@ -401,6 +393,14 @@
       }
     },
     print: () => window.print(),
+    // "Edit in Timetable Studio" on a room or staff page: open the studio focused on that room or person.
+    open(kind, value) {
+      timetableStudio.mode = kind;
+      timetableStudio.showAllCampus = false;
+      clearSelection();
+      timetableFilters = { ...noFocus(), [kind]: value };
+      location.hash = 'timetable';
+    },
   };
 
   // Keeps the studio consistent before each draw: a course switched Off loses focus, the browser
@@ -413,22 +413,7 @@
 
   timetable = function () {
     normalize();
-    const react = window.DefterdarReact;
-    if (!react) {
-      // The React bundle loads after the classic scripts and renders the page again.
-      main.innerHTML =
-        heading('Weekly timetable', 'Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.') +
-        '<p role="status">Loading…</p>';
-      return;
-    }
-    if (!host) {
-      host = document.createElement('div');
-      host.id = 'timetable-root';
-      host.dataset.reactRoot = '';
-      react.mount('timetable', host);
-    }
-    // Re-inserting the same node would drop focus from the control just used.
-    if (main.childElementCount !== 1 || main.firstElementChild !== host) main.replaceChildren(host);
+    showReactPage('timetable', 'timetable-root', heading('Weekly timetable', 'Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.'));
   };
 
   const renderBeforeBridge = render;

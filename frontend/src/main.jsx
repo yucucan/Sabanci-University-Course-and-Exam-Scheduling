@@ -6,11 +6,14 @@ import { flushSync } from 'react-dom';
 import SemestersPage from './semesters/SemestersPage.jsx';
 import ScheduleReviewPage from './planning/ScheduleReviewPage.jsx';
 import FitDiagnostics from './planning/FitDiagnostics.jsx';
+import OccupancyPage from './occupancy/OccupancyPage.jsx';
+import RoomTimetablePage from './occupancy/RoomTimetablePage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
 import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
 import './semesters/semesters.css';
 import './planning/planning.css';
+import './occupancy/occupancy.css';
 
 const pages = {
   semesters: SemestersPage,
@@ -18,6 +21,8 @@ const pages = {
   'planning/counterfactual': CapacityPage,
   'planning/session': RoomComparisonPage,
   timetable: TimetablePage,
+  occupancy: OccupancyPage,
+  'occupancy/room': RoomTimetablePage,
 };
 const islands = { 'fit-diagnostics': FitDiagnostics };
 
