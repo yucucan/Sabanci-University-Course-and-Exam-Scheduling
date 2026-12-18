@@ -6,6 +6,8 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   root: 'frontend',
+  // Relative asset paths: the page also opens from disk, where /build/... would point at the drive root.
+  base: './',
   publicDir: false,
   build: {
     outDir: 'build',
@@ -20,7 +22,8 @@ export default defineConfig({
       output: {
         format: 'iife',
         entryFileNames: 'react-app.iife.js',
-        assetFileNames: 'react-app[extname]',
+        // The stylesheet keeps the fixed name index.html links; the font files go under build/fonts.
+        assetFileNames: (asset) => (asset.names?.[0] ?? asset.name ?? '').endsWith('.css') ? 'react-app[extname]' : 'fonts/[name][extname]',
       },
     },
   },

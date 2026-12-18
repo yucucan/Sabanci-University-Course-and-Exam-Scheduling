@@ -295,7 +295,7 @@ const WORKSPACE_BACKUPS: {suffix: string, id: string, filename: string, title: M
     title:'courses.theDemonstrationWorkspaceWasReplaced',button:'courses.downloadEarlierWorkspace'}
 ];
 /** A KPI card of the Overview: its label, figure, link and note. */
-interface OverviewStat {label: MessageKey, value: string | number, href: string, note: string, pct: number, tone: string}
+interface OverviewStat {label: MessageKey, value: string | number, href: string, note: string, pct?: number, tone: string}
 const LEGACY_WORKSPACE_KEY='kitai-static-demo-v1';
 const storedItem=(key: string)=>{try{return localStorage.getItem(key);}catch(_){return null;}};
 function overviewModel(){
@@ -316,11 +316,11 @@ function overviewModel(){
     exams:data.exams.length,allocatedExams:data.exams.filter(examIsAssigned).length,
     load:{days:OVERVIEW_DAYS.map(([,short])=>short),rows,peak},
     stats:([
-      {label:'overview.activeCourses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:sessions.length+' teaching sessions',pct:pct(enabledCourses,data.courses.length),tone:''},
-      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:m.wastedSeatHours+' unused seat-hrs',pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
-      {label:'overview.classroomsLabs',value:data.classrooms.length,href:'classrooms',note:seats.toLocaleString('en')+' total seats',pct:pct(scheduled.length,sessions.length),tone:''},
-      {label:'common.scheduleChecks',value:issues.length,href:'issues',note:m.hardErrors?m.hardErrors+' hard conflict(s)':'0 hard errors',
-        pct:Math.min(100,issues.length?Math.max(14,issues.length*8):0),tone:m.hardErrors?'is-crimson':'is-emerald'}
+      {label:'overview.activeCourses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:sessions.length.toLocaleString('en')+' teaching sessions',pct:pct(enabledCourses,data.courses.length),tone:''},
+      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:m.wastedSeatHours.toLocaleString('en')+' unused seat-hours',pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
+      {label:'overview.classroomsLabs',value:data.classrooms.length,href:'classrooms',note:seats.toLocaleString('en')+' seats in all',tone:''},
+      {label:'common.scheduleChecks',value:issues.length,href:'issues',note:m.hardErrors?m.hardErrors+(m.hardErrors===1?' hard conflict':' hard conflicts'):'No hard conflicts',
+        tone:m.hardErrors?'is-crimson':'is-emerald'}
     ] satisfies OverviewStat[]) as OverviewStat[],
     checks:{total:issues.length,unplaced:m.unplacedSessions,hardErrors:m.hardErrors,top:issues.slice(0,5).map((issue,key)=>({...issue,key}))},
     stages:planningStages.map(([title,owner,text])=>({title,owner,text})),

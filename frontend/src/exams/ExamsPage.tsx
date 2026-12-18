@@ -95,10 +95,7 @@ function ProctorBoard({ v, board }: { v: Page; board: Board }) {
   return (
     <section className="panel" id="proctor-coverage-board">
       <div className="section-heading">
-        <div>
-          <span className="eyebrow">{t('exams.proctoringReadiness')}</span>
-          <h2>{t('exams.examProctorCoverageReadinessBoard')}</h2>
-        </div>
+        <h2>{t('exams.examProctorCoverageReadinessBoard')}</h2>
         <span className="tag" id="daily-limit-coverage-badge">
           {t('exams.dailyLimitStudentCohortData')} {board.cohortCovered}/{board.exams} {t('exams.exams')} ({board.cohortPct}%)
           {board.sharedPairs ? ` · ${board.sharedPairs} ${t('exams.sharedEnrollmentPairs')}` : ''}

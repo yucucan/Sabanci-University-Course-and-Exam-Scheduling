@@ -29,7 +29,6 @@ type Relationships = ReturnType<typeof relationshipTableModel> & { key: 'standar
 // (the [data-action] handler in app.ts).
 export default function RulesPage() {
   const view = useModel(() => ({ ...blockPolicyModel(), readOnly: sharedViewer() }), []);
-  const r = rules;
   const { sort } = useViewState(ruleOrder);
   const groups = useModel(() => ({ hard: constraintGroupModel('hardConstraints', sort), soft: constraintGroupModel('softConstraints', sort) }), [sort]);
   const v = useMemo(() => ({ ...view, ...groups, sort, sorts: SORTS }), [view, groups, sort]);
@@ -46,23 +45,6 @@ export default function RulesPage() {
   return (
     <div>
       <PageHeading title='common.schedulingRules' description='rules.recordMandatoryRestrictionsAndWeighted' />
-      <div className="constraint-intro">
-        <div>
-          <span className="eyebrow">{t('rules.universityWideScheduling')}</span>
-          <h2>{t('rules.requirementsAndPreferences')}</h2>
-          <p>{t('rules.hardRestrictionsDescribeRequirementsFor')}</p>
-        </div>
-        <div className="constraint-totals">
-          <button type="button" data-constraint-jump="hardConstraints-heading" onClick={() => r.jump('hardConstraints-heading')}>
-            <strong>{v.hard.count}</strong>
-            <span>{t('rules.hardConstraints')}</span>
-          </button>
-          <button type="button" data-constraint-jump="softConstraints-heading" onClick={() => r.jump('softConstraints-heading')}>
-            <strong>{v.soft.count}</strong>
-            <span>{t('rules.softObjectives')}</span>
-          </button>
-        </div>
-      </div>
       <div className="notice">
         <strong>{t('rules.manageConstraints')}</strong> {t('rules.chooseHardOrSoftOn')}
       </div>
@@ -110,24 +92,24 @@ function ConstraintSection({ v, group, description }: { v: Page; group: Group; d
   return (
     <section className={'panel constraint-section ' + (hard ? 'hard' : 'soft')} aria-labelledby={key + '-heading'}>
       <div className="section-heading">
-        <div>
-          <span className="constraint-kind">{hard ? t('rules.mandatoryRestrictions') : t('rules.weightedPreferences')}</span>
-          <h2 id={key + '-heading'}>
-            {t(group.title)} <span className="count-badge">{group.count}</span>
-          </h2>
-        </div>
+        <h2 id={key + '-heading'}>
+          {t(group.title)} <span className="count-badge">{group.count}</span>
+        </h2>
         <button type="button" className={hard ? 'primary' : undefined} data-action="add" data-key={key} disabled={v.readOnly}>
           + {hard ? t('rules.addHardConstraint') : t('rules.addSoftConstraint')}
         </button>
       </div>
       <div className="panel-content">
-        <p>{t(description)}</p>
-        <div className="constraint-grid">
-          {group.rules.map((rule) => (
-            <ConstraintCard v={v} group={group} rule={rule} key={rule.index} />
-          ))}
-          {!group.rules.length && <p className="empty">{t('rules.noConstraintsInThisGroup')}</p>}
-        </div>
+        <p className="muted">{t(description)}</p>
+        {group.rules.length ? (
+          <div className="constraint-grid">
+            {group.rules.map((rule) => (
+              <ConstraintCard v={v} group={group} rule={rule} key={rule.index} />
+            ))}
+          </div>
+        ) : (
+          <p className="empty">{t('rules.noConstraintsInThisGroup')}</p>
+        )}
       </div>
     </section>
   );
@@ -205,12 +187,9 @@ function BlockPolicyPanel({ v }: { v: Page }) {
   return (
     <section className="panel" id="role-block-policy-panel">
       <div className="section-heading">
-        <div>
-          <span className="eyebrow">{t('rules.policyCohortStudio')}</span>
-          <h2>{t('rules.multiSectionAcademicBlocksRole')}</h2>
-        </div>
+        <h2>{t('rules.multiSectionAcademicBlocksRole')}</h2>
         <span className="tag">
-          {v.blocks.length} {t('rules.blockS')}
+          {v.blocks.length} {t(v.blocks.length === 1 ? 'rules.block' : 'rules.blocks')}
         </span>
       </div>
       <div className="panel-content">

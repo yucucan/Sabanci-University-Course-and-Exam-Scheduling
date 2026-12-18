@@ -34,9 +34,9 @@ export default function ScheduleReviewPage() {
         </p>
       )}
       <div className="stats occupancy-stats">
-        <Stat label="Active sections and labs" value={v.metrics.sessions} note={`${v.metrics.unplaced} awaiting a time`} />
+        <Stat label="Active sections and labs" value={v.metrics.sessions.toLocaleString('en')} note={`${v.metrics.unplaced.toLocaleString('en')} awaiting a time`} />
         <Stat label="Schedule errors" value={v.metrics.hardErrors} note="Review the current schedule before changing assignments" />
-        <Stat label={t('overview.bookedSeatFill')} value={`${v.metrics.seatFillPct}%`} note={`${v.metrics.wastedSeatHours} unused seat-hours`} />
+        <Stat label={t('overview.bookedSeatFill')} value={`${v.metrics.seatFillPct}%`} note={`${v.metrics.wastedSeatHours.toLocaleString('en')} unused seat-hours`} />
       </div>
       <Settings v={v} />
       {v.review ? <Review review={v.review} filter={v.settings.disruptionFilter} shared={shared} /> : <FitDiagnostics surface="planning" sharedName={shared?.name} />}
@@ -175,8 +175,8 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
               change(s), not approved university policy):
             </strong>
             <p>
-              Starting schedule had <strong>{review.before.unplaced}</strong> unplaced session(s) and{' '}
-              <strong>{review.before.hardErrors}</strong> hard error(s) → Preview places{' '}
+              Starting schedule had <strong>{review.before.unplaced}</strong> unplaced {review.before.unplaced === 1 ? 'session' : 'sessions'} and{' '}
+              <strong>{review.before.hardErrors}</strong> hard {review.before.hardErrors === 1 ? 'error' : 'errors'} → Preview places{' '}
               <strong>
                 {review.after.placed}/{review.after.total}
               </strong>{' '}

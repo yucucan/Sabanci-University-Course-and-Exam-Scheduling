@@ -48,10 +48,9 @@ export default function GuidePage() {
         </div>
       </section>
       <div className="guide-grid">
-        {GUIDES.map(([href, title, subtitle, text, more], index) => (
+        {GUIDES.map(([href, title, subtitle, text, more]) => (
           <section className="panel guide-function" key={href}>
             <div className="panel-content">
-              <span className="guide-number">{String(index + 1).padStart(2, '0')}</span>
               <h2>{t(title)}</h2>
               <h3>{t(subtitle)}</h3>
               <p>{t(text)}</p>

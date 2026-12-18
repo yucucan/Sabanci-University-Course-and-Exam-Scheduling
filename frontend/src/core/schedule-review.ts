@@ -431,7 +431,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
       problemRows,
       waysToFitAll: ways,
       summary: problemRows.length
-        ? `${unplaced.length} unplaced session(s) and ${hardIssues.length} hard conflict(s) detected.`
+        ? `${unplaced.length} unplaced ${unplaced.length===1?'session':'sessions'} and ${hardIssues.length} hard ${hardIssues.length===1?'conflict':'conflicts'} found.`
         : 'All active sessions are placed with zero hard schedule errors.'
     };
   });

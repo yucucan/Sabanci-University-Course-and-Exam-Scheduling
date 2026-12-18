@@ -28,7 +28,7 @@ export default function ChecksPage() {
   return (
     <div>
       <PageHeading
-        title='common.scheduleChecksFeasibilityVerification'
+        title='common.scheduleChecks'
         description='checks.detectRoomOverflowsWastedClassroom'
       />
       <div className="view-switch">

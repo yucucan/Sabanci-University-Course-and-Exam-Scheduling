@@ -19,7 +19,7 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
       <div className="section-heading">
         <h2>{t('planning.errorsUnplacedSessionsWaysTo')}</h2>
         <span>
-          {fit.unplacedCount} unplaced · {fit.errorCount} hard error(s)
+          {fit.unplacedCount} unplaced · {fit.errorCount} hard {fit.errorCount === 1 ? 'error' : 'errors'}
         </span>
       </div>
       <div className="panel-content">

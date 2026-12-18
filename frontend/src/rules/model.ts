@@ -26,5 +26,4 @@ export const rules = {
   },
   setStaffPolicies: (index: number, mode: 'labs-coordinator' | 'lecs-team' | 'reset') => setCourseStaffPolicies(index, mode),
   toggleStrength: (key: 'standardRules' | 'orderRules', index: number) => toggleRelationshipStrength(key, index),
-  jump: (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
 };

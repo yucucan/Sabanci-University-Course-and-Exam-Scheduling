@@ -8,12 +8,13 @@ import { downloadWorkspaceBackup, overviewModel, restoreLegacyWorkspace } from '
 // browser. Model: overviewModel (proposal.ts).
 type Overview = ReturnType<typeof overviewModel>;
 
-const ACTIONS: [string, MessageKey, MessageKey, string][] = [
-  ['01', 'common.scheduleRepair', 'common.generatePlacementsRunMinimalDisruption', 'planning'],
-  ['02', 'overview.examsProctors', 'common.allocateExamWindowsSplitLarge', 'exams'],
-  ['03', 'common.roleBlockStudio', 'common.configureCoordinatorTeamTaughtStaff', 'rules'],
-  ['04', 'common.historicalArchive', 'common.loadAnyOfThe83', 'semesters'],
+const ACTIONS: [MessageKey, MessageKey, string][] = [
+  ['common.scheduleRepair', 'common.generatePlacementsRunMinimalDisruption', 'planning'],
+  ['overview.examsProctors', 'common.allocateExamWindowsSplitLarge', 'exams'],
+  ['common.roleBlockStudio', 'common.configureCoordinatorTeamTaughtStaff', 'rules'],
+  ['common.historicalArchive', 'common.loadAnyOfThe83', 'semesters'],
 ];
+const n = (value: number) => value.toLocaleString('en');
 
 export default function OverviewPage() {
   const v = useModel(() => overviewModel(), []);
@@ -33,11 +34,12 @@ export default function OverviewPage() {
       </div>
       <section className="welcome proposal-welcome">
         <div>
-          <span className="eyebrow">SABANCI UNIVERSITY · DEFTERDAR</span>
-          <h2>{t('overview.courseClassroomExamScheduling')}</h2>
+          <h2>
+            {n(v.scheduled)} {t('common.of')} {n(v.sessions)} {t('overview.teachingSessionsPlaced')}
+          </h2>
           <p>
-            {v.scheduled} {t('common.of')} {v.sessions} {t('overview.teachingSessionsPlacedAcross')} {v.rooms} {t('common.rooms')} ({v.seats.toLocaleString('en')} {t('common.seats')})
-            {v.exams ? ` · ${v.allocatedExams}/${v.exams} ${t('overview.examsAllocated')}` : ''}.
+            {n(v.rooms)} {t('common.rooms')} · {n(v.seats)} {t('common.seats')}
+            {v.exams ? ` · ${n(v.allocatedExams)}/${n(v.exams)} ${t('overview.examsAllocated')}` : ''}
           </p>
           <div className="welcome-actions">
             <a className="button primary" href="#timetable">
@@ -58,10 +60,12 @@ export default function OverviewPage() {
           <a className={'stat ' + s.tone} href={'#' + s.href} key={s.label}>
             <span>{t(s.label)}</span>
             <strong>{s.value}</strong>
-            <small>{s.note} ↗</small>
-            <div className="stat-progress">
-              <i style={{ width: s.pct + '%' }} />
-            </div>
+            <small>{s.note}</small>
+            {s.pct !== undefined && (
+              <div className="stat-progress">
+                <i style={{ width: s.pct + '%' }} />
+              </div>
+            )}
           </a>
         ))}
       </div>
@@ -77,7 +81,12 @@ export default function OverviewPage() {
             {(v.checks.unplaced > 0 || v.checks.hardErrors > 0) && (
               <div className="notice">
                 <strong>
-                  {v.checks.unplaced} {t('overview.unplacedSessionS')} · {v.checks.hardErrors} {t('overview.hardConflictS')}
+                  {[
+                    v.checks.unplaced && `${n(v.checks.unplaced)} ${t(v.checks.unplaced === 1 ? 'overview.unplacedSession' : 'overview.unplacedSessions')}`,
+                    v.checks.hardErrors && `${n(v.checks.hardErrors)} ${t(v.checks.hardErrors === 1 ? 'overview.hardConflict' : 'overview.hardConflicts')}`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </strong>{' '}
                 <button type="button" className="primary" data-open-fit-all>
                   {t('overview.findWaysToFitAll')}
@@ -98,14 +107,12 @@ export default function OverviewPage() {
         <section className="panel">
           <div className="section-heading">
             <h2>{t('overview.quickWorkspaceActions')}</h2>
-            <a href="#semesters">{t('overview.highsPostgresql')}</a>
           </div>
           <div className="panel-content">
             <div className="overview-action-grid">
-              {ACTIONS.map(([n, title, text, href]) => (
-                <a className="overview-action-card" href={'#' + href} key={n}>
-                  <span>{n}</span>
-                  <h3>{t(title)} ↗</h3>
+              {ACTIONS.map(([title, text, href]) => (
+                <a className="overview-action-card" href={'#' + href} key={href}>
+                  <h3>{t(title)}</h3>
                   <p>{t(text)}</p>
                 </a>
               ))}
@@ -159,10 +166,7 @@ function PlanningCycle({ stages }: { stages: Overview['stages'] }) {
   return (
     <section className="panel planning-workflow">
       <div className="section-heading">
-        <div>
-          <span className="eyebrow">{t('overview.sabanciUniversityAcademicPlanningCycle')}</span>
-          <h2>{t('overview.fromCourseIntakeToPublication')}</h2>
-        </div>
+        <h2>{t('overview.fromCourseIntakeToPublication')}</h2>
         <span className="tag">{t('overview.universityWideCrossFaculty')}</span>
       </div>
       <div className="panel-content">

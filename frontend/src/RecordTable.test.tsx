@@ -42,7 +42,7 @@ describe('RecordTable', () => {
 
   test('Add names the table and is off for a viewer; an empty list says why', () => {
     render(<RecordTable view={{}} table={table({ rows: [], total: 0 })} onQuery={() => {}} onSort={() => {}} readOnly />);
-    expect((screen.getByRole('button', { name: '+ Add Classrooms' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '+ Add' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('No records yet. Add the first one above.')).toBeTruthy();
   });
 

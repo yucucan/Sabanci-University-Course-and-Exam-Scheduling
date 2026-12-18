@@ -50,7 +50,7 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
       <div className="toolbar">
         <input className="search" type="search" aria-label={`${t('common.search')} ${t(table.title)}`} placeholder={`${t('common.search')} ${t(table.title).toLowerCase()}…`} ref={search} />
         <button type="button" className="primary" data-action="add" data-key={table.key} data-parent={table.parent} disabled={readOnly}>
-          {addLabel ? t(addLabel) : `+ ${t('common.add')} ${t(table.title)}`}
+          {addLabel ? t(addLabel) : `+ ${t('common.add')}`}
         </button>
         {tools}
       </div>
@@ -108,7 +108,7 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
         {!table.rows.length && <p className="empty">{table.total ? t('common.noRecordsMatchThisSearch') : (empty ? t(empty) : t('courses.noRecordsYetAddThe'))}</p>}
       </div>
       <small className="row-count">
-        {table.rows.length === table.total ? `${table.total} ${t('common.records')}` : `${table.rows.length} ${t('common.of')} ${table.total} ${t('common.records')}`}
+        {table.rows.length === table.total ? `${table.total} ${t(table.total === 1 ? 'common.record' : 'common.records')}` : `${table.rows.length} ${t('common.of')} ${table.total} ${t('common.records')}`}
       </small>
     </div>
   );

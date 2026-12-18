@@ -191,11 +191,11 @@ function view() {
     awaiting: sessions.filter((s) => !isScheduled(s)).length,
     weekends: timetableView.weekends,
     title: room
-      ? room.code + ' · Classroom Schedule'
+      ? room.code + ' · classroom schedule'
       : person
-        ? staffName(person) + ' · Instructor Schedule'
+        ? staffName(person) + ' · instructor schedule'
         : timetableFilters.course
-          ? timetableFilters.course + ' · Course Schedule'
+          ? timetableFilters.course + ' · course schedule'
           : 'The teaching week',
     calendar: {
       ...calendar,

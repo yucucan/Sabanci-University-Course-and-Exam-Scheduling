@@ -26,11 +26,11 @@ export default function OccupancyPage() {
         <ScopeFilters view={v} scope={v.scope} onClear={() => rooms.clearScope()} />
       </ViewControls>
       <div className="stats occupancy-stats">
-        <Stat label={t('occupancy.matchingRooms')} value={v.rooms.length} note={`${v.seats} ${t('occupancy.seatsInTheSelectedScope')}`} />
+        <Stat label={t('occupancy.matchingRooms')} value={v.rooms.length} note={`${v.seats.toLocaleString('en')} ${t('occupancy.seatsInTheSelectedScope')}`} />
         <Stat
           label={t('occupancy.occupiedRoomSlots')}
           value={v.occupiedPercent + '%'}
-          note={`${v.busyRoomSlots} / ${v.totalRoomSlots} ${t('occupancy.roomSlotsOverlapAClass')}`}
+          note={`${v.busyRoomSlots.toLocaleString('en')} / ${v.totalRoomSlots.toLocaleString('en')} ${t('occupancy.roomSlotsOverlapAClass')}`}
         />
         <Stat label={t('occupancy.peakSlotOccupancy')} value={v.peak + '%'} note={t('occupancy.busiestSlotInThisFiltered')} />
         <Stat label={t('occupancy.scheduledSessions')} value={v.scheduled} note={t('occupancy.lectureAndLabMeetingsOn')} />

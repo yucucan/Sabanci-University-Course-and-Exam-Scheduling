@@ -11,6 +11,10 @@ import RecordDialog from './records/RecordDialog.tsx';
 import { installRecordDialog } from './records/dialogState.ts';
 import { render } from './core/app.ts';
 import { shellHooks } from './core/react-shell.ts';
+// The typefaces palette.css names, bundled so they load offline and from disk too. Browsers fetch only
+// the character subsets a page uses (Turkish needs latin-ext).
+import '@fontsource-variable/plus-jakarta-sans/wght.css';
+import '@fontsource-variable/newsreader/opsz.css';
 import './semesters/semesters.css';
 import './planning/planning.css';
 import './occupancy/occupancy.css';
