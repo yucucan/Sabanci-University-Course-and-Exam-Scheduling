@@ -30,7 +30,7 @@ const change = (selector, value) => {
 };
 
 try {
-  // Every page is drawn by React (verify-proposal.cjs walks the routes); here the models behind them.
+  // Every page is drawn by React (src/App.test.tsx walks the routes); here the models behind them.
   assert.equal(evaluate("roomTimetableModel('TH-101').room.code"), 'TH-101');
   assert.equal(evaluate("roomTimetableModel('does-not-exist')"), null);
 
@@ -65,7 +65,7 @@ try {
   evaluate('roomView.minSeats=100');
   assert.equal(evaluate('roomsInScope(roomView).length'), 2);
   evaluate("Object.assign(roomView,{types:[],minSeats:0})");
-  // The classroom finder is drawn by React (tested in verify-proposal.cjs); here its model.
+  // The classroom finder is drawn by React (see the component tests in src); here its model.
   const finder = () => evaluate('classroomFinderModel(roomView)');
   evaluate("roomView.status = 'occupied'");
   assert.equal(finder().rows.length, 1);
@@ -82,7 +82,7 @@ try {
   assert.equal(finder().rows.length, 9);
   evaluate("Object.assign(roomView, {minSeats: 0, day: '', start: '08:40', end: '19:30'})");
 
-  // The heatmap and room pages are drawn by React (tested in verify-proposal.cjs); here their models.
+  // The heatmap and room pages are drawn by React (see the component tests in src); here their models.
   const monday = evaluate("occupancyModel(roomView).rows.flatMap(row => row.cells).find(cell => cell.day === 'MONDAY' && cell.start === '09:30')");
   assert.equal(monday.occupied, 1);
   evaluate(`roomView.selectedSlot = {day: 'MONDAY', start: '09:30', end: ${JSON.stringify(monday.end)}}`);
@@ -103,7 +103,7 @@ try {
   evaluate('loadSyntheticRoomExample()');
   assert.equal(evaluate("slotOccupancy(data.classrooms,'MONDAY','09:30','10:30').occupied"), 5);
   assert.equal(evaluate('validateImport(clone(data)).courses.length'), 12);
-  // Room comparison is drawn by React (tested in verify-proposal.cjs); here the engine behind it.
+  // Room comparison is drawn by React (see the component tests in src); here the engine behind it.
   evaluate("globalThis.candidates=roomCandidates(allSessions().find(s=>sessionKey(s)===planningView.session),'',planningView.spaceWeight)");
   assert.equal(evaluate("candidates.find(c=>c.room.code==='AH-101').reasons.length"), 0);
   assert.ok(evaluate("candidates.find(c=>c.room.code==='TH-201').reasons.length") > 0);
@@ -128,7 +128,7 @@ try {
   assert.equal(evaluate("data.instructors.filter(p=>staffRole(p)==='Learning Assistant').length"),2);
   assert.equal(evaluate("staffWindow(data.instructors.find(p=>p.email==='deniz.kaya@example.com'),'MONDAY','09:30','10:30').busy"),true);
   assert.equal(evaluate("staffWindow(data.instructors.find(p=>p.email==='deniz.kaya@example.com'),'MONDAY','11:20','12:20').free"),true);
-  // The staff pages are drawn by React (tested in verify-proposal.cjs); here their models.
+  // The staff pages are drawn by React (see the component tests in src); here their models.
   const deniz = evaluate("staffScheduleModel('deniz.kaya@example.com')");
   assert.equal(evaluate("staffName(staffScheduleModel('deniz.kaya@example.com').person)"), 'Deniz Kaya');
   assert.ok(deniz.assigned.some(s => s.assignment === 'Teaching Assistant' && s.classroom === 'TH-101'));
@@ -192,7 +192,7 @@ try {
   assert.equal(evaluate('validateImport(clone(data)).instructors.length'),13);
 
   // Email-derived policies are editable, persisted, undoable, and kept in their group.
-  // The Rules page is a React page (checked in verify-proposal.cjs); here its models and the record
+  // The Rules page is a React page (see its component tests in src); here its models and the record
   // dialogs, opened with the same [data-action] buttons it draws.
   route('rules');
   const recordAction=(action,key,index)=>{
@@ -240,7 +240,7 @@ try {
   assert.equal(evaluate("relationshipTableModel('standardRules').rows.length"),evaluate('data.standardRules.length'));
 
   // Faculty metadata preserves unknown numbers as blank; decimal credits round-trip.
-  // The Courses list is a React page (checked in verify-proposal.cjs); here its model and the add dialog.
+  // The Courses list is a React page (see its component tests in src); here its model and the add dialog.
   route('courses');
   // 19 fields, and the Catalogue ECTS column (proposal.js).
   assert.equal(evaluate('intakeRegisterModel().columns.length'),20);

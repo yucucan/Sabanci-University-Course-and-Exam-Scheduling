@@ -179,3 +179,9 @@ test('renaming a person renames them in the rules that name them', async () => {
     return core.data.hardConstraints.at(-1)!.staffEmails!.includes('renamed@example.com');
   })).toBe(true);
 });
+
+test('the page has the staff-role and academic-block policy panels', () => {
+  app.route('rules');
+  expect(document.querySelector('#role-block-policy-panel')).not.toBeNull();
+  expect(document.querySelector('#block-policy-table')).not.toBeNull();
+});

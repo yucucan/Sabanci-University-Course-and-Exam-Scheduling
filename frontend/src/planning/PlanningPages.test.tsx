@@ -150,3 +150,25 @@ describe('ways to fit everything', () => {
     expect(snapshot()).toBe(before);
   });
 });
+
+test('Repair fixes a room clash by changing rooms only, and its scorecard says so', () => {
+  const saved = core.clone(core.data);
+  core.setData(core.clone(window.EXAMPLE_DATA));
+  try {
+    // CS201.A and IE311.A in the same room at the same time, with different teachers.
+    const cs201 = core.data.courses.find((c) => c.code === 'CS201')!.sections[0];
+    const ie311 = core.data.courses.find((c) => c.code === 'IE311')!.sections[0];
+    Object.assign(ie311, { day: cs201.day, start: cs201.start, end: cs201.end, classroom: cs201.classroom });
+    app.route('planning');
+    click('[data-repair-schedule]');
+    expect(document.querySelector('#disruption-scorecard')).not.toBeNull();
+    const disruption = review.scheduleReview!.disruption!;
+    expect(disruption.roomOnlyCount).toBeGreaterThanOrEqual(1);
+    expect(disruption.sameDayTimeCount).toBe(0);
+    expect(disruption.dayChangeCount).toBe(0);
+  } finally {
+    review.setScheduleReview(null);
+    core.setData(saved);
+    core.render();
+  }
+});

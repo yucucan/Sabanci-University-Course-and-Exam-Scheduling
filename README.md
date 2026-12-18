@@ -73,7 +73,7 @@ Run from the repository root:
 
     npm test
     # or individually:
+    npm run test:unit
     node frontend/verify.cjs
-    node frontend/verify-proposal.cjs
 
-The two DOM suites exercise the static demo and delivered script order. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.
+`npm run test:unit` runs the component tests (Vitest and Testing Library; see `frontend/README.md`), which start the app as delivered, with every data script, and drive its pages. `verify.cjs` checks the workspace models on the small `data.js` example. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.

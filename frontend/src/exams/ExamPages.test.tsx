@@ -265,3 +265,27 @@ describe('the allocation model', () => {
     })).toEqual(['LAB', '09:40', 'STANDARD', '08:40']);
   });
 });
+
+test('the proctor board shows coverage, and auto-assign gives each room its own proctor', () => {
+  const saved = core.clone(core.data);
+  try {
+    core.data.examWindows.push({ type: 'Final', date: '2027-01-05', start: '09:00', end: '12:00' });
+    core.data.exams.push({
+      course: 'CS201', type: 'Final', duration: 120, demand: 200, date: '2027-01-05', start: '09:00', end: '11:00',
+      classroom: 'DEMO-201', extraRooms: ['DEMO-101'], roomDetails: [{ room: 'DEMO-101', staff: '', range: 'M-Z' }], invigilator: '', confirmedGroups: 'G1',
+    });
+    app.route('exams');
+    expect(document.querySelector('#proctor-coverage-board')).not.toBeNull();
+    expect(document.querySelector('#daily-limit-coverage-badge')).not.toBeNull();
+    expect(all('#proctor-bookings-table tbody tr').length).toBeGreaterThanOrEqual(2);
+    click('#auto-assign-proctors');
+    const placed = core.data.exams.at(-1)!;
+    expect(placed.invigilator).toBeTruthy();
+    expect(placed.roomDetails![0].staff).toBeTruthy();
+    expect(placed.invigilator).not.toBe(placed.roomDetails![0].staff);
+    click('#undo');
+  } finally {
+    core.setData(saved);
+    core.render();
+  }
+});

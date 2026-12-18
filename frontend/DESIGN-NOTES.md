@@ -49,6 +49,6 @@ An older full-catalogue workspace with the recognized catalogue signature is red
 
 ## Verification limits
 
-verify.cjs covers legacy fixture behavior, resource intervals, peak demand, role-aware assignments, conflicts, filters, reference guards, imports, and Undo. verify-proposal.cjs loads scripts from the delivered HTML and verifies catalogue integrity, all routes, all-record defaults, hidden controls, sorting, arbitrary capacities, conversions and weights, weekend grids/checks/import, configured slot sizes, numeric percentages, presentation repair, and the first-time Guide. Syntax and CSS parsing supplement these checks.
+verify.cjs covers legacy fixture behavior, resource intervals, peak demand, role-aware assignments, conflicts, filters, reference guards, imports, and Undo. The component tests (src/**/*.test.ts(x)) load the delivered HTML and scripts and verify catalogue integrity, all routes, all-record defaults, hidden controls, sorting, arbitrary capacities, conversions and weights, weekend grids/checks/import, configured slot sizes, numeric percentages, presentation repair, and the first-time Guide. Syntax and CSS parsing supplement these checks.
 
 The available in-app browser could not reach the local preview. Pixel layout, small-screen rendering, and print pagination remain unverified; automated DOM tests do not establish those results.

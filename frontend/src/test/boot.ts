@@ -5,6 +5,9 @@
 //   const app = await boot();           // the Sabancı starting workspace (every data script)
 //   const app = await boot('small');    // the small example of data.js alone
 //   app.route('courses');               // go to #courses and draw it
+//   await boot('sabanci', (example) => ({ 'defterdar-proposal-v2': JSON.stringify(example) }));
+//                                       // a browser that saved a workspace earlier: the saved items
+//                                       // are worked out from the example data, before the app starts
 //
 // Each test file runs in its own page, so every file starts from a fresh workspace. The workspace
 // modules (src/core) run as they load and need the page, so a test imports them after boot():
@@ -12,6 +15,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Workspace } from '../../../shared/workspace';
 
 const FRONTEND = join(__dirname, '..', '..');
 const html = readFileSync(join(FRONTEND, 'index.html'), 'utf8');
@@ -19,14 +23,17 @@ const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) 
 
 export type Fixture = 'sabanci' | 'small';
 
-export async function boot(fixture: Fixture = 'sabanci', storage: Record<string, string> = {}) {
+type Storage = Record<string, string> | ((example: Workspace) => Record<string, string>);
+
+export async function boot(fixture: Fixture = 'sabanci', storage: Storage = {}) {
   const page = new DOMParser().parseFromString(html, 'text/html');
   document.head.innerHTML = page.head.innerHTML;
   document.body.innerHTML = page.body.innerHTML;
-  localStorage.clear();
-  for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
   // The data scripts set window.EXAMPLE_DATA and the rest, as classic scripts do.
   for (const script of fixture === 'small' ? ['data.js'] : scripts) (0, eval)(readFileSync(join(FRONTEND, script), 'utf8'));
+  localStorage.clear();
+  const saved = typeof storage === 'function' ? storage(JSON.parse(JSON.stringify(window.EXAMPLE_DATA))) : storage;
+  for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
   await import('../main.tsx');
   const core = await import('../core/app.ts');
   return {
