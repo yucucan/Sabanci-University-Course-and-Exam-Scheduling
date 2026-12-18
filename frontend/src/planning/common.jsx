@@ -1,8 +1,8 @@
 import { planning } from './store.js';
 
-export { useCommit, useField } from '../fields.js';
-export { PageHeading, Stat } from '../ui.jsx';
-import { t } from '../i18n.js';
+export { useCommit, useField } from '../fields.ts';
+export { PageHeading, Stat } from '../ui.tsx';
+import { t } from '../i18n.ts';
 
 // Links between the three Schedule & Repair pages.
 const PAGES = [

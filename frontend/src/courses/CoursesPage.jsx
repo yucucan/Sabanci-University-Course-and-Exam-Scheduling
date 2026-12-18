@@ -1,12 +1,12 @@
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
-import { PageHeading } from '../ui.jsx';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
+import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.jsx';
 import { useMemo, useReducer } from 'react';
-import { now, sharedViewer, useModel } from '../hooks.js';
-import { useViewState } from '../viewState.js';
+import { now, sharedViewer, useModel } from '../hooks.ts';
+import { useViewState } from '../viewState.ts';
 import { courseView, FILTERS, SORTS } from './view.js';
-import { notify } from '../core/app.js';
+import { notify } from '../core/app.ts';
 import { courseListModel } from '../core/proposal.js';
 
 // The Courses list (#courses): the catalogue with its filters and sort, each course's In schedule

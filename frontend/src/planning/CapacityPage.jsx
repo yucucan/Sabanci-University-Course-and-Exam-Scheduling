@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Disruption, PageHeading, PlanningNav, useField } from './common.jsx';
 import { planning, usePlanning } from './store.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 
 // Capacity comparison (#planning/counterfactual). Measures: computeScheduleMetrics and
 // roomTypeCapacity (schedule-review.js); the saved comparison is written by Apply in Schedule review.

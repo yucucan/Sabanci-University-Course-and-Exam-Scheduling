@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
-import { useViewState, viewState } from '../viewState.js';
+import { useViewState, viewState } from '../viewState.ts';
 import { validSlot } from './model.js';
-import { notify } from '../core/app.js';
+import { notify } from '../core/app.ts';
 import { roomViewDefaults } from '../core/occupancy.js';
 
 // The room pages' filters (roomsInScope and classroomFinderModel in occupancy.js), the heatmap's

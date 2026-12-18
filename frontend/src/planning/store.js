@@ -1,4 +1,4 @@
-import { useModel } from '../hooks.js';
+import { useModel } from '../hooks.ts';
 import { planning as actions } from './model.js';
 
 // The scheduling engine (schedule-review.js) seen from the planning pages (model.js).

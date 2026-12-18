@@ -1,5 +1,5 @@
 /* Defterdar proposal experience. UI state is separate from saved academic records. */
-import { STORAGE_KEY, clone, courseIsEnabled, data, days, f, foldSearch, main, notify, persist, render, schemas, setData, validate } from './app.js';
+import { STORAGE_KEY, clone, courseIsEnabled, data, days, f, foldSearch, main, notify, persist, render, schemas, setData, validate } from './app.ts';
 import { allSessions, checkpoint, clock, compareRecords, configuredTeachingStarts, isScheduled, minutes, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, validateImport, validateTeachingPlacement } from './workspace.js';
 import { layoutEvents, planningView, roomWindow, scheduledSessions, sessionKey, slotOccupancy, timeBounds } from './occupancy.js';
 import { leadConflictsChecked, scheduleIssues, staffName, staffWindow } from './staff.js';
@@ -7,7 +7,7 @@ import { intakeColumns, intakeRegisterModel, normalizePlanningData, planningStag
 import { buildFastPlacementIndex, issueIdentity, probeSessionSlotFast, setScheduleReview, unplacedMeetingDuration } from './schedule-review.js';
 import { exportDepartmentIntakeCsv, exportScheduleCsv, exportUniversitySpreadsheetCsv, openSpreadsheetModal } from './spreadsheet-io.js';
 import { examIsAssigned } from './exams.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
@@ -53,7 +53,7 @@ let timetableFilters={course:'',instructor:'',classroom:''};
 function resetViewFilters(page){
   if(page==='timetable')timetableFilters={course:'',instructor:'',classroom:''};
   if(page==='planning')planningView.requiredType='';
-  // The list pages' filters are React's (frontend/src/viewState.js).
+  // The list pages' filters are React's (frontend/src/viewState.ts).
   window.dispatchEvent(new CustomEvent('defterdar-reset-view',{detail:page}));
 }
 function currentRoute(){return (location.hash.slice(1)||'dashboard');}

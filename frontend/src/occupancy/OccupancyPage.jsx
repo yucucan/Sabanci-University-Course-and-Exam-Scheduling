@@ -1,10 +1,10 @@
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
-import { PageHeading, Stat } from '../ui.jsx';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
+import { PageHeading, Stat } from '../ui.tsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
 import { HeatLegend, HeatmapTable } from '../Heatmap.jsx';
-import { useModel } from '../hooks.js';
+import { useModel } from '../hooks.ts';
 import { heatmapModel } from './model.js';
 import { rooms, useRoomView } from './view.js';
 

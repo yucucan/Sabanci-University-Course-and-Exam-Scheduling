@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { t } from './i18n.ts';
 
 // The week grid from calendarModel (proposal.js): days, :40 teaching slots, unavailable hours of
 // the focused room or person, and the sessions laid out side by side where they overlap.

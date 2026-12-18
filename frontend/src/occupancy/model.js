@@ -1,6 +1,6 @@
-import { sharedViewer } from '../hooks.js';
+import { sharedViewer } from '../hooks.ts';
 import { studio } from '../timetable/model.js';
-import { data, days } from '../core/app.js';
+import { data, days } from '../core/app.ts';
 import { classroomFinderModel, dayCodes, occupancyModel, percentage, roomTimetableModel, roomTitle, sessionKey, windowValid } from '../core/occupancy.js';
 import { calendarModel, currentRoute, sessionCardModel } from '../core/proposal.js';
 

@@ -1,8 +1,8 @@
 import { PageHeading, PlanningNav, Stat, useField } from './common.jsx';
 import { planning, usePlanning } from './store.js';
 import { useMemo, useState } from 'react';
-import { t } from '../i18n.js';
-import { now } from '../hooks.js';
+import { t } from '../i18n.ts';
+import { now } from '../hooks.ts';
 import { compareRecords } from '../core/workspace.js';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and

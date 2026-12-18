@@ -1,8 +1,8 @@
-import { STORAGE_KEY, clone, courseIsEnabled, data, days, main, notify, persist, render, setData } from './app.js';
+import { STORAGE_KEY, clone, courseIsEnabled, data, days, main, notify, persist, render, setData } from './app.ts';
 import { allSessions, blockPairConflict, checkpoint, isScheduled, minTravelMinutes, minutes, sessionLabel, sessionRecord, sessionType, teachingBlockCount, unavailableHours, usesSabanciBlocks, workbookBlockPolicy } from './workspace.js';
 import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy.js';
 import { scheduleIssues } from './staff.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 const scheduleComparisonKey = STORAGE_KEY + '-schedule-comparison-v1';

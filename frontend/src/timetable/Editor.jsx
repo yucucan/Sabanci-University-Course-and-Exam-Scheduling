@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 import { studio } from './store.js';
 
 // The studio's side panel: edit the selected session, assign a session to an empty slot, or a

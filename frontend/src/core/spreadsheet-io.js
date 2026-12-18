@@ -1,8 +1,8 @@
-import { clone, data, esc, notify, persist, render, schemas, setData, validate } from './app.js';
+import { clone, data, esc, notify, persist, render, schemas, setData, validate } from './app.ts';
 import { allSessions, checkpoint, sessionLabel, sessionType, validateImport, validateTeachingPlacement } from './workspace.js';
 import { normalizePlanningData } from './planning.js';
 import { inspectWorkspace } from './schedule-review.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 const inventoryColumns = ['Record_Type','Code_Or_From','Name_Or_To','Campus','Building','Classroom_Type','Capacity','Turnaround_Gap_Min','Travel_Min','Slot_Window','Availability','Exam_Capacity','Equipment'];

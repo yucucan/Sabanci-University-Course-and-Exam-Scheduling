@@ -1,6 +1,6 @@
-import { t } from '../i18n.js';
-import IssueCard from '../IssueCard.jsx';
-import { useModel } from '../hooks.js';
+import { t } from '../i18n.ts';
+import IssueCard from '../IssueCard.tsx';
+import { useModel } from '../hooks.ts';
 import { downloadWorkspaceBackup, overviewModel, restoreLegacyWorkspace } from '../core/proposal.js';
 
 // The Overview (#dashboard): headline numbers and the weekday room load, KPI cards, the first

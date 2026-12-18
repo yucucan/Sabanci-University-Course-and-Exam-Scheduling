@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { t } from '../i18n.js';
-import { PageHeading } from '../ui.jsx';
+import { t } from '../i18n.ts';
+import { PageHeading } from '../ui.tsx';
 import { feedback } from './model.js';
 
 // Improvements and bugs (#feedback): a form to suggest a change or report a bug, the recent reports,

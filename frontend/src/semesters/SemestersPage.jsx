@@ -1,5 +1,5 @@
 import { handle, useShared } from './store.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 import RunForm from './RunForm.jsx';
 import RunReview, { ComparisonView } from './RunReview.jsx';
 

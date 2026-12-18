@@ -1,4 +1,4 @@
-import { afterRender, clone, data, downloadJson, esc, main, notify, persistLocally, render, setData, workspaceHooks } from './app.js';
+import { afterRender, clone, data, downloadJson, esc, main, notify, persistLocally, render, setData, workspaceHooks } from './app.ts';
 import { checkpointLocally, undoHistory, validateImport } from './workspace.js';
 import { setScheduleReview } from './schedule-review.js';
 import { setExamReview } from './exams.js';
@@ -6,7 +6,8 @@ import { feedbackKey } from './feedback.js';
 
 // The open shared semester, for the React pages (src/semesters, Schedule review, exams): its
 // snapshot, subscribe and actions. The DOM checks reach it as window.DefterdarShared.
-const sharedSemester = {};
+/** @type {import('./shared-session.ts').SharedSemester} */
+const sharedSemester = /** @type {any} */ ({});
 window.DefterdarShared = sharedSemester;
 
 (() => {

@@ -1,7 +1,7 @@
 /* Classroom occupancy and room-fit prototype. No remote data or optimizer is used. */
-import { clone, data, days, esc, foldSearch, main, notify, persist, render, setData } from './app.js';
+import { clone, data, days, esc, foldSearch, main, notify, persist, render, setData } from './app.ts';
 import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 // The room pages' filters and order (`view` below). They are React's (frontend/src/occupancy/view.js);

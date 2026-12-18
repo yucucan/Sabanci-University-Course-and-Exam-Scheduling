@@ -1,20 +1,21 @@
-// React entry point. React draws every page: App (App.jsx) fills #main, picking the page from the
-// route that src/core/react-shell.js hands over after each render() of the workspace. The
+// React entry point. React draws every page: App (App.tsx) fills #main, picking the page from the
+// route that src/core/react-shell.ts hands over after each render() of the workspace. The
 // record dialog has its own root in <dialog id="editor">, drawn when it first opens.
 // The workspace modules come first: the pages read them as they load.
-import './core/index.js';
+import './core/index.ts';
+import { type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import App from './App.jsx';
+import App from './App.tsx';
 import RecordDialog from './records/RecordDialog.jsx';
-import { installRecordDialog } from './records/dialogState.js';
-import { render } from './core/app.js';
-import { shellHooks } from './core/react-shell.js';
+import { installRecordDialog } from './records/dialogState.ts';
+import { render } from './core/app.ts';
+import { shellHooks } from './core/react-shell.ts';
 import './semesters/semesters.css';
 import './planning/planning.css';
 import './occupancy/occupancy.css';
 
-function show(element, Component) {
+function show(element: HTMLElement, Component: ComponentType) {
   const root = createRoot(element);
   element.dataset.reactRoot = '';
   // Drawn at once: workspace code reads or focuses the page right after it asks for it.

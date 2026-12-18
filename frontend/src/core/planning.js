@@ -1,8 +1,8 @@
 /* Faculty intake and constraint catalogue aligned with Sabancı University scheduling workflow and Project #467 MIP model. */
-import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.js';
+import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.ts';
 import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes, recordTableModel, workbookBlockPolicy } from './workspace.js';
 import { staffName, staffRole } from './staff.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 const planningRuleExamples = {

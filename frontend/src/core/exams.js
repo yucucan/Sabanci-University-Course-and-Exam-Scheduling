@@ -1,8 +1,8 @@
-import { data, days, notify, persist, render } from './app.js';
+import { data, days, notify, persist, render } from './app.ts';
 import { allSessions, checkpoint, clock, isScheduled, minutes, recordTableModel, sessionLabel, unavailableHours, undoHistory } from './workspace.js';
 import { sessionStaff, staffName, staffRole } from './staff.js';
 import { downloadCsvFile } from './spreadsheet-io.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 let examReview=null;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { t } from './i18n.js';
+import { t } from './i18n.ts';
 
 // The fields of a record form (recordFieldsModel in records.js). The fields are uncontrolled: the
 // form is read by name when it is saved (readForm in app.js). Building and Department offer the

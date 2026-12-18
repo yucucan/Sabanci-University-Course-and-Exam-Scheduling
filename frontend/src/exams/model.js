@@ -1,4 +1,4 @@
-import { sharedViewer } from '../hooks.js';
+import { sharedViewer } from '../hooks.ts';
 import { addFallFinalPeriods, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, proctorBoardModel, setBookingProctor, setExamSearchOption, setProctorBoard } from '../core/exams.js';
 import { sharedSemester } from '../core/shared.js';
 

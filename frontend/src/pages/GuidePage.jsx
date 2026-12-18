@@ -1,5 +1,5 @@
-import { t } from '../i18n.js';
-import { PageHeading } from '../ui.jsx';
+import { t } from '../i18n.ts';
+import { PageHeading } from '../ui.tsx';
 
 // The Guide (#help): where to start, and one card per part of the workspace.
 const GUIDES = [

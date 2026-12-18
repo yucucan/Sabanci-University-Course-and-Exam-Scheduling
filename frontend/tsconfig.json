@@ -1,0 +1,21 @@
+{
+  // The browser code in frontend/src. Files move from JavaScript to TypeScript one at a time:
+  // .js/.jsx files are allowed (not yet checked) and can import .ts/.tsx files and the reverse.
+  // The workspace types are shared with the server (../shared/workspace.ts).
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "allowJs": true,
+    "checkJs": false,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "../shared"]
+}

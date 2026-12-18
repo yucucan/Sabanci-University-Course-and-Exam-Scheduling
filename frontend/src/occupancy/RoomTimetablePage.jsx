@@ -1,11 +1,11 @@
 import Calendar from '../Calendar.jsx';
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
-import { PageHeading, Stat } from '../ui.jsx';
-import { useModel } from '../hooks.js';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
+import { PageHeading, Stat } from '../ui.tsx';
+import { useModel } from '../hooks.ts';
 import { editInStudio, roomModel, routeRoom } from './model.js';
 import { roomView, rooms } from './view.js';
-import { useViewState } from '../viewState.js';
+import { useViewState } from '../viewState.ts';
 
 // A classroom's week (#occupancy/room/CODE): capacity, use and seat fill, the calendar and the
 // classes in it. Model: roomTimetableModel (occupancy.js) and calendarModel (proposal.js).

@@ -1,5 +1,5 @@
-import { t } from '../i18n.js';
-import { PageHeading } from '../ui.jsx';
+import { t } from '../i18n.ts';
+import { PageHeading } from '../ui.tsx';
 
 // Any route the workspace does not know.
 export default function NotFoundPage() {

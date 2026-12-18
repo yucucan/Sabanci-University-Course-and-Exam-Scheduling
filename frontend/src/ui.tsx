@@ -1,7 +1,8 @@
-import { t } from './i18n.js';
+import type { ReactNode } from 'react';
+import { t } from './i18n.ts';
 
 // Page parts shared by the React pages.
-export function PageHeading({ title, description }) {
+export function PageHeading({ title, description }: { title: string; description: string }) {
   return (
     <div className="page-heading">
       <div>
@@ -12,7 +13,7 @@ export function PageHeading({ title, description }) {
   );
 }
 
-export function Stat({ label, value, note }) {
+export function Stat({ label, value, note }: { label: ReactNode; value: ReactNode; note?: ReactNode }) {
   return (
     <div className="stat">
       <span>{label}</span>

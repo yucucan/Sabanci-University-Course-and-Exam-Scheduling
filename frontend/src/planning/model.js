@@ -1,4 +1,4 @@
-import { data, days, notify, persist, render } from '../core/app.js';
+import { data, days, notify, persist, render } from '../core/app.ts';
 import { allSessions, checkpoint, isScheduled, sessionLabel, sessionRecord } from '../core/workspace.js';
 import { applyRoomCandidate, planningView, roomHref, roomTitle, sessionKey } from '../core/occupancy.js';
 import { roomCandidates } from '../core/staff.js';

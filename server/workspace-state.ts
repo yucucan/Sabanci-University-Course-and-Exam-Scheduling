@@ -4,16 +4,18 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { Problem } from './planner-auth';
+import type { Course, Workspace } from '../shared/workspace';
 
+// Any record or nested value while merging (mergeState walks the workspace generically).
 type Row = Record<string, any>;
 
 const workspaceSchema = require(path.resolve(process.cwd(), 'frontend/workspace-schema.js')) as {
   WORKSPACE_TABLE_KEYS: string[];
-  validateWorkspaceImport: (input: unknown, options?: { exampleCourses?: Row[] }) => Row;
+  validateWorkspaceImport: (input: unknown, options?: { exampleCourses?: Course[] }) => Workspace;
 };
 
-let cachedExampleCourses: Row[] | undefined;
-function getExampleCourses(): Row[] {
+let cachedExampleCourses: Course[] | undefined;
+function getExampleCourses(): Course[] {
   if (!cachedExampleCourses) {
     const root = path.resolve(process.cwd(), 'frontend');
     const sandbox: Record<string, any> = { window: {} };
@@ -29,11 +31,11 @@ function getExampleCourses(): Row[] {
   return cachedExampleCourses!;
 }
 
-export function emptyWorkspace(): Row {
-  return Object.fromEntries(workspaceSchema.WORKSPACE_TABLE_KEYS.map((k) => [k, []]));
+export function emptyWorkspace(): Workspace {
+  return Object.fromEntries(workspaceSchema.WORKSPACE_TABLE_KEYS.map((k) => [k, []])) as unknown as Workspace;
 }
 
-export function checked(input: unknown): Row {
+export function checked(input: unknown): Workspace {
   try {
     const state = JSON.parse(
       JSON.stringify(
@@ -64,10 +66,10 @@ export function checked(input: unknown): Row {
 // Rebase unrelated records. Report overlapping changes explicitly, including delete versus edit.
 // Records are matched by _id at every level, so two planners can edit different sections of one
 // course, and objects such as modelInputs merge key by key.
-export function mergeState(base: Row, edited: Row, current: Row): Row {
+export function mergeState(base: Workspace, edited: Workspace, current: Workspace): Workspace {
   for (const value of [base, edited, current])
     if (!isObject(value)) throw new Problem(422, 'Expected a workspace object.');
-  return mergeValue(base, edited, current, 'the workspace') as Row;
+  return mergeValue(base, edited, current, 'the workspace') as Workspace;
 }
 const isObject = (value: unknown): value is Row =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);

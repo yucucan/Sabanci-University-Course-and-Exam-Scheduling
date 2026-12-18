@@ -1,4 +1,4 @@
-import { render } from '../core/app.js';
+import { render } from '../core/app.ts';
 import { blockPolicyModel, moveConstraint, setBlockPolicy, setConstraintImportance, setCourseStaffPolicies, toggleRelationshipStrength } from '../core/planning.js';
 
 const focus = (selector) => document.querySelector(selector)?.focus();

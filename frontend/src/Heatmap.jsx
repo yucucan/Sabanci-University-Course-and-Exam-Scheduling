@@ -1,4 +1,4 @@
-import { t } from './i18n.js';
+import { t } from './i18n.ts';
 
 // The weekly heatmap of Room occupancy and staff availability: one row per teaching block, one
 // column per day. Cells without a configured block show a dash; renderCell draws the others.

@@ -1,15 +1,50 @@
-import { useField } from './fields.js';
-import { t } from './i18n.js';
+import type { ReactNode } from 'react';
+import type { RecordKey } from '../../shared/workspace';
+import { useField } from './fields.ts';
+import { t } from './i18n.ts';
 
-// A list of records (recordTableModel in workspace.js): search, column sorting, and Add, Edit and
-// Delete through the workspace's record dialogs (the [data-action] handler in app.js). Same classes
+/** One row: its index in the table, the text of each column and, for linked cells, their href. */
+export interface RecordTableRow {
+  index: number;
+  cells: string[];
+  links: string[] | null;
+}
+
+/** A table as recordTableModel (src/core/workspace.js) gives it, with the list's search and order. */
+export interface RecordTableView {
+  key: RecordKey;
+  parent?: number;
+  title: string;
+  columns: { key: string; label: string }[];
+  total: number;
+  rows: RecordTableRow[];
+  query: string;
+  sort: string;
+}
+
+interface Props {
+  /** The page's view: the search box shows the table's query again when it changes. */
+  view: unknown;
+  table: RecordTableView;
+  onQuery: (query: string) => void;
+  onSort: (column: string) => void;
+  readOnly: boolean;
+  extra?: { label: string; render: (row: RecordTableRow) => ReactNode }[];
+  actions?: (row: RecordTableRow) => ReactNode;
+  tools?: ReactNode;
+  empty?: string;
+  addLabel?: string;
+}
+
+// A list of records (recordTableModel in src/core/workspace.js): search, column sorting, and Add, Edit and
+// Delete through the workspace's record dialogs (the [data-action] handler in src/core/app.ts). Same classes
 // as the classic tables. `extra` adds columns before Actions ({label, render(row)}), `actions(row)`
 // adds buttons before Edit, and `tools` goes after the Add button. A table of a course's sections,
 // labs or distributions carries `parent` (the course), which the dialogs need; a cell with a link
 // (`row.links`) is drawn as one.
-export default function RecordTable({ view, table, onQuery, onSort, readOnly, extra = [], actions, tools, empty, addLabel }) {
-  const search = useField(view, table.query, (el) => onQuery(el.value), 'input');
-  const order = (key) => (table.sort === key ? 'ascending' : table.sort === key + '-desc' ? 'descending' : 'none');
+export default function RecordTable({ view, table, onQuery, onSort, readOnly, extra = [], actions, tools, empty, addLabel }: Props) {
+  const search = useField<HTMLInputElement>(view, table.query, (el) => onQuery(el.value), 'input');
+  const order = (key: string): 'ascending' | 'descending' | 'none' => (table.sort === key ? 'ascending' : table.sort === key + '-desc' ? 'descending' : 'none');
   return (
     <div className="data-table" data-key={table.key}>
       <div className="toolbar">
@@ -26,7 +61,7 @@ export default function RecordTable({ view, table, onQuery, onSort, readOnly, ex
               {table.columns.map((col) => (
                 <th scope="col" aria-sort={order(col.key)} key={col.key}>
                   <button type="button" className="sort-button" data-sort={col.key} onClick={() => onSort(col.key)}>
-                    {t(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓' }[order(col.key)] || '↕'}</span>
+                    {t(col.label)} <span aria-hidden="true">{({ ascending: '↑', descending: '↓', none: '↕' } as const)[order(col.key)]}</span>
                   </button>
                 </th>
               ))}

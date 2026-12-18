@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { useField } from './fields.js';
-import { t } from './i18n.js';
+import { useField } from './fields.ts';
+import { t } from './i18n.ts';
 
 // The Filters and Sort bar of list pages: the filters stay folded away until asked for, and the
 // count says how many are narrowing the list. Same structure and ids as the classic pages.

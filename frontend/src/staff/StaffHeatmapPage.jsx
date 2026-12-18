@@ -1,9 +1,9 @@
 import { HeatLegend, HeatmapTable } from '../Heatmap.jsx';
-import { t } from '../i18n.js';
-import { PageHeading } from '../ui.jsx';
+import { t } from '../i18n.ts';
+import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
-import { useModel } from '../hooks.js';
+import { useModel } from '../hooks.ts';
 import { heatmapModel } from './model.js';
 import { people, useStaffView } from './view.js';
 

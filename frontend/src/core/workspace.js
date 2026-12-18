@@ -1,6 +1,6 @@
 /* Additional workspace screens. All records remain local to this browser. */
-import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.js';
-import { expose } from './expose.js';
+import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
+import { expose } from './expose.ts';
 
 
 const undoHistory = [];

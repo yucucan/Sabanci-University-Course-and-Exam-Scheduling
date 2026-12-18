@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import FitDiagnostics from './FitDiagnostics.jsx';
 import { planning, usePlanning } from './store.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 import { Disruption, PlanningNav, Stat } from './common.jsx';
 
 const STAGES = [

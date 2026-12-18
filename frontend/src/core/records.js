@@ -1,8 +1,8 @@
-import { courseIsEnabled, data, days, options, persist, rowsFor, schemas, titles } from './app.js';
+import { courseIsEnabled, data, days, options, persist, rowsFor, schemas, titles } from './app.ts';
 import { allSessions, checkpoint, isScheduled, recordTableModel, usesSabanciBlocks } from './workspace.js';
 import { roomHref } from './occupancy.js';
 import { assistantFields, optionLabel, sessionsForStaff, staffAssignment, staffHref, staffName } from './staff.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 // Record pages (#courses/edit/N, #instructors/edit/N, #classrooms/edit/N) are drawn by React
 // (frontend/src/records), which works them out from these models. The details form is saved

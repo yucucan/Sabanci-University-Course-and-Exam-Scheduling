@@ -1,12 +1,12 @@
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
-import RecordTable from '../RecordTable.jsx';
-import { PageHeading } from '../ui.jsx';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
+import RecordTable from '../RecordTable.tsx';
+import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.jsx';
 import { useMemo } from 'react';
-import { sharedViewer, useModel, useTables } from '../hooks.js';
+import { sharedViewer, useModel, useTables } from '../hooks.ts';
 import { rules } from './model.js';
-import { useViewState, viewState } from '../viewState.js';
+import { useViewState, viewState } from '../viewState.ts';
 import { blockPolicyModel, constraintGroupModel, relationshipTableModel } from '../core/planning.js';
 
 // The constraint cards' order (constraintGroupModel in planning.js), kept for the whole visit.

@@ -1,7 +1,7 @@
-import { t } from '../i18n.js';
-import { PageHeading } from '../ui.jsx';
+import { t } from '../i18n.ts';
+import { PageHeading } from '../ui.tsx';
 import { exams, allocationModel } from './model.js';
-import { useModel } from '../hooks.js';
+import { useModel } from '../hooks.ts';
 
 // "Allocate rooms and times" (#exam-allocation): search options, Generate and Fit all, and the
 // preview to apply, or else the exams that cannot fit and ways to fit them. Model:

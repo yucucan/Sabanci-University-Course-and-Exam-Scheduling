@@ -1,9 +1,9 @@
 import Calendar from '../Calendar.jsx';
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
-import { PageHeading, Stat } from '../ui.jsx';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
+import { PageHeading, Stat } from '../ui.tsx';
 import { UnscheduledNotice } from './common.jsx';
-import { useModel } from '../hooks.js';
+import { useModel } from '../hooks.ts';
 import { editInStudio, routeEmail, scheduleModel } from './model.js';
 import { people, useStaffView } from './view.js';
 

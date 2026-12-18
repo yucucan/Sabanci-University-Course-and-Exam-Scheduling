@@ -1,9 +1,9 @@
-import { t } from '../i18n.js';
-import IssueCard from '../IssueCard.jsx';
+import { t } from '../i18n.ts';
+import IssueCard from '../IssueCard.tsx';
 import FitDiagnostics from '../planning/FitDiagnostics.jsx';
-import { PageHeading } from '../ui.jsx';
+import { PageHeading } from '../ui.tsx';
 import { useState } from 'react';
-import { now, useModel } from '../hooks.js';
+import { now, useModel } from '../hooks.ts';
 import { scheduleChecksModel } from '../core/workspace.js';
 
 // Schedule checks (#issues): counts per category, the "ways to fit everything" panel, and every

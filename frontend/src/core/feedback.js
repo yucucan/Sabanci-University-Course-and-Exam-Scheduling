@@ -1,5 +1,5 @@
-import { STORAGE_KEY } from './app.js';
-import { expose } from './expose.js';
+import { STORAGE_KEY } from './app.ts';
+import { expose } from './expose.ts';
 
 
 const feedbackStorageKey=STORAGE_KEY+'-feedback';

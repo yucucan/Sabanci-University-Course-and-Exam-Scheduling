@@ -1,5 +1,5 @@
 /* Defterdar UI Enhancements: Light/Dark theme toggle, EN/TR localization, and live sidebar badges. */
-import { afterRender, beforeRender, data, render } from './app.js';
+import { afterRender, beforeRender, data, render } from './app.ts';
 import { scheduleIssues } from './staff.js';
 import { examIsAssigned } from './exams.js';
 
@@ -174,7 +174,7 @@ import { examIsAssigned } from './exams.js';
   } catch (_) {}
 
   window.getDefterdarLang = () => currentLang;
-  // React pages translate their own labels with the same table (frontend/src/i18n.js).
+  // React pages translate their own labels with the same table (frontend/src/i18n.ts).
   window.translateDefterdar = (text) => (currentLang === 'tr' && (EXACT_TR[text] || DAY_TR[text])) || text;
   window.trText = (en, tr) => (currentLang === 'tr' ? tr : en);
 
@@ -195,7 +195,7 @@ import { examIsAssigned } from './exams.js';
   window.addEventListener('beforeprint', () => { if (currentTheme === 'dark') document.documentElement.dataset.theme = 'light'; });
   window.addEventListener('afterprint', () => { document.documentElement.dataset.theme = currentTheme; });
 
-  // React pages translate their own text (frontend/src/i18n.js): changing their DOM would confuse React.
+  // React pages translate their own text (frontend/src/i18n.ts): changing their DOM would confuse React.
   function swapText(el, trValue) {
     if (!el || el.closest('[data-react-root]')) return;
     if (el.dataset.enOrig === undefined) el.dataset.enOrig = el.textContent;

@@ -1,10 +1,10 @@
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 import RecordFields from '../RecordFields.jsx';
-import RecordTable from '../RecordTable.jsx';
-import { PageHeading } from '../ui.jsx';
+import RecordTable from '../RecordTable.tsx';
+import { PageHeading } from '../ui.tsx';
 import { useMemo } from 'react';
-import { sharedViewer, useModel, useTables } from '../hooks.js';
-import { render } from '../core/app.js';
+import { sharedViewer, useModel, useTables } from '../hooks.ts';
+import { render } from '../core/app.ts';
 import { cycleAvailability, recordPageModel } from '../core/records.js';
 import { currentRoute } from '../core/proposal.js';
 

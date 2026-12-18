@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ComponentType } from 'react';
 import SemestersPage from './semesters/SemestersPage.jsx';
 import ScheduleReviewPage from './planning/ScheduleReviewPage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
@@ -17,15 +17,15 @@ import ExamAllocationPage from './exams/ExamAllocationPage.jsx';
 import OverviewPage from './overview/OverviewPage.jsx';
 import FeedbackPage from './feedback/FeedbackPage.jsx';
 import RecordPage from './records/RecordPage.jsx';
-import GeneralPage from './general/GeneralPage.jsx';
+import GeneralPage from './general/GeneralPage.tsx';
 import GuidePage from './pages/GuidePage.jsx';
-import WelcomePage from './pages/WelcomePage.jsx';
-import NotFoundPage from './pages/NotFoundPage.jsx';
+import WelcomePage from './pages/WelcomePage.tsx';
+import NotFoundPage from './pages/NotFoundPage.tsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
-import { shell } from './core/react-shell.js';
+import { shell } from './core/react-shell.ts';
 
 // Pages with one component whatever follows the first part of the route.
-const PAGES = {
+const PAGES: Record<string, ComponentType> = {
   dashboard: OverviewPage,
   general: GeneralPage,
   semesters: SemestersPage,
@@ -41,7 +41,7 @@ const PAGES = {
 
 // The page for a route such as "instructors/schedule/a@b.c", and a key that changes whenever a
 // different page (or record) is shown, so the page starts afresh.
-export function pageFor(route) {
+export function pageFor(route: string): [ComponentType, string] {
   const [page = 'dashboard', action] = (route || 'dashboard').split('/');
   const edit = action === 'edit' && ['instructors', 'classrooms', 'courses'].includes(page);
   if (edit) return [RecordPage, route];
@@ -62,8 +62,8 @@ export function pageFor(route) {
   return [NotFoundPage, 'not-found'];
 }
 
-// src/core/react-shell.js: the route, and a new view after every render() of the workspace.
-const subscribe = (notify) => shell.subscribe(notify);
+// src/core/react-shell.ts: the route, and a new view after every render() of the workspace.
+const subscribe = (notify: () => void) => shell.subscribe(notify);
 const read = () => shell.view();
 
 // Everything in #main. Each page reads the workspace models through useModel; drawing the app again after

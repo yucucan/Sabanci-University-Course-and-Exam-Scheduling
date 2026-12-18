@@ -1,5 +1,5 @@
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
 import { rooms } from './view.js';
 
 // Campus, building, minimum seats and classroom types: the room scope of Room occupancy and the

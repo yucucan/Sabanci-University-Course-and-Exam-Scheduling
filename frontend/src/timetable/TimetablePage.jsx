@@ -1,5 +1,5 @@
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
 import { studio, useTimetable } from './store.js';
 import Calendar from '../Calendar.jsx';
 import Editor from './Editor.jsx';

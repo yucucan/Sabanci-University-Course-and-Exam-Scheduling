@@ -1,5 +1,5 @@
 import { planning, usePlanning } from './store.js';
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 
 // "Errors, unplaced sessions & ways to fit everything": on Schedule review (surface "planning")
 // and on Schedule checks (surface "issues"). Engine: diagnoseWorkspaceFit,

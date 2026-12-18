@@ -1,6 +1,6 @@
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 
-// The welcome page (#login). The sidebar is hidden here (app.js).
+// The welcome page (#login). The sidebar is hidden here (src/core/app.ts).
 export default function WelcomePage() {
   return (
     <section className="login">

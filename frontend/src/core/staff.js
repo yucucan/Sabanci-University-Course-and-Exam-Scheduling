@@ -1,8 +1,8 @@
 /* Teaching-team schedules. Existing instructor records and URLs stay compatible. */
-import { clone, data, days, f, foldSearch, notify, persist, render, schemas, titles } from './app.js';
+import { clone, data, days, f, foldSearch, notify, persist, render, schemas, titles } from './app.ts';
 import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minutes, unavailableHours, workspaceIssues } from './workspace.js';
 import { dayCodes, overlaps, percentage, roomCandidatesByRoom, roomHref, scheduledSessions, sessionKey, teachingHeatmapRows, windowValid } from './occupancy.js';
-import { expose } from './expose.js';
+import { expose } from './expose.ts';
 
 
 const staffRoles = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];

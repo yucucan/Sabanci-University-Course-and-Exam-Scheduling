@@ -1,8 +1,8 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { t } from '../i18n.js';
+import { t } from '../i18n.ts';
 import RecordFields from '../RecordFields.jsx';
-import { closeDialog, useRecordDialog } from './dialogState.js';
+import { closeDialog, useRecordDialog } from './dialogState.ts';
 
 // The Add / Edit dialog of a record (#editor). Model: recordDialogModel (records.js). The fields are
 // uncontrolled and saved by the workspace's submit handler (app.js), which reads them by name,

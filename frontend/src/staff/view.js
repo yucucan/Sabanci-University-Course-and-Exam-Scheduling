@@ -1,6 +1,6 @@
-import { useViewState, viewState } from '../viewState.js';
+import { useViewState, viewState } from '../viewState.ts';
 import { validSlot } from './model.js';
-import { notify } from '../core/app.js';
+import { notify } from '../core/app.ts';
 import { staffViewDefaults } from '../core/staff.js';
 
 // The teaching-staff pages' filters (staffInScope and staffFinderModel in staff.js), their order,

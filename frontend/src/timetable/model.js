@@ -1,4 +1,4 @@
-import { courseIsEnabled, data, days, notify, persist, render } from '../core/app.js';
+import { courseIsEnabled, data, days, notify, persist, render } from '../core/app.ts';
 import { allSessions, checkpoint, clock, compareRecords, isScheduled, minutes, sessionLabel, sessionRecord, teachingBlockCount } from '../core/workspace.js';
 import { roomHref, roomWindow, sessionKey } from '../core/occupancy.js';
 import { leadConflictsChecked, occupiedMinutes, sessionStaff, sessionsForStaff, staffHref, staffName, staffRole, staffWindow } from '../core/staff.js';

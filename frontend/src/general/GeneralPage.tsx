@@ -1,8 +1,8 @@
-import { t } from '../i18n.js';
-import RecordTable from '../RecordTable.jsx';
-import { PageHeading } from '../ui.jsx';
+import { t } from '../i18n.ts';
+import RecordTable, { type RecordTableView } from '../RecordTable.tsx';
+import { PageHeading } from '../ui.tsx';
 import { useMemo } from 'react';
-import { sharedViewer, useModel, useTables } from '../hooks.js';
+import { sharedViewer, useModel, useTables } from '../hooks.ts';
 import { generalModel } from '../core/workspace.js';
 
 // General (#general): the university's campuses, buildings, faculties, departments, room and course
@@ -13,7 +13,7 @@ export default function GeneralPage() {
   const model = useModel(() => generalModel(tables), [tables]);
   const readOnly = sharedViewer();
   const v = useMemo(() => ({ ...model, readOnly }), [model, readOnly]);
-  const list = { v, setQuery, sortColumn };
+  const list = { v, readOnly, setQuery, sortColumn };
   return (
     <div>
       <PageHeading title="General" description="Configure the university, teaching spaces, and academic timetable." />
@@ -44,12 +44,21 @@ export default function GeneralPage() {
   );
 }
 
-function ListPanel({ v, table, open, setQuery, sortColumn }) {
+interface ListProps {
+  v: unknown;
+  readOnly: boolean;
+  table: RecordTableView;
+  open: boolean;
+  setQuery: (key: string, query: string) => void;
+  sortColumn: (key: string, column: string) => void;
+}
+
+function ListPanel({ v, readOnly, table, open, setQuery, sortColumn }: ListProps) {
   return (
     <details className="panel" open={open}>
       <summary>{t(table.title)}</summary>
       <div className="panel-content">
-        <RecordTable view={v} table={table} readOnly={v.readOnly} onQuery={(value) => setQuery(table.key, value)} onSort={(column) => sortColumn(table.key, column)} />
+        <RecordTable view={v} table={table} readOnly={readOnly} onQuery={(value) => setQuery(table.key, value)} onSort={(column) => sortColumn(table.key, column)} />
       </div>
     </details>
   );

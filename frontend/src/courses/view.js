@@ -1,4 +1,4 @@
-import { viewState } from '../viewState.js';
+import { viewState } from '../viewState.ts';
 
 // The Courses list's filters (courseListModel in proposal.js) and order. Clearing keeps the order.
 export const FILTERS = { query: '', department: '', status: '', scheduleStatus: '', min: '', max: '' };

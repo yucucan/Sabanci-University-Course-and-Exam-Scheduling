@@ -1,4 +1,4 @@
-import { downloadJson } from '../core/app.js';
+import { downloadJson } from '../core/app.ts';
 import { clearFeedbackDraft, feedbackArchive, feedbackIsLocal, feedbackKey, publishReport, readFeedbackDraft, readFeedbackFile, readLocalFeedback, saveFeedbackDraft, saveLocalFeedback, stageFeedbackArchive } from '../core/feedback.js';
 
 // The report board and the reports kept in this browser (feedback.js), for Improvements and bugs.

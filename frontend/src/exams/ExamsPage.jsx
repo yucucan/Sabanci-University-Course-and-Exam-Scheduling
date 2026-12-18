@@ -1,10 +1,10 @@
-import { useField } from '../fields.js';
-import { t } from '../i18n.js';
-import RecordTable from '../RecordTable.jsx';
-import { PageHeading } from '../ui.jsx';
+import { useField } from '../fields.ts';
+import { t } from '../i18n.ts';
+import RecordTable from '../RecordTable.tsx';
+import { PageHeading } from '../ui.tsx';
 import { exams, listModel } from './model.js';
 import { useMemo } from 'react';
-import { useModel, useTables } from '../hooks.js';
+import { useModel, useTables } from '../hooks.ts';
 import { recordTableModel } from '../core/workspace.js';
 import { examListModel } from '../core/exams.js';
 
