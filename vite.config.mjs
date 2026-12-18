@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
 // The local server (scripts/site.ts) serves frontend/ as static files. React pages are built
@@ -23,5 +23,13 @@ export default defineConfig({
         assetFileNames: 'react-app[extname]',
       },
     },
+  },
+  // Component and page tests (npm run test:unit): frontend/src/**/*.test.ts(x), each file in its own
+  // jsdom page. src/test/boot.ts starts the whole app there; components can also be drawn alone.
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['src/test/setup.ts'],
+    environmentOptions: { jsdom: { url: 'http://localhost/', pretendToBeVisual: true } },
   },
 });

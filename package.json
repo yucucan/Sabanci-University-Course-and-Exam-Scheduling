@@ -20,25 +20,30 @@
     "test:api": "tsx --test --test-concurrency=1 tests/feedback.test.ts tests/planner.test.ts tests/local-database.test.ts",
     "test:browser": "tsx --test tests/feedback.browser.ts tests/planner.browser.ts",
     "pretest": "vite build",
-    "test": "node frontend/verify.cjs && node frontend/verify-proposal.cjs",
+    "test": "vitest run && node frontend/verify.cjs && node frontend/verify-proposal.cjs",
     "verify": "node frontend/verify.cjs",
     "verify:proposal": "node frontend/verify-proposal.cjs",
-    "pretest:browser": "vite build"
+    "pretest:browser": "vite build",
+    "test:unit": "vitest run"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.7.0",
+    "jsdom": "^20.0.3",
     "playwright-core": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^6.4.6"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "jsdom": "^20.0.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

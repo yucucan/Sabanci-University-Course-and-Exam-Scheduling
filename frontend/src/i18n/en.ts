@@ -425,6 +425,7 @@ export const en = {
   'header.undo': 'Undo',
 
   // nav
+  'nav.skip': 'Skip to content',
   'nav.classrooms': 'Classrooms',
   'nav.courses': 'Courses',
   'nav.examAlloc': 'Allocate rooms and times',
@@ -829,9 +830,6 @@ export const en = {
 
   // sidebar
   'sidebar.guideLink': 'First time here? Open the guide →',
-
-  // skip
-  'skip': 'Skip to content',
 
   // staff
   'staff.aboveMaximum': 'Above maximum',

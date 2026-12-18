@@ -102,6 +102,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'header.undo': 'Geri Al',
 
   // nav
+  'nav.skip': 'İçeriğe geç',
   'nav.classrooms': 'Derslikler',
   'nav.courses': 'Dersler',
   'nav.examAlloc': 'Sınav yeri ve saati ata',
@@ -162,9 +163,6 @@ export const tr: Partial<Record<MessageKey, string>> = {
 
   // sidebar
   'sidebar.guideLink': 'İlk kez mi buradasınız? Kılavuzu açın →',
-
-  // skip
-  'skip': 'İçeriğe geç',
 
   // staff
   'staff.findTeachingStaff': 'Öğretim elemanı bul',
