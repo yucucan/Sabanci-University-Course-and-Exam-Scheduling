@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { rooms } from './view.ts';
 import type { HeatmapView } from './model.ts';
 
@@ -19,39 +19,39 @@ export default function ScopeFilters({ view, scope, onClear }: { view: unknown; 
       <div className="panel-content">
         <div className="filter-bar">
           <label>
-            {t('Campus')}
+            {t('occupancy.campus')}
             <select id="room-campus" ref={campus}>
-              <option value="">{t('All campuses')}</option>
+              <option value="">{t('occupancy.allCampuses')}</option>
               {scope.campuses.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </label>
           <label>
-            {t('Building')}
+            {t('occupancy.building')}
             <select id="room-building" ref={building}>
-              <option value="">{t('All buildings')}</option>
+              <option value="">{t('occupancy.allBuildings')}</option>
               {scope.buildings.map((b) => (
                 <option key={b}>{b}</option>
               ))}
             </select>
           </label>
           <label>
-            {t('Minimum seats')}
-            <input id="room-min-seats" type="number" min="0" step="1" placeholder={t('Any capacity')} ref={seats} />
+            {t('occupancy.minimumSeats')}
+            <input id="room-min-seats" type="number" min="0" step="1" placeholder={t('occupancy.anyCapacity')} ref={seats} />
           </label>
           <button id="reset-room-filters" type="button" onClick={onClear}>
-            {t('Clear filters')}
+            {t('common.clearFilters')}
           </button>
         </div>
         <fieldset className="type-filters">
           <legend>
-            {t('Classroom types')} <span>{t('Choose any combination · none selected means all types')}</span>
+            {t('occupancy.classroomTypes')} <span>{t('occupancy.chooseAnyCombinationNoneSelected')}</span>
           </legend>
           {scope.types.map((type) => (
             <label className="type-chip" key={type.value}>
               <input type="checkbox" data-room-type={type.value} checked={type.checked} onChange={() => toggleType(type.value)} />
-              <span>{t(type.label)}</span>
+              <span>{tText(type.label)}</span>
             </label>
           ))}
         </fieldset>

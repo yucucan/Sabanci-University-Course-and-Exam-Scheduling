@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { studio } from './store.ts';
 import type { EditorView } from './model.ts';
 
@@ -14,11 +14,11 @@ export default function Editor({ editor }: { editor: EditorView }) {
   return (
     <aside className="panel timetable-editor-card">
       <div className="section-heading">
-        <h2>{t('Timetable Editor')}</h2>
+        <h2>{t('timetable.timetableEditor')}</h2>
       </div>
       <div className="panel-content">
         <p className="muted">
-          {t('Select a classroom or an instructor, or click any class block on the calendar to edit its day, time slot, room, or instructor directly.')}
+          {t('timetable.selectAClassroomOrAn')}
         </p>
       </div>
     </aside>
@@ -40,7 +40,7 @@ function Card({ title, onClose, aside, children, label }: CardProps) {
         <h2>{title}</h2>
         {onClose && (
           <button type="button" className="text-link" onClick={onClose}>
-            {t('Close ×')}
+            {t('timetable.close')}
           </button>
         )}
         {aside}
@@ -68,30 +68,30 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
     });
   };
   return (
-    <Card title={t('Edit Placement')} label={t('Edit selected session')} onClose={() => studio().deselect()}>
+    <Card title={t('timetable.editPlacement')} label={t('timetable.editSelectedSession')} onClose={() => studio().deselect()}>
       <div className="editor-session-meta">
         <strong>{e.label}</strong>
         <span>{e.course}</span>
         <div className="editor-badges">
           <span className="tag">
-            {e.demand} {t('students')}
+            {e.demand} {t('timetable.students')}
           </span>
-          <span className="tag">{e.room ? `${e.room.code} · ${e.room.capacity} ${t('seats')}` : t('No room')}</span>
+          <span className="tag">{e.room ? `${e.room.code} · ${e.room.capacity} ${t('common.seats')}` : t('common.noRoom')}</span>
         </div>
       </div>
       <form id="studio-edit-form" className="studio-form" onSubmit={submit}>
         <label>
-          {t('Day')}
+          {t('common.day')}
           <select name="day" value={day} onChange={(ev) => setDay(ev.target.value)}>
             {e.days.map((d) => (
               <option key={d.value} value={d.value}>
-                {t(d.label)}
+                {tText(d.label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          {t('Time slot')}
+          {t('timetable.timeSlot')}
           <select name="slot" value={slotValue} onChange={(ev) => setSlot(ev.target.value)}>
             {slots.map((s) => (
               <option key={s.value} value={s.value}>
@@ -101,10 +101,10 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
           </select>
         </label>
         <label>
-          {t('Classroom')}
+          {t('common.classroom')}
           <select name="classroom" defaultValue={e.classroom}>
-            <option value="">{t('Unassigned')}</option>
-            <optgroup label={`${t('Fits')} ${e.demand} ${t('students')}`}>
+            <option value="">{t('common.unassigned')}</option>
+            <optgroup label={`${t('timetable.fits')} ${e.demand} ${t('timetable.students')}`}>
               {e.fitRooms.map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}
@@ -112,7 +112,7 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
               ))}
             </optgroup>
             {e.smallRooms.length > 0 && (
-              <optgroup label={t('Smaller rooms')}>
+              <optgroup label={t('timetable.smallerRooms')}>
                 {e.smallRooms.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
@@ -123,9 +123,9 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
           </select>
         </label>
         <label>
-          {t('Lead instructor')}
+          {t('common.leadInstructor')}
           <select name="instructor" defaultValue={e.instructor}>
-            <option value="">{t('Unassigned')}</option>
+            <option value="">{t('common.unassigned')}</option>
             {e.staff.map((p) => (
               <option key={p.value} value={p.value}>
                 {p.label}
@@ -134,20 +134,20 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
           </select>
         </label>
         <label className="weekend-switch">
-          <input type="checkbox" name="fixedTime" defaultChecked={e.fixedTime} /> {t('Lock meeting time')}
+          <input type="checkbox" name="fixedTime" defaultChecked={e.fixedTime} /> {t('timetable.lockMeetingTime')}
         </label>
         <div className="studio-form-actions">
           <button type="submit" className="primary">
-            {t('Save placement')}
+            {t('timetable.savePlacement')}
           </button>
           <button type="button" data-studio-unplace onClick={() => studio().unplace()}>
-            {t('Unplace time')}
+            {t('timetable.unplaceTime')}
           </button>
         </div>
       </form>
-      <p className="studio-tip">{t('Tip: Click any highlighted green slot on the calendar to move this class in one click.')}</p>
+      <p className="studio-tip">{t('timetable.tipClickAnyHighlightedGreen')}</p>
       <a className="text-link" href={'#courses/edit/' + e.courseIndex}>
-        {t('Open full course record')} ↗
+        {t('timetable.openFullCourseRecord')} ↗
       </a>
     </Card>
   );
@@ -159,13 +159,13 @@ function AssignSlot({ e }: { e: Of<'assign'> }) {
     studio().place(String(new FormData(event.currentTarget).get('sessionKey') || ''));
   };
   return (
-    <Card title={`${t('Assign')} ${t(e.day)} ${e.start}`} onClose={() => studio().clearSlot()}>
+    <Card title={`${t('timetable.assign')} ${tText(e.day)} ${e.start}`} onClose={() => studio().clearSlot()}>
       <p className="muted">
-        {t('Place a section into')} <strong>{e.target}</strong> ({t(e.day)} {e.start}–{e.end}).
+        {t('timetable.placeASectionInto')} <strong>{e.target}</strong> ({tText(e.day)} {e.start}–{e.end}).
       </p>
       <form id="studio-place-slot-form" className="studio-form" onSubmit={submit}>
         <label>
-          {t('Session')}
+          {t('timetable.session')}
           <select name="sessionKey">
             {e.candidates.map((c) => (
               <option key={c.value} value={c.value}>
@@ -175,7 +175,7 @@ function AssignSlot({ e }: { e: Of<'assign'> }) {
           </select>
         </label>
         <button type="submit" className="primary">
-          {t('Assign here')}
+          {t('timetable.assignHere')}
         </button>
       </form>
     </Card>
@@ -189,7 +189,7 @@ function FocusSummary({ e }: { e: Of<'room'> | Of<'person'> }) {
       title={e.title}
       aside={
         <a href={e.href}>
-          {t(room ? 'Full room view' : 'Full staff view')} ↗
+          {room ? t('timetable.fullRoomView') : t('timetable.fullStaffView')} ↗
         </a>
       }
     >
@@ -204,15 +204,15 @@ function FocusSummary({ e }: { e: Of<'room'> | Of<'person'> }) {
         {room ? (
           <>
             <strong>
-              {e.hours} {t('hrs/week')}
+              {e.hours} {t('timetable.hrsWeek')}
             </strong>{' '}
-            {t('booked across')} {e.sessions.length} {t('session(s)')}.{' '}
-            {t('Click any class block to move its time or room, or turn on Paint Availability.')}
+            {t('timetable.bookedAcross')} {e.sessions.length} {t('timetable.sessionS')}.{' '}
+            {t('timetable.clickAnyClassBlockTo2')}
           </>
         ) : (
           <>
-            {t('Target')}: {e.target} {t('hrs/day')}.{' '}
-            {t('Click any class block to edit its slot, or toggle Paint Availability to mark preferred/unavailable hours.')}
+            {t('timetable.target')}: {e.target} {t('timetable.hrsDay')}.{' '}
+            {t('timetable.clickAnyClassBlockTo')}
           </>
         )}
       </p>
@@ -223,7 +223,7 @@ function FocusSummary({ e }: { e: Of<'room'> | Of<'person'> }) {
             <span>{s.detail}</span>
           </button>
         ))}
-        {!e.sessions.length && <p className="muted">{t(room ? 'No scheduled classes in this classroom.' : 'No scheduled classes for this person.')}</p>}
+        {!e.sessions.length && <p className="muted">{room ? t('timetable.noScheduledClassesInThis') : t('timetable.noScheduledClassesForThis')}</p>}
       </div>
     </Card>
   );

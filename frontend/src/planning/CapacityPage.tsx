@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Disruption, PageHeading, PlanningNav, useField } from './common.tsx';
 import { planning, usePlanning } from './store.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import type { CapacityView } from './model.ts';
 
 // Capacity comparison (#planning/counterfactual). Measures: computeScheduleMetrics and
@@ -15,38 +15,38 @@ export default function CapacityPage() {
       <PlanningNav active="planning/counterfactual" />
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Schedule measurements')}</h2>
+          <h2>{t('planning.scheduleMeasurements')}</h2>
         </div>
         <div className="panel-content">
           {c ? (
             <>
               <p>
-                {t('Last applied comparison')} · {new Date(c.appliedAt).toLocaleDateString()}.{' '}
-                {t('The current column reflects subsequent edits and Undo.')}
+                {t('planning.lastAppliedComparison')} · {new Date(c.appliedAt).toLocaleDateString()}.{' '}
+                {t('planning.theCurrentColumnReflectsSubsequent')}
               </p>
               {c.disruption && <Disruption d={c.disruption} />}
             </>
           ) : (
-            <p>{t('Apply a reviewed schedule to save its before and after measurements here.')}</p>
+            <p>{t('planning.applyAReviewedScheduleTo')}</p>
           )}
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>{t('Measure')}</th>
+                  <th>{t('planning.measure')}</th>
                   {c && (
                     <>
-                      <th>{t('Before changes')}</th>
-                      <th>{t('After changes')}</th>
+                      <th>{t('planning.beforeChanges')}</th>
+                      <th>{t('planning.afterChanges')}</th>
                     </>
                   )}
-                  <th>{t('Current schedule')}</th>
+                  <th>{t('planning.currentSchedule')}</th>
                 </tr>
               </thead>
               <tbody>
                 {v.measures.map((m) => (
                   <tr key={m.label}>
-                    <th scope="row">{t(m.label)}</th>
+                    <th scope="row">{tText(m.label)}</th>
                     {c && (
                       <>
                         <td>
@@ -87,15 +87,15 @@ function FreeCapacity({ v }: { v: CapacityView }) {
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{t('Available capacity by room type')}</h2>
+        <h2>{t('planning.availableCapacityByRoomType')}</h2>
       </div>
       <div className="panel-content">
-        <p>{t('Counts configured time blocks that are free of bookings and room unavailability. Seat-hours measure seat capacity over time.')}</p>
+        <p>{t('planning.countsConfiguredTimeBlocksThat')}</p>
         <div className="form-grid">
           <label>
-            {t('Day')}
+            {t('common.day')}
             <select id="capacity-day" ref={day}>
-              <option value="">{t('All days')}</option>
+              <option value="">{t('common.allDays')}</option>
               {v.days.map((d) => (
                 <option key={d} value={d}>
                   {d}
@@ -104,9 +104,9 @@ function FreeCapacity({ v }: { v: CapacityView }) {
             </select>
           </label>
           <label>
-            {t('Time block')}
+            {t('common.timeBlock')}
             <select id="capacity-slot" ref={block}>
-              <option value="">{t('All configured blocks')}</option>
+              <option value="">{t('planning.allConfiguredBlocks')}</option>
               {v.blocks.map((b) => (
                 <option key={b} value={b}>
                   {b}
@@ -116,7 +116,7 @@ function FreeCapacity({ v }: { v: CapacityView }) {
           </label>
         </div>
         <label>
-          {t('Demand increase per scheduled session (%)')}
+          {t('planning.demandIncreasePerScheduledSession')}
           <input
             id="cf-surge-slider"
             type="range"
@@ -128,16 +128,16 @@ function FreeCapacity({ v }: { v: CapacityView }) {
           />
           <output id="cf-surge-value">{moving ?? v.surge}%</output>
         </label>
-        <p>{t('The shortfall shows the additional seats needed in currently assigned rooms during the selected blocks. Review room changes separately.')}</p>
+        <p>{t('planning.theShortfallShowsTheAdditional')}</p>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>{t('Room type')}</th>
-                <th>{t('Rooms')}</th>
-                <th>{t('Free room-hours')}</th>
-                <th>{t('Free seat-hours')}</th>
-                <th>{t('Seat shortfall at this demand')}</th>
+                <th>{t('planning.roomType')}</th>
+                <th>{t('planning.rooms')}</th>
+                <th>{t('planning.freeRoomHours')}</th>
+                <th>{t('planning.freeSeatHours')}</th>
+                <th>{t('planning.seatShortfallAtThisDemand')}</th>
               </tr>
             </thead>
             <tbody>

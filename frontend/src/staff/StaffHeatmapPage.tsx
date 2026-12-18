@@ -1,5 +1,5 @@
 import { HeatLegend, HeatmapTable } from '../Heatmap.tsx';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.tsx';
@@ -21,15 +21,15 @@ export default function StaffHeatmapPage() {
       </ViewControls>
       <div className="toolbar">
         <button id="print-staff-heatmap" type="button" onClick={() => window.print()}>
-          {t('Print view')}
+          {t('common.printView')}
         </button>
       </div>
       <UnscheduledNotice count={v.unscheduled} />
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Teaching-staff heatmap')}</h2>
+          <h2>{t('staff.teachingStaffHeatmap')}</h2>
           <small>
-            {v.people} {t('people')} · {t('teaching ÷ matching staff')}
+            {v.people} {t('staff.people')} · {t('staff.teachingMatchingStaff')}
           </small>
         </div>
         <HeatLegend less="Less busy" more="More busy" />
@@ -46,26 +46,26 @@ export default function StaffHeatmapPage() {
                 data-staff-slot-start={c.start}
                 data-staff-slot-end={c.end}
                 aria-pressed={c.selected}
-                aria-label={`${t(c.day)} ${c.start}: ${c.busy} / ${v.people} ${t('teaching')}, ${c.free} ${t('free')}`}
+                aria-label={`${tText(c.day)} ${c.start}: ${c.busy} / ${v.people} ${t('staff.teaching')}, ${c.free} ${t('common.free')}`}
                 onClick={() => people.inspect(c.day, c.start, c.end)}
               >
                 <strong>{c.percent}%</strong>
                 <span>
-                  {c.busy} / {v.people} {t('teaching')}
+                  {c.busy} / {v.people} {t('staff.teaching')}
                 </span>
                 <small>
-                  {c.free} {t('free')}
-                  {c.blocked ? ` · ${c.blocked} ${t('unavailable')}` : ''}
+                  {c.free} {t('common.free')}
+                  {c.blocked ? ` · ${c.blocked} ${t('common.unavailable')}` : ''}
                 </small>
               </button>
             )}
           />
         ) : (
-          <p className="empty">{t('No staff match these filters.')}</p>
+          <p className="empty">{t('staff.noStaffMatchTheseFilters')}</p>
         )}
       </section>
       <section id="staff-slot-inspector" aria-live="polite">
-        {v.inspector ? <Inspector s={v.inspector} /> : <div className="slot-hint">{t('Select a time slot above to inspect teaching-staff availability.')}</div>}
+        {v.inspector ? <Inspector s={v.inspector} /> : <div className="slot-hint">{t('staff.selectATimeSlotAbove')}</div>}
       </section>
     </div>
   );
@@ -77,14 +77,14 @@ function Inspector({ s }: { s: NonNullable<HeatmapView['inspector']> }) {
       <div className="section-heading">
         <div>
           <h2 id="staff-slot-heading" tabIndex={-1}>
-            {t(s.day)} · {s.start}–{s.end}
+            {tText(s.day)} · {s.start}–{s.end}
           </h2>
           <small>
-            {s.free} {t('free')} · {s.teaching} {t('teaching')}
+            {s.free} {t('common.free')} · {s.teaching} {t('staff.teaching')}
           </small>
         </div>
         <button id="staff-find-this-slot" type="button" onClick={() => people.findStaff()}>
-          {t('Find staff for this time →')}
+          {t('staff.findStaffForThisTime')}
         </button>
       </div>
       <div className="panel-content slot-room-list">
@@ -92,13 +92,13 @@ function Inspector({ s }: { s: NonNullable<HeatmapView['inspector']> }) {
           <a className={'slot-room ' + p.style} href={p.href} key={p.email}>
             <div>
               <strong>{p.name}</strong>
-              <small>{t(p.role)}</small>
+              <small>{tText(p.role)}</small>
             </div>
-            <span className={'room-status ' + p.style}>{t(p.label)}</span>
-            <small>{t(p.detail)}</small>
+            <span className={'room-status ' + p.style}>{tText(p.label)}</span>
+            <small>{tText(p.detail)}</small>
           </a>
         ))}
-        {!s.people.length && <p>{t('No staff match these filters.')}</p>}
+        {!s.people.length && <p>{t('staff.noStaffMatchTheseFilters')}</p>}
       </div>
     </section>
   );

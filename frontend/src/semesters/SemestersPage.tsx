@@ -25,7 +25,7 @@ export default function SemestersPage() {
   const head = (
     <div className="page-heading">
       <div>
-        <h1>{t('Shared semesters')}</h1>
+        <h1>{t('semesters.sharedSemesters')}</h1>
         <p>Invite planners, edit semester records, and review scheduling runs.</p>
       </div>
     </div>

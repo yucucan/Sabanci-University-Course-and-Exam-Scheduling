@@ -20,7 +20,6 @@ declare global {
     /** The open shared semester's name, or '' (src/core/shared.ts). */
     sharedSemesterName?: () => string;
     /** The Turkish label for an English one, when Turkish is on (src/core/ui-enhancements.ts). */
-    translateDefterdar?: (text: string) => string;
     /** Issue counts for the sidebar badge, worked out once per render (src/core/ui-enhancements.ts). */
     __lastIssuesSummary: { len: number; hard: number } | null;
   }

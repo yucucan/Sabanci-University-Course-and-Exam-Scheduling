@@ -30,9 +30,9 @@ export default function ExamsPage() {
       <PageHeading title="Exam scheduling" description="Manage midterms, finals, and the windows when they can be scheduled." />
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Exams')}</h2>
+          <h2>{t('exams.exams2')}</h2>
           <span>
-            {v.exams.unassigned} {t('awaiting allocation')}
+            {v.exams.unassigned} {t('exams.awaitingAllocation')}
           </span>
         </div>
         <div className="panel-content">
@@ -53,13 +53,13 @@ export default function ExamsPage() {
                       ))}
                     </ul>
                   ) : (
-                    t(row.assigned ? 'No findings' : 'Awaiting allocation')
+                    (row.assigned ? t('exams.noFindings') : t('exams.awaitingAllocation2'))
                   ),
               },
             ]}
             tools={
               <button type="button" id="download-exam-allocations" onClick={() => e.downloadCsv()}>
-                {t('Download exam allocations (CSV)')}
+                {t('exams.downloadExamAllocationsCsv')}
               </button>
             }
           />
@@ -67,15 +67,15 @@ export default function ExamsPage() {
       </section>
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Allowed exam windows')}</h2>
-          <a href="#exam-allocation">{t('Allocate rooms and times →')}</a>
+          <h2>{t('exams.allowedExamWindows')}</h2>
+          <a href="#exam-allocation">{t('exams.allocateRoomsAndTimes')}</a>
         </div>
         <div className="panel-content">
           <p>
-            {t('Add a date and time window for each midterm or final exam period. The search tries starts every 15 minutes from the beginning of each window.')}
+            {t('exams.addADateAndTime')}
           </p>
           <button type="button" id="fall-final-periods" disabled={v.readOnly} onClick={() => e.addFallFinalPeriods()}>
-            {t('Add Fall 2026 final periods')}
+            {t('exams.addFall2026FinalPeriods')}
           </button>
           <RecordTable view={v} table={v.windows} readOnly={v.readOnly} onQuery={(value) => setQuery('examWindows', value)} onSort={(column) => sortColumn('examWindows', column)} />
         </div>
@@ -96,38 +96,38 @@ function ProctorBoard({ v, board }: { v: Page; board: Board }) {
     <section className="panel" id="proctor-coverage-board">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">{t('PROCTORING & READINESS')}</span>
-          <h2>{t('Exam proctor coverage & readiness board')}</h2>
+          <span className="eyebrow">{t('exams.proctoringReadiness')}</span>
+          <h2>{t('exams.examProctorCoverageReadinessBoard')}</h2>
         </div>
         <span className="tag" id="daily-limit-coverage-badge">
-          {t('Daily-limit student cohort data:')} {board.cohortCovered}/{board.exams} {t('exams')} ({board.cohortPct}%)
-          {board.sharedPairs ? ` · ${board.sharedPairs} ${t('shared-enrollment pairs')}` : ''}
+          {t('exams.dailyLimitStudentCohortData')} {board.cohortCovered}/{board.exams} {t('exams.exams')} ({board.cohortPct}%)
+          {board.sharedPairs ? ` · ${board.sharedPairs} ${t('exams.sharedEnrollmentPairs')}` : ''}
         </span>
       </div>
       <div className="panel-content">
         <div className="stats">
           <div className="stat">
-            <span>{t('Room bookings covered')}</span>
+            <span>{t('exams.roomBookingsCovered')}</span>
             <strong>
               {board.covered} / {board.bookings}
             </strong>
             <small>
-              {board.uncovered} {t('room sitting(s) need a proctor')}
+              {board.uncovered} {t('exams.roomSittingSNeedA')}
             </small>
           </div>
           <div className="stat">
-            <span>{t('Staff proctoring load')}</span>
+            <span>{t('exams.staffProctoringLoad')}</span>
             <strong>
-              {board.activeStaff} {t('active')}
+              {board.activeStaff} {t('common.active')}
             </strong>
             <small>
-              {board.proctorHours} {t('proctor-hrs')} · max {board.maxDuties} {t('sitting(s)/person')}
+              {board.proctorHours} {t('exams.proctorHrs')} · max {board.maxDuties} {t('exams.sittingSPerson')}
             </small>
           </div>
           <div className="stat">
-            <span>{t('2-exams/day cohort coverage')}</span>
+            <span>{t('exams.2ExamsDayCohortCoverage')}</span>
             <strong>{board.cohortPct}%</strong>
-            <small>{t(board.cohortCovered === board.exams && board.exams ? 'All exams carry student/cohort IDs' : 'Supply confirmedGroups for full individual student checks')}</small>
+            <small>{board.cohortCovered === board.exams && board.exams ? t('exams.allExamsCarryStudentCohort') : t('exams.supplyConfirmedgroupsForFullIndividual')}</small>
           </div>
         </div>
         {board.bookings ? (
@@ -135,13 +135,13 @@ function ProctorBoard({ v, board }: { v: Page; board: Board }) {
             <div className="toolbar">
               <label className="weekend-switch">
                 <input type="checkbox" id="proctor-uncovered-only" checked={board.uncoveredOnly} onChange={(event) => e.setBoard('uncoveredOnly', event.target.checked)} />{' '}
-                {t('Uncovered room bookings only')} ({board.uncovered})
+                {t('exams.uncoveredRoomBookingsOnly')} ({board.uncovered})
               </label>
               <label>
-                {t('Date')}{' '}
+                {t('exams.date')}{' '}
                 <select id="proctor-date-filter" ref={date}>
                   <option value="">
-                    {t('All dates')} ({board.dates.length})
+                    {t('exams.allDates')} ({board.dates.length})
                   </option>
                   {board.dates.map((d) => (
                     <option key={d} value={d}>
@@ -151,34 +151,34 @@ function ProctorBoard({ v, board }: { v: Page; board: Board }) {
                 </select>
               </label>
               <label>
-                {t('Staff pool')}{' '}
+                {t('exams.staffPool')}{' '}
                 <select id="proctor-role-filter" ref={role}>
-                  <option value="">{t('All teaching staff')}</option>
-                  <option value="assistants">{t('Assistants (TA / LA) only')}</option>
-                  <option value="instructors">{t('Instructors only')}</option>
+                  <option value="">{t('exams.allTeachingStaff')}</option>
+                  <option value="assistants">{t('exams.assistantsTaLaOnly')}</option>
+                  <option value="instructors">{t('exams.instructorsOnly')}</option>
                 </select>
               </label>
               <button type="button" className="primary" id="auto-assign-proctors" disabled={!board.uncovered || v.readOnly} onClick={() => e.autoAssign()}>
-                {t('Auto-assign uncovered proctors')}
+                {t('exams.autoAssignUncoveredProctors')}
               </button>
             </div>
             {board.rows.length ? (
               <>
                 <p className="muted">
-                  {t('Showing')} {board.rows.length} {t('of')} {board.matching}{' '}
+                  {t('exams.showing')} {board.rows.length} {t('common.of')} {board.matching}{' '}
                   {t(
-                    'matching room sitting(s). Staff options are filtered by availability, class schedule, and overlapping exam duties, ordered from lowest to highest proctoring load.',
+                    'exams.matchingRoomSittingSStaff',
                   )}
                 </p>
                 <div className="table-wrap">
                   <table id="proctor-bookings-table">
                     <thead>
                       <tr>
-                        <th>{t('Exam')}</th>
-                        <th>{t('Date & time')}</th>
-                        <th>{t('Room & seats')}</th>
-                        <th>{t('Assign proctor (conflict-free first)')}</th>
-                        <th>{t('Free staff')}</th>
+                        <th>{t('exams.exam')}</th>
+                        <th>{t('exams.dateTime')}</th>
+                        <th>{t('exams.roomSeats')}</th>
+                        <th>{t('exams.assignProctorConflictFreeFirst')}</th>
+                        <th>{t('common.freeStaff')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -190,11 +190,11 @@ function ProctorBoard({ v, board }: { v: Page; board: Board }) {
                 </div>
               </>
             ) : (
-              <p>{t('All room bookings in this filter have assigned proctors.')}</p>
+              <p>{t('exams.allRoomBookingsInThis')}</p>
             )}
           </>
         ) : (
-          <p>{t('Allocate exam rooms and times first to assign room proctors here.')}</p>
+          <p>{t('exams.allocateExamRoomsAndTimes')}</p>
         )}
       </div>
     </section>
@@ -212,11 +212,11 @@ function BookingRow({ v, row }: { v: Page; row: Board['rows'][number] }) {
         {row.date} · {row.start}–{row.end}
       </td>
       <td>
-        <strong>{row.room}</strong> ({row.seated}/{row.seats} {t('seats')} · {t(row.primary ? 'primary' : 'split')})
+        <strong>{row.room}</strong> ({row.seated}/{row.seats} {t('common.seats')} · {row.primary ? t('exams.primary') : t('exams.split')})
       </td>
       <td>
-        <select data-proctor-booking={row.examIndex} data-proctor-room={row.room} aria-label={`${t('Proctor for')} ${row.course} ${t('in')} ${row.room}`} ref={proctor} disabled={v.readOnly}>
-          <option value="">{t('Unassigned')}</option>
+        <select data-proctor-booking={row.examIndex} data-proctor-room={row.room} aria-label={`${t('exams.proctorFor')} ${row.course} ${t('exams.in')} ${row.room}`} ref={proctor} disabled={v.readOnly}>
+          <option value="">{t('common.unassigned')}</option>
           {row.options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -225,7 +225,7 @@ function BookingRow({ v, row }: { v: Page; row: Board['rows'][number] }) {
         </select>
       </td>
       <td>
-        {row.free} {t('available')}
+        {row.free} {t('exams.available')}
       </td>
     </tr>
   );

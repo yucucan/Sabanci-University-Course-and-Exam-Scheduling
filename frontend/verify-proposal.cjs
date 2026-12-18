@@ -1222,6 +1222,23 @@ try{
       }
     }finally{upgrade.window.close();}
   }
+  // Language switch: the sidebar, header and React pages take their labels from the catalogues by key.
+  const langButton=lang=>document.querySelector(`#lang-toggle button[data-lang="${lang}"]`);
+  langButton('tr').click();
+  assert.equal(window.localStorage.getItem('defterdar-lang'),'tr');
+  assert.equal(document.documentElement.lang,'tr');
+  assert.equal(document.querySelector('[data-i18n="nav.courses"]').textContent,'Dersler');
+  assert.equal(document.getElementById('theme-toggle').textContent,'☾ Koyu');
+  route('courses');
+  assert.equal(document.querySelector('#main h1').textContent,'Dersler');
+  route('occupancy');
+  assert.equal(document.querySelector('#main h1').textContent,'Derslik doluluğu');
+  assert.match(document.querySelector('#main').textContent,/Pazartesi|Pzt/);
+  langButton('en').click();
+  assert.equal(document.querySelector('[data-i18n="nav.courses"]').textContent,'Courses');
+  assert.equal(document.querySelector('#main h1').textContent,'Room occupancy');
+  assert.doesNotMatch(document.querySelector('#main').textContent,/Pazartesi|Pzt/);
+  console.log('PASS: EN/TR switch: sidebar, header and page labels by key, model-supplied day names, saved choice.');
   console.log('PASS: catalogue, metadata distinctions, unique codes, all routes, import, branding and clean starting checks.');
   console.log('PASS: hidden filters, all-record defaults, sorting, arbitrary capacities, rule conversions/importance, weekend grids/checks/import, configured slots, numeric percentages, scenario repair/Undo, first-time guide, and saved/legacy workspace restoration.');
   console.log('PASS: course On/Off switches, active-only timetables/occupancy/staff hours/planning/checks, preserved assignments and integrity guards, inclusion filter/detail form, Undo, all-off plans, persistence and legacy defaults.');

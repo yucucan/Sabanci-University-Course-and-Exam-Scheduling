@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { RecordKey } from '../../shared/workspace';
 import { useField } from './fields.ts';
-import { t } from './i18n.ts';
+import { t, tText } from './i18n.ts';
 
 /** One row: its index in the table, the text of each column and, for linked cells, their href. */
 export interface RecordTableRow {
@@ -48,9 +48,9 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
   return (
     <div className="data-table" data-key={table.key}>
       <div className="toolbar">
-        <input className="search" type="search" aria-label={`${t('Search')} ${t(table.title)}`} placeholder={`${t('Search')} ${t(table.title).toLowerCase()}…`} ref={search} />
+        <input className="search" type="search" aria-label={`${t('common.search')} ${tText(table.title)}`} placeholder={`${t('common.search')} ${tText(table.title).toLowerCase()}…`} ref={search} />
         <button type="button" className="primary" data-action="add" data-key={table.key} data-parent={table.parent} disabled={readOnly}>
-          {addLabel ? t(addLabel) : `+ ${t('Add')} ${t(table.title)}`}
+          {addLabel ? tText(addLabel) : `+ ${t('common.add')} ${tText(table.title)}`}
         </button>
         {tools}
       </div>
@@ -61,16 +61,16 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
               {table.columns.map((col) => (
                 <th scope="col" aria-sort={order(col.key)} key={col.key}>
                   <button type="button" className="sort-button" data-sort={col.key} onClick={() => onSort(col.key)}>
-                    {t(col.label)} <span aria-hidden="true">{({ ascending: '↑', descending: '↓', none: '↕' } as const)[order(col.key)]}</span>
+                    {tText(col.label)} <span aria-hidden="true">{({ ascending: '↑', descending: '↓', none: '↕' } as const)[order(col.key)]}</span>
                   </button>
                 </th>
               ))}
               {extra.map((col) => (
                 <th scope="col" key={col.label}>
-                  {t(col.label)}
+                  {tText(col.label)}
                 </th>
               ))}
-              <th>{t('Actions')}</th>
+              <th>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -94,10 +94,10 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
                   <div className="actions">
                     {actions?.(row)}
                     <button type="button" data-action="edit" data-key={table.key} data-index={row.index} data-parent={table.parent} disabled={readOnly}>
-                      {t('Edit')}
+                      {t('common.edit')}
                     </button>
                     <button type="button" className="danger" data-action="delete" data-key={table.key} data-index={row.index} data-parent={table.parent} disabled={readOnly}>
-                      {t('Delete')}
+                      {t('common.delete')}
                     </button>
                   </div>
                 </td>
@@ -105,10 +105,10 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
             ))}
           </tbody>
         </table>
-        {!table.rows.length && <p className="empty">{t(table.total ? 'No records match this search.' : empty || 'No records yet. Add the first one above.')}</p>}
+        {!table.rows.length && <p className="empty">{tText(table.total ? 'No records match this search.' : empty || 'No records yet. Add the first one above.')}</p>}
       </div>
       <small className="row-count">
-        {table.rows.length === table.total ? `${table.total} ${t('records')}` : `${table.rows.length} ${t('of')} ${table.total} ${t('records')}`}
+        {table.rows.length === table.total ? `${table.total} ${t('common.records')}` : `${table.rows.length} ${t('common.of')} ${table.total} ${t('common.records')}`}
       </small>
     </div>
   );

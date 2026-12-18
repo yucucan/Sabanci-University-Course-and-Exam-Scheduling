@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { studio, useTimetable } from './store.ts';
 import Calendar from '../Calendar.tsx';
 import Editor from './Editor.tsx';
@@ -26,8 +26,8 @@ export default function TimetablePage() {
     <div>
       <div className="page-heading">
         <div>
-          <h1>{t('Weekly timetable')}</h1>
-          <p>{t('Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.')}</p>
+          <h1>{t('timetable.weeklyTimetable')}</h1>
+          <p>{t('timetable.focusOnAClassroomInstructor')}</p>
         </div>
       </div>
       <StudioBar v={v} />
@@ -37,11 +37,7 @@ export default function TimetablePage() {
           <div className="section-heading">
             <h2>{v.title}</h2>
             <small>
-              {t(
-                v.paint
-                  ? 'Click any :40 slot to cycle Available → Preferred → Unavailable'
-                  : '08:40–19:30 · click a block to edit or click an empty slot to assign',
-              )}
+              {v.paint ? t('timetable.clickAny40SlotTo') : t('timetable.08401930Click')}
             </small>
           </div>
           <Calendar model={v.calendar} onSelect={(key) => studio().select(key, true)} onSlot={(slot) => studio().clickSlot(slot)} />
@@ -59,21 +55,21 @@ function StudioBar({ v }: { v: TimetableView }) {
     <section className="panel timetable-studio-bar">
       <div className="panel-content">
         <div className="studio-mode-row">
-          <div className="studio-mode-tabs" role="tablist" aria-label={t('Timetable focus mode')}>
+          <div className="studio-mode-tabs" role="tablist" aria-label={t('timetable.timetableFocusMode')}>
             {MODES.map(([mode, label]) => (
               <button key={mode} type="button" className={v.mode === mode ? 'is-active' : undefined} data-studio-mode={mode} onClick={() => actions.setMode(mode)}>
-                {t(label)}
+                {tText(label)}
               </button>
             ))}
             {v.allCampusTab && (
               <button type="button" className={v.mode === 'all' ? 'is-active' : undefined} data-studio-mode="all" onClick={() => actions.setMode('all')}>
-                {t('All-Campus')}
+                {t('timetable.allCampus')}
               </button>
             )}
           </div>
           {v.canPaint && (
             <button type="button" id="studio-paint-btn" className={v.paint ? 'primary' : undefined} aria-pressed={v.paint} onClick={() => actions.togglePaint()}>
-              ✎ {t('Paint Availability')}
+              ✎ {t('timetable.paintAvailability')}
               {v.paint ? ' (ON)' : ''}
             </button>
           )}
@@ -110,10 +106,10 @@ function Departments({ v }: { v: TimetableView }) {
   return (
     <div className="studio-building-pills">
       <label style={{ minWidth: 210 }}>
-        {t('Department')}
+        {t('common.department')}
         <select id="studio-dept-filter" ref={field}>
           <option value="">
-            {t('All departments')} ({v.staffCount})
+            {t('common.allDepartments')} ({v.staffCount})
           </option>
           {(v.departments ?? []).map((d) => (
             <option key={d.value} value={d.value}>
@@ -131,9 +127,9 @@ function Focus({ v, kind, id, label, all }: { v: TimetableView; kind: FocusKind;
   return (
     <div className="studio-stepper-wrap">
       <label>
-        {t(label)}
+        {tText(label)}
         <select id={id} ref={field}>
-          <option value="">{t(all)}</option>
+          <option value="">{tText(all)}</option>
           {v.choices[kind].map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -143,10 +139,10 @@ function Focus({ v, kind, id, label, all }: { v: TimetableView; kind: FocusKind;
       </label>
       {v.steppers[kind] && (
         <div className="studio-step-btns">
-          <button type="button" data-studio-step="-1" title={t('Previous ' + STEP_TITLES[kind])} aria-label={t('Previous ' + STEP_TITLES[kind])} onClick={() => studio().step(-1)}>
+          <button type="button" data-studio-step="-1" title={tText('Previous ' + STEP_TITLES[kind])} aria-label={tText('Previous ' + STEP_TITLES[kind])} onClick={() => studio().step(-1)}>
             ◀
           </button>
-          <button type="button" data-studio-step="1" title={t('Next ' + STEP_TITLES[kind])} aria-label={t('Next ' + STEP_TITLES[kind])} onClick={() => studio().step(1)}>
+          <button type="button" data-studio-step="1" title={tText('Next ' + STEP_TITLES[kind])} aria-label={tText('Next ' + STEP_TITLES[kind])} onClick={() => studio().step(1)}>
             ▶
           </button>
         </div>
@@ -159,20 +155,20 @@ function Summary({ v }: { v: TimetableView }) {
   return (
     <div className="timetable-summary">
       <span>
-        <b>{v.scheduled}</b> {t('scheduled sessions')}
+        <b>{v.scheduled}</b> {t('timetable.scheduledSessions')}
       </span>
       <span>
-        <b>{v.awaiting}</b> {t('awaiting a time')}
+        <b>{v.awaiting}</b> {t('timetable.awaitingATime')}
       </span>
       <label className="weekend-switch">
         <input id="show-weekends" type="checkbox" checked={v.weekends} onChange={(e) => studio().setWeekends(e.target.checked)} />{' '}
-        {t('Show weekends')}
+        {t('common.showWeekends')}
       </label>
       <button id="clear-timetable-focus" type="button" onClick={() => studio().clearFocus()}>
-        {t('Clear filters')}
+        {t('common.clearFilters')}
       </button>
       <button id="print-timetable" type="button" onClick={() => studio().print()}>
-        {t('Print timetable')}
+        {t('common.printTimetable')}
       </button>
     </div>
   );
@@ -181,12 +177,12 @@ function Summary({ v }: { v: TimetableView }) {
 function Awaiting({ v }: { v: TimetableView }) {
   return (
     <details className="panel" open>
-      <summary>{t('Awaiting a time')}</summary>
+      <summary>{t('timetable.awaitingATime2')}</summary>
       <div className="panel-content">
         {v.unplaced.length > 0 && (
           <p>
             <button type="button" className="primary" data-open-fit-all>
-              {t('Find ways to fit unplaced sessions →')}
+              {t('timetable.findWaysToFitUnplaced')}
             </button>
           </p>
         )}
@@ -198,15 +194,15 @@ function Awaiting({ v }: { v: TimetableView }) {
             </div>
             <div className="actions">
               <button type="button" className="tag" data-studio-pick={s.key} onClick={() => studio().select(s.key, false)}>
-                {t('Place in studio')}
+                {t('timetable.placeInStudio')}
               </button>
               <a className="tag" href={'#courses/edit/' + s.courseIndex}>
-                {t('Edit course →')}
+                {t('timetable.editCourse')}
               </a>
             </div>
           </div>
         ))}
-        {!v.unplaced.length && <p>{t('All created sessions have an assigned time. Catalogue entries without sections are not scheduled offerings.')}</p>}
+        {!v.unplaced.length && <p>{t('timetable.allCreatedSessionsHaveAn')}</p>}
       </div>
     </details>
   );

@@ -7,7 +7,7 @@ export default function NotFoundPage() {
     <div>
       <PageHeading title="Page not found" description="Use the navigation to return to your workspace." />
       <a className="button primary" href="#dashboard">
-        {t('Go to overview')}
+        {t('notFound.goToOverview')}
       </a>
     </div>
   );

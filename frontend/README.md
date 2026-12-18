@@ -54,9 +54,13 @@ Every page and the record dialog are drawn by React. They live in `frontend/src`
 - `src/RecordTable.tsx`: a list of records with search, column sorting and the record dialogs (Rules' relationship tables, exams and exam windows).
 - `src/viewState.ts`: the page state described above.
 - `src/Calendar.tsx`, `src/ui.tsx`, `src/fields.ts`: shared by the pages. They hold the week calendar, the page heading and stat cards, and the field hooks (`useCommit`, `useField`).
-- `src/i18n.ts`: Turkish labels for React pages, from the table in `src/core/ui-enhancements.ts`.
+- `src/i18n.ts` and `src/i18n/`: the EN/TR labels by key (see Translation below).
 - `src/semesters/`: **Shared semesters** (sign-in, semester access, imports, run settings, run list, run review, revision history). `src/core/shared.ts` still owns the semester session (opening, saving, polling, actions) and hands React a snapshot through `window.DefterdarShared` (`snapshot`, `subscribe`, `handle`).
 
+
+### Translation
+
+Every label has a key in `src/i18n/en.ts`, named after the page or part that shows it (`nav.courses`, `exams.allowedExamWindows`, `common.clearFilters` for one shared by several pages, `day.monday`), with its English text; `src/i18n/tr.ts` gives the Turkish of the keys it has, and the rest show in English. Pages call `t('key')` (`src/i18n.ts`), which TypeScript checks against the catalogue, so a misspelt or removed key does not build; `t('key', { n: 3 })` fills `{n}` in the text. The sidebar and header in `index.html` name their keys in `data-i18n`. The EN/TR switch (`src/core/ui-enhancements.ts`) calls `setLang`, which the browser remembers (`defterdar-lang`), and then `render()`, so every page is drawn again in the new language; nothing rewrites the page's text afterwards. The workspace models still hand some labels to the pages as English text (day names, room states, column titles, the Overview's cards), and so do a few components' callers; the pages show those with `tText`, which finds the English in the catalogue. Those labels become keys next. `verify-proposal.cjs` switches to Turkish and back.
 
 ### TypeScript
 

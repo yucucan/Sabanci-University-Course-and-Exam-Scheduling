@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import { useMemo, useReducer } from 'react';
@@ -46,9 +46,9 @@ export default function CoursesPage() {
     <div>
       <PageHeading title="Courses" description="Explore the course catalogue and collect the inputs needed for a teaching plan." />
       <p className="course-schedule-hint">
-        <strong>{t('Semester planning:')}</strong>{' '}
+        <strong>{t('courses.semesterPlanning')}</strong>{' '}
         {t(
-          'switch a course Off to leave its sections and labs out of this plan. Its records and assignments are kept so you can switch it back On for another semester. This setting is separate from the faculty’s Open status.',
+          'courses.switchACourseOffTo',
         )}
       </p>
       <ViewControls view={v} active={v.active} onClear={() => c.clearFilters()} sorts={v.sorts} sort={v.sort} onSort={(value) => c.setSort(value)}>
@@ -78,12 +78,12 @@ function Select({ id, label, value, options, placeholder, onChange, view }: Sele
   const field = useField(view, value, (el) => onChange(el.value));
   return (
     <label>
-      {t(label)}
+      {tText(label)}
       <select id={id} ref={field}>
-        <option value="">{t(placeholder)}</option>
+        <option value="">{tText(placeholder)}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {t(o.label)}
+            {tText(o.label)}
           </option>
         ))}
       </select>
@@ -101,8 +101,8 @@ function Filters({ v, c }: { v: Page; c: Actions }) {
     <section className="panel course-filter-panel">
       <div className="panel-content filter-bar">
         <label>
-          {t('Search courses')}
-          <input id="course-search" type="search" placeholder={t('Course code, title, or notes')} ref={search} />
+          {t('courses.searchCourses')}
+          <input id="course-search" type="search" placeholder={t('courses.courseCodeTitleOrNotes')} ref={search} />
         </label>
         <Select id="course-department" label="Subject" value={f.department} options={v.departments} placeholder="All subjects" onChange={(value: string) => c.setFilter('department', value)} view={v} />
         <Select id="course-status" label="Open status" value={f.status} options={plain(OPEN_STATUSES)} placeholder="All statuses" onChange={(value) => c.setFilter('status', value)} view={v} />
@@ -116,12 +116,12 @@ function Filters({ v, c }: { v: Page; c: Actions }) {
           view={v}
         />
         <label>
-          {t('Minimum capacity')}
-          <input id="course-min" type="number" min="0" step="1" placeholder={t('Any')} ref={min} />
+          {t('courses.minimumCapacity')}
+          <input id="course-min" type="number" min="0" step="1" placeholder={t('courses.any')} ref={min} />
         </label>
         <label>
-          {t('Maximum capacity')}
-          <input id="course-max" type="number" min="0" step="1" placeholder={t('Any')} ref={max} />
+          {t('courses.maximumCapacity')}
+          <input id="course-max" type="number" min="0" step="1" placeholder={t('courses.any')} ref={max} />
         </label>
       </div>
     </section>
@@ -134,7 +134,7 @@ function CourseTable({ v, c }: { v: Page; c: Actions }) {
     <div className="data-table" data-key="courses">
       <div className="toolbar">
         <button type="button" className="primary" data-action="add" data-key="courses" disabled={v.readOnly}>
-          + {t('Add course')}
+          + {t('courses.addCourse')}
         </button>
       </div>
       <div className="table-wrap">
@@ -144,11 +144,11 @@ function CourseTable({ v, c }: { v: Page; c: Actions }) {
               {v.columns.map((col) => (
                 <th scope="col" aria-sort={order(col.key)} key={col.key}>
                   <button type="button" className="sort-button" data-sort={col.key} onClick={() => c.sortColumn(col.key)}>
-                    {t(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓', none: '↕' }[order(col.key)]}</span>
+                    {tText(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓', none: '↕' }[order(col.key)]}</span>
                   </button>
                 </th>
               ))}
-              <th>{t('Actions')}</th>
+              <th>{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -159,12 +159,12 @@ function CourseTable({ v, c }: { v: Page; c: Actions }) {
         </table>
         {!v.rows.length && (
           <p id="courses-empty" className="empty">
-            {t(v.total ? 'No courses match these filters. Clear a filter or broaden the capacity range.' : 'No records yet. Add the first one above.')}
+            {v.total ? t('courses.noCoursesMatchTheseFilters') : t('courses.noRecordsYetAddThe')}
           </p>
         )}
       </div>
       <small className="row-count">
-        {v.rows.length} {t('of')} {v.total} {t('courses')}
+        {v.rows.length} {t('common.of')} {v.total} {t('courses.courses')}
       </small>
     </div>
   );
@@ -178,7 +178,7 @@ function CourseRow({ row, columns, readOnly }: { row: Page['rows'][number]; colu
           {row.name}
           <br />
           <a className="text-link" href={'#courses/edit/' + row.index}>
-            {row.sections ? `${row.sections} ${t(row.sections === 1 ? 'section' : 'sections')}` : t('Add sections')}
+            {row.sections ? `${row.sections} ${(row.sections === 1 ? t('courses.section') : t('courses.sections'))}` : t('courses.addSections')}
           </a>
         </>
       );
@@ -188,13 +188,13 @@ function CourseRow({ row, columns, readOnly }: { row: Page['rows'][number]; colu
           type="button"
           role="switch"
           aria-checked={row.enabled}
-          aria-label={`${t('Include')} ${row.code} ${t('in this semester’s schedule')}`}
+          aria-label={`${t('courses.include')} ${row.code} ${t('courses.inThisSemestersSchedule')}`}
           data-course-schedule={row.index}
           className={'course-schedule-switch' + (row.enabled ? ' is-on' : '')}
           disabled={readOnly}
         >
           <span className="switch-track" aria-hidden="true" />
-          <span>{t(row.enabled ? 'On' : 'Off')}</span>
+          <span>{row.enabled ? t('common.on') : t('common.off')}</span>
         </button>
       );
     return String(row.cells[key]);
@@ -207,13 +207,13 @@ function CourseRow({ row, columns, readOnly }: { row: Page['rows'][number]; colu
       <td>
         <div className="actions">
           <a className="tag" href={'#courses/edit/' + row.index}>
-            {t('Open')}
+            {t('courses.open')}
           </a>
           <button type="button" data-action="edit" data-key="courses" data-index={row.index} disabled={readOnly}>
-            {t('Edit')}
+            {t('common.edit')}
           </button>
           <button type="button" className="danger" data-action="delete" data-key="courses" data-index={row.index} disabled={readOnly}>
-            {t('Delete')}
+            {t('common.delete')}
           </button>
         </div>
       </td>
@@ -225,20 +225,20 @@ function CourseRow({ row, columns, readOnly }: { row: Page['rows'][number]; colu
 function IntakeRegister({ register }: { register: Page['register'] }) {
   return (
     <details className="panel">
-      <summary>{t('Faculty intake register · Department spreadsheet (#2) columns')}</summary>
+      <summary>{t('courses.facultyIntakeRegisterDepartmentSpreadsheet')}</summary>
       <div className="panel-content">
         <p className="muted">
           {t(
-            'Mirrors the 18 columns collected from faculties via the internal intake system alongside catalogue ECTS. Instructor and Room columns record initial faculty requests; review placements in Schedule review or edit them per section.',
+            'courses.mirrorsThe18ColumnsCollected',
           )}
         </p>
-        <div className="table-wrap" tabIndex={0} role="region" aria-label={t('Faculty intake register; scroll horizontally for all columns')}>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label={t('courses.facultyIntakeRegisterScrollHorizontally')}>
           <table className="intake-register">
             <thead>
               <tr>
                 {register.columns.map((label) => (
                   <th scope="col" key={label}>
-                    {t(label)}
+                    {tText(label)}
                   </th>
                 ))}
               </tr>
@@ -255,7 +255,7 @@ function IntakeRegister({ register }: { register: Page['register'] }) {
                       ) : value !== '' ? (
                         value
                       ) : (
-                        <span className="muted">{t('Not supplied')}</span>
+                        <span className="muted">{t('courses.notSupplied')}</span>
                       )}
                     </td>
                   ))}

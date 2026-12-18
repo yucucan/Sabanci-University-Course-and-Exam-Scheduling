@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading, Stat } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import ScopeFilters from './ScopeFilters.tsx';
@@ -24,11 +24,11 @@ export default function ClassroomFinderPage() {
       <PageHeading title="Classrooms" description="Choose a day and time to see which rooms are occupied, free, or unavailable." />
       <div className="view-switch">
         <a className="selected" href="#classrooms" aria-current="page">
-          {t('Find a classroom')}
+          {t('occupancy.findAClassroom')}
         </a>
-        <a href="#occupancy">{t('Weekly occupancy')}</a>
+        <a href="#occupancy">{t('occupancy.weeklyOccupancy')}</a>
         <button type="button" className="primary" data-action="add" data-key="classrooms" disabled={v.readOnly}>
-          + {t('Add classroom')}
+          + {t('occupancy.addClassroom')}
         </button>
       </div>
       <ViewControls view={v} active={v.active} onClear={() => rooms.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => rooms.setFinderSort(value)}>
@@ -38,20 +38,20 @@ export default function ClassroomFinderPage() {
       </ViewControls>
       {v.valid ? (
         <div className="stats occupancy-stats">
-          <Stat label={t('Matching rooms')} value={v.matching} note={`${v.start}–${v.end} · ${v.day ? t(v.days.find((d) => d.value === v.day)?.label || v.day) : t('All days')}`} />
-          <Stat label={t('Free rooms')} value={v.free} note={t('Available for the entire selected interval')} />
-          <Stat label={t('Occupied rooms')} value={v.occupied} note={t('At least one scheduled class overlaps')} />
-          <Stat label={t('Unavailable rooms')} value={v.blocked} note={t('Restricted by room availability')} />
+          <Stat label={t('occupancy.matchingRooms')} value={v.matching} note={`${v.start}–${v.end} · ${v.day ? tText(v.days.find((d) => d.value === v.day)?.label || v.day) : t('common.allDays')}`} />
+          <Stat label={t('occupancy.freeRooms')} value={v.free} note={t('occupancy.availableForTheEntireSelected')} />
+          <Stat label={t('occupancy.occupiedRooms')} value={v.occupied} note={t('occupancy.atLeastOneScheduledClass')} />
+          <Stat label={t('occupancy.unavailableRooms')} value={v.blocked} note={t('occupancy.restrictedByRoomAvailability')} />
         </div>
       ) : (
         <div className="notice" role="alert">
-          {t('Choose a day and an end time later than the start time.')}
+          {t('common.chooseADayAndAn')}
         </div>
       )}
       {v.unscheduled > 0 && (
         <div className="notice">
-          {v.unscheduled} {t('session(s) have no day/time and are excluded from occupancy.')}{' '}
-          <a href="#timetable">{t('Review unassigned sessions →')}</a>
+          {v.unscheduled} {t('occupancy.sessionSHaveNoDay')}{' '}
+          <a href="#timetable">{t('common.reviewUnassignedSessions')}</a>
         </div>
       )}
       <Results v={v} />
@@ -67,43 +67,43 @@ function TimeWindow({ v }: { v: FinderView }) {
   return (
     <section className="panel time-picker">
       <div className="panel-content">
-        <div className="section-kicker">{t('CHECK A TIME WINDOW')}</div>
+        <div className="section-kicker">{t('occupancy.checkATimeWindow')}</div>
         <div className="filter-bar">
           <label>
-            {t('Day')}
+            {t('common.day')}
             <select id="finder-day" ref={day}>
-              <option value="">{t('All days')}</option>
+              <option value="">{t('common.allDays')}</option>
               {v.days.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {t(d.label)}
+                  {tText(d.label)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            {t('From')}
+            {t('common.from')}
             <input id="finder-start" type="time" required ref={start} />
           </label>
           <label>
-            {t('Until')}
+            {t('common.until')}
             <input id="finder-end" type="time" required ref={end} />
           </label>
           <label>
-            {t('Room status')}
+            {t('occupancy.roomStatus')}
             <select id="finder-status" ref={status}>
-              <option value="">{t('All statuses')}</option>
+              <option value="">{t('common.allStatuses')}</option>
               {STATUSES.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {t(label)}
+                  {tText(label)}
                 </option>
               ))}
             </select>
           </label>
           <button id="show-finder-heatmap" type="button" onClick={() => rooms.showInHeatmap()}>
-            {t('Show this slot in heatmap')}
+            {t('occupancy.showThisSlotInHeatmap')}
           </button>
         </div>
-        <small>{t('Free means no class or availability restriction overlaps any part of this interval. Unassigned sessions are excluded.')}</small>
+        <small>{t('occupancy.freeMeansNoClassOr')}</small>
       </div>
     </section>
   );
@@ -113,8 +113,8 @@ function Search({ v }: { v: FinderView }) {
   const search = useField(v, v.query, (el) => rooms.setQuery(el.value), 'input');
   return (
     <label className="room-search">
-      {t('Search rooms')}
-      <input id="finder-search" type="search" placeholder={t('Code, name, building, or type')} ref={search} />
+      {t('occupancy.searchRooms')}
+      <input id="finder-search" type="search" placeholder={t('occupancy.codeNameBuildingOrType')} ref={search} />
     </label>
   );
 }
@@ -123,9 +123,9 @@ function Results({ v }: { v: FinderView }) {
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{t('Room availability')}</h2>
+        <h2>{t('occupancy.roomAvailability')}</h2>
         <span id="finder-count">
-          {v.rows.length} {t('rooms shown')}
+          {v.rows.length} {t('occupancy.roomsShown')}
         </span>
       </div>
       <div className="panel-content">
@@ -133,12 +133,12 @@ function Results({ v }: { v: FinderView }) {
           <table className="room-results">
             <thead>
               <tr>
-                <th scope="col">{t('Classroom')}</th>
-                <th scope="col">{t('Type / location')}</th>
-                <th scope="col">{t('Status')}</th>
-                <th scope="col">{t('Seat fill')}</th>
-                <th scope="col">{t('Scheduled classes')}</th>
-                <th scope="col">{t('Actions')}</th>
+                <th scope="col">{t('common.classroom')}</th>
+                <th scope="col">{t('occupancy.typeLocation')}</th>
+                <th scope="col">{t('common.status')}</th>
+                <th scope="col">{t('occupancy.seatFill')}</th>
+                <th scope="col">{t('occupancy.scheduledClasses')}</th>
+                <th scope="col">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -151,17 +151,17 @@ function Results({ v }: { v: FinderView }) {
                     </a>
                   </td>
                   <td>
-                    <span>{t(r.type)}</span>
+                    <span>{tText(r.type)}</span>
                     <small>{r.building}</small>
                   </td>
                   <td>
-                    <span className={'room-status ' + r.style}>{t(r.label)}</span>
+                    <span className={'room-status ' + r.style}>{tText(r.label)}</span>
                   </td>
                   <td>
                     <strong>{r.occupied ? r.seatFill + '%' : '—'}</strong>
                     <small>
-                      {r.peakDemand} / {r.capacity} {t('seats')}
-                      {r.over ? ' · ' + t('Over capacity') : ''}
+                      {r.peakDemand} / {r.capacity} {t('common.seats')}
+                      {r.over ? ' · ' + t('occupancy.overCapacity') : ''}
                     </small>
                   </td>
                   <td>
@@ -169,25 +169,25 @@ function Results({ v }: { v: FinderView }) {
                       <a className="class-link" href={'#courses/edit/' + s.courseIndex} key={s.key}>
                         {s.name}
                         <small>
-                          {t(s.day)} · {s.start}–{s.end}
+                          {tText(s.day)} · {s.start}–{s.end}
                         </small>
                       </a>
                     ))}
-                    {!r.sessions.length && <span className="muted">{t(r.blocked ? 'Availability restriction' : 'No class in this interval')}</span>}
+                    {!r.sessions.length && <span className="muted">{r.blocked ? t('occupancy.availabilityRestriction') : t('occupancy.noClassInThisInterval')}</span>}
                   </td>
                   <td>
                     <div className="actions">
                       <a className="tag" href={r.href}>
-                        {t('Timetable')}
+                        {t('occupancy.timetable')}
                       </a>
                       <a className="tag" href={'#classrooms/edit/' + r.index}>
-                        {t('Details')}
+                        {t('common.details')}
                       </a>
                       <button type="button" data-action="edit" data-key="classrooms" data-index={r.index} disabled={v.readOnly}>
-                        {t('Edit')}
+                        {t('common.edit')}
                       </button>
                       <button type="button" className="danger" data-action="delete" data-key="classrooms" data-index={r.index} disabled={v.readOnly}>
-                        {t('Delete')}
+                        {t('common.delete')}
                       </button>
                     </div>
                   </td>
@@ -198,7 +198,7 @@ function Results({ v }: { v: FinderView }) {
         </div>
         {!v.rows.length && (
           <p id="finder-empty" className="empty">
-            {t(v.valid ? 'No rooms match these filters. Try a different type, capacity, or time.' : 'Select a valid time window to check rooms.')}
+            {v.valid ? t('occupancy.noRoomsMatchTheseFilters2') : t('occupancy.selectAValidTimeWindow')}
           </p>
         )}
       </div>

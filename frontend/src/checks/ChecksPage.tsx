@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import IssueCard from '../IssueCard.tsx';
 import FitDiagnostics from '../planning/FitDiagnostics.tsx';
 import { PageHeading } from '../ui.tsx';
@@ -33,32 +33,32 @@ export default function ChecksPage() {
       />
       <div className="view-switch">
         <a className="button primary" href="#planning">
-          {t('Review schedule →')}
+          {t('common.reviewSchedule')}
         </a>
-        <a href="#planning/counterfactual">{t('Compare capacity →')}</a>
+        <a href="#planning/counterfactual">{t('common.compareCapacity')}</a>
       </div>
       <div className="stats">
         {CATEGORIES.map(([key, label, note]) => (
           <div className="stat" key={key} data-check-category={key}>
-            <span>{t(label)}</span>
+            <span>{tText(label)}</span>
             <strong>{v.counts[key]}</strong>
-            <small>{t(note)}</small>
+            <small>{tText(note)}</small>
           </div>
         ))}
       </div>
       <div className="notice">
-        <strong>{t('Schedule checks.')}</strong>{' '}
+        <strong>{t('checks.scheduleChecks')}</strong>{' '}
         {t(
-          'Checks evaluate classroom capacity overflow, severe seat under-utilization, room & teaching-team overlaps, inter-building travel times, room turnaround gaps, unavailable calendar windows, cross-faculty academic blocks, same-department/term student cohort clashes, and daily teaching limits.',
+          'checks.checksEvaluateClassroomCapacityOverflow',
         )}
       </div>
       <FitDiagnostics surface="issues" />
       <section className="panel">
         <div className="section-heading">
           <h2>
-            {t('All findings')} <span className="count-badge">{v.counts.total}</span>
+            {t('checks.allFindings')} <span className="count-badge">{v.counts.total}</span>
           </h2>
-          <div className="view-switch" id="issue-severity-filter" role="group" aria-label={t('Show findings')} style={{ margin: 0 }}>
+          <div className="view-switch" id="issue-severity-filter" role="group" aria-label={t('checks.showFindings')} style={{ margin: 0 }}>
             {severities.map(([value, label, count]) => (
               <button
                 type="button"
@@ -68,7 +68,7 @@ export default function ChecksPage() {
                 aria-pressed={v.severity === value}
                 onClick={() => now(() => setSeverity(value))}
               >
-                {t(label)} ({count})
+                {tText(label)} ({count})
               </button>
             ))}
           </div>
@@ -80,11 +80,11 @@ export default function ChecksPage() {
           {!v.shown.length && (
             <div className="empty">
               {v.counts.total ? (
-                <strong>{t('No findings of this kind.')}</strong>
+                <strong>{t('checks.noFindingsOfThisKind')}</strong>
               ) : (
                 <>
-                  <strong>{t('No schedule issues found by these checks.')}</strong>
-                  <p>{t('Open Capacity comparison to inspect room availability.')}</p>
+                  <strong>{t('common.noScheduleIssuesFoundBy')}</strong>
+                  <p>{t('common.openCapacityComparisonToInspect')}</p>
                 </>
               )}
             </div>

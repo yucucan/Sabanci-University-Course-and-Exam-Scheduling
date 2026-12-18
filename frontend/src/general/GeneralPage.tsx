@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import RecordTable, { type RecordTableView } from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import { useMemo } from 'react';
@@ -18,13 +18,13 @@ export default function GeneralPage() {
     <div>
       <PageHeading title="General" description="Configure the university, teaching spaces, and academic timetable." />
       <div className="notice">
-        <strong>{t('Planning foundations.')}</strong>{' '}
-        {t('Teaching blocks run for 50 minutes, from :40 to :30. A meeting can span up to three consecutive blocks. Saturday and Sunday support substitute classes. Confirm term-specific windows, event blocks, and registration dates before scheduling classes.')}
+        <strong>{t('general.planningFoundations')}</strong>{' '}
+        {t('general.teachingBlocksRunFor50')}
       </div>
       <div className="stats">
         {v.stats.map((s) => (
           <a className="stat" href={'#' + s.href} key={s.key}>
-            {t(s.label)}
+            {tText(s.label)}
             <strong>{s.count}</strong>
           </a>
         ))}
@@ -33,7 +33,7 @@ export default function GeneralPage() {
         <ListPanel {...list} table={table} open={i === 0} key={table.key} />
       ))}
       <details className="panel">
-        <summary>{t('Minimum Travel Time')}</summary>
+        <summary>{t('general.minimumTravelTime')}</summary>
         <div className="panel-content">
           {v.travel.map((table) => (
             <ListPanel {...list} table={table} open key={table.key} />
@@ -56,7 +56,7 @@ interface ListProps {
 function ListPanel({ v, readOnly, table, open, setQuery, sortColumn }: ListProps) {
   return (
     <details className="panel" open={open}>
-      <summary>{t(table.title)}</summary>
+      <summary>{tText(table.title)}</summary>
       <div className="panel-content">
         <RecordTable view={v} table={table} readOnly={readOnly} onQuery={(value) => setQuery(table.key, value)} onSort={(column) => sortColumn(table.key, column)} />
       </div>

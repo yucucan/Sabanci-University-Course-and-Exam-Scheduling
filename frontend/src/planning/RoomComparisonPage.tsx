@@ -1,7 +1,7 @@
 import { PageHeading, PlanningNav, Stat, useField } from './common.tsx';
 import { planning, usePlanning } from './store.ts';
 import { useMemo, useState } from 'react';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { now } from '../hooks.ts';
 import { compareRecords } from '../core/workspace.ts';
 
@@ -42,18 +42,18 @@ export default function RoomComparisonPage() {
       <PageHeading title="Room comparison" description="Compare room choices for a teaching session and explain the checks behind each one." />
       <PlanningNav active="planning/session" />
       <div className="notice">
-        {t('Compare rooms for a selected session. Suitable rooms are ranked by seat fit and department building preference.')}
+        {t('planning.compareRoomsForASelected')}
       </div>
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Choose a teaching session')}</h2>
+          <h2>{t('planning.chooseATeachingSession')}</h2>
         </div>
         <div className="panel-content">
           <div className="form-grid">
             <label>
-              {t('Teaching session')}
+              {t('planning.teachingSession')}
               <select id="planning-session" ref={session}>
-                <option value="">{t('Choose a session')}</option>
+                <option value="">{t('planning.chooseASession')}</option>
                 {v.sessions.map((o) => (
                   <option key={o.key} value={o.key}>
                     {o.label}
@@ -62,9 +62,9 @@ export default function RoomComparisonPage() {
               </select>
             </label>
             <label>
-              {t('Required classroom type')}
+              {t('planning.requiredClassroomType')}
               <select id="planning-type" ref={type}>
-                <option value="">{t('Any classroom type')}</option>
+                <option value="">{t('planning.anyClassroomType')}</option>
                 {v.types.map((o) => (
                   <option key={o.value} value={o.value}>
                     {o.label}
@@ -73,51 +73,51 @@ export default function RoomComparisonPage() {
               </select>
             </label>
             <label>
-              {t('Sort by')}
+              {t('common.sortBy')}
               <select id="planning-sort" ref={sort}>
                 {SORTS.map(([value, label]) => (
                   <option key={value} value={value}>
-                    {t(label)}
+                    {tText(label)}
                   </option>
                 ))}
               </select>
             </label>
           </div>
           <div className="weight-control">
-            <label htmlFor="planning-weight">{t('Preference balance')}</label>
+            <label htmlFor="planning-weight">{t('planning.preferenceBalance')}</label>
             <input id="planning-weight" type="range" min="0" max="100" ref={range} />
             <div className="weight-numbers">
               <label>
-                {t('Seat fit (%)')}
+                {t('planning.seatFit2')}
                 <input id="planning-seat-weight" type="number" min="0" max="100" step="1" ref={seat} />
               </label>
               <label>
-                {t('Building preference (%)')}
+                {t('planning.buildingPreference3')}
                 <input id="planning-building-weight" type="number" min="0" max="100" step="1" ref={building} />
               </label>
             </div>
             <span>
-              {v.weight}% {t('seat fit')} · {100 - v.weight}% {t('building preference')}
+              {v.weight}% {t('planning.seatFit')} · {100 - v.weight}% {t('planning.buildingPreference')}
             </span>
           </div>
           <small>
             {t(
-              'Room capacity, type, overlapping classes, room/instructor availability, and room turnaround are feasibility checks. The slider ranks the remaining choices.',
+              'planning.roomCapacityTypeOverlappingClasses',
             )}
           </small>
         </div>
       </section>
       {s && (
         <div className="stats occupancy-stats">
-          <Stat label={t('Selected session')} value={s.name} note={`${s.day || t('No day')} · ${s.start || '—'}–${s.end || '—'}`} />
-          <Stat label={t('Student demand')} value={s.demand} note={t('Required seats')} />
-          <Stat label={t('Current classroom')} value={s.classroom} note={t('Assignment stays unchanged until you apply a room')} />
-          <Stat label={t('Suitable rooms')} value={v.suitable} note={t('Pass the checks listed above')} />
+          <Stat label={t('planning.selectedSession')} value={s.name} note={`${s.day || t('planning.noDay')} · ${s.start || '—'}–${s.end || '—'}`} />
+          <Stat label={t('planning.studentDemand')} value={s.demand} note={t('planning.requiredSeats')} />
+          <Stat label={t('planning.currentClassroom')} value={s.classroom} note={t('planning.assignmentStaysUnchangedUntilYou')} />
+          <Stat label={t('planning.suitableRooms')} value={v.suitable} note={t('planning.passTheChecksListedAbove')} />
         </div>
       )}
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Room comparison')}</h2>
+          <h2>{t('planning.roomComparison')}</h2>
         </div>
         <div className="panel-content">
           {s?.scheduled ? (
@@ -125,12 +125,12 @@ export default function RoomComparisonPage() {
               <table>
                 <thead>
                   <tr>
-                    <th>{t('Classroom')}</th>
-                    <th>{t('Capacity / seat fit')}</th>
-                    <th>{t('Building preference')}</th>
-                    <th>{t('Score')}</th>
-                    <th>{t('Feasibility')}</th>
-                    <th>{t('Action')}</th>
+                    <th>{t('common.classroom')}</th>
+                    <th>{t('planning.capacitySeatFit')}</th>
+                    <th>{t('planning.buildingPreference2')}</th>
+                    <th>{t('planning.score')}</th>
+                    <th>{t('planning.feasibility')}</th>
+                    <th>{t('planning.action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -143,9 +143,9 @@ export default function RoomComparisonPage() {
                         <small>{r.type}</small>
                       </td>
                       <td>
-                        {r.capacity} {t('seats')}
+                        {r.capacity} {t('common.seats')}
                         <small>
-                          {r.seatScore}% {t('seat fit')}
+                          {r.seatScore}% {t('planning.seatFit')}
                         </small>
                       </td>
                       <td>
@@ -162,7 +162,7 @@ export default function RoomComparisonPage() {
                             </span>
                           ))
                         ) : (
-                          <span className="room-status free">{t('Passes these checks')}</span>
+                          <span className="room-status free">{t('planning.passesTheseChecks')}</span>
                         )}
                       </td>
                       <td>
@@ -173,7 +173,7 @@ export default function RoomComparisonPage() {
                           disabled={Boolean(r.reasons.length) || r.current}
                           onClick={() => planning().applyRoom(r.code)}
                         >
-                          {t(r.current ? 'Current room' : 'Apply room')}
+                          {r.current ? t('planning.currentRoom') : t('planning.applyRoom')}
                         </button>
                       </td>
                     </tr>
@@ -182,7 +182,7 @@ export default function RoomComparisonPage() {
               </table>
             </div>
           ) : (
-            <p className="empty">{t('Select a session with an assigned day and time. Add or edit a course to create one.')}</p>
+            <p className="empty">{t('planning.selectASessionWithAn')}</p>
           )}
         </div>
       </section>

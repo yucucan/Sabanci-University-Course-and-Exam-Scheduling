@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import { exams, allocationModel, type AllocationModel } from './model.ts';
 import { useModel } from '../hooks.ts';
@@ -13,42 +13,42 @@ export default function ExamAllocationPage() {
     <div>
       <PageHeading title="Allocate rooms and times" description="Generate and review proposed placements for midterms and finals." />
       <p className="backend-solver-link">
-        <a href="#semesters">{t('Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →')}</a>
+        <a href="#semesters">{t('exams.openPostgresqlSchedulingRuns83')}</a>
       </p>
       <a className="back" href="#exams">
-        ← {t('Exam list and windows')}
+        ← {t('exams.examListAndWindows')}
       </a>
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Allocation review')}</h2>
+          <h2>{t('exams.allocationReview')}</h2>
           <span>
-            {v.unassigned} {t('awaiting allocation')}
+            {v.unassigned} {t('exams.awaitingAllocation')}
           </span>
         </div>
         <div className="panel-content">
-          <p>{t('The search fills unassigned exams using room capacity, room and invigilator availability, and conflicts with other exams.')}</p>
-          {v.unassigned > 0 && !v.windows && <p>{t('Add allowed exam windows on the Exams page before generating allocations.')}</p>}
+          <p>{t('exams.theSearchFillsUnassignedExams')}</p>
+          {v.unassigned > 0 && !v.windows && <p>{t('exams.addAllowedExamWindowsOn')}</p>}
           <label className="weekend-switch">
             <input type="checkbox" id="exam-avoid-classes" checked={v.avoidTeaching} onChange={(event) => e.setOption('avoidTeaching', event.target.checked)} />{' '}
-            {t('Avoid clashes with weekly classes')}
+            {t('exams.avoidClashesWithWeeklyClasses')}
           </label>
           <details className="relax-details">
-            <summary>{t('Exam multi-room & constraint relaxations (to fit all exams)')}</summary>
+            <summary>{t('exams.examMultiRoomConstraintRelaxations')}</summary>
             <div className="relax-controls">
               {v.relax.map((option) => (
                 <label key={option.key}>
                   <input type="checkbox" data-exam-relax={option.key} checked={option.checked} onChange={(event) => e.setOption(option.key, event.target.checked)} />{' '}
-                  {t(option.label)}
+                  {tText(option.label)}
                 </label>
               ))}
             </div>
           </details>
           <div className="toolbar">
             <button type="button" className="primary" id="generate-exam-review" disabled={!v.canGenerate || v.readOnly} onClick={() => e.generate()}>
-              {t(v.shared ? 'Generate shared exam allocation (HiGHS)' : 'Generate allocations')}
+              {v.shared ? t('exams.generateSharedExamAllocationHighs') : t('exams.generateAllocations')}
             </button>
             <button type="button" id="fit-all-exams-btn" disabled={!v.canFitAll || v.readOnly} onClick={() => e.fitAll()}>
-              {t(v.shared ? 'Fit all shared exams (relax constraints)' : 'Fit all exams (split rooms or relax constraints)')}
+              {v.shared ? t('exams.fitAllSharedExamsRelax') : t('exams.fitAllExamsSplitRooms')}
             </button>
           </div>
           {v.review ? <Review review={v.review} readOnly={v.readOnly} /> : v.diagnostics.length > 0 && <Diagnostics rows={v.diagnostics} />}
@@ -63,19 +63,19 @@ function Review({ review, readOnly }: { review: NonNullable<AllocationModel['rev
   return (
     <div className="exam-review">
       <h3 tabIndex={-1} id="exam-review-title">
-        {t('Allocation preview')}
+        {t('exams.allocationPreview')}
       </h3>
       <p>
-        {placements.length} {t('proposed')} · {unallocated.length} {t('awaiting allocation')}
+        {placements.length} {t('exams.proposed')} · {unallocated.length} {t('exams.awaitingAllocation')}
       </p>
       {relaxLabels.length > 0 && (
         <div className="notice">
           <strong>
-            {t('Best exam scenario — hypothetical relaxation / multi-room preview')} ({relaxLabels.length} {t('option(s)')}):
+            {t('exams.bestExamScenarioHypotheticalRelaxation')} ({relaxLabels.length} {t('exams.optionS')}):
           </strong>
           <ul>
             {relaxLabels.map((label) => (
-              <li key={label}>{t(label)}</li>
+              <li key={label}>{tText(label)}</li>
             ))}
           </ul>
           {constraintChanges.length > 0 && (
@@ -83,9 +83,9 @@ function Review({ review, readOnly }: { review: NonNullable<AllocationModel['rev
               <table className="exam-constraint-changes">
                 <thead>
                   <tr>
-                    <th>{t('Rule / capacity option')}</th>
-                    <th>{t('Change')}</th>
-                    <th>{t('Scope')}</th>
+                    <th>{t('exams.ruleCapacityOption')}</th>
+                    <th>{t('exams.change')}</th>
+                    <th>{t('exams.scope')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -107,10 +107,10 @@ function Review({ review, readOnly }: { review: NonNullable<AllocationModel['rev
           <table>
             <thead>
               <tr>
-                <th scope="col">{t('Exam')}</th>
-                <th scope="col">{t('Date')}</th>
-                <th scope="col">{t('Time')}</th>
-                <th scope="col">{t('Classroom')}</th>
+                <th scope="col">{t('exams.exam')}</th>
+                <th scope="col">{t('exams.date')}</th>
+                <th scope="col">{t('common.time')}</th>
+                <th scope="col">{t('common.classroom')}</th>
               </tr>
             </thead>
             <tbody>
@@ -133,7 +133,7 @@ function Review({ review, readOnly }: { review: NonNullable<AllocationModel['rev
       )}
       {unallocated.length > 0 && (
         <>
-          <h4>{t('Awaiting allocation')}</h4>
+          <h4>{t('exams.awaitingAllocation2')}</h4>
           <ul className="exam-findings">
             {unallocated.map((u, i) => (
               <li key={i}>
@@ -146,7 +146,7 @@ function Review({ review, readOnly }: { review: NonNullable<AllocationModel['rev
       {placements.length > 0 && (
         <div className="dialog-actions">
           <button type="button" className="primary" id="apply-exam-review" disabled={readOnly} onClick={() => exams.apply()}>
-            {t('Apply allocations')}
+            {t('exams.applyAllocations')}
           </button>
         </div>
       )}
@@ -158,15 +158,15 @@ function Diagnostics({ rows }: { rows: AllocationModel['diagnostics'] }) {
   return (
     <div id="exam-fit-diagnostics">
       <h3>
-        {t('Unallocated or conflicting exams & ways to fit')} ({rows.length})
+        {t('exams.unallocatedOrConflictingExamsWays')} ({rows.length})
       </h3>
       <div className="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>{t('Exam')}</th>
-              <th>{t('Problem')}</th>
-              <th>{t('Possible way to fit')}</th>
+              <th>{t('exams.exam')}</th>
+              <th>{t('exams.problem')}</th>
+              <th>{t('exams.possibleWayToFit')}</th>
             </tr>
           </thead>
           <tbody>

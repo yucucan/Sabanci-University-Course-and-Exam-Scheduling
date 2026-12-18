@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading, Stat } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.tsx';
@@ -35,19 +35,19 @@ export default function StaffFinderPage() {
       </ViewControls>
       {v.valid ? (
         <div className="stats occupancy-stats">
-          <Stat label={t('Matching staff')} value={v.matching} note={t('Within the selected roles and departments')} />
-          <Stat label={t('Free staff')} value={v.free} note={t('Available for the whole requested interval')} />
-          <Stat label={t('Teaching')} value={v.teaching} note={t('At least one assigned class overlaps')} />
-          <Stat label={t('Unavailable')} value={v.blocked} note={t('Restricted by personal availability')} />
+          <Stat label={t('staff.matchingStaff')} value={v.matching} note={t('staff.withinTheSelectedRolesAnd')} />
+          <Stat label={t('common.freeStaff')} value={v.free} note={t('staff.availableForTheWholeRequested')} />
+          <Stat label={t('staff.teaching2')} value={v.teaching} note={t('staff.atLeastOneAssignedClass')} />
+          <Stat label={t('common.unavailable2')} value={v.blocked} note={t('staff.restrictedByPersonalAvailability')} />
         </div>
       ) : (
         <div className="notice" role="alert">
-          {t('Choose a day and an end time later than the start time.')}
+          {t('common.chooseADayAndAn')}
         </div>
       )}
       <UnscheduledNotice count={v.unscheduled} />
       {v.noAssistants && (
-        <div className="notice">{t('Add a staff member with the Teaching Assistant or Learning Assistant role to assign assistants to sessions.')}</div>
+        <div className="notice">{t('staff.addAStaffMemberWith')}</div>
       )}
       <Results v={v} />
     </div>
@@ -62,43 +62,43 @@ function TimeWindow({ v }: { v: FinderView }) {
   return (
     <section className="panel time-picker">
       <div className="panel-content">
-        <div className="section-kicker">{t('CHECK STAFF AVAILABILITY')}</div>
+        <div className="section-kicker">{t('staff.checkStaffAvailability')}</div>
         <div className="filter-bar">
           <label>
-            {t('Day')}
+            {t('common.day')}
             <select id="staff-day" ref={day}>
-              <option value="">{t('All days')}</option>
+              <option value="">{t('common.allDays')}</option>
               {v.days.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {t(d.label)}
+                  {tText(d.label)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            {t('From')}
+            {t('common.from')}
             <input id="staff-start" type="time" ref={start} />
           </label>
           <label>
-            {t('Until')}
+            {t('common.until')}
             <input id="staff-end" type="time" ref={end} />
           </label>
           <label>
-            {t('Status')}
+            {t('common.status')}
             <select id="staff-status" ref={status}>
-              <option value="">{t('All statuses')}</option>
+              <option value="">{t('common.allStatuses')}</option>
               {STATUSES.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {t(label)}
+                  {tText(label)}
                 </option>
               ))}
             </select>
           </label>
           <button id="staff-show-heatmap" type="button" onClick={() => people.showInWeek()}>
-            {t('Show in weekly view')}
+            {t('staff.showInWeeklyView')}
           </button>
         </div>
-        <small>{t('Free means no assigned class or unavailability overlaps the full interval. Includes lead, TA, and LA assignments.')}</small>
+        <small>{t('staff.freeMeansNoAssignedClass')}</small>
       </div>
     </section>
   );
@@ -108,8 +108,8 @@ function Search({ v }: { v: FinderView }) {
   const search = useField(v, v.query, (el) => people.setQuery(el.value), 'input');
   return (
     <label className="room-search">
-      {t('Search teaching staff')}
-      <input id="staff-search" type="search" placeholder={t('Name, email, role, or department')} ref={search} />
+      {t('staff.searchTeachingStaff')}
+      <input id="staff-search" type="search" placeholder={t('staff.nameEmailRoleOrDepartment')} ref={search} />
     </label>
   );
 }
@@ -118,9 +118,9 @@ function Results({ v }: { v: FinderView }) {
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{t('Teaching team')}</h2>
+        <h2>{t('staff.teachingTeam')}</h2>
         <span id="staff-count">
-          {v.rows.length} {t('people shown')}
+          {v.rows.length} {t('staff.peopleShown')}
         </span>
       </div>
       <div className="panel-content">
@@ -128,14 +128,14 @@ function Results({ v }: { v: FinderView }) {
           <table className="staff-results">
             <thead>
               <tr>
-                <th scope="col">{t('Staff member')}</th>
-                <th scope="col">{t('Role / department')}</th>
-                <th scope="col">{t('Status')}</th>
+                <th scope="col">{t('staff.staffMember')}</th>
+                <th scope="col">{t('staff.roleDepartment')}</th>
+                <th scope="col">{t('common.status')}</th>
                 <th scope="col">
-                  {t('Teaching hours')} · {t(v.day ? 'selected day' : 'weekly')}
+                  {t('staff.teachingHours')} · {v.day ? t('staff.selectedDay') : t('staff.weekly')}
                 </th>
-                <th scope="col">{t('Classes in this interval')}</th>
-                <th scope="col">{t('Actions')}</th>
+                <th scope="col">{t('staff.classesInThisInterval')}</th>
+                <th scope="col">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -148,19 +148,19 @@ function Results({ v }: { v: FinderView }) {
                     </a>
                   </td>
                   <td>
-                    <strong>{t(r.role)}</strong>
+                    <strong>{tText(r.role)}</strong>
                     <small>
                       {r.department} · {r.faculty}
                     </small>
                   </td>
                   <td>
-                    <span className={'room-status ' + r.style}>{t(r.label)}</span>
+                    <span className={'room-status ' + r.style}>{tText(r.label)}</span>
                   </td>
                   <td>
-                    {r.hours} {t('hours')}
+                    {r.hours} {t('staff.hours')}
                     <small>
-                      {r.min}–{r.max} {t('hours/day target')}
-                      {r.aboveMax ? ' · ' + t('Above maximum') : ''}
+                      {r.min}–{r.max} {t('staff.hoursDayTarget')}
+                      {r.aboveMax ? ' · ' + t('staff.aboveMaximum') : ''}
                     </small>
                   </td>
                   <td>
@@ -168,25 +168,25 @@ function Results({ v }: { v: FinderView }) {
                       <a className="class-link" href={'#courses/edit/' + s.courseIndex} key={s.key}>
                         {s.name}
                         <small>
-                          {t(s.day)} · {s.start}–{s.end} · {s.classroom} · {t(s.assignment)}
+                          {tText(s.day)} · {s.start}–{s.end} · {s.classroom} · {tText(s.assignment)}
                         </small>
                       </a>
                     ))}
-                    {!r.sessions.length && <span className="muted">{t('No assigned class in this interval')}</span>}
+                    {!r.sessions.length && <span className="muted">{t('staff.noAssignedClassInThis')}</span>}
                   </td>
                   <td>
                     <div className="actions">
                       <a className="tag" href={r.href}>
-                        {t('Schedule')}
+                        {t('staff.schedule')}
                       </a>
                       <a className="tag" href={'#instructors/edit/' + r.index}>
-                        {t('Details')}
+                        {t('common.details')}
                       </a>
                       <button type="button" data-action="edit" data-key="instructors" data-index={r.index} disabled={v.readOnly}>
-                        {t('Edit')}
+                        {t('common.edit')}
                       </button>
                       <button type="button" className="danger" data-action="delete" data-key="instructors" data-index={r.index} disabled={v.readOnly}>
-                        {t('Delete')}
+                        {t('common.delete')}
                       </button>
                     </div>
                   </td>
@@ -197,7 +197,7 @@ function Results({ v }: { v: FinderView }) {
         </div>
         {!v.rows.length && (
           <p id="staff-empty" className="empty">
-            {t(v.valid ? 'No staff match these filters. Try another role, department, or time.' : 'Select a valid day and time window.')}
+            {v.valid ? t('staff.noStaffMatchTheseFilters2') : t('staff.selectAValidDayAnd')}
           </p>
         )}
       </div>

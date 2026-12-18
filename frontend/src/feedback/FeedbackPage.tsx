@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import { feedback, type FeedbackEntry, type StagedReport } from './model.ts';
 import { now } from '../hooks.ts';
@@ -115,7 +115,7 @@ export default function FeedbackPage() {
         setStatus('Feedback submitted.');
       });
     } catch (error) {
-      now(() => setStatus((message(error) || 'Feedback could not be submitted.') + ' ' + t('Your text is still in the form.')));
+      now(() => setStatus((message(error) || 'Feedback could not be submitted.') + ' ' + t('feedback.yourTextIsStillIn')));
     } finally {
       now(() => setBusy(false));
     }
@@ -128,7 +128,7 @@ export default function FeedbackPage() {
     try {
       const entries = v.local ? f.all(true) : await f.all(false);
       f.download(entries);
-      now(() => setStatus(`${t('Downloaded')} ${entries.length} ${t('feedback entries.')}`));
+      now(() => setStatus(`${t('feedback.downloaded')} ${entries.length} ${t('feedback.feedbackEntries')}`));
     } catch {
       now(() => setStatus('The complete feedback list could not be downloaded.'));
     } finally {
@@ -150,48 +150,48 @@ export default function FeedbackPage() {
       <PageHeading title="Improvements and bugs" description="Suggest a change, report a bug, or read recent feedback from other testers." />
       <section className="panel">
         <div className="section-heading">
-          <h2>{t('Feedback')}</h2>
+          <h2>{t('feedback.feedback')}</h2>
           <button type="button" id="download-feedback" disabled={!loaded || downloading} onClick={download}>
-            {t('Download all feedback (JSON)')}
+            {t('feedback.downloadAllFeedbackJson')}
           </button>
         </div>
         <div className="panel-content">
           <form id="feedback-form" ref={form} onSubmit={onSubmit} onInput={onInput}>
-            <p id="feedback-visibility">{t(visibility)}</p>
+            <p id="feedback-visibility">{tText(visibility)}</p>
             <div className="form-grid">
               <label>
-                {t('Type')}
+                {t('feedback.type')}
                 <select name="kind" defaultValue="improvement" disabled={busy} onChange={(e) => setKind(e.target.value as Kind)}>
-                  <option value="improvement">{t('Improvement')}</option>
-                  <option value="bug">{t('Bug')}</option>
+                  <option value="improvement">{t('feedback.improvement')}</option>
+                  <option value="bug">{t('feedback.bug')}</option>
                 </select>
               </label>
               <label>
-                {t('Summary')}
+                {t('feedback.summary')}
                 <input name="summary" required maxLength={120} disabled={busy} />
               </label>
               <div className="feedback-details">
                 <label>
-                  {t('Details')}
+                  {t('common.details')}
                   <textarea name="details" rows={4} required maxLength={2000} aria-describedby="feedback-details-note" disabled={busy} />
                 </label>
-                <small id="feedback-details-note">{t(NOTE[kind] || NOTE.improvement)}</small>
+                <small id="feedback-details-note">{tText(NOTE[kind] || NOTE.improvement)}</small>
               </div>
             </div>
             <div className="dialog-actions">
               <button type="submit" className="primary" aria-describedby="feedback-visibility" disabled={!ready || busy}>
-                {t(loaded && v.local ? 'Save in this browser' : 'Submit feedback')}
+                {loaded && v.local ? t('feedback.saveInThisBrowser') : t('feedback.submitFeedback')}
               </button>
             </div>
             <p id="feedback-status" role="status">
-              {t(status)}
+              {tText(status)}
             </p>
           </form>
           {loaded && !v.local && <ImportPanel onPublished={refresh} />}
           <p>
-            {t('Room conflicts and capacity warnings appear in')}{' '}
+            {t('feedback.roomConflictsAndCapacityWarnings')}{' '}
             <a className="text-link" href="#issues">
-              {t('Schedule checks')}
+              {t('common.scheduleChecks')}
             </a>
             .
           </p>
@@ -210,11 +210,11 @@ function Column({ title, id, board, kind, empty }: { title: string; id: string; 
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{t(title)}</h2>
+        <h2>{tText(title)}</h2>
       </div>
       <div className="panel-content" id={id}>
-        {board.state === 'loading' && t('Loading…')}
-        {board.state === 'error' && t('Feedback could not be loaded. Retry when the shared service is available.')}
+        {board.state === 'loading' && t('feedback.loading')}
+        {board.state === 'error' && t('feedback.feedbackCouldNotBeLoaded')}
         {board.state === 'ready' &&
           (records.length ? (
             <ul className="feedback-entries">
@@ -226,7 +226,7 @@ function Column({ title, id, board, kind, empty }: { title: string; id: string; 
               ))}
             </ul>
           ) : (
-            <p className="empty">{t(empty)}</p>
+            <p className="empty">{tText(empty)}</p>
           ))}
       </div>
     </section>
@@ -255,7 +255,7 @@ function ImportPanel({ onPublished }: { onPublished: () => Promise<void> }) {
       if (run !== attempt.current) return;
       now(() => {
         setStaged(pending);
-        setStatus(`${pending.length} ${t('reports ready to add to this computer’s feedback board.')}` + (pending.length > 20 ? ' ' + t('Showing the first 20.') : ''));
+        setStatus(`${pending.length} ${t('feedback.reportsReadyToAddTo')}` + (pending.length > 20 ? ' ' + t('feedback.showingTheFirst20') : ''));
       });
     } catch (error) {
       if (run === attempt.current) now(() => setStatus(message(error)));
@@ -271,9 +271,9 @@ function ImportPanel({ onPublished }: { onPublished: () => Promise<void> }) {
         await f.publish(entry, key);
         done++;
       }
-      now(() => setStatus(`${t('Shared')} ${done} ${t('reports.')}`));
+      now(() => setStatus(`${t('feedback.shared')} ${done} ${t('feedback.reports')}`));
     } catch (error) {
-      now(() => setStatus(`${done} ${t('of')} ${staged.length} ${t('shared.')} ${message(error)} ${t('Retry to continue.')}`));
+      now(() => setStatus(`${done} ${t('common.of')} ${staged.length} ${t('feedback.shared2')} ${message(error)} ${t('feedback.retryToContinue')}`));
     } finally {
       now(() => {
         setPosition(done);
@@ -285,13 +285,13 @@ function ImportPanel({ onPublished }: { onPublished: () => Promise<void> }) {
 
   return (
     <details id="feedback-import">
-      <summary>{t('Import browser feedback')}</summary>
-      <p>{t('Review reports from this browser or choose a feedback JSON export. Adding them to the board lets other planners on this installation read and download them.')}</p>
+      <summary>{t('feedback.importBrowserFeedback')}</summary>
+      <p>{t('feedback.reviewReportsFromThisBrowser')}</p>
       <button type="button" data-read-local="" disabled={publishing} onClick={() => stage(() => f.readLocal())}>
-        {t('Preview this browser’s reports')}
+        {t('feedback.previewThisBrowsersReports')}
       </button>
       <label>
-        {t('Browser feedback JSON')}
+        {t('feedback.browserFeedbackJson')}
         <input
           type="file"
           accept=".json,application/json"
@@ -314,7 +314,7 @@ function ImportPanel({ onPublished }: { onPublished: () => Promise<void> }) {
       </ul>
       <p role="status">{status}</p>
       <button type="button" data-publish="" disabled={publishing || !staged.length || position === staged.length} onClick={publish}>
-        {t('Publish reviewed reports')}
+        {t('feedback.publishReviewedReports')}
       </button>
     </details>
   );

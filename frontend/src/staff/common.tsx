@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { people } from './view.ts';
 import type { HeatmapView } from './model.ts';
 
@@ -12,11 +12,11 @@ export function StaffNav({ active, readOnly }: { active: string; readOnly: boole
         ['instructors/occupancy', 'Weekly staff availability'],
       ].map(([route, label]) => (
         <a key={route} href={'#' + route} {...(route === active ? { className: 'selected', 'aria-current': 'page' } : {})}>
-          {t(label)}
+          {tText(label)}
         </a>
       ))}
       <button type="button" className="primary" data-action="add" data-key="instructors" disabled={readOnly}>
-        + {t('Add staff member')}
+        + {t('staff.addStaffMember')}
       </button>
     </div>
   );
@@ -36,18 +36,18 @@ export function StaffFilters({ view, scope }: { view: unknown; scope: HeatmapVie
       <div className="panel-content">
         <div className="filter-bar">
           <label>
-            {t('Faculty')}
+            {t('staff.faculty')}
             <select id="staff-faculty" ref={faculty}>
-              <option value="">{t('All faculties')}</option>
+              <option value="">{t('staff.allFaculties')}</option>
               {scope.faculties.map((f) => (
                 <option key={f}>{f}</option>
               ))}
             </select>
           </label>
           <label>
-            {t('Department')}
+            {t('common.department')}
             <select id="staff-department" ref={department}>
-              <option value="">{t('All departments')}</option>
+              <option value="">{t('common.allDepartments')}</option>
               {scope.departments.map((d) => (
                 <option key={d.value} value={d.value}>
                   {d.label}
@@ -56,17 +56,17 @@ export function StaffFilters({ view, scope }: { view: unknown; scope: HeatmapVie
             </select>
           </label>
           <button id="clear-staff-filters" type="button" onClick={() => people.clearScope()}>
-            {t('Clear filters')}
+            {t('common.clearFilters')}
           </button>
         </div>
         <fieldset className="type-filters">
           <legend>
-            {t('Staff roles')} <span>{t('Select any combination · none selected means all roles')}</span>
+            {t('staff.staffRoles')} <span>{t('staff.selectAnyCombinationNoneSelected')}</span>
           </legend>
           {scope.roles.map((role) => (
             <label className="type-chip" key={role.value}>
               <input type="checkbox" data-staff-role={role.value} checked={role.checked} onChange={() => toggleRole(role.value)} />
-              <span>{t(role.value)}</span>
+              <span>{tText(role.value)}</span>
             </label>
           ))}
         </fieldset>
@@ -79,7 +79,7 @@ export function UnscheduledNotice({ count }: { count: number }) {
   if (!count) return null;
   return (
     <div className="notice">
-      {count} {t('assigned session(s) have no day/time and are excluded from availability.')} <a href="#timetable">{t('Review unassigned sessions →')}</a>
+      {count} {t('staff.assignedSessionSHaveNo')} <a href="#timetable">{t('common.reviewUnassignedSessions')}</a>
     </div>
   );
 }

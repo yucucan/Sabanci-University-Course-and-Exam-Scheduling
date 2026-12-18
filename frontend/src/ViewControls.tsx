@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useField } from './fields.ts';
-import { t } from './i18n.ts';
+import { t, tText } from './i18n.ts';
 
 // The Filters and Sort bar of list pages: the filters stay folded away until asked for, and the
 // count says how many are narrowing the list. Same structure and ids as the classic pages.
@@ -28,21 +28,21 @@ export default function ViewControls({ view, active, onClear, sorts, sort, onSor
       <div className="view-control-buttons">
         {children && (
           <button type="button" data-toggle-controls="filters" aria-expanded={open.filters} aria-controls="view-filter-panel" onClick={() => toggle('filters')}>
-            ☷ {t('Filters')}
-            {active ? ` · ${active} ${t('active')}` : ''}
+            ☷ {t('common.filters')}
+            {active ? ` · ${active} ${t('common.active')}` : ''}
           </button>
         )}
         {sorts && (
           <button type="button" data-toggle-controls="sort" aria-expanded={open.sort} aria-controls="view-sort-panel" onClick={() => toggle('sort')}>
-            ↕ {t('Sort')}
+            ↕ {t('common.sort')}
           </button>
         )}
         {active ? (
           <button type="button" className="text-link" data-clear-view onClick={onClear}>
-            {t('Clear filters')}
+            {t('common.clearFilters')}
           </button>
         ) : (
-          children && <span className="muted">{t('Showing all records. Open filters to narrow the view.')}</span>
+          children && <span className="muted">{t('common.showingAllRecordsOpenFilters')}</span>
         )}
       </div>
       {children && (
@@ -53,16 +53,16 @@ export default function ViewControls({ view, active, onClear, sorts, sort, onSor
       {sorts && (
         <div id="view-sort-panel" className="sort-panel" hidden={!open.sort}>
           <label>
-            {t('Sort by')}
+            {t('common.sortBy')}
             <select id="view-sort" ref={sortField}>
               {sorts.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {t(o.label)}
+                  {tText(o.label)}
                 </option>
               ))}
             </select>
           </label>
-          <small>{t('Sorting changes the view; your saved records keep their order.')}</small>
+          <small>{t('common.sortingChangesTheViewYour')}</small>
         </div>
       )}
     </section>

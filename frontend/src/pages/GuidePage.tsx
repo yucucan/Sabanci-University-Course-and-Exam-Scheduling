@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 
 // The Guide (#help): where to start, and one card per part of the workspace.
@@ -16,8 +16,8 @@ const GUIDES: Guide[] = [
     'Collect the 18 Sabancı faculty intake fields',
     'Browse catalogue entries, edit the 18 internal faculty intake columns (SU credit, Dist. of hours, Double coded course, Corequisites, Class reqs, Room request), and manage sections, labs, and term distributions.',
     <p key="on-off">
-      <strong>{t('Choose courses for this semester:')}</strong>{' '}
-      {t('each course has an On/Off switch. Off courses stay in the catalogue, but their sections and labs are excluded from timetables, occupancy, staff hours, checks, and room comparisons. Switch them back On to restore their saved assignments. Course details also offer this setting; select a value and Save changes. Filters can show On or Off courses.')}
+      <strong>{t('guide.chooseCoursesForThisSemester')}</strong>{' '}
+      {t('guide.eachCourseHasAnOn')}
     </p>,
   ],
   ['instructors', 'Teaching staff', 'Manage hard unavailability & soft preferred hours', 'Filter instructors, TAs, and LAs by department or time window. Open a staff record to toggle Available, Preferred, and Unavailable slots.'],
@@ -34,15 +34,15 @@ export default function GuidePage() {
       <PageHeading title="Defterdar guide" description="Manage scheduling data, review placements, and check capacity." />
       <section className="guide-intro panel">
         <div className="panel-content">
-          <h2>{t('Start with your scheduling data')}</h2>
-          <p>{t('Import inventory and intake CSVs, review the timetable, and generate placements for review. Use Filters to narrow a list and Undo to recover the previous workspace.')}</p>
+          <h2>{t('guide.startWithYourSchedulingData')}</h2>
+          <p>{t('guide.importInventoryAndIntakeCsvs')}</p>
           <div className="guide-start">
             <a className="button primary" href="#planning">
-              {t('Schedule review')}
+              {t('common.scheduleReview')}
             </a>
             {/* Opened by the workspace [data-open-spreadsheets] handler (src/core/proposal.ts). */}
             <button type="button" className="button" data-open-spreadsheets="">
-              {t('Open spreadsheets')}
+              {t('guide.openSpreadsheets')}
             </button>
           </div>
         </div>
@@ -52,12 +52,12 @@ export default function GuidePage() {
           <section className="panel guide-function" key={href}>
             <div className="panel-content">
               <span className="guide-number">{String(index + 1).padStart(2, '0')}</span>
-              <h2>{t(title)}</h2>
-              <h3>{t(subtitle)}</h3>
-              <p>{t(text)}</p>
+              <h2>{tText(title)}</h2>
+              <h3>{tText(subtitle)}</h3>
+              <p>{tText(text)}</p>
               {more}
               <a className="text-link" href={'#' + href}>
-                {t(`Open ${title.toLowerCase()} →`)}
+                {tText(`Open ${title.toLowerCase()} →`)}
               </a>
             </div>
           </section>

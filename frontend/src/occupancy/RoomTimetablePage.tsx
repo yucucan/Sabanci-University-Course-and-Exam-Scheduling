@@ -18,14 +18,14 @@ export default function RoomTimetablePage() {
       <div>
         <PageHeading title="Classroom not found" description="The room may have been renamed or removed." />
         <a className="button primary" href="#classrooms">
-          {t('Return to classrooms')}
+          {t('occupancy.returnToClassrooms')}
         </a>
       </div>
     );
   return (
     <div>
       <a className="back" href="#occupancy">
-        ← {t('All room occupancy')}
+        ← {t('occupancy.allRoomOccupancy')}
       </a>
       <div className="page-heading">
         <div>
@@ -34,52 +34,52 @@ export default function RoomTimetablePage() {
         </div>
       </div>
       <div className="view-switch">
-        <a href="#occupancy">{t('Campus heatmap')}</a>
+        <a href="#occupancy">{t('occupancy.campusHeatmap')}</a>
         <a className="selected" href={'#occupancy/room/' + encodeURIComponent(v.code)} aria-current="page">
-          {t('Classroom timetable')}
+          {t('occupancy.classroomTimetable')}
         </a>
-        <a href={'#classrooms/edit/' + v.index}>{t('Room details & availability')}</a>
+        <a href={'#classrooms/edit/' + v.index}>{t('occupancy.roomDetailsAvailability')}</a>
         <button id="print-room" type="button" onClick={() => window.print()}>
-          {t('Print timetable')}
+          {t('common.printTimetable')}
         </button>
       </div>
       <Switcher v={v} />
       <div className="stats occupancy-stats">
-        <Stat label={t('Room capacity')} value={v.capacity} note={t('Seats available in this classroom')} />
-        <Stat label={t('Scheduled sessions')} value={v.sessions.length} note={t('Sessions with assigned day and time')} />
-        <Stat label={t('Time utilization')} value={v.utilization + '%'} note={`${v.bookedHours} ${t('booked hours across the displayed week')}`} />
+        <Stat label={t('occupancy.roomCapacity')} value={v.capacity} note={t('occupancy.seatsAvailableInThisClassroom')} />
+        <Stat label={t('occupancy.scheduledSessions')} value={v.sessions.length} note={t('occupancy.sessionsWithAssignedDayAnd')} />
+        <Stat label={t('occupancy.timeUtilization')} value={v.utilization + '%'} note={`${v.bookedHours} ${t('occupancy.bookedHoursAcrossTheDisplayed')}`} />
         <Stat
-          label={t('Seat fill during classes')}
+          label={t('occupancy.seatFillDuringClasses')}
           value={v.seatFill === null ? '—' : v.seatFill + '%'}
-          note={t('Demand weighted by each session’s duration')}
+          note={t('occupancy.demandWeightedByEachSessions')}
         />
       </div>
       <section className="panel">
         <div className="section-heading">
           <div>
-            <h2>{t('Weekly classroom timetable')}</h2>
-            <small>{t('Class blocks follow their actual start and end times. Open a class to edit it.')}</small>
+            <h2>{t('occupancy.weeklyClassroomTimetable')}</h2>
+            <small>{t('occupancy.classBlocksFollowTheirActual')}</small>
           </div>
           <div className="schedule-legend">
-            <span>▣ {t('Lecture')}</span>
-            <span>▤ {t('Lab')}</span>
-            <span>▧ {t('Unavailable')}</span>
+            <span>▣ {t('common.lecture')}</span>
+            <span>▤ {t('common.lab')}</span>
+            <span>▧ {t('common.unavailable2')}</span>
           </div>
         </div>
         <Calendar model={v.calendar} label="Personal weekly timetable" />
       </section>
       <details className="panel" open>
-        <summary>{t('Class details')}</summary>
+        <summary>{t('occupancy.classDetails')}</summary>
         <div className="panel-content">
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>{t('Class')}</th>
-                  <th>{t('Day & time')}</th>
-                  <th>{t('Instructor')}</th>
-                  <th>{t('Demand / capacity')}</th>
-                  <th>{t('Seat fill')}</th>
+                  <th>{t('common.class')}</th>
+                  <th>{t('occupancy.dayTime')}</th>
+                  <th>{t('common.instructor')}</th>
+                  <th>{t('occupancy.demandCapacity')}</th>
+                  <th>{t('occupancy.seatFill')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,12 +101,12 @@ export default function RoomTimetablePage() {
               </tbody>
             </table>
           </div>
-          {!v.sessions.length && <p>{t('No scheduled classes in this room.')}</p>}
+          {!v.sessions.length && <p>{t('occupancy.noScheduledClassesInThis')}</p>}
         </div>
       </details>
       <div className="notice">
-        {t('Room occupancy is time used; seat fill is student demand ÷ capacity. Neither measures live attendance.')}{' '}
-        <a href="#planning/session">{t('Compare alternative classrooms →')}</a>
+        {t('occupancy.roomOccupancyIsTimeUsed')}{' '}
+        <a href="#planning/session">{t('occupancy.compareAlternativeClassrooms')}</a>
       </div>
     </div>
   );
@@ -120,9 +120,9 @@ function Switcher({ v }: { v: Extract<RoomPageView, { missing: false }> }) {
     <section className="panel">
       <div className="panel-content room-switcher-bar">
         <label>
-          {t('Classroom')}
+          {t('common.classroom')}
           <select id="room-switcher" ref={room}>
-            <option value="">{t('Choose a classroom')}</option>
+            <option value="">{t('occupancy.chooseAClassroom')}</option>
             {v.choices.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -131,19 +131,19 @@ function Switcher({ v }: { v: Extract<RoomPageView, { missing: false }> }) {
           </select>
         </label>
         <div className="studio-step-btns">
-          <a className="button" id="room-prev-btn" href={'#occupancy/room/' + encodeURIComponent(v.previous)} title={t('Previous classroom')}>
-            ◀ {t('Prev')}
+          <a className="button" id="room-prev-btn" href={'#occupancy/room/' + encodeURIComponent(v.previous)} title={t('occupancy.previousClassroom')}>
+            ◀ {t('occupancy.prev')}
           </a>
-          <a className="button" id="room-next-btn" href={'#occupancy/room/' + encodeURIComponent(v.next)} title={t('Next classroom')}>
-            {t('Next')} ▶
+          <a className="button" id="room-next-btn" href={'#occupancy/room/' + encodeURIComponent(v.next)} title={t('occupancy.nextClassroom')}>
+            {t('occupancy.next')} ▶
           </a>
         </div>
         <label className="weekend-switch">
           <input id="room-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => rooms.setRoomWeekends(e.target.checked)} />{' '}
-          {t('Show weekends')}
+          {t('common.showWeekends')}
         </label>
         <button type="button" className="primary" id="room-edit-studio-btn" onClick={() => editInStudio(v.code)}>
-          {t('Edit in Timetable Studio →')}
+          {t('common.editInTimetableStudio')}
         </button>
       </div>
     </section>

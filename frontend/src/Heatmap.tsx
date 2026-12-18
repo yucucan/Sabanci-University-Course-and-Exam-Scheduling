@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { t } from './i18n.ts';
+import { t, tText } from './i18n.ts';
 
 /** One day of a block; `none` where the day has no teaching block. */
 export interface HeatCell {
@@ -20,13 +20,13 @@ export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCe
   return (
     <div className="occupancy-scroll">
       <table className="heatmap">
-        <caption className="sr-only">{t(caption)}</caption>
+        <caption className="sr-only">{tText(caption)}</caption>
         <thead>
           <tr>
-            <th scope="col">{t('Time')}</th>
+            <th scope="col">{t('common.time')}</th>
             {days.map((day) => (
               <th scope="col" key={day}>
-                {t(day)}
+                {tText(day)}
               </th>
             ))}
           </tr>
@@ -40,7 +40,7 @@ export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCe
               </th>
               {row.cells.map((c) =>
                 c.none ? (
-                  <td key={c.day} aria-label={t('No teaching block')}>
+                  <td key={c.day} aria-label={t('common.noTeachingBlock')}>
                     —
                   </td>
                 ) : (
@@ -58,12 +58,12 @@ export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCe
 export function HeatLegend({ less, more, note }: { less: string; more: string; note?: string }) {
   return (
     <div className="heat-legend">
-      <span>{t(less)}</span>
+      <span>{tText(less)}</span>
       {[0, 1, 2, 3, 4].map((level) => (
         <i key={level} className={'heat-' + level} />
       ))}
-      <span>{t(more)}</span>
-      {note && <span>{t(note)}</span>}
+      <span>{tText(more)}</span>
+      {note && <span>{tText(note)}</span>}
     </div>
   );
 }

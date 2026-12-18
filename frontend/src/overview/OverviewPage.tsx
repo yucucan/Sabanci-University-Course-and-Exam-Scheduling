@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import IssueCard from '../IssueCard.tsx';
 import { useModel } from '../hooks.ts';
 import { downloadWorkspaceBackup, overviewModel, restoreLegacyWorkspace } from '../core/proposal.ts';
@@ -21,33 +21,33 @@ export default function OverviewPage() {
     <div>
       <div className="page-heading overview-page-head">
         <div>
-          <h1>{t('Scheduling and capacity overview')}</h1>
-          <p>{t('Live academic timetable, classroom inventory, and exam readiness for Sabancı University.')}</p>
+          <h1>{t('overview.schedulingAndCapacityOverview')}</h1>
+          <p>{t('overview.liveAcademicTimetableClassroomInventory')}</p>
         </div>
-        <nav className="overview-view-tabs" aria-label={t('Overview switch')}>
+        <nav className="overview-view-tabs" aria-label={t('overview.overviewSwitch')}>
           <a href="#dashboard" className="is-active" aria-current="page">
-            {t('Overview')}
+            {t('overview.overview')}
           </a>
-          <a href="#timetable">{t('Weekly Timetable (:40)')}</a>
+          <a href="#timetable">{t('overview.weeklyTimetable40')}</a>
         </nav>
       </div>
       <section className="welcome proposal-welcome">
         <div>
           <span className="eyebrow">SABANCI UNIVERSITY · DEFTERDAR</span>
-          <h2>{t('Course, Classroom & Exam Scheduling')}</h2>
+          <h2>{t('overview.courseClassroomExamScheduling')}</h2>
           <p>
-            {v.scheduled} {t('of')} {v.sessions} {t('teaching sessions placed across')} {v.rooms} {t('rooms')} ({v.seats.toLocaleString('en')} {t('seats')})
-            {v.exams ? ` · ${v.allocatedExams}/${v.exams} ${t('exams allocated')}` : ''}.
+            {v.scheduled} {t('common.of')} {v.sessions} {t('overview.teachingSessionsPlacedAcross')} {v.rooms} {t('common.rooms')} ({v.seats.toLocaleString('en')} {t('common.seats')})
+            {v.exams ? ` · ${v.allocatedExams}/${v.exams} ${t('overview.examsAllocated')}` : ''}.
           </p>
           <div className="welcome-actions">
             <a className="button primary" href="#timetable">
-              {t('Open Weekly Timetable →')}
+              {t('overview.openWeeklyTimetable')}
             </a>
             <a className="button welcome-secondary" href="#planning">
-              {t('Schedule & Repair (HiGHS)')}
+              {t('overview.scheduleRepairHighs')}
             </a>
             <a className="button welcome-secondary" href="#exams">
-              {t('Exams & Proctors')}
+              {t('overview.examsProctors')}
             </a>
           </div>
         </div>
@@ -56,7 +56,7 @@ export default function OverviewPage() {
       <div className="stats">
         {v.stats.map((s) => (
           <a className={'stat ' + s.tone} href={'#' + s.href} key={s.label}>
-            <span>{t(s.label)}</span>
+            <span>{tText(s.label)}</span>
             <strong>{s.value}</strong>
             <small>{s.note} ↗</small>
             <div className="stat-progress">
@@ -69,18 +69,18 @@ export default function OverviewPage() {
         <section className="panel">
           <div className="section-heading">
             <h2>
-              {t('Schedule & feasibility checks')} <span className="count-badge">{v.checks.total}</span>
+              {t('overview.scheduleFeasibilityChecks')} <span className="count-badge">{v.checks.total}</span>
             </h2>
-            <a href="#issues">{t('All checks →')}</a>
+            <a href="#issues">{t('overview.allChecks')}</a>
           </div>
           <div className="panel-content">
             {(v.checks.unplaced > 0 || v.checks.hardErrors > 0) && (
               <div className="notice">
                 <strong>
-                  {v.checks.unplaced} {t('unplaced session(s)')} · {v.checks.hardErrors} {t('hard conflict(s).')}
+                  {v.checks.unplaced} {t('overview.unplacedSessionS')} · {v.checks.hardErrors} {t('overview.hardConflictS')}
                 </strong>{' '}
                 <button type="button" className="primary" data-open-fit-all>
-                  {t('Find ways to fit all sessions →')}
+                  {t('overview.findWaysToFitAll')}
                 </button>
               </div>
             )}
@@ -89,24 +89,24 @@ export default function OverviewPage() {
             ))}
             {!v.checks.top.length && (
               <div className="empty">
-                <strong>{t('No schedule issues found by these checks.')}</strong>
-                <p>{t('Open Capacity comparison to inspect room availability.')}</p>
+                <strong>{t('common.noScheduleIssuesFoundBy')}</strong>
+                <p>{t('common.openCapacityComparisonToInspect')}</p>
               </div>
             )}
           </div>
         </section>
         <section className="panel">
           <div className="section-heading">
-            <h2>{t('Quick workspace actions')}</h2>
-            <a href="#semesters">{t('HiGHS + PostgreSQL →')}</a>
+            <h2>{t('overview.quickWorkspaceActions')}</h2>
+            <a href="#semesters">{t('overview.highsPostgresql')}</a>
           </div>
           <div className="panel-content">
             <div className="overview-action-grid">
               {ACTIONS.map(([n, title, text, href]) => (
                 <a className="overview-action-card" href={'#' + href} key={n}>
                   <span>{n}</span>
-                  <h3>{t(title)} ↗</h3>
-                  <p>{t(text)}</p>
+                  <h3>{tText(title)} ↗</h3>
+                  <p>{tText(text)}</p>
                 </a>
               ))}
             </div>
@@ -124,16 +124,16 @@ function RoomLoad({ load }: { load: Overview['load'] }) {
   return (
     <div className="hero-mini-load">
       <div className="hero-mini-head">
-        <span>{t('WEEKLY ROOM LOAD (:40 GRID)')}</span>
+        <span>{t('overview.weeklyRoomLoad40Grid')}</span>
         <strong>
-          {load.peak}% {t('peak')}
+          {load.peak}% {t('overview.peak')}
         </strong>
       </div>
       <div className="mini-grid">
         <div />
         {load.days.map((d) => (
           <div className="mini-day" key={d}>
-            {t(d)}
+            {tText(d)}
           </div>
         ))}
         {load.rows.map((row) => [
@@ -145,8 +145,8 @@ function RoomLoad({ load }: { load: Overview['load'] }) {
               className={'mini-cell ' + c.level}
               href="#occupancy"
               key={row.start + c.day}
-              title={`${t(c.short)} ${row.start}–${row.end}: ${c.occupied}/${c.total} ${t('rooms')} (${c.percent}%)${c.collisions ? ` · ${c.collisions} ${t('conflict(s)')}` : ''}`}
-              aria-label={`${t(c.short)} ${row.start} ${c.percent}% ${t('occupied')}`}
+              title={`${tText(c.short)} ${row.start}–${row.end}: ${c.occupied}/${c.total} ${t('common.rooms')} (${c.percent}%)${c.collisions ? ` · ${c.collisions} ${t('overview.conflictS')}` : ''}`}
+              aria-label={`${tText(c.short)} ${row.start} ${c.percent}% ${t('common.occupied')}`}
             />
           )),
         ])}
@@ -160,35 +160,35 @@ function PlanningCycle({ stages }: { stages: Overview['stages'] }) {
     <section className="panel planning-workflow">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">{t('SABANCI UNIVERSITY ACADEMIC PLANNING CYCLE')}</span>
-          <h2>{t('From course intake to publication')}</h2>
+          <span className="eyebrow">{t('overview.sabanciUniversityAcademicPlanningCycle')}</span>
+          <h2>{t('overview.fromCourseIntakeToPublication')}</h2>
         </div>
-        <span className="tag">{t('University-wide · Cross-faculty')}</span>
+        <span className="tag">{t('overview.universityWideCrossFaculty')}</span>
       </div>
       <div className="panel-content">
         <p className="muted">
-          {t('Plan for roughly 3–4 months overall. Review courses across faculties together so students can take classes in different departments.')}
+          {t('overview.planForRoughly34')}
         </p>
         <ol className="planning-stages">
           {stages.map((stage) => (
             <li key={stage.title}>
-              <h3>{t(stage.title)}</h3>
-              <small>{t(stage.owner)}</small>
-              <p>{t(stage.text)}</p>
+              <h3>{tText(stage.title)}</h3>
+              <small>{tText(stage.owner)}</small>
+              <p>{tText(stage.text)}</p>
             </li>
           ))}
         </ol>
         <div className="workflow-links">
           <a className="text-link" href="#planning">
-            {t('Review schedule →')}
+            {t('common.reviewSchedule')}
           </a>{' '}
           ·{' '}
           <a className="text-link" href="#planning/counterfactual">
-            {t('Compare capacity →')}
+            {t('common.compareCapacity')}
           </a>{' '}
           ·{' '}
           <a className="text-link" href="#rules">
-            {t('Review hard and soft constraints →')}
+            {t('overview.reviewHardAndSoftConstraints')}
           </a>
         </div>
       </div>
@@ -203,17 +203,17 @@ function EarlierWorkspaces({ v }: { v: Overview }) {
     <>
       {v.legacyWorkspace && (
         <div className="notice">
-          <strong>{t('An earlier workspace is available.')}</strong>{' '}
+          <strong>{t('overview.anEarlierWorkspaceIsAvailable')}</strong>{' '}
           <button type="button" id="restore-earlier-demo" onClick={() => o.restoreLegacy()}>
-            {t('Restore the earlier workspace')}
+            {t('overview.restoreTheEarlierWorkspace')}
           </button>
         </div>
       )}
       {v.backups.map((b) => (
         <div className="notice" key={b.suffix}>
-          <strong>{t(b.title)}</strong> {t('The earlier workspace is kept as a backup.')}{' '}
+          <strong>{tText(b.title)}</strong> {t('overview.theEarlierWorkspaceIsKept')}{' '}
           <button type="button" id={b.id} onClick={() => o.downloadBackup(b.suffix)}>
-            {t(b.button)}
+            {tText(b.button)}
           </button>
         </div>
       ))}

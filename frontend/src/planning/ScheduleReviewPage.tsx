@@ -23,8 +23,8 @@ export default function ScheduleReviewPage() {
     <div>
       <div className="page-heading">
         <div>
-          <h1>{t("Schedule review")}</h1>
-          <p>{t("Generate candidate placements and review the changes before applying them.")}</p>
+          <h1>{t('common.scheduleReview')}</h1>
+          <p>{t('planning.generateCandidatePlacementsAndReview')}</p>
         </div>
       </div>
       <PlanningNav active="planning" />
@@ -72,7 +72,7 @@ function Settings({ v }: { v: ReviewView }) {
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{t("Placement settings")}</h2>
+        <h2>{t('planning.placementSettings')}</h2>
         <button type="button" onClick={() => planning().openSpreadsheets()}>
           Spreadsheet import and export
         </button>
@@ -157,7 +157,7 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
   return (
     <section className="panel" id="schedule-changes" tabIndex={-1}>
       <div className="section-heading">
-        <h2>{t("Review schedule changes")}</h2>
+        <h2>{t('planning.reviewScheduleChanges')}</h2>
         <span>
           {review.changes.length} changed · {review.after.unplaced} unplaced · {review.issues.length} findings remain
         </span>
@@ -295,7 +295,7 @@ function Placements({ sessions }: { sessions: ReviewView['sessions'] }) {
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{t("Current placements")}</h2>
+        <h2>{t('planning.currentPlacements')}</h2>
         <a className="text-link" href="#timetable">
           Open timetable →
         </a>

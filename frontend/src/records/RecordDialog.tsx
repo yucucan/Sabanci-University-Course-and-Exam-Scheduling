@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import RecordFields from '../RecordFields.tsx';
 import { closeDialog, useRecordDialog } from './dialogState.ts';
 import { now } from '../hooks.ts';
@@ -18,14 +18,14 @@ export default function RecordDialog() {
   return (
     <form id="edit-form">
       <div className="dialog-heading">
-        <h2 id="dialog-title">{m && `${t(m.adding ? 'Add' : 'Edit')} · ${t(m.title)}`}</h2>
-        <button type="button" id="close-dialog" aria-label={t('Close')} onClick={closeDialog}>
+        <h2 id="dialog-title">{m && `${(m.adding ? t('common.add') : t('common.edit'))} · ${tText(m.title)}`}</h2>
+        <button type="button" id="close-dialog" aria-label={t('records.close')} onClick={closeDialog}>
           ×
         </button>
       </div>
       {v.error && (
         <p className="dialog-error" role="alert">
-          {t(v.error)}
+          {tText(v.error)}
         </p>
       )}
       <div id="fields" className="form-grid">
@@ -33,10 +33,10 @@ export default function RecordDialog() {
       </div>
       <div className="dialog-actions">
         <button type="button" id="cancel" onClick={closeDialog}>
-          {t('Cancel')}
+          {t('records.cancel')}
         </button>
         <button className="primary" type="submit">
-          {t('Save changes')}
+          {t('records.saveChanges')}
         </button>
       </div>
     </form>
@@ -53,12 +53,12 @@ function Fields({ m }: { m: RecordDialogModel }) {
   };
   return (
     <>
-      {m.hint && <p className={m.hint.className}>{t(m.hint.text)}</p>}
+      {m.hint && <p className={m.hint.className}>{tText(m.hint.text)}</p>}
       <RecordFields fields={m.fields} onSelect={onSelect} custom={m.staffPicker ? { staffEmails: (field: RecordField) => <StaffPicker field={field} /> } : {}} />
       {m.examRooms && (
         <>
           <label>
-            {t('Additional exam rooms')}
+            {t('records.additionalExamRooms')}
             <select name="extraRooms" multiple defaultValue={m.examRooms.extra} onChange={(e) => now(() => setExtra(Array.from(e.target.selectedOptions, (o) => o.value)))}>
               {m.examRooms.rooms.map((code) => (
                 <option value={code} key={code}>
@@ -80,19 +80,19 @@ function RoomCoverage({ examRooms, rooms }: { examRooms: NonNullable<RecordDialo
   const details = new Map(examRooms.details.map((d) => [d.room, d]));
   return (
     <fieldset className="meeting-editor" hidden={!rooms.length}>
-      <legend>{t('Room coverage')}</legend>
+      <legend>{t('records.roomCoverage')}</legend>
       {rooms.map((code, i) => {
         const detail = details.get(code);
         return (
           <div data-coverage-room={code} key={code}>
             <strong>{code}</strong>{' '}
             {i === 0 ? (
-              t('Primary room uses the assigned invigilator.')
+              t('records.primaryRoomUsesTheAssigned')
             ) : (
               <label>
-                {t('Proctor')}{' '}
+                {t('records.proctor')}{' '}
                 <select defaultValue={detail?.staff || ''}>
-                  <option value="">{t('Unassigned')}</option>
+                  <option value="">{t('common.unassigned')}</option>
                   {examRooms.staff.map((p) => (
                     <option value={p.email} key={p.email}>
                       {p.name}
@@ -102,7 +102,7 @@ function RoomCoverage({ examRooms, rooms }: { examRooms: NonNullable<RecordDialo
               </label>
             )}
             <label>
-              {t('Surname range (optional)')} <input maxLength={100} defaultValue={detail?.range || ''} />
+              {t('records.surnameRangeOptional')} <input maxLength={100} defaultValue={detail?.range || ''} />
             </label>
           </div>
         );
@@ -129,13 +129,13 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
   }
   return (
     <fieldset className="meeting-editor">
-      <legend>{t('Additional weekly meetings')}</legend>
-      <p>{t('Use a separate meeting for each part of a split pattern such as 2 + 1 or 2 + 2. Each meeting can occupy one, two, or three consecutive teaching blocks.')}</p>
+      <legend>{t('records.additionalWeeklyMeetings')}</legend>
+      <p>{t('records.useASeparateMeetingFor')}</p>
       <div data-meetings="">
         {rows.map(({ id, source }) => (
           <div className="meeting-fields" key={id} data-meeting-source={JSON.stringify(source)} data-fixed-time={source.fixedTime === true ? 'true' : undefined}>
             <label>
-              {t('Day')}
+              {t('common.day')}
               <select
                 data-meeting-field="day"
                 defaultValue={source.day || meetings.days[0].toUpperCase()}
@@ -145,23 +145,23 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
               >
                 {meetings.days.map((day) => (
                   <option value={day.toUpperCase()} key={day}>
-                    {t(day)}
+                    {tText(day)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              {t('Start')}
+              {t('records.start')}
               <input data-meeting-field="start" type="time" defaultValue={source.start || '08:40'} required />
             </label>
             <label>
-              {t('End')}
+              {t('records.end')}
               <input data-meeting-field="end" type="time" defaultValue={source.end || '09:30'} required />
             </label>
             <label>
-              {t('Room')}
+              {t('records.room')}
               <select data-meeting-field="classroom" defaultValue={source.classroom || ''}>
-                <option value="">{t('No room yet')}</option>
+                <option value="">{t('records.noRoomYet')}</option>
                 {meetings.rooms.map((code) => (
                   <option value={code} key={code}>
                     {code}
@@ -170,13 +170,13 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
               </select>
             </label>
             <button type="button" onClick={() => now(() => setRows((list) => list.filter((row) => row.id !== id)))}>
-              {t('Remove meeting')}
+              {t('records.removeMeeting')}
             </button>
           </div>
         ))}
       </div>
       <button type="button" data-add-meeting="" onClick={add}>
-        {t('Add meeting')}
+        {t('records.addMeeting')}
       </button>
     </fieldset>
   );
@@ -193,7 +193,7 @@ function StaffPicker({ field }: { field: RecordField }) {
   const available = options.filter((o) => !selected.includes(o.value));
   const chosen = options.filter((o) => selected.includes(o.value));
   useLayoutEffect(() => {
-    picker.current?.setCustomValidity(!independent && !selected.length ? t('Add a staff member or select Independent of teaching staff.') : '');
+    picker.current?.setCustomValidity(!independent && !selected.length ? t('records.addAStaffMemberOr') : '');
   });
   const addStaff = () => {
     const value = picker.current?.value;
@@ -207,7 +207,7 @@ function StaffPicker({ field }: { field: RecordField }) {
   return (
     <>
       <label hidden>
-        {t(field.label)}
+        {tText(field.label)}
         <select name="staffEmails" multiple size={5} value={selected} disabled={independent} onChange={() => {}}>
           {options.map((o) => (
             <option value={o.value} key={o.value}>
@@ -217,7 +217,7 @@ function StaffPicker({ field }: { field: RecordField }) {
         </select>
       </label>
       <fieldset className="constraint-staff-picker">
-        <legend>{t('Teaching staff')}</legend>
+        <legend>{t('common.teachingStaff')}</legend>
         <label className="constraint-independent">
           <input
             type="checkbox"
@@ -227,32 +227,32 @@ function StaffPicker({ field }: { field: RecordField }) {
               if (!e.target.checked) setTimeout(() => picker.current?.focus());
             }}
           />{' '}
-          {t('Independent of teaching staff')}
+          {t('records.independentOfTeachingStaff')}
         </label>
         <div className="constraint-staff-controls" hidden={independent}>
-          <ul className="constraint-staff-members" aria-label={t('Linked teaching staff')} hidden={!chosen.length}>
+          <ul className="constraint-staff-members" aria-label={t('common.linkedTeachingStaff')} hidden={!chosen.length}>
             {chosen.map((o) => (
               <li key={o.value}>
                 <span>{o.label}</span>{' '}
                 <button
                   type="button"
                   data-remove-staff={o.value}
-                  aria-label={`${t('Remove')} ${o.label}`}
+                  aria-label={`${t('records.remove')} ${o.label}`}
                   onClick={() => {
                     now(() => setSelected((list) => list.filter((v) => v !== o.value)));
                     picker.current?.focus();
                   }}
                 >
-                  {t('Remove')}
+                  {t('records.remove')}
                 </button>
               </li>
             ))}
           </ul>
           <div className="constraint-staff-add">
             <label>
-              {t('Add teaching staff')}
+              {t('records.addTeachingStaff')}
               <select ref={picker} aria-describedby="constraint-staff-picker-help" disabled={independent} value={pick} onChange={(e) => now(() => setPick(e.target.value))}>
-                <option value="">{t(available.length ? 'Choose a staff member' : 'No more staff to add')}</option>
+                <option value="">{available.length ? t('common.chooseAStaffMember') : t('records.noMoreStaffToAdd')}</option>
                 {available.map((o) => (
                   <option value={o.value} key={o.value}>
                     {o.label}
@@ -261,10 +261,10 @@ function StaffPicker({ field }: { field: RecordField }) {
               </select>
             </label>
             <button type="button" disabled={!pick} onClick={addStaff}>
-              {t('Add')}
+              {t('common.add')}
             </button>
           </div>
-          <small id="constraint-staff-picker-help">{t('Choose a staff member and select Add.')}</small>
+          <small id="constraint-staff-picker-help">{t('records.chooseAStaffMemberAnd')}</small>
         </div>
       </fieldset>
     </>

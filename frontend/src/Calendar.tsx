@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { t } from './i18n.ts';
+import { t, tText } from './i18n.ts';
 
 /** A session block (sessionCardModel in src/core/proposal.ts, or the page's own). */
 export interface CalendarCard {
@@ -69,13 +69,13 @@ interface Props {
 
 export default function Calendar({ model, label = 'Weekly timetable', onSelect, onSlot }: Props) {
   return (
-    <div className="proposal-calendar-scroll" tabIndex={0} role="region" aria-label={`${t(label)}; ${t('scroll horizontally to view all days')}`}>
+    <div className="proposal-calendar-scroll" tabIndex={0} role="region" aria-label={`${tText(label)}; ${t('common.scrollHorizontallyToViewAll')}`}>
       <div className="proposal-calendar" style={{ '--display-days': model.days.length, '--slot-height': model.rowHeight + 'px' } as CSSProperties}>
-        <div className="calendar-corner">{t('Time')}</div>
+        <div className="calendar-corner">{t('common.time')}</div>
         {model.days.map((d) => (
           <div className="room-day-heading" key={d.upper}>
-            {t(d.day)}
-            {d.weekend && <small>{t('Substitute classes')}</small>}
+            {tText(d.day)}
+            {d.weekend && <small>{t('common.substituteClasses')}</small>}
           </div>
         ))}
         <div className="proposal-time-axis" style={{ height: model.height }}>
@@ -93,7 +93,7 @@ export default function Calendar({ model, label = 'Weekly timetable', onSelect, 
             ))}
             {d.unavailable.map((u) => (
               <div className="unavailable-block" key={u.key} style={{ top: u.top, height: u.height }}>
-                <span>{t('Unavailable')}</span>
+                <span>{t('common.unavailable2')}</span>
               </div>
             ))}
             {d.events.map((e) => (
@@ -101,7 +101,7 @@ export default function Calendar({ model, label = 'Weekly timetable', onSelect, 
                 key={e.card.key}
                 className={'proposal-event' + (e.columns > 1 ? ' has-overlap' : '')}
                 style={{ top: e.top, height: e.height, left: `calc(${(e.lane / e.columns) * 100}% + 5px)`, width: `calc(${100 / e.columns}% - 10px)` }}
-                title={e.columns > 1 ? t('Overlapping sessions are shown side by side') : undefined}
+                title={e.columns > 1 ? t('common.overlappingSessionsAreShownSide') : undefined}
               >
                 <SessionCard card={e.card} onSelect={onSelect} />
               </div>
@@ -125,7 +125,7 @@ function Slot({ day, slot, onSlot }: { day: string; slot: CalendarSlot; onSlot?:
       aria-label={slot.label}
       onClick={onSlot && (() => onSlot({ day, start: slot.start, hour: slot.hour, drop: slot.drop, closed: slot.closed }))}
     >
-      {slot.closed ? <small>{t('Closed to teaching')}</small> : slot.preferred ? <small className="slot-pref-tag">{t('Preferred')}</small> : null}
+      {slot.closed ? <small>{t('common.closedToTeaching')}</small> : slot.preferred ? <small className="slot-pref-tag">{t('common.preferred')}</small> : null}
     </div>
   );
 }

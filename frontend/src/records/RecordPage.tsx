@@ -1,4 +1,4 @@
-import { t } from '../i18n.ts';
+import { t, tText } from '../i18n.ts';
 import RecordFields from '../RecordFields.tsx';
 import RecordTable from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
@@ -31,14 +31,14 @@ export default function RecordPage() {
     );
   const back = (
     <a className="back" href={'#' + v.key}>
-      ← {t('Back to')} {t(v.listTitle)}
+      ← {t('records.backTo')} {tText(v.listTitle)}
     </a>
   );
   const heading = (
     <div className="page-heading">
       <div>
         <h1>{v.title}</h1>
-        <p>{t(v.description)}</p>
+        <p>{tText(v.description)}</p>
       </div>
     </div>
   );
@@ -49,17 +49,17 @@ export default function RecordPage() {
         {heading}
         <p className="course-schedule-hint">
           <strong>
-            {t('In this semester’s schedule:')} {t(v.enabled ? 'On' : 'Off')}.
+            {t('records.inThisSemestersSchedule')} {v.enabled ? t('common.on') : t('common.off')}.
           </strong>{' '}
-          {t(v.enabled ? 'This course’s sections and labs contribute to the plan.' : 'This course is excluded from scheduled views and checks. Its sections, labs, and assignments are kept.')}{' '}
-          {t('Change “In this semester’s schedule” below and Save changes to update it.')}
+          {v.enabled ? t('records.thisCoursesSectionsAndLabs') : t('records.thisCourseIsExcludedFrom')}{' '}
+          {t('records.changeInThisSemestersSchedule')}
         </p>
         <ChildPanel v={v} table={v.children.sections} addLabel="+ Add section" />
         <ChildPanel v={v} table={v.children.labs} addLabel="+ Add lab or recitation" />
         <DetailsForm v={v}>
           <p className="notice">
-            <strong>{t('Faculty intake.')}</strong>{' '}
-            {t('Faculties specify candidate weekly hour distributions')} (<em>{t('Dist. of hours')}</em>, {t('e.g., 2+2, 3+1), section counts, capacities, double-coded courses, corequisites, and technical room requirements')} (<em>{t('Class reqs')}</em>). {t('Enrollment distributions by term and department inform cohort checks.')}
+            <strong>{t('records.facultyIntake')}</strong>{' '}
+            {t('records.facultiesSpecifyCandidateWeeklyHour')} (<em>{t('records.distOfHours')}</em>, {t('records.eG223')} (<em>{t('records.classReqs')}</em>). {t('records.enrollmentDistributionsByTermAnd')}
           </p>
         </DetailsForm>
         <ChildPanel v={v} table={v.children.distributions} />
@@ -71,7 +71,7 @@ export default function RecordPage() {
       {back}
       {heading}
       <a className="button primary room-detail-timetable" href={v.href}>
-        {t(staff ? 'Open weekly teaching schedule →' : 'Open classroom timetable →')}
+        {staff ? t('records.openWeeklyTeachingSchedule') : t('records.openClassroomTimetable')}
       </a>
       <DetailsForm v={v} />
       <Availability v={v} />
@@ -94,7 +94,7 @@ function DetailsForm({ v, children }: { v: Page<CoursePage | StaffPage | RoomPag
           </div>
           <div className="dialog-actions">
             <button className="primary" disabled={v.readOnly}>
-              {t('Save details')}
+              {t('records.saveDetails')}
             </button>
           </div>
         </form>
@@ -106,7 +106,7 @@ function DetailsForm({ v, children }: { v: Page<CoursePage | StaffPage | RoomPag
 function Panel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="panel" open>
-      <summary>{t(title)}</summary>
+      <summary>{tText(title)}</summary>
       <div className="panel-content">{children}</div>
     </details>
   );
@@ -124,14 +124,14 @@ function ChildPanel({ v, table, addLabel }: { v: Page<CoursePage>; table: Record
 function Availability({ v }: { v: Page<StaffPage | RoomPage> }) {
   return (
     <Panel title="Availability Calendar">
-      <p className="muted">{t('Click a cell to cycle through Available, Preferred, and Unavailable.')}</p>
+      <p className="muted">{t('records.clickACellToCycle')}</p>
       <div className="table-wrap">
         <table className="calendar">
           <thead>
             <tr>
-              <th>{t('Time block')}</th>
+              <th>{t('common.timeBlock')}</th>
               {v.availability[0].cells.map((c) => (
-                <th key={c.day}>{t(c.day)}</th>
+                <th key={c.day}>{tText(c.day)}</th>
               ))}
             </tr>
           </thead>
@@ -145,14 +145,14 @@ function Availability({ v }: { v: Page<StaffPage | RoomPage> }) {
                       type="button"
                       className={c.state.toLowerCase()}
                       data-slot={c.slot}
-                      aria-label={`${t(c.day)} ${row.label} ${t(c.state)}`}
+                      aria-label={`${tText(c.day)} ${row.label} ${tText(c.state)}`}
                       disabled={v.readOnly}
                       onClick={() => {
                         cycleAvailability(v.key, v.index, c.slot);
                         render();
                       }}
                     >
-                      {t(c.state)}
+                      {tText(c.state)}
                     </button>
                   </td>
                 ))}
@@ -172,10 +172,10 @@ function StaffAssignments({ v }: { v: Page<StaffPage> }) {
         <table>
           <thead>
             <tr>
-              <th>{t('Class')}</th>
-              <th>{t('Assignment role')}</th>
-              <th>{t('Day / time')}</th>
-              <th>{t('Classroom')}</th>
+              <th>{t('common.class')}</th>
+              <th>{t('records.assignmentRole')}</th>
+              <th>{t('common.dayTime')}</th>
+              <th>{t('common.classroom')}</th>
             </tr>
           </thead>
           <tbody>
@@ -186,8 +186,8 @@ function StaffAssignments({ v }: { v: Page<StaffPage> }) {
                     {a.name}
                   </a>
                 </td>
-                <td>{t(a.role)}</td>
-                <td>{a.time === 'Not scheduled' ? t(a.time) : a.time}</td>
+                <td>{tText(a.role)}</td>
+                <td>{a.time === 'Not scheduled' ? tText(a.time) : a.time}</td>
                 <td>{a.classroom}</td>
               </tr>
             ))}
@@ -205,10 +205,10 @@ function RoomAssignments({ v }: { v: Page<RoomPage> }) {
         <table>
           <thead>
             <tr>
-              <th>{t('Section')}</th>
-              <th>{t('Instructor')}</th>
-              <th>{t('Classroom')}</th>
-              <th>{t('Demand')}</th>
+              <th>{t('records.section')}</th>
+              <th>{t('common.instructor')}</th>
+              <th>{t('common.classroom')}</th>
+              <th>{t('records.demand')}</th>
             </tr>
           </thead>
           <tbody>
@@ -223,7 +223,7 @@ function RoomAssignments({ v }: { v: Page<RoomPage> }) {
           </tbody>
         </table>
       </div>
-      {!v.assignments.length && <p>{t('No sections assigned.')}</p>}
+      {!v.assignments.length && <p>{t('records.noSectionsAssigned')}</p>}
     </Panel>
   );
 }
@@ -239,15 +239,15 @@ function LinkedConstraints({ v }: { v: Page<StaffPage> }) {
               <button type="button" className="text-link" data-action="edit" data-key={c.key} data-index={c.index} disabled={v.readOnly}>
                 {c.name}
               </button>{' '}
-              · {t(c.hard ? 'Hard' : 'Soft')}
+              · {c.hard ? t('common.hard') : t('common.soft')}
             </li>
           ))}
         </ul>
       ) : (
         <p>
-          {t('No constraints linked. Add this person to a constraint under')}{' '}
+          {t('records.noConstraintsLinkedAddThis')}{' '}
           <a className="text-link" href="#rules">
-            {t('Rules')}
+            {t('records.rules')}
           </a>
           .
         </p>
