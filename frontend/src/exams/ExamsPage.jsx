@@ -2,7 +2,7 @@ import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
-import { exams, useExams } from './store.js';
+import { exams, listModel } from './model.js';
 import { useMemo } from 'react';
 import { classic, useModel, useTables } from '../classic.js';
 
@@ -10,8 +10,8 @@ import { classic, useModel, useTables } from '../classic.js';
 // coverage board. Models: examListModel, recordTableModel and proctorBoardModel (exams.js,
 // workspace.js). Rooms and times are allocated on #exam-allocation.
 export default function ExamsPage() {
-  const [list, ref] = useExams((e) => e.list());
-  const e = exams();
+  const list = useModel(listModel, []);
+  const e = exams;
   // Each table's search and column order, kept while the page is open.
   const [tables, setQuery, sortColumn] = useTables();
   const tableModels = useModel(() => {
@@ -24,7 +24,7 @@ export default function ExamsPage() {
   }, [tables]);
   const v = useMemo(() => ({ ...list, ...tableModels }), [list, tableModels]);
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Exam scheduling" description="Manage midterms, finals, and the windows when they can be scheduled." />
       <section className="panel">
         <div className="section-heading">
@@ -84,7 +84,7 @@ export default function ExamsPage() {
 }
 
 function ProctorBoard({ v, board }) {
-  const e = exams();
+  const e = exams;
   const date = useField(v, board.date, (el) => e.setBoard('date', el.value));
   const role = useField(v, board.roleFilter, (el) => e.setBoard('roleFilter', el.value));
   return (
@@ -197,7 +197,7 @@ function ProctorBoard({ v, board }) {
 }
 
 function BookingRow({ v, row }) {
-  const proctor = useField(v, row.assigned, (el) => exams().setProctor(row.examIndex, row.room, el.value));
+  const proctor = useField(v, row.assigned, (el) => exams.setProctor(row.examIndex, row.room, el.value));
   return (
     <tr>
       <td>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { classic } from '../classic.js';
 import { useViewState, viewState } from '../viewState.js';
-import { occupancy } from './store.js';
+import { validSlot } from './model.js';
 
 // The room pages' filters (roomsInScope and classroomFinderModel in occupancy.js), the heatmap's
 // and the finder's orders, the inspected block and weekends. Room occupancy and the classroom
@@ -43,7 +43,7 @@ export const rooms = {
   clearFinder: () => roomView.clear(),
   showInHeatmap() {
     const view = roomView.get();
-    if (!occupancy().validSlot(view)) return void classic.notify('Choose a valid day and time first.');
+    if (!validSlot(view)) return void classic.notify('Choose a valid day and time first.');
     set({ weekends: view.weekends || weekend(view.day), selectedSlot: { day: view.day, start: view.start, end: view.end } });
     location.hash = 'occupancy';
   },

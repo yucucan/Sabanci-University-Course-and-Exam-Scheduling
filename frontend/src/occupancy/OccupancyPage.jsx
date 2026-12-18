@@ -4,16 +4,17 @@ import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
 import { HeatLegend, HeatmapTable } from '../Heatmap.jsx';
-import { occupancy, useOccupancy } from './store.js';
+import { useModel } from '../classic.js';
+import { heatmapModel } from './model.js';
 import { rooms, useRoomView } from './view.js';
 
 // Room occupancy (#occupancy): the share of rooms in scope that each teaching block occupies, the
 // rooms of one block, and links to every classroom timetable. Model: occupancyModel (occupancy.js).
 export default function OccupancyPage() {
   const view = useRoomView('heatmap');
-  const [v, ref] = useOccupancy((o) => o.heatmap(view));
+  const v = useModel(() => heatmapModel(view), [view]);
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Room occupancy" description="See how full each time slot is, then open a classroom’s weekly schedule." />
       <div className="view-switch">
         <a className="selected" href="#occupancy" aria-current="page">
@@ -50,7 +51,6 @@ export default function OccupancyPage() {
 }
 
 function Heatmap({ v }) {
-  const o = occupancy();
   return (
     <section className="panel">
       <div className="section-heading">
@@ -62,7 +62,7 @@ function Heatmap({ v }) {
           <button id="occupancy-weekends" type="button" aria-pressed={v.weekends} onClick={() => rooms.toggleWeekends()}>
             {t(v.weekends ? 'Hide weekends' : 'Show weekends')}
           </button>
-          <button id="print-occupancy" type="button" onClick={() => o.print()}>
+          <button id="print-occupancy" type="button" onClick={() => window.print()}>
             {t('Print view')}
           </button>
         </div>

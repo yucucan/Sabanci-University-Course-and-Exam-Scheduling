@@ -3,7 +3,9 @@ import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
-import { staff, useStaff } from './store.js';
+import { useMemo } from 'react';
+import { useModel } from '../classic.js';
+import { baseKey, finderBase, finderModel } from './model.js';
 import { people, useStaffView } from './view.js';
 
 // The staff finder (#instructors): who is free, teaching or unavailable for the whole of a time
@@ -18,10 +20,12 @@ const STATUSES = [
 
 export default function StaffFinderPage() {
   const view = useStaffView();
-  const [v, ref] = useStaff((s) => s.finder(view));
-  const s = staff();
+  const key = baseKey(view);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const base = useModel(() => finderBase(view), [key]);
+  const v = useMemo(() => finderModel(view, base), [view, base]);
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Teaching staff" description="Find instructors, teaching assistants, and learning assistants, or open their weekly schedules." />
       <StaffNav active="instructors" readOnly={v.readOnly} />
       <ViewControls view={v} active={v.active} onClear={() => people.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => people.setSort(value)}>

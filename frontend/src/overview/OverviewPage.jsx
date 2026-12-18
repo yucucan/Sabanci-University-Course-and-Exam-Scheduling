@@ -1,6 +1,6 @@
 import { t } from '../i18n.js';
 import IssueCard from '../IssueCard.jsx';
-import { overview, useOverview } from './store.js';
+import { classic, useModel } from '../classic.js';
 
 // The Overview (#dashboard): headline numbers and the weekday room load, KPI cards, the first
 // schedule findings, quick actions, the planning cycle, and earlier workspaces kept in this
@@ -13,9 +13,9 @@ const ACTIONS = [
 ];
 
 export default function OverviewPage() {
-  const [v, ref] = useOverview((o) => o.view());
+  const v = useModel(() => classic.overviewModel(), []);
   return (
-    <div ref={ref}>
+    <div>
       <div className="page-heading overview-page-head">
         <div>
           <h1>{t('Scheduling and capacity overview')}</h1>
@@ -195,7 +195,7 @@ function PlanningCycle({ stages }) {
 
 // Workspaces an earlier version of this page kept in this browser.
 function EarlierWorkspaces({ v }) {
-  const o = overview();
+  const o = { restoreLegacy: () => classic.restoreLegacyWorkspace(), downloadBackup: (suffix) => classic.downloadWorkspaceBackup(suffix) };
   return (
     <>
       {v.legacyWorkspace && (

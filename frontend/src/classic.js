@@ -2,8 +2,21 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
 // The classic scripts (index.html) load before this bundle and leave their models and changes as
-// globals: React reaches them through `classic` only, so they can become imports later.
-export const classic = window;
+// globals: React reaches them through `classic` only, so they can become imports later. Their let
+// and const bindings are in window.DefterdarClassic (frontend/classic-exports.js); the rest are on
+// window.
+const exported = () => window.DefterdarClassic || {};
+export const classic = new Proxy(
+  {},
+  {
+    get: (_, key) => (key in exported() ? exported()[key] : window[key]),
+    set(_, key, value) {
+      if (key in exported()) exported()[key] = value;
+      else window[key] = value;
+      return true;
+    },
+  },
+);
 
 // frontend/react-shell.js counts the classic render() calls: after each one the workspace may have
 // changed, so models are worked out again.

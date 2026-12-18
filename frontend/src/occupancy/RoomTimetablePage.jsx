@@ -2,7 +2,8 @@ import Calendar from '../Calendar.jsx';
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
-import { occupancy, useOccupancy } from './store.js';
+import { useModel } from '../classic.js';
+import { editInStudio, roomModel, routeRoom } from './model.js';
 import { roomView, rooms } from './view.js';
 import { useViewState } from '../viewState.js';
 
@@ -10,19 +11,19 @@ import { useViewState } from '../viewState.js';
 // classes in it. Model: roomTimetableModel (occupancy.js) and calendarModel (proposal.js).
 export default function RoomTimetablePage() {
   const { weekends } = useViewState(roomView);
-  const [v, ref] = useOccupancy((o) => o.room(weekends));
+  const code = routeRoom();
+  const v = useModel(() => roomModel(code, weekends), [code, weekends]);
   if (v.missing)
     return (
-      <div ref={ref}>
+      <div>
         <PageHeading title="Classroom not found" description="The room may have been renamed or removed." />
         <a className="button primary" href="#classrooms">
           {t('Return to classrooms')}
         </a>
       </div>
     );
-  const o = occupancy();
   return (
-    <div ref={ref}>
+    <div>
       <a className="back" href="#occupancy">
         ← {t('All room occupancy')}
       </a>
@@ -38,7 +39,7 @@ export default function RoomTimetablePage() {
           {t('Classroom timetable')}
         </a>
         <a href={'#classrooms/edit/' + v.index}>{t('Room details & availability')}</a>
-        <button id="print-room" type="button" onClick={() => o.print()}>
+        <button id="print-room" type="button" onClick={() => window.print()}>
           {t('Print timetable')}
         </button>
       </div>
@@ -112,7 +113,6 @@ export default function RoomTimetablePage() {
 }
 
 function Switcher({ v }) {
-  const o = occupancy();
   const room = useField(v, v.code, (el) => {
     location.hash = el.value ? '#occupancy/room/' + encodeURIComponent(el.value) : '#occupancy';
   });
@@ -142,7 +142,7 @@ function Switcher({ v }) {
           <input id="room-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => rooms.setRoomWeekends(e.target.checked)} />{' '}
           {t('Show weekends')}
         </label>
-        <button type="button" className="primary" id="room-edit-studio-btn" onClick={() => o.editInStudio(v.code)}>
+        <button type="button" className="primary" id="room-edit-studio-btn" onClick={() => editInStudio(v.code)}>
           {t('Edit in Timetable Studio →')}
         </button>
       </div>

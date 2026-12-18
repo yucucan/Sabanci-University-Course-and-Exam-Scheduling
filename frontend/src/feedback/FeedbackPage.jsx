@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
-import { feedback, useFeedback } from './store.js';
+import { feedback } from './model.js';
 
 // Improvements and bugs (#feedback): a form to suggest a change or report a bug, the recent reports,
 // a JSON download of every report, and an import of reports kept in a browser. Reports go to this
@@ -17,8 +17,9 @@ const NOTE = {
 };
 
 export default function FeedbackPage() {
-  const [v, ref] = useFeedback((f) => f.view());
-  const f = feedback();
+  // The page is drawn afresh for each visit (App.jsx), so each visit reloads the board and draft.
+  const v = { local: feedback.isLocal() };
+  const f = feedback;
   const form = useRef(null);
   const submissionKey = useRef(null);
   const loads = useRef(0);
@@ -54,7 +55,7 @@ export default function FeedbackPage() {
       setKind(draft.kind);
     }
     refresh();
-  }, [v.visit, v.local]);
+  }, [v.local]);
 
   // A changed report is a new submission; the draft survives a reload.
   function onInput() {
@@ -132,7 +133,7 @@ export default function FeedbackPage() {
       ? 'Reports are saved in this browser. Download them to share with others.'
       : 'Planners using this local installation can read and download your report’s type, summary, details, and date.';
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Improvements and bugs" description="Suggest a change, report a bug, or read recent feedback from other testers." />
       <section className="panel">
         <div className="section-heading">
@@ -222,7 +223,7 @@ function Column({ title, id, board, kind, empty }) {
 // Reports kept in a browser (this one, or a JSON export from another) are checked, previewed, and
 // then added to the shared board one at a time; a failed run continues where it stopped.
 function ImportPanel({ onPublished }) {
-  const f = feedback();
+  const f = feedback;
   const attempt = useRef(0);
   const [staged, setStaged] = useState([]);
   const [position, setPosition] = useState(0);

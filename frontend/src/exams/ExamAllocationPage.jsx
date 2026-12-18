@@ -1,15 +1,16 @@
 import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
-import { exams, useExams } from './store.js';
+import { exams, allocationModel } from './model.js';
+import { useModel } from '../classic.js';
 
 // "Allocate rooms and times" (#exam-allocation): search options, Generate and Fit all, and the
 // preview to apply, or else the exams that cannot fit and ways to fit them. Model:
 // examAllocationModel (exams.js).
 export default function ExamAllocationPage() {
-  const [v, ref] = useExams((e) => e.allocation());
-  const e = exams();
+  const v = useModel(allocationModel, []);
+  const e = exams;
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Allocate rooms and times" description="Generate and review proposed placements for midterms and finals." />
       <p className="backend-solver-link">
         <a href="#semesters">{t('Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →')}</a>
@@ -144,7 +145,7 @@ function Review({ review, readOnly }) {
       )}
       {placements.length > 0 && (
         <div className="dialog-actions">
-          <button type="button" className="primary" id="apply-exam-review" disabled={readOnly} onClick={() => exams().apply()}>
+          <button type="button" className="primary" id="apply-exam-review" disabled={readOnly} onClick={() => exams.apply()}>
             {t('Apply allocations')}
           </button>
         </div>

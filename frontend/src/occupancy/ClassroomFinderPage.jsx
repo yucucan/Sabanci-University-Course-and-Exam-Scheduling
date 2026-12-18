@@ -3,7 +3,8 @@ import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
-import { useOccupancy } from './store.js';
+import { useModel } from '../classic.js';
+import { finderModel } from './model.js';
 import { rooms, useRoomView } from './view.js';
 
 // The classroom finder (#classrooms): rooms in scope that are free, occupied or unavailable for the
@@ -17,9 +18,9 @@ const STATUSES = [
 
 export default function ClassroomFinderPage() {
   const view = useRoomView('finder');
-  const [v, ref] = useOccupancy((o) => o.finder(view));
+  const v = useModel(() => finderModel(view), [view]);
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Classrooms" description="Choose a day and time to see which rooms are occupied, free, or unavailable." />
       <div className="view-switch">
         <a className="selected" href="#classrooms" aria-current="page">

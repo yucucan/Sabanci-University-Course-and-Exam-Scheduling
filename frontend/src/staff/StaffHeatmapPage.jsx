@@ -3,24 +3,24 @@ import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
-import { staff, useStaff } from './store.js';
+import { useModel } from '../classic.js';
+import { heatmapModel } from './model.js';
 import { people, useStaffView } from './view.js';
 
 // Weekly staff availability (#instructors/occupancy): the share of staff in scope teaching in each
 // block, and who is free, teaching or unavailable in one block. Model: staffHeatmapModel (staff.js).
 export default function StaffHeatmapPage() {
   const view = useStaffView();
-  const [v, ref] = useStaff((s) => s.heatmap(view));
-  const s = staff();
+  const v = useModel(() => heatmapModel(view), [view]);
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Weekly staff availability" description="See how many people are teaching in each slot, then open an individual schedule." />
       <StaffNav active="instructors/occupancy" readOnly={v.readOnly} />
       <ViewControls view={v} active={v.scope.active} onClear={() => people.clearScope()} sorts={v.sorts} sort={v.sort} onSort={(value) => people.setSort(value)}>
         <StaffFilters view={v} scope={v.scope} />
       </ViewControls>
       <div className="toolbar">
-        <button id="print-staff-heatmap" type="button" onClick={() => s.print()}>
+        <button id="print-staff-heatmap" type="button" onClick={() => window.print()}>
           {t('Print view')}
         </button>
       </div>

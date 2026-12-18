@@ -3,26 +3,27 @@ import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import { UnscheduledNotice } from './common.jsx';
-import { staff, useStaff } from './store.js';
+import { useModel } from '../classic.js';
+import { editInStudio, routeEmail, scheduleModel } from './model.js';
 import { people, useStaffView } from './view.js';
 
 // A person's teaching week (#instructors/schedule/EMAIL): every lead, TA and LA assignment, the
 // calendar with their role in each class, and overlaps. Model: staffScheduleModel (staff.js).
 export default function StaffSchedulePage() {
   const { weekends } = useStaffView();
-  const [v, ref] = useStaff((s) => s.schedule(weekends));
+  const email = routeEmail();
+  const v = useModel(() => scheduleModel(email, weekends), [email, weekends]);
   if (v.missing)
     return (
-      <div ref={ref}>
+      <div>
         <PageHeading title="Staff member not found" description="This person may have been renamed or removed." />
         <a className="button primary" href="#instructors">
           {t('Return to teaching staff')}
         </a>
       </div>
     );
-  const s = staff();
   return (
-    <div ref={ref}>
+    <div>
       <a className="back" href="#instructors">
         ← {t('Teaching staff')}
       </a>
@@ -36,7 +37,7 @@ export default function StaffSchedulePage() {
         <a href="#instructors">{t('Find teaching staff')}</a>
         <a href="#instructors/occupancy">{t('Weekly staff availability')}</a>
         <a href={'#instructors/edit/' + v.index}>{t('Details & availability')}</a>
-        <button id="print-person-schedule" type="button" onClick={() => s.print()}>
+        <button id="print-person-schedule" type="button" onClick={() => window.print()}>
           {t('Print schedule')}
         </button>
       </div>
@@ -115,7 +116,6 @@ export default function StaffSchedulePage() {
 }
 
 function Switcher({ v }) {
-  const s = staff();
   const person = useField(v, v.email, (el) => {
     location.hash = el.value ? '#instructors/schedule/' + encodeURIComponent(el.value) : '#instructors';
   });
@@ -136,7 +136,7 @@ function Switcher({ v }) {
         <label className="weekend-switch">
           <input id="staff-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => people.setWeekends(e.target.checked)} /> {t('Show weekends')}
         </label>
-        <button type="button" className="primary" id="staff-edit-studio-btn" onClick={() => s.editInStudio(v.email)}>
+        <button type="button" className="primary" id="staff-edit-studio-btn" onClick={() => editInStudio(v.email)}>
           {t('Edit in Timetable Studio →')}
         </button>
       </div>

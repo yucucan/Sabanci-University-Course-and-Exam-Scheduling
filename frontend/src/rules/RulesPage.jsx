@@ -3,9 +3,9 @@ import { t } from '../i18n.js';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
-import { rules, useRules } from './store.js';
 import { useMemo } from 'react';
-import { classic, useModel, useTables } from '../classic.js';
+import { classic, sharedViewer, useModel, useTables } from '../classic.js';
+import { rules } from './model.js';
 import { useViewState, viewState } from '../viewState.js';
 
 // The constraint cards' order (constraintGroupModel in planning.js), kept for the whole visit.
@@ -23,8 +23,8 @@ const ruleOrder = viewState([], () => ({ sort: 'default' }));
 // relationshipTableModel (planning.js). Add, Edit and Delete use the workspace's record dialogs
 // (the [data-action] handler in app.js).
 export default function RulesPage() {
-  const [view, ref] = useRules((r) => r.view());
-  const r = rules();
+  const view = useModel(() => ({ ...classic.blockPolicyModel(), readOnly: sharedViewer() }), []);
+  const r = rules;
   const { sort } = useViewState(ruleOrder);
   const groups = useModel(() => ({ hard: classic.constraintGroupModel('hardConstraints', sort), soft: classic.constraintGroupModel('softConstraints', sort) }), [sort]);
   const v = useMemo(() => ({ ...view, ...groups, sort, sorts: SORTS }), [view, groups, sort]);
@@ -39,7 +39,7 @@ export default function RulesPage() {
     [tables],
   );
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Scheduling rules" description="Record mandatory restrictions and weighted preferences." />
       <div className="constraint-intro">
         <div>
@@ -129,7 +129,7 @@ function ConstraintSection({ v, group, description }) {
 }
 
 function ConstraintCard({ v, group, rule }) {
-  const r = rules();
+  const r = rules;
   const { key, hard } = group;
   const type = useField(v, hard ? 'Hard' : 'Soft', (el) => r.setType(key, rule.index, el.value));
   const importance = useField(v, rule.importance, (el) => r.setImportance(rule.index, el.value));
@@ -182,7 +182,7 @@ function ConstraintCard({ v, group, rule }) {
 }
 
 function BlockPolicySelect({ v, block, position }) {
-  const field = useField(v, block.policy, (el) => rules().setBlockPolicy(position, el.value));
+  const field = useField(v, block.policy, (el) => rules.setBlockPolicy(position, el.value));
   const attr = block.kind === 'standardRule' ? { 'data-std-block-policy': block.index } : { 'data-wb-block-policy': block.id };
   return (
     <select {...attr} aria-label={`${t('Block overlap policy for')} ${block.id}`} ref={field} disabled={v.readOnly}>
@@ -196,7 +196,7 @@ function BlockPolicySelect({ v, block, position }) {
 }
 
 function BlockPolicyPanel({ v }) {
-  const r = rules();
+  const r = rules;
   return (
     <section className="panel" id="role-block-policy-panel">
       <div className="section-heading">
@@ -310,7 +310,7 @@ function BlockPolicyPanel({ v }) {
 }
 
 function RelationshipTable({ v, table, setQuery, sortColumn }) {
-  const r = rules();
+  const r = rules;
   return (
     <RecordTable
       view={v}
