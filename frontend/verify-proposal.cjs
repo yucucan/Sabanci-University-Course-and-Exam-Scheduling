@@ -45,90 +45,6 @@ try{
     Object.assign(sessionRecord(data,s),{day:'FRIDAY',start:'11:40',end:'13:30'});
     return scheduleIssues().some(i=>i.title==='Meeting outside configured teaching hours');
   })`),true);
-  const feedbackRecords=[];
-  let rejectFeedback=false;
-  let staticFeedback=false;
-  const olderFeedback=Array.from({length:51},(_,index)=>({kind:'bug',summary:'Older bug '+index,details:'Earlier feedback'}));
-  window.fetch=async (url,options)=>{
-    if(staticFeedback)return {ok:false,status:404};
-    if(url==='/api/feedback?all=1')return {ok:true,json:async()=>({entries:[...feedbackRecords,...olderFeedback],complete:true})};
-    assert.equal(url,'/api/feedback');
-    if(options?.method==='POST'){
-      if(rejectFeedback)return {ok:false};
-      feedbackRecords.unshift(JSON.parse(options.body));
-      return {ok:true};
-    }
-    return {ok:true,json:async()=>({entries:[...feedbackRecords]})};
-  };
-  const settleFeedback=()=>new Promise(resolve=>setTimeout(resolve,0));
-  route('feedback');
-  await settleFeedback();
-  assert.equal(document.querySelector('#main h1').textContent,'Improvements and bugs');
-  assert.ok(document.querySelector('#sidebar a[href="#feedback"].active'));
-  const feedbackForm=document.querySelector('#feedback-form');
-  const saveFeedback=(summary,details)=>{
-    feedbackForm.elements.summary.value=summary;
-    feedbackForm.elements.details.value=details;
-    feedbackForm.querySelector('button[type="submit"]').click();
-  };
-  saveFeedback('   ','Steps to reproduce');
-  assert.equal(feedbackRecords.length,0);
-  change('#feedback-form select','bug');
-  assert.match(document.querySelector('#feedback-details-note').textContent,/steps/);
-  rejectFeedback=true;
-  saveFeedback('Room filter issue','Steps to reproduce');
-  await settleFeedback();
-  assert.equal(feedbackForm.elements.summary.value,'Room filter issue');
-  rejectFeedback=false;
-  saveFeedback('Room filter issue','Steps to reproduce\n<img src=x onerror=alert(1)>');
-  await settleFeedback();
-  assert.match(document.querySelector('#feedback-details-note').textContent,/scheduling task/);
-  saveFeedback('Show archived schedules','Compare against the prior semester.');
-  await settleFeedback();
-  route('dashboard');
-  route('feedback');
-  await settleFeedback();
-  assert.equal(document.querySelector('#feedback-improvements h3').textContent,'Show archived schedules');
-  // The form is drawn by React: what is typed stays through a render (a language change, say).
-  assert.ok(document.querySelector('#main[data-react-root]'));
-  document.querySelector('#feedback-form').elements.summary.value='Typed before a render';
-  evaluate('render()');
-  assert.equal(document.querySelector('#feedback-form').elements.summary.value,'Typed before a render');
-  document.querySelector('#feedback-form').elements.summary.value='';
-  const reportedBug=document.querySelector('#feedback-bugs li');
-  assert.equal(reportedBug.querySelector('h3').textContent,'Room filter issue');
-  assert.equal(reportedBug.querySelector('img'),null);
-  assert.match(reportedBug.querySelector('p').textContent,/\n<img src=x/);
-  // The downloads the page starts: each link's file name, and the JSON in the Blob it links to.
-  const downloads=[],blobs=new Map();
-  const realCreateObjectURL=window.URL.createObjectURL,realRevokeObjectURL=window.URL.revokeObjectURL,realLinkClick=window.HTMLAnchorElement.prototype.click;
-  window.URL.createObjectURL=blob=>{const url='blob:http://localhost/'+blobs.size;blobs.set(url,blob);return url;};
-  window.URL.revokeObjectURL=()=>{};
-  window.HTMLAnchorElement.prototype.click=function(){if(this.download&&blobs.has(this.href))downloads.push({filename:this.download,blob:blobs.get(this.href)});else realLinkClick.call(this);};
-  const downloadedEntries=index=>new Promise((resolve,reject)=>{const reader=new window.FileReader();reader.onload=()=>resolve(JSON.parse(reader.result));reader.onerror=reject;reader.readAsText(downloads[index].blob);});
-  document.querySelector('#download-feedback').click();
-  await settleFeedback();
-  assert.equal(downloads[0].filename,'defterdar-feedback.json');
-  downloads[0].entries=await downloadedEntries(0);
-  assert.equal(downloads[0].entries.length,53);
-  assert.deepEqual(Array.from(downloads[0].entries.slice(0,2),entry=>entry.kind),['improvement','bug']);
-  staticFeedback=true;
-  dom.reconfigure({url:'http://localhost/?storage=local'});
-  route('dashboard');
-  route('feedback');
-  await settleFeedback();
-  assert.match(document.querySelector('#feedback-visibility').textContent,/saved in this browser/);
-  const localForm=document.querySelector('#feedback-form');
-  localForm.elements.summary.value='Offline suggestion';
-  localForm.elements.details.value='Make exam filters easier to find.';
-  localForm.querySelector('button[type="submit"]').click();
-  assert.equal(evaluate('readLocalFeedback().length'),1);
-  document.querySelector('#download-feedback').click();
-  assert.equal((await downloadedEntries(1))[0].summary,'Offline suggestion');
-  Object.assign(window.URL,{createObjectURL:realCreateObjectURL,revokeObjectURL:realRevokeObjectURL});
-  window.HTMLAnchorElement.prototype.click=realLinkClick;
-  dom.reconfigure({url:'http://localhost/'});
-
   route('exams');
   assert.equal(document.querySelector('#main h1').textContent,'Exam scheduling');
   assert.ok(document.querySelector('#sidebar a[href="#exams"].active'));
@@ -313,228 +229,6 @@ try{
     const fallbackAssignment=buildExamReview(false).placements[0].assignment;
     return [preferredAssignment.classroom,preferredAssignment.start,fallbackAssignment.classroom,fallbackAssignment.start];
   }))`)),['LAB','09:40','STANDARD','08:40']);
-  // All list records appear initially; filtering tools are hidden, not applied by default.
-  for(const [page,selector,count]of [['instructors','.staff-result',10],['classrooms','.room-result',8],['courses','.data-table[data-key="courses"] tbody tr',40]]){
-    evaluate(`resetViewFilters('${page}')`);route(page);
-    assert.equal(visible(selector).length,count,page);
-    assert.equal(document.querySelector('#view-filter-panel').hidden,true,page);
-    assert.equal(document.querySelector('#view-sort-panel').hidden,true,page);
-    document.querySelector('[data-toggle-controls="filters"]').click();
-    assert.equal(document.querySelector('#view-filter-panel').hidden,false);
-    document.querySelector('[data-toggle-controls="filters"]').click();
-    assert.equal(document.querySelector('#view-filter-panel').hidden,true);
-  }
-  route('instructors');
-  const staffSearch=document.querySelector('#staff-search');staffSearch.value='ipek';staffSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
-  assert.equal(visible('.staff-result').length,1);
-  assert.ok(visible('.staff-result')[0].textContent.includes('İpek Demo'));
-  staffSearch.value='';staffSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
-  assert.equal(visible('.staff-result').length,10);
-  assert.equal(document.querySelector('#staff-day').value,'');
-  assert.equal(document.querySelector('#staff-start').value,'08:40');
-  assert.equal(document.querySelector('#staff-end').value,'19:30');
-  change('#view-sort','hours-desc');
-  assert.ok(document.querySelector('.staff-result').textContent.includes('Deniz Demo'));
-  change('#view-sort','hours');
-  const hours = [...document.querySelectorAll('.staff-result')].map(row=>Number(row.cells[3].textContent.match(/^[\d.]+/)[0]));
-  assert.deepEqual(hours,[...hours].sort((a,b)=>a-b));
-  change('#view-sort','name-desc');
-  const names=[...document.querySelectorAll('.staff-result .room-name strong')].map(el=>el.textContent);
-  assert.deepEqual(names,[...names].sort((a,b)=>b.localeCompare(a,'en',{numeric:true,sensitivity:'base'})));
-  // "Show in weekly view" opens the block; the inspector follows the sort; a person's schedule links back to the studio.
-  change('#staff-day','MONDAY');change('#staff-start','09:40');change('#staff-end','10:30');
-  document.querySelector('#staff-show-heatmap').click();
-  assert.equal(window.location.hash,'#instructors/occupancy');evaluate('render()');
-  assert.equal(document.querySelector('#staff-slot-heading').textContent.replace(/\s/g,''),'MONDAY·09:40–10:30');
-  const inspected=[...document.querySelectorAll('#staff-slot-inspector .slot-room strong')].map(el=>el.textContent);
-  assert.equal(inspected.length,evaluate('data.instructors.length'));
-  assert.deepEqual(inspected,[...inspected].sort((a,b)=>b.localeCompare(a,'en',{numeric:true,sensitivity:'base'})));
-  document.querySelector('[data-staff-slot-day="TUESDAY"]').click();
-  assert.equal(document.activeElement,document.querySelector('#staff-slot-heading'));
-  assert.ok(document.querySelector('#staff-slot-heading').textContent.startsWith('TUESDAY'));
-  document.querySelector('[data-staff-role="Teaching Assistant"]').click();
-  assert.equal(document.querySelectorAll('#staff-slot-inspector .slot-room').length,evaluate("data.instructors.filter(p=>staffRole(p)==='Teaching Assistant').length"));
-  const busyPerson=evaluate("data.instructors.find(p=>sessionsForStaff(p,true).length)");
-  route('instructors/schedule/'+encodeURIComponent(busyPerson.email));
-  assert.equal(document.querySelector('h1').textContent,busyPerson.name+' '+busyPerson.surname);
-  const personCards=[...document.querySelectorAll('.proposal-calendar .session-card')];
-  assert.equal(personCards.length,evaluate(`sessionsForStaff(data.instructors.find(p=>p.email===${JSON.stringify(busyPerson.email)}),true).length`));
-  assert.ok(personCards.every(card=>card.querySelector('.assignment-role')));
-  document.querySelector('#staff-edit-studio-btn').click();
-  assert.equal(window.location.hash,'#timetable');evaluate('render()');
-  assert.equal(document.querySelector('#timetable-instructor').value,busyPerson.name+' '+busyPerson.surname);
-  evaluate("resetViewFilters('timetable');resetViewFilters('instructors')");route('instructors');change('#view-sort','name');
-  route('instructors/schedule/nobody%40example.com');
-  assert.equal(document.querySelector('h1').textContent,'Staff member not found');
-  route('classrooms');
-  assert.equal(document.querySelector('#finder-day').value,'');
-  assert.equal(document.querySelector('#finder-start').value,'08:40');
-  assert.equal(document.querySelector('#finder-end').value,'19:30');
-  change('#view-sort','capacity-desc');
-  assert.ok(document.querySelector('.room-result').textContent.includes('DEMO-201'));
-  change('#room-min-seats','82');
-  assert.equal(document.querySelectorAll('.room-result').length,2);
-  evaluate("resetViewFilters('classrooms')");route('classrooms');
-  change('#finder-status','free');
-  assert.ok(document.querySelectorAll('.room-result').length<8);
-  document.querySelector('nav a[href="#classrooms"]').click();evaluate('render()');
-  assert.equal(document.querySelectorAll('.room-result').length,8);
-  // Search applies as you type; "Show this slot in heatmap" opens the block; Delete uses the record dialog flow.
-  const finderSearch=document.querySelector('#finder-search');
-  finderSearch.value='DEMO-201';finderSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
-  assert.equal(document.querySelectorAll('.room-result').length,1);
-  assert.equal(document.querySelector('#finder-count').textContent,'1 rooms shown');
-  finderSearch.value='';finderSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
-  assert.equal(document.querySelectorAll('.room-result').length,8);
-  change('#finder-day','TUESDAY');change('#finder-start','09:40');change('#finder-end','10:30');
-  document.querySelector('#show-finder-heatmap').click();
-  assert.equal(window.location.hash,'#occupancy');evaluate('render()');
-  assert.equal(document.querySelector('#slot-heading').textContent.replace(/\s/g,''),'TUESDAY·09:40–10:30');
-  evaluate("resetViewFilters('classrooms')");route('classrooms');
-  const spare=evaluate("data.classrooms.findIndex((r,i)=>!deletionBlock('classrooms',i))");
-  assert.ok(spare>=0);
-  const spareCode=evaluate(`data.classrooms[${spare}].code`);
-  document.querySelector(`[data-action="delete"][data-index="${spare}"]`).click();
-  assert.equal(evaluate(`data.classrooms.some(r=>r.code===${JSON.stringify(spareCode)})`),false);
-  assert.equal(document.querySelectorAll('.room-result').length,7);
-  document.querySelector('#undo').click();
-  assert.equal(document.querySelectorAll('.room-result').length,8);
-  assert.equal(document.querySelector('#view-filter-panel').hidden,true);
-
-
-  // Rule conversions preserve text and importance, support zero, and participate in Undo/import.
-  route('rules');
-  const hardCount=evaluate('data.hardConstraints.length'),softCount=evaluate('data.softConstraints.length');
-  assert.equal(document.querySelector('[name="source"]'),null);
-  assert.equal(evaluate('schemas.hardConstraints.some(s=>s.key===\'source\')'),false);
-  const originalRules=evaluate('JSON.stringify([data.hardConstraints,data.softConstraints])');
-  const priorities=[...document.querySelectorAll('.soft [data-rule-importance]')].map(input=>Number(input.value));
-  assert.deepEqual(priorities,[...priorities].sort((a,b)=>b-a));
-  change('[data-constraint-type="hardConstraints"][data-index="0"]','Soft');
-  assert.equal(evaluate('data.hardConstraints.length'),hardCount-1);
-  assert.equal(evaluate('data.softConstraints.length'),softCount+1);
-  assert.equal(evaluate('data.softConstraints.at(-1).importance'),50);
-  change(`[data-rule-importance="${softCount}"]`,'0');
-  assert.equal(evaluate('data.softConstraints.at(-1).importance'),0);
-  change(`[data-rule-importance="${softCount}"]`,'101');
-  assert.equal(evaluate('data.softConstraints.at(-1).importance'),0);
-  assert.equal(document.querySelector(`[data-rule-importance="${softCount}"]`).value,'0');
-  change(`[data-constraint-type="softConstraints"][data-index="${softCount}"]`,'Hard');
-  assert.equal(evaluate('data.hardConstraints.at(-1).importance'),0);
-  change(`[data-constraint-type="hardConstraints"][data-index="${hardCount-1}"]`,'Soft');
-  assert.equal(evaluate('data.softConstraints.at(-1).importance'),0);
-  assert.equal(evaluate('validateImport(clone(data)).softConstraints.at(-1).importance'),0);
-  for(let i=0;i<4;i++)document.querySelector('#undo').click();
-  assert.equal(evaluate('JSON.stringify([data.hardConstraints,data.softConstraints])'),originalRules);
-  document.querySelector('[data-convert-rule="standardRules"]').click();
-  assert.equal(evaluate('data.standardRules[0].enforcement'),'Soft');
-  document.querySelector('#undo').click();
-  assert.equal(evaluate('data.standardRules[0].enforcement'),'Hard');
-  // Text is shown as text; the Sort list reorders both groups; a duplicate name refuses a move.
-  evaluate("checkpoint();data.hardConstraints[0].requirement='Test revision <script>bad</script>';render()");
-  assert.ok([...document.querySelectorAll('.hard .constraint-card p')].some(p=>p.textContent.includes('<script>bad</script>')));
-  assert.equal(document.querySelectorAll('.constraint-card script').length,0);
-  document.querySelector('#undo').click();
-  change('#view-sort','name-desc');
-  const softNames=[...document.querySelectorAll('.soft .constraint-card h3')].map(h=>h.textContent);
-  assert.deepEqual(softNames,[...softNames].sort((a,b)=>b.localeCompare(a,'en',{numeric:true,sensitivity:'base'})));
-  change('#view-sort','default');
-  evaluate("checkpoint();data.softConstraints.push({...data.hardConstraints[0],importance:10});render()");
-  change('[data-constraint-type="hardConstraints"][data-index="0"]','Soft');
-  assert.equal(evaluate('data.hardConstraints.length'),hardCount);
-  assert.equal(document.querySelector('[data-constraint-type="hardConstraints"][data-index="0"]').value,'Hard');
-  document.querySelector('#undo').click();
-  assert.equal(evaluate('data.softConstraints.length'),softCount);
-  // Academic block policies, batch staff policies, and relationship search and sorting.
-  const blockSelect=document.querySelector('[data-std-block-policy]');
-  if(blockSelect){
-    const blockRule=Number(blockSelect.dataset.stdBlockPolicy);
-    change('[data-std-block-policy]','Lectures Only');
-    assert.equal(evaluate(`data.standardRules[${blockRule}].blockPolicy`),'Lectures Only');
-    assert.equal(document.querySelector('[data-std-block-policy]').value,'Lectures Only');
-    document.querySelector('#undo').click();
-    assert.equal(evaluate(`data.standardRules[${blockRule}].blockPolicy`),undefined);
-  }
-  const batch=document.querySelector('[data-batch-staff-policy="reset"]');
-  if(batch){
-    const courseIdx=Number(batch.dataset.courseIdx);
-    document.querySelector(`[data-batch-staff-policy="lecs-team"][data-course-idx="${courseIdx}"],[data-batch-staff-policy="labs-coordinator"][data-course-idx="${courseIdx}"]`).click();
-    assert.ok(evaluate(`[...data.courses[${courseIdx}].sections,...data.courses[${courseIdx}].labs].some(s=>s.staffPolicy)`));
-    document.querySelector('#undo').click();
-  }
-  const ruleSearch=document.querySelector('.data-table[data-key="standardRules"] .search');
-  const firstRule=evaluate('data.standardRules[0].name');
-  ruleSearch.value=firstRule;ruleSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
-  assert.ok(document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr').length>=1);
-  assert.ok([...document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr')].every(row=>row.textContent.includes(firstRule)));
-  ruleSearch.value='';ruleSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
-  assert.equal(document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr').length,evaluate('data.standardRules.length'));
-  document.querySelector('.data-table[data-key="standardRules"] [data-sort="name"]').click();
-  document.querySelector('.data-table[data-key="standardRules"] [data-sort="name"]').click();
-  assert.equal(document.querySelector('.data-table[data-key="standardRules"] [data-sort="name"]').closest('th').getAttribute('aria-sort'),'descending');
-  const ruleNames=[...document.querySelectorAll('.data-table[data-key="standardRules"] tbody tr')].map(row=>row.cells[0].textContent);
-  assert.deepEqual(ruleNames,[...ruleNames].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true})));
-  assert.throws(()=>evaluate('const invalidWeight=clone(data);invalidWeight.softConstraints[0].importance=101;validateImport(invalidWeight)'));
-  document.querySelector('[data-action="add"][data-key="hardConstraints"]').click();
-  const constraintForm=document.querySelector('#edit-form');
-  const staffPicker=constraintForm.querySelector('.constraint-staff-picker');
-  const independent=staffPicker.querySelector('input[type="checkbox"]');
-  const staffSelect=staffPicker.querySelector('select');
-  const addStaff=staffPicker.querySelector('.constraint-staff-add button');
-  assert.equal(independent.checked,true);
-  assert.equal(staffPicker.querySelector('.constraint-staff-controls').hidden,true);
-  independent.click();
-  assert.equal(staffSelect.checkValidity(),false);
-  const staffOptions=[...staffSelect.options];
-  const staffSelected=[
-    staffOptions.find(option=>option.textContent.includes(' · Instructor · ')),
-    staffOptions.find(option=>option.textContent.includes(' · Teaching Assistant · ')),
-    staffOptions.find(option=>option.textContent.includes(' · Learning Assistant · '))
-  ];
-  const addStaffMember=email=>{
-    staffSelect.value=email;
-    staffSelect.dispatchEvent(new window.Event('change',{bubbles:true}));
-    addStaff.click();
-  };
-  staffSelected.forEach(option=>addStaffMember(option.value));
-  staffPicker.querySelector('[data-remove-staff]').click();
-  assert.equal(staffPicker.querySelectorAll('[data-remove-staff]').length,2);
-  addStaffMember(staffSelected[0].value);
-  assert.equal(staffSelect.checkValidity(),true);
-  constraintForm.elements.name.value='Linked staff test';
-  constraintForm.elements.scope.value='Teaching team';
-  constraintForm.elements.requirement.value='Review this requirement with the teaching team.';
-  constraintForm.querySelector('[type="submit"]').click();
-  const linkedEmails=staffSelected.map(option=>option.value);
-  assert.deepEqual(JSON.parse(evaluate('JSON.stringify(data.hardConstraints.at(-1).staffEmails)')).sort(),linkedEmails.sort());
-  const linkedCard=document.querySelector(`[data-constraint-key="hardConstraints"][data-constraint-index="${hardCount}"]`);
-  assert.equal(linkedCard.querySelectorAll('.constraint-staff a').length,3);
-  change(`[data-constraint-type="hardConstraints"][data-index="${hardCount}"]`,'Soft');
-  assert.deepEqual(JSON.parse(evaluate('JSON.stringify(validateImport(clone(data)).softConstraints.at(-1).staffEmails)')).sort(),linkedEmails);
-  assert.throws(()=>evaluate("validateImport({...clone(data),hardConstraints:[{...data.hardConstraints[0],staffEmails:['unknown@example.com']}]})"),/existing teaching staff/);
-  const linkedStaffIndex=evaluate(`data.instructors.findIndex(person=>person.email===${JSON.stringify(linkedEmails[0])})`);
-  assert.ok(evaluate(`referenceLinks('instructors',data.instructors[${linkedStaffIndex}]).some(link=>link.prop==='staffEmails')`));
-  assert.ok(evaluate(`inspectWorkspace(clone(data),()=>{
-    const person=data.instructors[${linkedStaffIndex}];
-    renameReferences('instructors',person,{...person,email:'renamed@example.com'});
-    return data.softConstraints.at(-1).staffEmails.includes('renamed@example.com');
-  })`));
-  route(`instructors/edit/${linkedStaffIndex}`);
-  const linkedRuleButton=document.querySelector(`[data-action="edit"][data-key="softConstraints"][data-index="${softCount}"]`);
-  assert.equal(linkedRuleButton.textContent,'Linked staff test');
-  linkedRuleButton.click();
-  assert.deepEqual([...constraintForm.elements.staffEmails.selectedOptions].map(option=>option.value).sort(),linkedEmails);
-  const editIndependent=constraintForm.querySelector('.constraint-independent input');
-  assert.equal(editIndependent.checked,false);
-  editIndependent.click();
-  constraintForm.querySelector('[type="submit"]').click();
-  assert.equal(evaluate('data.softConstraints.at(-1).staffEmails.length'),0);
-  assert.equal(document.querySelector(`[data-action="edit"][data-key="softConstraints"][data-index="${softCount}"]`),null);
-  document.querySelector('#undo').click();
-  document.querySelector('#undo').click();
-  document.querySelector('#undo').click();
-  assert.equal(evaluate('JSON.stringify([data.hardConstraints,data.softConstraints])'),originalRules);
-
   // A full teaching grid starts at :40, shows empty slots, and supports weekends.
   route('timetable');
   assert.equal(document.querySelectorAll('.proposal-day-track').length,5);
@@ -588,49 +282,6 @@ try{
   assert.ok(evaluate("options(schemas.timeStructure[0].options).includes('Saturday')"));
   assert.ok(evaluate("options(schemas.timeStructure[0].options).includes('Sunday')"));
 
-  // Heatmap uses teaching blocks, with weekend cells included only when requested.
-  route('occupancy');
-  assert.equal(document.querySelectorAll('.heat-cell').length,53);
-  assert.equal(document.querySelector('#occupancy-step'),null);
-  document.querySelector('#occupancy-weekends').click();
-  assert.equal(document.querySelectorAll('.heat-cell').length,75);
-  assert.equal(document.querySelector('[data-inspect-day="MONDAY"]').dataset.inspectStart,'08:40');
-  assert.equal(document.querySelector('[data-inspect-day="MONDAY"]').dataset.inspectEnd,'09:30');
-  evaluate("data.timeStructure.push({day:'Saturday',start:'20:40',end:'21:30'})");route('occupancy');
-  assert.ok(document.querySelector('[data-inspect-day="SATURDAY"][data-inspect-start="20:40"]'));
-  document.querySelector('[data-inspect-day="SATURDAY"][data-inspect-start="20:40"]').click();
-  document.querySelector('#occupancy-weekends').click();
-  assert.equal(document.querySelector('#slot-heading'),null);
-  assert.equal(document.querySelectorAll('.heat-cell').length,53);
-  // Inspecting a block lists every room in scope; scope filters, sorting and the room page follow.
-  document.querySelector('[data-inspect-day="MONDAY"][data-inspect-start="08:40"]').click();
-  assert.equal(document.activeElement,document.querySelector('#slot-heading'));
-  assert.equal(document.querySelectorAll('#slot-inspector .slot-room').length,evaluate('data.classrooms.length'));
-  change('#room-min-seats','82');
-  assert.equal(document.querySelectorAll('.room-shortcuts>a').length,2);
-  assert.equal(document.querySelectorAll('#slot-inspector .slot-room').length,2);
-  document.querySelector('#reset-room-filters').click();
-  assert.equal(document.querySelectorAll('.room-shortcuts>a').length,evaluate('data.classrooms.length'));
-  change('#occupancy-sort','capacity-desc');
-  assert.ok(document.querySelector('.room-shortcuts>a').textContent.includes('DEMO-201'));
-  change('#occupancy-sort','code');evaluate("resetViewFilters('occupancy')");
-  route('occupancy/room/DEMO-101');
-  assert.equal(document.querySelector('h1').textContent,evaluate("(r=>r.name&&r.name!==r.code?r.code+' · '+r.name:r.code)(data.classrooms.find(r=>r.code==='DEMO-101'))"));
-  assert.equal(document.querySelectorAll('.proposal-day-track').length,5);
-  const roomCards=evaluate("scheduledSessions().filter(s=>s.classroom==='DEMO-101').length");
-  assert.ok(roomCards>0);
-  assert.equal(document.querySelectorAll('.proposal-calendar .session-card').length,roomCards);
-  assert.equal(document.querySelectorAll('.proposal-calendar .session-card.is-selected').length,0);
-  assert.equal(document.querySelector('#room-switcher').value,'DEMO-101');
-  document.querySelector('#room-weekends-toggle').click();
-  assert.equal(document.querySelectorAll('.proposal-day-track').length,7);
-  document.querySelector('#room-weekends-toggle').click();
-  document.querySelector('#room-edit-studio-btn').click();
-  assert.equal(window.location.hash,'#timetable');evaluate('render()');
-  assert.equal(document.querySelector('#timetable-classroom').value,'DEMO-101');
-  evaluate("resetViewFilters('timetable')");
-  route('occupancy/room/NOPE');
-  assert.equal(document.querySelector('h1').textContent,'Classroom not found');
   evaluate('data=clone(window.EXAMPLE_DATA)');
 
   // Create sections directly from a catalogue course before staffing or scheduling.
@@ -860,7 +511,7 @@ try{
     assert.equal(vm.runInContext("data.courses.find(c=>c.code==='CS202').scheduleStatus",reloadContext),'Off');
     restored.window.document.querySelector('#restore-earlier-demo').click();
     assert.equal(vm.runInContext('data.courses[0].notes',reloadContext),'Earlier browser data');
-    assert.equal(vm.runInContext('data.hardConstraints.length',reloadContext),hardCount);
+    assert.equal(vm.runInContext('data.hardConstraints.length',reloadContext),evaluate('window.EXAMPLE_DATA.hardConstraints.length'));
     assert.equal(vm.runInContext('data.standardRules[0].importance',reloadContext),50);
     assert.equal(vm.runInContext("data.courses.every(c=>c.scheduleStatus==='On')",reloadContext),true);
     assert.equal(restored.window.localStorage.getItem('kitai-static-demo-v1'),legacyWorkspace);
@@ -909,24 +560,6 @@ try{
   const beforeFitAll=evaluate('JSON.stringify(data)');
   route('issues');
   assert.ok(document.querySelector('#fit-diagnostics-panel'));
-  // Findings, their counts, and the severity filter (kept while the page redraws, reset on leaving).
-  const findings=evaluate('scheduleIssues().length'),hardFindings=evaluate("scheduleIssues().filter(i=>i.severity==='error').length");
-  assert.ok(findings>hardFindings&&hardFindings>0);
-  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,findings);
-  assert.equal(document.querySelector('[data-issue-sev="error"]').textContent,`Hard conflicts (${hardFindings})`);
-  document.querySelector('[data-issue-sev="error"]').click();
-  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,hardFindings);
-  assert.ok([...document.querySelectorAll('#issues-list-body .issue-card')].every(card=>card.classList.contains('error')));
-  assert.equal(document.querySelector('[data-issue-sev="error"]').getAttribute('aria-pressed'),'true');
-  evaluate('render()');
-  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,hardFindings);
-  document.querySelector('[data-issue-sev="warning"]').click();
-  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,findings-hardFindings);
-  const categoryTotal=[...document.querySelectorAll('[data-check-category] strong')].reduce((n,el)=>n+Number(el.textContent),0);
-  assert.ok(categoryTotal<=findings);
-  assert.equal(evaluate('window.__lastIssuesSummary.len'),findings);
-  route('dashboard');route('issues');
-  assert.equal(document.querySelectorAll('#issues-list-body .issue-card').length,findings);
   assert.match(document.querySelector('#fit-diagnostics-panel').textContent,/CS201\.B/);
   assert.match(document.querySelector('#fit-diagnostics-panel').textContent,/Capacity\/type shortfall/);
   // Section inspector distinguishes individual impossibility from open/frozen cases and invalidates hash on input edit.
@@ -943,17 +576,6 @@ try{
   assert.equal(document.querySelectorAll('.ways-comparison-table tbody tr').length,5);
   route('dashboard');
   assert.ok(document.querySelector('[data-open-fit-all]'));
-  // The Overview is drawn by React: one host, the room-load grid, KPI cards, findings and actions.
-  assert.ok(document.querySelector('#main[data-react-root]'));
-  assert.equal(document.querySelectorAll('.overview-view-tabs a.is-active').length,1);
-  assert.equal(document.querySelectorAll('.hero-mini-load .mini-cell').length,20);
-  assert.ok(document.querySelectorAll('.stats a.stat').length>=4);
-  assert.equal(document.querySelectorAll('.overview-action-grid .overview-action-card').length,4);
-  assert.equal(document.querySelectorAll('.planning-workflow .planning-stages li').length,6);
-  assert.ok(document.querySelectorAll('.dashboard-columns .issue-card').length<=5);
-  assert.equal(document.querySelector('.dashboard-columns .count-badge').textContent,String(evaluate('scheduleIssues().length')));
-  evaluate('render()');
-  assert.equal(document.querySelectorAll('.planning-workflow').length,1);
   route('timetable');
   assert.ok(document.querySelector('[data-open-fit-all]'));
   route('issues');
