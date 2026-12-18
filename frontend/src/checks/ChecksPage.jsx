@@ -3,7 +3,8 @@ import IssueCard from '../IssueCard.jsx';
 import FitDiagnostics from '../planning/FitDiagnostics.jsx';
 import { PageHeading } from '../ui.jsx';
 import { useState } from 'react';
-import { classic, now, useModel } from '../classic.js';
+import { now, useModel } from '../hooks.js';
+import { scheduleChecksModel } from '../core/workspace.js';
 
 // Schedule checks (#issues): counts per category, the "ways to fit everything" panel, and every
 // finding, filtered by severity. Model: scheduleChecksModel (workspace.js, over scheduleIssues).
@@ -17,7 +18,7 @@ const CATEGORIES = [
 export default function ChecksPage() {
   // all, error (hard conflicts) or warning (advisories); every finding again on the next visit.
   const [severity, setSeverity] = useState('all');
-  const model = useModel(() => classic.scheduleChecksModel(), []);
+  const model = useModel(() => scheduleChecksModel(), []);
   const v = { ...model, severity, shown: severity === 'all' ? model.issues : model.issues.filter((i) => i.severity === severity) };
   const severities = [
     ['all', 'All', v.counts.total],

@@ -1,4 +1,4 @@
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { studio as actions, timetablePageModel } from './model.js';
 
 // The timetable studio (proposal.js) seen from the Weekly timetable (model.js).

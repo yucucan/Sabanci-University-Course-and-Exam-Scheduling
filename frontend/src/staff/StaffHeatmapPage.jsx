@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { heatmapModel } from './model.js';
 import { people, useStaffView } from './view.js';
 

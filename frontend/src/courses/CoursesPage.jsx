@@ -3,13 +3,15 @@ import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { useMemo, useReducer } from 'react';
-import { classic, now, sharedViewer, useModel } from '../classic.js';
+import { now, sharedViewer, useModel } from '../hooks.js';
 import { useViewState } from '../viewState.js';
 import { courseView, FILTERS, SORTS } from './view.js';
+import { notify } from '../core/app.js';
+import { courseListModel } from '../core/proposal.js';
 
 // The Courses list (#courses): the catalogue with its filters and sort, each course's In schedule
 // switch, and the faculty intake register. Model: courseListModel (proposal.js). The switches and
-// the Add, Edit and Delete buttons use the classic click handlers ([data-course-schedule] in
+// the Add, Edit and Delete buttons use the workspace click handlers ([data-course-schedule] in
 // proposal.js, [data-action] in app.js). The filters and order are the page's (view.js).
 const OPEN_STATUSES = ['Not specified', 'Planned', 'Open', 'Closed'];
 
@@ -17,7 +19,7 @@ export default function CoursesPage() {
   const view = useViewState(courseView);
   // A refused capacity draws the page again, so the field shows the saved value.
   const [refused, refuse] = useReducer((n) => n + 1, 0);
-  const model = useModel(() => classic.courseListModel(view), [view]);
+  const model = useModel(() => courseListModel(view), [view]);
   const v = useMemo(() => {
     const filters = Object.fromEntries(Object.keys(FILTERS).map((key) => [key, view[key]]));
     const sorts = SORTS.map(([value, label]) => ({ value, label }));
@@ -251,7 +253,7 @@ function IntakeRegister({ register }) {
 // blank), and the minimum cannot exceed the maximum; a refused value is undone.
 function actions(refuse) {
   const refuseWith = (message) => {
-    classic.notify(message);
+    notify(message);
     now(refuse);
   };
   return {

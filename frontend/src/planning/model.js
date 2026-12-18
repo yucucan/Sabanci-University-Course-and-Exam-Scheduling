@@ -1,4 +1,11 @@
-import { classic } from '../classic.js';
+import { data, days, notify, persist, render } from '../core/app.js';
+import { allSessions, checkpoint, isScheduled, sessionLabel, sessionRecord } from '../core/workspace.js';
+import { applyRoomCandidate, planningView, roomHref, roomTitle, sessionKey } from '../core/occupancy.js';
+import { roomCandidates } from '../core/staff.js';
+import { RELAX_OPTION_LABELS, applyScheduleReview, computeFitWaysComparison, diagnoseWorkspaceFit, fitWaysComparison, generateFitAllCandidate, generateScheduleCandidate, inspectWorkspaceSection, inspectedWorkspaceSession, placementText, roomTypeCapacity, scheduleComparison, scheduleReview, setInspectedWorkspaceSession, setScheduleReview, workspaceInputHash } from '../core/schedule-review.js';
+import { exportScheduleCsv, openSpreadsheetModal } from '../core/spreadsheet-io.js';
+import { computeScheduleMetrics, currentRoute, loadPresentationExample, scheduleSettings } from '../core/proposal.js';
+import { sharedSemester } from '../core/shared.js';
 
 // Schedule review (#planning), Capacity comparison (#planning/counterfactual), Room comparison
 // (#planning/session) and the "ways to fit everything" panel (also on Schedule checks). The
@@ -7,7 +14,7 @@ import { classic } from '../classic.js';
 
 // The shared semester open in this browser, when there is one (frontend/src/core/shared.js).
 function sharedTerm() {
-  const s = window.DefterdarShared?.snapshot?.();
+  const s = sharedSemester.snapshot?.();
   return s?.term ? s : null;
 }
 
@@ -16,14 +23,14 @@ function issueView(issue) {
 }
 
 function fitView() {
-  const diag = classic.diagnoseWorkspaceFit();
+  const diag = diagnoseWorkspaceFit();
   if (!diag.problemRows.length) return { empty: true };
-  const knownLabels = new Set(classic.allSessions().map(classic.sessionLabel));
+  const knownLabels = new Set(allSessions().map(sessionLabel));
   const inspectable = diag.problemRows.filter((r) => knownLabels.has(r.session));
-  const selected = inspectable.find((r) => r.session === classic.inspectedWorkspaceSession) || inspectable[0];
-  if (selected) classic.inspectedWorkspaceSession = selected.session;
-  const inputHash = classic.workspaceInputHash(classic.data);
-  const ways = classic.fitWaysComparison && classic.fitWaysComparison.inputHash === inputHash ? classic.fitWaysComparison : null;
+  const selected = inspectable.find((r) => r.session === inspectedWorkspaceSession) || inspectable[0];
+  if (selected) setInspectedWorkspaceSession(selected.session);
+  const inputHash = workspaceInputHash(data);
+  const ways = fitWaysComparison && fitWaysComparison.inputHash === inputHash ? fitWaysComparison : null;
   return {
     empty: false,
     summary: diag.summary,
@@ -31,7 +38,7 @@ function fitView() {
     errorCount: diag.errorCount,
     rows: diag.problemRows,
     inspectable: inspectable.map((r) => ({ session: r.session, course: r.course, problem: r.problem })),
-    evidence: selected ? classic.inspectWorkspaceSection(selected.session) : null,
+    evidence: selected ? inspectWorkspaceSection(selected.session) : null,
     waysToFitAll: diag.waysToFitAll,
     ways: ways && {
       inputHash: ways.inputHash,
@@ -50,17 +57,17 @@ function fitView() {
 }
 
 function reviewView() {
-  const sessions = classic.allSessions();
-  const metrics = classic.computeScheduleMetrics();
-  const review = classic.scheduleReview;
-  const fresh = Boolean(review && review.baseline === JSON.stringify(classic.data));
+  const sessions = allSessions();
+  const metrics = computeScheduleMetrics();
+  const review = scheduleReview;
+  const fresh = Boolean(review && review.baseline === JSON.stringify(data));
   const shared = sharedTerm();
   return {
     sessions: sessions.map((s) => ({
-      key: classic.sessionKey(s),
-      label: classic.sessionLabel(s),
+      key: sessionKey(s),
+      label: sessionLabel(s),
       courseIndex: s.courseIndex,
-      placement: classic.placementText(s),
+      placement: placementText(s),
       demand: s.demand,
       fixed: s.fixedTime === true,
     })),
@@ -72,12 +79,12 @@ function reviewView() {
       wastedSeatHours: metrics.wastedSeatHours,
     },
     settings: {
-      stage: classic.scheduleSettings.stage,
-      seatWeight: classic.scheduleSettings.seatWeight,
-      relax: { ...(classic.scheduleSettings.relax || {}) },
-      disruptionFilter: classic.scheduleSettings.disruptionFilter || '',
+      stage: scheduleSettings.stage,
+      seatWeight: scheduleSettings.seatWeight,
+      relax: { ...(scheduleSettings.relax || {}) },
+      disruptionFilter: scheduleSettings.disruptionFilter || '',
     },
-    relaxLabels: classic.RELAX_OPTION_LABELS,
+    relaxLabels: RELAX_OPTION_LABELS,
     review: review && {
       fresh,
       canApply: Boolean(fresh && (review.changes.length || review.constraintChanges?.length)),
@@ -106,7 +113,7 @@ function reviewView() {
       name: shared.savedName,
       editable: shared.role !== 'viewer' && !shared.pending,
     },
-    online: Boolean(window.DefterdarShared?.online),
+    online: Boolean(sharedSemester.online),
   };
 }
 
@@ -121,13 +128,13 @@ const MEASURES = [
   ['Building preference score', 'avgBuildingScore', ' / 100'],
 ];
 function capacityView() {
-  const current = classic.computeScheduleMetrics();
-  const comparison = classic.scheduleComparison;
-  const daySlots = classic.data.timeStructure.filter((slot) => !classic.scheduleSettings.capacityDay || slot.day === classic.scheduleSettings.capacityDay);
+  const current = computeScheduleMetrics();
+  const comparison = scheduleComparison;
+  const daySlots = data.timeStructure.filter((slot) => !scheduleSettings.capacityDay || slot.day === scheduleSettings.capacityDay);
   const blocks = [...new Set(daySlots.map((slot) => `${slot.start}–${slot.end}`))].sort();
-  if (!blocks.includes(classic.scheduleSettings.capacitySlot)) classic.scheduleSettings.capacitySlot = '';
+  if (!blocks.includes(scheduleSettings.capacitySlot)) scheduleSettings.capacitySlot = '';
   const slots = daySlots
-    .filter((slot) => !classic.scheduleSettings.capacitySlot || `${slot.start}–${slot.end}` === classic.scheduleSettings.capacitySlot)
+    .filter((slot) => !scheduleSettings.capacitySlot || `${slot.start}–${slot.end}` === scheduleSettings.capacitySlot)
     .sort((a, b) => a.start.localeCompare(b.start));
   return {
     measures: MEASURES.map(([label, key, unit]) => ({
@@ -138,12 +145,12 @@ function capacityView() {
       current: current[key],
     })),
     comparison: comparison && { appliedAt: comparison.appliedAt, disruption: comparison.disruption || null },
-    days: classic.days,
+    days: days,
     blocks,
-    day: classic.scheduleSettings.capacityDay,
-    block: classic.scheduleSettings.capacitySlot,
-    surge: classic.scheduleSettings.surgePercent,
-    capacities: classic.roomTypeCapacity(slots),
+    day: scheduleSettings.capacityDay,
+    block: scheduleSettings.capacitySlot,
+    surge: scheduleSettings.surgePercent,
+    capacities: roomTypeCapacity(slots),
   };
 }
 
@@ -151,14 +158,14 @@ function capacityView() {
 // (roomCandidates in occupancy.js, with the staff checks of staff.js), best first; the page can
 // order them otherwise.
 function roomsView() {
-  const sessions = classic.allSessions();
-  const session = sessions.find((s) => classic.sessionKey(s) === classic.planningView.session) || sessions.find(classic.isScheduled);
-  if (session) classic.planningView.session = classic.sessionKey(session);
-  const candidates = session ? classic.roomCandidates(session, classic.planningView.requiredType, classic.planningView.spaceWeight) : [];
+  const sessions = allSessions();
+  const session = sessions.find((s) => sessionKey(s) === planningView.session) || sessions.find(isScheduled);
+  if (session) planningView.session = sessionKey(session);
+  const candidates = session ? roomCandidates(session, planningView.requiredType, planningView.spaceWeight) : [];
   const rows = candidates.map((c) => ({
     code: c.room.code,
-    href: classic.roomHref(c.room.code),
-    type: classic.roomTitle(c.room.type),
+    href: roomHref(c.room.code),
+    type: roomTitle(c.room.type),
     capacity: c.room.capacity,
     building: c.room.building,
     seatScore: c.seatScore,
@@ -168,20 +175,20 @@ function roomsView() {
     current: Boolean(session && c.room.code === session.classroom),
   }));
   return {
-    sessions: sessions.map((s) => ({ key: classic.sessionKey(s), label: `${s.name} · ${s.day || 'No day'} ${s.start || ''}` })),
-    types: classic.data.classroomTypes.map((t) => ({ value: t.name, label: classic.roomTitle(t.name) })),
+    sessions: sessions.map((s) => ({ key: sessionKey(s), label: `${s.name} · ${s.day || 'No day'} ${s.start || ''}` })),
+    types: data.classroomTypes.map((t) => ({ value: t.name, label: roomTitle(t.name) })),
     session: session && {
-      key: classic.sessionKey(session),
+      key: sessionKey(session),
       name: session.name,
       day: session.day,
       start: session.start,
       end: session.end,
       demand: session.demand,
       classroom: session.classroom,
-      scheduled: classic.isScheduled(session),
+      scheduled: isScheduled(session),
     },
-    requiredType: classic.planningView.requiredType,
-    weight: classic.planningView.spaceWeight,
+    requiredType: planningView.requiredType,
+    weight: planningView.spaceWeight,
     rows,
     suitable: rows.filter((r) => !r.reasons.length).length,
   };
@@ -197,22 +204,22 @@ function sharedRun(fields) {
   form.set('seconds', '30');
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
   location.hash = 'semesters';
-  return window.DefterdarShared.handle('run', form);
+  return sharedSemester.handle('run', form);
 }
 
 function generate() {
   if (sharedTerm()) return void sharedRun({ avoidTeaching: 'on' });
-  classic.generateScheduleCandidate();
+  generateScheduleCandidate();
   focusChanges();
 }
 function repair() {
   if (sharedTerm()) return void sharedRun({ repairMode: 'on' });
-  classic.scheduleSettings.stage = 'repair';
+  scheduleSettings.stage = 'repair';
   generate();
 }
 function fitAll() {
   if (sharedTerm()) return void sharedRun({ fitAll: 'on', avoidTeaching: 'on' });
-  classic.generateFitAllCandidate();
+  generateFitAllCandidate();
   focusChanges();
 }
 
@@ -220,69 +227,69 @@ export const planning = {
   view: reviewView,
   fit: fitView,
   setStage(stage) {
-    classic.scheduleSettings.stage = stage;
-    classic.scheduleReview = null;
-    classic.render();
+    scheduleSettings.stage = stage;
+    setScheduleReview(null);
+    render();
   },
   setSeatWeight(weight) {
     if (!Number.isInteger(weight) || weight < 0 || weight > 100) {
-      classic.notify('Enter a whole percentage from 0 to 100.');
-      classic.render();
+      notify('Enter a whole percentage from 0 to 100.');
+      render();
       return;
     }
-    classic.scheduleSettings.seatWeight = weight;
-    classic.scheduleReview = null;
-    classic.render();
+    scheduleSettings.seatWeight = weight;
+    setScheduleReview(null);
+    render();
   },
   setRelax(key, on) {
-    (classic.scheduleSettings.relax ||= {})[key] = on;
-    classic.scheduleReview = null;
-    classic.render();
+    (scheduleSettings.relax ||= {})[key] = on;
+    setScheduleReview(null);
+    render();
   },
   generate,
   repair,
   fitAll,
   quickRelax(key) {
-    classic.scheduleSettings.relax ||= {};
-    for (const k of Object.keys(classic.RELAX_OPTION_LABELS)) classic.scheduleSettings.relax[k] = k === key;
-    classic.generateScheduleCandidate();
+    scheduleSettings.relax ||= {};
+    for (const k of Object.keys(RELAX_OPTION_LABELS)) scheduleSettings.relax[k] = k === key;
+    generateScheduleCandidate();
     focusChanges();
   },
   filter(value) {
-    classic.scheduleSettings.disruptionFilter = value;
-    classic.render();
+    scheduleSettings.disruptionFilter = value;
+    render();
   },
-  apply: () => classic.applyScheduleReview(),
+  apply: () => applyScheduleReview(),
   discard() {
-    classic.scheduleReview = null;
-    classic.render();
+    setScheduleReview(null);
+    render();
   },
   togglePin(key) {
-    const session = classic.allSessions().find((s) => classic.sessionKey(s) === key);
+    const session = allSessions().find((s) => sessionKey(s) === key);
     if (!session) return;
-    const record = classic.sessionRecord(classic.data, session);
-    classic.checkpoint();
+    const record = sessionRecord(data, session);
+    checkpoint();
     record.fixedTime = record.fixedTime !== true;
-    classic.scheduleReview = null;
-    const saved = classic.persist();
-    classic.render();
-    if (saved) classic.notify(record.fixedTime ? 'Meeting time fixed.' : 'Meeting time unlocked.');
+    setScheduleReview(null);
+    const saved = persist();
+    render();
+    if (saved) notify(record.fixedTime ? 'Meeting time fixed.' : 'Meeting time unlocked.');
   },
   inspect(session) {
-    classic.inspectedWorkspaceSession = session;
-    classic.render();
+    setInspectedWorkspaceSession(session);
+    render();
     document.querySelector('#workspace-inspect-section')?.focus();
   },
   compareWays() {
-    classic.computeFitWaysComparison(classic.scheduleSettings.stage, classic.scheduleSettings.seatWeight);
-    classic.render();
+    computeFitWaysComparison(scheduleSettings.stage, scheduleSettings.seatWeight);
+    render();
   },
   previewWay(index) {
-    const chosen = classic.fitWaysComparison?.options?.[index];
+    const chosen = fitWaysComparison?.options?.[index];
     if (!chosen) return;
-    classic.scheduleReview = chosen.review;
-    if (classic.currentRoute() !== 'planning') location.hash = 'planning';
-    classic.render();
+    setScheduleReview(chosen.review);
+    if (currentRoute() !== 'planning') location.hash = 'planning';
+    render();
     focusChanges();
   },
   // "Find ways to fit" buttons on Overview, Timetable and Schedule checks (data-open-fit-all).
@@ -290,32 +297,32 @@ export const planning = {
     location.hash = 'planning';
     const shared = sharedTerm();
     if (shared && shared.role !== 'viewer' && !shared.pending) return void sharedRun({ fitAll: 'on', avoidTeaching: 'on' });
-    classic.generateFitAllCandidate();
+    generateFitAllCandidate();
     focusChanges();
   },
   capacity: capacityView,
   setCapacity(field, value) {
-    if (field === 'surge') classic.scheduleSettings.surgePercent = Number(value);
-    else classic.scheduleSettings[field === 'day' ? 'capacityDay' : 'capacitySlot'] = value;
-    classic.render();
+    if (field === 'surge') scheduleSettings.surgePercent = Number(value);
+    else scheduleSettings[field === 'day' ? 'capacityDay' : 'capacitySlot'] = value;
+    render();
   },
   rooms: roomsView,
   setRooms(field, value) {
     if (field === 'weight') {
       if (!Number.isInteger(value) || value < 0 || value > 100) {
-        classic.notify('Enter a whole percentage between 0 and 100.');
-        classic.render();
+        notify('Enter a whole percentage between 0 and 100.');
+        render();
         return false;
       }
-      classic.planningView.spaceWeight = value;
-    } else classic.planningView[field] = value;
-    classic.render();
+      planningView.spaceWeight = value;
+    } else planningView[field] = value;
+    render();
     return true;
   },
-  applyRoom: (code) => classic.applyRoomCandidate(code),
-  exportCsv: () => classic.exportScheduleCsv(),
-  openSpreadsheets: () => classic.openSpreadsheetModal(),
-  loadPractice: () => classic.loadPresentationExample(),
+  applyRoom: (code) => applyRoomCandidate(code),
+  exportCsv: () => exportScheduleCsv(),
+  openSpreadsheets: () => openSpreadsheetModal(),
+  loadPractice: () => loadPresentationExample(),
 };
 
 // "Find ways to fit" buttons on Overview, Timetable and Schedule checks.

@@ -2,7 +2,8 @@ import { PageHeading, PlanningNav, Stat, useField } from './common.jsx';
 import { planning, usePlanning } from './store.js';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n.js';
-import { classic, now } from '../classic.js';
+import { now } from '../hooks.js';
+import { compareRecords } from '../core/workspace.js';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and
 // building preference. Ranking and checks: roomCandidates (occupancy.js), through ./model.js.
@@ -24,7 +25,7 @@ export default function RoomComparisonPage() {
     () =>
       order === 'score-desc'
         ? view.rows
-        : [...view.rows].sort((a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0) || classic.compareRecords(a, b, order)),
+        : [...view.rows].sort((a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0) || compareRecords(a, b, order)),
     [view.rows, order],
   );
   const v = useMemo(() => ({ ...view, sort: order, rows }), [view, order, rows]);

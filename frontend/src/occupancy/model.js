@@ -1,5 +1,8 @@
-import { classic, sharedViewer } from '../classic.js';
+import { sharedViewer } from '../hooks.js';
 import { studio } from '../timetable/model.js';
+import { data, days } from '../core/app.js';
+import { classroomFinderModel, dayCodes, occupancyModel, percentage, roomTimetableModel, roomTitle, sessionKey, windowValid } from '../core/occupancy.js';
+import { calendarModel, currentRoute, sessionCardModel } from '../core/proposal.js';
 
 // Room occupancy (#occupancy), classroom timetables (#occupancy/room/CODE) and the classroom finder
 // (#classrooms). The models are in occupancy.js (occupancyModel, slotInspectorModel,
@@ -19,9 +22,9 @@ function scope(view) {
     campus: view.campus,
     building: view.building,
     minSeats: view.minSeats,
-    campuses: classic.data.campuses.map((c) => c.name),
-    buildings: classic.data.buildings.filter((b) => !view.campus || b.campus === view.campus).map((b) => b.name),
-    types: classic.data.classroomTypes.map((type) => ({ value: type.name, label: classic.roomTitle(type.name), checked: view.types.includes(type.name) })),
+    campuses: data.campuses.map((c) => c.name),
+    buildings: data.buildings.filter((b) => !view.campus || b.campus === view.campus).map((b) => b.name),
+    types: data.classroomTypes.map((type) => ({ value: type.name, label: roomTitle(type.name), checked: view.types.includes(type.name) })),
     active: view.types.length + [view.campus, view.building].filter(Boolean).length + Number(view.minSeats > 0),
   };
 }
@@ -34,11 +37,11 @@ const readOnly = () => sharedViewer();
 
 // `view` carries the finder's order as `sort`.
 export function finderModel(view) {
-  const model = classic.classroomFinderModel(view);
+  const model = classroomFinderModel(view);
   return {
     ...model,
     rows: model.rows.map(({ room, ...row }) => row),
-    days: classic.days.map((label, i) => ({ value: classic.dayCodes()[i], label })),
+    days: days.map((label, i) => ({ value: dayCodes()[i], label })),
     sort: view.sort,
     sorts: sorts(),
     scope: scope(view),
@@ -49,16 +52,16 @@ export function finderModel(view) {
 
 // `view` carries the heatmap's order as `sort`.
 export function heatmapModel(view) {
-  return { ...classic.occupancyModel(view), sort: view.sort, sorts: sorts(), scope: scope(view) };
+  return { ...occupancyModel(view), sort: view.sort, sorts: sorts(), scope: scope(view) };
 }
 
 // A classroom's week (#occupancy/room/CODE).
 export function roomModel(roomCode, weekends) {
-  const model = classic.roomTimetableModel(roomCode);
+  const model = roomTimetableModel(roomCode);
   if (!model) return { code: roomCode, weekends, missing: true };
   const { room: r, sessions } = model;
-  const calendar = classic.calendarModel(sessions, { entity: r, weekends });
-  const card = (s) => ({ ...classic.sessionCardModel(s, { hideClassroom: true, roomCapacity: r.capacity }), selected: false });
+  const calendar = calendarModel(sessions, { entity: r, weekends });
+  const card = (s) => ({ ...sessionCardModel(s, { hideClassroom: true, roomCapacity: r.capacity }), selected: false });
   return {
     code: r.code,
     index: model.index,
@@ -71,7 +74,7 @@ export function roomModel(roomCode, weekends) {
     bookedHours: model.bookedHours,
     seatFill: model.seatFill,
     weekends,
-    choices: classic.data.classrooms.map((x) => ({
+    choices: data.classrooms.map((x) => ({
       value: x.code,
       label: x.name && x.name !== x.code ? `${x.code} · ${x.name}` : `${x.code} (${x.capacity} seats · ${x.building})`,
     })),
@@ -80,13 +83,13 @@ export function roomModel(roomCode, weekends) {
       days: calendar.days.map((d) => ({ ...d, events: d.events.map(({ session, ...place }) => ({ ...place, card: card(session) })) })),
     },
     sessions: sessions.map((s) => ({
-      key: classic.sessionKey(s),
+      key: sessionKey(s),
       name: s.name,
       courseIndex: s.courseIndex,
       when: `${s.day} · ${s.start}–${s.end}`,
       instructor: s.instructor,
       demand: s.demand,
-      fill: classic.percentage(s.demand, r.capacity),
+      fill: percentage(s.demand, r.capacity),
     })),
   };
 }
@@ -94,12 +97,12 @@ export function roomModel(roomCode, weekends) {
 // The room in #occupancy/room/CODE.
 export function routeRoom() {
   try {
-    return decodeURIComponent(classic.currentRoute().split('/')[2] || '');
+    return decodeURIComponent(currentRoute().split('/')[2] || '');
   } catch {
     return '';
   }
 }
 
 // A day and a valid time window, which the heatmap can show.
-export const validSlot = (view) => classic.windowValid(view.start, view.end) && classic.dayCodes().includes(view.day);
+export const validSlot = (view) => windowValid(view.start, view.end) && dayCodes().includes(view.day);
 export const editInStudio = (code) => studio.open('classroom', code);

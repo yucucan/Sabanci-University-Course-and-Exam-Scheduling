@@ -1060,9 +1060,14 @@ function setScheduleReview(value) {
   return value;
 }
 
-export { scheduleComparisonKey, scheduleReview, scheduleComparison, inspectWorkspace, placement, placementText, configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, RELAXABLE_TITLES, RELAX_OPTION_LABELS, isIssueRelaxed, buildFastPlacementIndex, probeSessionSlotFast, diagnoseWorkspaceFit, inspectedWorkspaceSession, fitWaysComparison, computeFitWaysComparison, sessionRoomRequirement, workspaceInputHash, inspectWorkspaceSection, buildScheduleReview, buildFitAllScheduleReview, applyScheduleReview, generateScheduleCandidate, generateFitAllCandidate, roomTypeCapacity, setScheduleReview };
+function setInspectedWorkspaceSession(value) {
+  inspectedWorkspaceSession = value;
+  return value;
+}
+
+export { scheduleComparisonKey, scheduleReview, scheduleComparison, inspectWorkspace, placement, placementText, configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, RELAXABLE_TITLES, RELAX_OPTION_LABELS, isIssueRelaxed, buildFastPlacementIndex, probeSessionSlotFast, diagnoseWorkspaceFit, inspectedWorkspaceSession, fitWaysComparison, computeFitWaysComparison, sessionRoomRequirement, workspaceInputHash, inspectWorkspaceSection, buildScheduleReview, buildFitAllScheduleReview, applyScheduleReview, generateScheduleCandidate, generateFitAllCandidate, roomTypeCapacity, setScheduleReview, setInspectedWorkspaceSession };
 // For the scripts and checks that still read these as globals.
-expose({ scheduleComparisonKey, inspectWorkspace, placement, placementText, configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, RELAXABLE_TITLES, RELAX_OPTION_LABELS, isIssueRelaxed, buildFastPlacementIndex, probeSessionSlotFast, diagnoseWorkspaceFit, computeFitWaysComparison, sessionRoomRequirement, workspaceInputHash, inspectWorkspaceSection, buildScheduleReview, buildFitAllScheduleReview, applyScheduleReview, generateScheduleCandidate, generateFitAllCandidate, roomTypeCapacity, setScheduleReview }, {
+expose({ scheduleComparisonKey, inspectWorkspace, placement, placementText, configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, RELAXABLE_TITLES, RELAX_OPTION_LABELS, isIssueRelaxed, buildFastPlacementIndex, probeSessionSlotFast, diagnoseWorkspaceFit, computeFitWaysComparison, sessionRoomRequirement, workspaceInputHash, inspectWorkspaceSection, buildScheduleReview, buildFitAllScheduleReview, applyScheduleReview, generateScheduleCandidate, generateFitAllCandidate, roomTypeCapacity, setScheduleReview, setInspectedWorkspaceSession }, {
   scheduleReview: [() => scheduleReview, (value) => { scheduleReview = value; }],
   scheduleComparison: [() => scheduleComparison, (value) => { scheduleComparison = value; }],
   inspectedWorkspaceSession: [() => inspectedWorkspaceSession, (value) => { inspectedWorkspaceSession = value; }],

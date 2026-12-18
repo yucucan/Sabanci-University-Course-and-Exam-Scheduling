@@ -4,7 +4,9 @@ import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import { exams, listModel } from './model.js';
 import { useMemo } from 'react';
-import { classic, useModel, useTables } from '../classic.js';
+import { useModel, useTables } from '../hooks.js';
+import { recordTableModel } from '../core/workspace.js';
+import { examListModel } from '../core/exams.js';
 
 // The exam list (#exams): every exam with its checks, the allowed exam windows, and the proctor
 // coverage board. Models: examListModel, recordTableModel and proctorBoardModel (exams.js,
@@ -18,8 +20,8 @@ export default function ExamsPage() {
     const table = (key) => ({ query: '', sort: '', ...tables[key] });
     const [examsTable, windows] = [table('exams'), table('examWindows')];
     return {
-      exams: { ...classic.examListModel(examsTable.query, examsTable.sort), ...examsTable },
-      windows: { ...classic.recordTableModel('examWindows', windows), ...windows },
+      exams: { ...examListModel(examsTable.query, examsTable.sort), ...examsTable },
+      windows: { ...recordTableModel('examWindows', windows), ...windows },
     };
   }, [tables]);
   const v = useMemo(() => ({ ...list, ...tableModels }), [list, tableModels]);

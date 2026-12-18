@@ -1,11 +1,12 @@
 import { useViewState, viewState } from '../viewState.js';
-import { classic } from '../classic.js';
 import { validSlot } from './model.js';
+import { notify } from '../core/app.js';
+import { staffViewDefaults } from '../core/staff.js';
 
 // The teaching-staff pages' filters (staffInScope and staffFinderModel in staff.js), their order,
 // the inspected block and weekends. The finder and the weekly availability share them; clearing
 // keeps the order and weekends.
-const fresh = () => classic.staffViewDefaults();
+const fresh = () => staffViewDefaults();
 export const staffView = viewState(['instructors'], fresh, (state) => ({ ...fresh(), weekends: state.weekends, sort: state.sort }));
 
 export const useStaffView = () => useViewState(staffView);
@@ -27,7 +28,7 @@ export const people = {
   setQuery: (query) => set({ query }),
   showInWeek() {
     const view = staffView.get();
-    if (!validSlot(view)) return void classic.notify('Select a single day to highlight a slot in the weekly view.');
+    if (!validSlot(view)) return void notify('Select a single day to highlight a slot in the weekly view.');
     set({ slot: { day: view.day, start: view.start, end: view.end } });
     location.hash = 'instructors/occupancy';
   },

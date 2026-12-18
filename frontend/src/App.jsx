@@ -22,6 +22,7 @@ import GuidePage from './pages/GuidePage.jsx';
 import WelcomePage from './pages/WelcomePage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
+import { shell } from './core/react-shell.js';
 
 // Pages with one component whatever follows the first part of the route.
 const PAGES = {
@@ -62,11 +63,10 @@ export function pageFor(route) {
 }
 
 // src/core/react-shell.js: the route, and a new view after every render() of the workspace.
-const shell = () => window.DefterdarShell;
-const subscribe = (notify) => shell().subscribe(notify);
-const read = () => shell().view();
+const subscribe = (notify) => shell.subscribe(notify);
+const read = () => shell.view();
 
-// Everything in #main. Each page reads the classic models through useModel; drawing the app again after
+// Everything in #main. Each page reads the workspace models through useModel; drawing the app again after
 // each render() also draws the pages that read nothing (a language change on the Guide, for one).
 export default function App() {
   const { route } = useSyncExternalStore(subscribe, read);

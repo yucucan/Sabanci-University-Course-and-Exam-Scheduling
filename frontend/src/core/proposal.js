@@ -385,9 +385,14 @@ document.addEventListener('click',event=>{
 render();
 
 
-export { trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, introMigrationPending, timetableView, timetableFilters, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample };
+function setTimetableFilters(value) {
+  timetableFilters = value;
+  return value;
+}
+
+export { trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, introMigrationPending, timetableView, timetableFilters, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample, setTimetableFilters };
 // For the scripts and checks that still read these as globals.
-expose({ trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, timetableView, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample }, {
+expose({ trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, timetableView, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample, setTimetableFilters }, {
   introMigrationPending: [() => introMigrationPending, (value) => { introMigrationPending = value; }],
   timetableFilters: [() => timetableFilters, (value) => { timetableFilters = value; }],
 });

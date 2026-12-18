@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { classic } from '../classic.js';
 import { editHooks } from '../core/app.js';
+import { dialog } from '../core/app.js';
+import { recordDialogModel } from '../core/records.js';
 
 // The record dialog (#editor, opened by every Add and Edit button): the record being edited, a new
 // number for each opening (which draws fresh fields) and any error. The form is saved by the
@@ -20,7 +21,7 @@ function set(patch) {
 }
 
 export const useRecordDialog = () => useSyncExternalStore(subscribe, () => state);
-export const closeDialog = () => classic.dialog.close();
+export const closeDialog = () => dialog.close();
 
 // Shown inside the dialog, which sits above the toast; it fades after six seconds.
 function showError(message) {
@@ -33,17 +34,17 @@ function showError(message) {
 // React root the first time it opens. notify() (app.js) sends an open dialog's errors as a
 // "defterdar-error" event.
 export function installRecordDialog(mount) {
-  const dialog = classic.dialog;
+  const editor = dialog;
   let mounted = false;
-  dialog.addEventListener('defterdar-error', (event) => showError(event.detail));
+  editor.addEventListener('defterdar-error', (event) => showError(event.detail));
   editHooks.open = function (key, index, parent) {
-    const model = classic.recordDialogModel(key, index, parent);
+    const model = recordDialogModel(key, index, parent);
     clearTimeout(errorTimer);
     if (!mounted) {
-      mount(dialog);
+      mount(editor);
       mounted = true;
     }
     set({ model, opening: state.opening + 1, error: '' });
-    dialog.showModal();
+    editor.showModal();
   };
 }

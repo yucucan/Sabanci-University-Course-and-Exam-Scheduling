@@ -2,7 +2,7 @@ import Calendar from '../Calendar.jsx';
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { editInStudio, roomModel, routeRoom } from './model.js';
 import { roomView, rooms } from './view.js';
 import { useViewState } from '../viewState.js';

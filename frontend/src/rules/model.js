@@ -1,4 +1,5 @@
-import { classic } from '../classic.js';
+import { render } from '../core/app.js';
+import { blockPolicyModel, moveConstraint, setBlockPolicy, setConstraintImportance, setCourseStaffPolicies, toggleRelationshipStrength } from '../core/planning.js';
 
 const focus = (selector) => document.querySelector(selector)?.focus();
 
@@ -9,19 +10,19 @@ export const rules = {
   setType(key, index, type) {
     const target = type === 'Hard' ? 'hardConstraints' : 'softConstraints';
     if (key === target) return;
-    const moved = classic.moveConstraint(key, index);
-    if (moved < 0) classic.render();
+    const moved = moveConstraint(key, index);
+    if (moved < 0) render();
     else focus(`[data-constraint-type="${target}"][data-index="${moved}"]`);
   },
   setImportance(index, value) {
-    if (!classic.setConstraintImportance(index, value)) classic.render();
+    if (!setConstraintImportance(index, value)) render();
     else focus(`[data-rule-importance="${index}"]`);
   },
   setBlockPolicy(position, value) {
-    const block = classic.blockPolicyModel().blocks[position];
-    if (block && block.policy !== value) classic.setBlockPolicy(block, value);
+    const block = blockPolicyModel().blocks[position];
+    if (block && block.policy !== value) setBlockPolicy(block, value);
   },
-  setStaffPolicies: (index, mode) => classic.setCourseStaffPolicies(index, mode),
-  toggleStrength: (key, index) => classic.toggleRelationshipStrength(key, index),
+  setStaffPolicies: (index, mode) => setCourseStaffPolicies(index, mode),
+  toggleStrength: (key, index) => toggleRelationshipStrength(key, index),
   jump: (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
 };

@@ -3,7 +3,7 @@ import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import { UnscheduledNotice } from './common.jsx';
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { editInStudio, routeEmail, scheduleModel } from './model.js';
 import { people, useStaffView } from './view.js';
 

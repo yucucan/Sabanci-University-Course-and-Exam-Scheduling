@@ -4,7 +4,7 @@ import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
 import { HeatLegend, HeatmapTable } from '../Heatmap.jsx';
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { heatmapModel } from './model.js';
 import { rooms, useRoomView } from './view.js';
 

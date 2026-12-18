@@ -4,9 +4,10 @@ import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { useMemo } from 'react';
-import { classic, sharedViewer, useModel, useTables } from '../classic.js';
+import { sharedViewer, useModel, useTables } from '../hooks.js';
 import { rules } from './model.js';
 import { useViewState, viewState } from '../viewState.js';
+import { blockPolicyModel, constraintGroupModel, relationshipTableModel } from '../core/planning.js';
 
 // The constraint cards' order (constraintGroupModel in planning.js), kept for the whole visit.
 const SORTS = [
@@ -23,10 +24,10 @@ const ruleOrder = viewState([], () => ({ sort: 'default' }));
 // relationshipTableModel (planning.js). Add, Edit and Delete use the workspace's record dialogs
 // (the [data-action] handler in app.js).
 export default function RulesPage() {
-  const view = useModel(() => ({ ...classic.blockPolicyModel(), readOnly: sharedViewer() }), []);
+  const view = useModel(() => ({ ...blockPolicyModel(), readOnly: sharedViewer() }), []);
   const r = rules;
   const { sort } = useViewState(ruleOrder);
-  const groups = useModel(() => ({ hard: classic.constraintGroupModel('hardConstraints', sort), soft: classic.constraintGroupModel('softConstraints', sort) }), [sort]);
+  const groups = useModel(() => ({ hard: constraintGroupModel('hardConstraints', sort), soft: constraintGroupModel('softConstraints', sort) }), [sort]);
   const v = useMemo(() => ({ ...view, ...groups, sort, sorts: SORTS }), [view, groups, sort]);
   // Each relationship table's search and column order, kept while the page is open.
   const [tables, setQuery, sortColumn] = useTables();
@@ -34,7 +35,7 @@ export default function RulesPage() {
     () =>
       ['standardRules', 'orderRules'].map((key) => {
         const { query = '', sort = '' } = tables[key] || {};
-        return { ...classic.relationshipTableModel(key, query, sort), query, sort };
+        return { ...relationshipTableModel(key, query, sort), query, sort };
       }),
     [tables],
   );

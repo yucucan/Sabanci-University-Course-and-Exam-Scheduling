@@ -2,14 +2,15 @@ import { t } from '../i18n.js';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import { useMemo } from 'react';
-import { classic, sharedViewer, useModel, useTables } from '../classic.js';
+import { sharedViewer, useModel, useTables } from '../hooks.js';
+import { generalModel } from '../core/workspace.js';
 
 // General (#general): the university's campuses, buildings, faculties, departments, room and course
 // types, the teaching time structure, and the minimum travel times. Model: generalModel
 // (workspace.js). Each list keeps its search and column order while the page is open.
 export default function GeneralPage() {
   const [tables, setQuery, sortColumn] = useTables();
-  const model = useModel(() => classic.generalModel(tables), [tables]);
+  const model = useModel(() => generalModel(tables), [tables]);
   const readOnly = sharedViewer();
   const v = useMemo(() => ({ ...model, readOnly }), [model, readOnly]);
   const list = { v, setQuery, sortColumn };

@@ -11,7 +11,7 @@ const STAGES = [
   ['postreg', 'Room changes after registration'],
 ];
 
-// Schedule review (#planning). The candidate search, checks and apply step are the classic
+// Schedule review (#planning). The candidate search, checks and apply step are the workspace
 // engine in schedule-review.js; ./model.js reads its state.
 export default function ScheduleReviewPage() {
   const v = usePlanning((p) => p.view());

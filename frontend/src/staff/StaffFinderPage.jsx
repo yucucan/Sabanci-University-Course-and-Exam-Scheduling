@@ -4,7 +4,7 @@ import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
 import { useMemo } from 'react';
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { baseKey, finderBase, finderModel } from './model.js';
 import { people, useStaffView } from './view.js';
 

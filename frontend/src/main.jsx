@@ -8,6 +8,8 @@ import { flushSync } from 'react-dom';
 import App from './App.jsx';
 import RecordDialog from './records/RecordDialog.jsx';
 import { installRecordDialog } from './records/dialogState.js';
+import { render } from './core/app.js';
+import { shellHooks } from './core/react-shell.js';
 import './semesters/semesters.css';
 import './planning/planning.css';
 import './occupancy/occupancy.css';
@@ -15,16 +17,13 @@ import './occupancy/occupancy.css';
 function show(element, Component) {
   const root = createRoot(element);
   element.dataset.reactRoot = '';
-  // Drawn at once: classic code reads or focuses the page right after it asks for it.
+  // Drawn at once: workspace code reads or focuses the page right after it asks for it.
   flushSync(() => root.render(<Component />));
   return root;
 }
 
-window.DefterdarReact = {
-  flush(update) {
-    flushSync(update);
-  },
-};
+// After each render() React draws at once, so code that runs next sees the new page.
+shellHooks.flush = (update) => flushSync(update);
 
 // Every Add and Edit button opens the record dialog, which React draws in <dialog id="editor">.
 installRecordDialog((dialog) => show(dialog, RecordDialog));
@@ -33,4 +32,4 @@ const main = document.getElementById('main');
 if (main) show(main, App);
 
 // The workspace modules ran first: draw the current page again now that React is here.
-window.dispatchEvent(new Event('defterdar-react-ready'));
+render();

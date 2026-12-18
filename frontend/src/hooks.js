@@ -1,27 +1,16 @@
+// The React side of the workspace (src/core): models that follow render(), the shared semester's
+// viewer state, synchronous drawing and per-page table state.
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-
-// The workspace modules (src/core) put their names on window (src/core/expose.js). The pages still
-// reach them through `classic`, which reads and sets those globals (a let's accessor sets the
-// binding itself), until they import from src/core directly.
-export const classic = new Proxy(
-  {},
-  {
-    get: (_, key) => window[key],
-    set(_, key, value) {
-      window[key] = value;
-      return true;
-    },
-  },
-);
+import { shell } from './core/react-shell.js';
+import { sharedSemester } from './core/shared.js';
 
 // src/core/react-shell.js counts the workspace render() calls: after each one the workspace may have
 // changed, so models are worked out again.
-const shell = () => window.DefterdarShell;
-const subscribe = (notify) => shell().subscribe(notify);
-const tick = () => shell().view().tick;
+const subscribe = (notify) => shell.subscribe(notify);
+const tick = () => shell.view().tick;
 
-// A classic model, worked out again after each render() or when one of `deps` changes.
+// A workspace model (src/core), worked out again after each render() or when one of `deps` changes.
 export function useModel(compute, deps) {
   const version = useSyncExternalStore(subscribe, tick);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -30,7 +19,7 @@ export function useModel(compute, deps) {
 
 // A viewer of a shared semester cannot change it (frontend/src/core/shared.js).
 export function sharedViewer() {
-  const s = window.DefterdarShared?.snapshot?.();
+  const s = sharedSemester.snapshot?.();
   return Boolean(s?.term && s.role === 'viewer');
 }
 

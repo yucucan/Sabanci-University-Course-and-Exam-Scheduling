@@ -3,16 +3,19 @@ import RecordFields from '../RecordFields.jsx';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import { useMemo } from 'react';
-import { classic, sharedViewer, useModel, useTables } from '../classic.js';
+import { sharedViewer, useModel, useTables } from '../hooks.js';
+import { render } from '../core/app.js';
+import { cycleAvailability, recordPageModel } from '../core/records.js';
+import { currentRoute } from '../core/proposal.js';
 
 // A record page: a course (#courses/edit/N) with its sections, labs and term distributions, or a
 // staff member or classroom (#instructors/edit/N, #classrooms/edit/N) with their weekly
 // availability and assignments. Model: recordPageModel (records.js). The page is drawn afresh for
 // each record (App.jsx), so a course's lists start unfiltered.
 export default function RecordPage() {
-  const [key, , index] = classic.currentRoute().split('/');
+  const [key, , index] = currentRoute().split('/');
   const [tables, setQuery, sortColumn] = useTables();
-  const model = useModel(() => classic.recordPageModel(key, Number(index), tables), [key, index, tables]);
+  const model = useModel(() => recordPageModel(key, Number(index), tables), [key, index, tables]);
   const readOnly = sharedViewer();
   const v = useMemo(() => ({ ...model, readOnly, setQuery, sortColumn }), [model, readOnly]);
   if (v.missing)
@@ -140,8 +143,8 @@ function Availability({ v }) {
                       aria-label={`${t(c.day)} ${row.label} ${t(c.state)}`}
                       disabled={v.readOnly}
                       onClick={() => {
-                        classic.cycleAvailability(v.key, v.index, c.slot);
-                        classic.render();
+                        cycleAvailability(v.key, v.index, c.slot);
+                        render();
                       }}
                     >
                       {t(c.state)}

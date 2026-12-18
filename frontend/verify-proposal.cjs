@@ -106,12 +106,17 @@ try{
   assert.equal(reportedBug.querySelector('h3').textContent,'Room filter issue');
   assert.equal(reportedBug.querySelector('img'),null);
   assert.match(reportedBug.querySelector('p').textContent,/\n<img src=x/);
-  const downloads=[];
-  window.captureFeedbackDownload=(filename,entries)=>downloads.push({filename,entries});
-  evaluate('const originalJsonDownload=downloadJson;downloadJson=captureFeedbackDownload;');
+  // The downloads the page starts: each link's file name, and the JSON in the Blob it links to.
+  const downloads=[],blobs=new Map();
+  const realCreateObjectURL=window.URL.createObjectURL,realRevokeObjectURL=window.URL.revokeObjectURL,realLinkClick=window.HTMLAnchorElement.prototype.click;
+  window.URL.createObjectURL=blob=>{const url='blob:http://localhost/'+blobs.size;blobs.set(url,blob);return url;};
+  window.URL.revokeObjectURL=()=>{};
+  window.HTMLAnchorElement.prototype.click=function(){if(this.download&&blobs.has(this.href))downloads.push({filename:this.download,blob:blobs.get(this.href)});else realLinkClick.call(this);};
+  const downloadedEntries=index=>new Promise((resolve,reject)=>{const reader=new window.FileReader();reader.onload=()=>resolve(JSON.parse(reader.result));reader.onerror=reject;reader.readAsText(downloads[index].blob);});
   document.querySelector('#download-feedback').click();
   await settleFeedback();
   assert.equal(downloads[0].filename,'defterdar-feedback.json');
+  downloads[0].entries=await downloadedEntries(0);
   assert.equal(downloads[0].entries.length,53);
   assert.deepEqual(Array.from(downloads[0].entries.slice(0,2),entry=>entry.kind),['improvement','bug']);
   staticFeedback=true;
@@ -126,8 +131,9 @@ try{
   localForm.querySelector('button[type="submit"]').click();
   assert.equal(evaluate('readLocalFeedback().length'),1);
   document.querySelector('#download-feedback').click();
-  assert.equal(downloads[1].entries[0].summary,'Offline suggestion');
-  evaluate('downloadJson=originalJsonDownload;');
+  assert.equal((await downloadedEntries(1))[0].summary,'Offline suggestion');
+  Object.assign(window.URL,{createObjectURL:realCreateObjectURL,revokeObjectURL:realRevokeObjectURL});
+  window.HTMLAnchorElement.prototype.click=realLinkClick;
   dom.reconfigure({url:'http://localhost/'});
 
   route('exams');

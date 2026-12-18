@@ -3,7 +3,7 @@ import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
-import { useModel } from '../classic.js';
+import { useModel } from '../hooks.js';
 import { finderModel } from './model.js';
 import { rooms, useRoomView } from './view.js';
 

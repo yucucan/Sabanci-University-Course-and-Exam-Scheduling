@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 
 // The filters and order of a list page. They are React's, but kept for the whole visit to the
 // workspace, not only while the page is open: going to a record and back keeps them. The page's
-// sidebar link clears them: the classic nav handler calls resetViewFilters(page) (proposal.js),
+// sidebar link clears them: the workspace nav handler calls resetViewFilters(page) (proposal.js),
 // which announces it with a "defterdar-reset-view" event. `clear(state)` gives the cleared state
 // (by default the initial one).
 export function viewState(pages, initial, clear = () => initial()) {

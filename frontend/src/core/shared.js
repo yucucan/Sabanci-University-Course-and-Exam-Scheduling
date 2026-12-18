@@ -4,6 +4,11 @@ import { setScheduleReview } from './schedule-review.js';
 import { setExamReview } from './exams.js';
 import { feedbackKey } from './feedback.js';
 
+// The open shared semester, for the React pages (src/semesters, Schedule review, exams): its
+// snapshot, subscribe and actions. The DOM checks reach it as window.DefterdarShared.
+const sharedSemester = {};
+window.DefterdarShared = sharedSemester;
+
 (() => {
   const localPersist = persistLocally;
   const localUndo = document.querySelector('#undo').onclick;
@@ -686,7 +691,7 @@ import { feedbackKey } from './feedback.js';
       render();
     }
   }
-  window.DefterdarShared = {
+  Object.assign(sharedSemester, {
     // The local server is there (shared semesters can be used), not a file or a test page.
     online: isHttpHost,
     snapshot,
@@ -700,7 +705,7 @@ import { feedbackKey } from './feedback.js';
       emit();
     },
     rerender: () => render(),
-  };
+  });
   document.querySelector('#undo').onclick = function (event) {
     if (!term) return localUndo.call(this, event);
     if (!pending && ownRevisions.length) void handle('undo', null, ownRevisions.at(-1));
@@ -763,3 +768,4 @@ import { feedbackKey } from './feedback.js';
   render();
 })();
 
+export { sharedSemester };

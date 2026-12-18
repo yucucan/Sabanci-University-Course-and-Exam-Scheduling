@@ -36,7 +36,7 @@ export default function GuidePage() {
             <a className="button primary" href="#planning">
               {t('Schedule review')}
             </a>
-            {/* Opened by the classic [data-open-spreadsheets] handler (proposal.js). */}
+            {/* Opened by the workspace [data-open-spreadsheets] handler (src/core/proposal.js). */}
             <button type="button" className="button" data-open-spreadsheets="">
               {t('Open spreadsheets')}
             </button>

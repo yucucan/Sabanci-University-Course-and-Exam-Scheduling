@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
-import { classic } from '../classic.js';
 import { useViewState, viewState } from '../viewState.js';
 import { validSlot } from './model.js';
+import { notify } from '../core/app.js';
+import { roomViewDefaults } from '../core/occupancy.js';
 
 // The room pages' filters (roomsInScope and classroomFinderModel in occupancy.js), the heatmap's
 // and the finder's orders, the inspected block and weekends. Room occupancy and the classroom
 // finder share them; clearing keeps the orders and weekends.
 function fresh() {
-  const { sort, ...filters } = classic.roomViewDefaults();
+  const { sort, ...filters } = roomViewDefaults();
   return { ...filters, heatmapSort: sort, finderSort: sort };
 }
 export const roomView = viewState(['occupancy', 'classrooms'], fresh, (state) => ({
@@ -43,7 +44,7 @@ export const rooms = {
   clearFinder: () => roomView.clear(),
   showInHeatmap() {
     const view = roomView.get();
-    if (!validSlot(view)) return void classic.notify('Choose a valid day and time first.');
+    if (!validSlot(view)) return void notify('Choose a valid day and time first.');
     set({ weekends: view.weekends || weekend(view.day), selectedSlot: { day: view.day, start: view.start, end: view.end } });
     location.hash = 'occupancy';
   },
