@@ -354,10 +354,6 @@ render=function(){
   }
   if(page==='classrooms'&&!action)classroomFinder();
   if(page==='planning')planningPage();
-  if(page==='classrooms'&&action==='edit'&&data.classrooms[Number(code)]){
-    const link=document.createElement('a');link.className='button primary room-detail-timetable';link.href=roomHref(data.classrooms[Number(code)].code);link.textContent='Open classroom timetable →';
-    document.querySelector('.page-heading')?.after(link);
-  }
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
 };
 render();

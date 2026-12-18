@@ -262,8 +262,11 @@ try {
   evaluate("edit('courses')");
   assert.equal(document.querySelector('#edit-form [name="plannedSections"]').value,'');
   document.querySelector('#cancel').click();
-  route('courses/edit/0');
-  const intakeForm=document.querySelector('#detail-form');
+  // A course's details form (drawn by React in the app; here built from the same field names).
+  const intakeForm=document.createElement('form');
+  intakeForm.id='detail-form';intakeForm.dataset.key='courses';intakeForm.dataset.index='0';
+  intakeForm.innerHTML=evaluate("schemas.courses.map(spec=>inputMarkup(spec,data.courses[0][spec.key])).join('')");
+  document.body.append(intakeForm);
   intakeForm.elements.credits.value='2.5';
   intakeForm.elements.plannedSections.value='2';
   intakeForm.elements.classRequirements.value='Computer classroom';
@@ -272,6 +275,7 @@ try {
   assert.equal(evaluate('data.courses[0].credits'),2.5);
   assert.equal(evaluate('data.courses[0].capacity'),'');
   assert.equal(evaluate('validateImport(clone(data)).courses[0].credits'),2.5);
+  intakeForm.remove();
   assert.throws(()=>evaluate("const badMetadata=clone(data);badMetadata.courses[0].plannedSections=-1;validateImport(badMetadata)"));
 
   // Old backups gain policy defaults without resetting courses; deliberate empty groups stay empty.

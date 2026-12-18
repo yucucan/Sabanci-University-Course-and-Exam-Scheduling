@@ -317,24 +317,6 @@ render=function(){
     if(action==='schedule'){let decoded;try{decoded=decodeURIComponent(email||'');}catch(_){decoded='';}staffSchedule(decoded);}
     else if(action==='occupancy')staffHeatmap();
     else if(!action)staffFinder();
-    else if(action==='edit'&&data.instructors[Number(email)]){
-      const person=data.instructors[Number(email)],link=document.createElement('a');link.className='button primary room-detail-timetable';link.href=staffHref(person);link.textContent='Open weekly teaching schedule →';document.querySelector('.page-heading')?.after(link);
-      const assigned=panel('All teaching assignments',`<div class="table-wrap"><table><thead><tr><th>Class</th><th>Assignment role</th><th>Day / time</th><th>Classroom</th></tr></thead><tbody>${sessionsForStaff(person).map(s=>`<tr><td><a class="text-link" href="#courses/edit/${s.courseIndex}">${esc(s.name)}</a></td><td>${esc(staffAssignment(person,s))}</td><td>${isScheduled(s)?esc(s.day+' '+s.start+'–'+s.end):'Not scheduled'}</td><td>${esc(s.classroom)}</td></tr>`).join('')}</tbody></table></div>`,true);
-      const oldPanel=[...main.querySelectorAll('details.panel')].find(panel=>panel.querySelector('summary')?.textContent==='Assigned Sections');if(oldPanel)oldPanel.outerHTML=assigned;else main.insertAdjacentHTML('beforeend',assigned);
-    }
-  }
-  if(page==='courses'&&action==='edit'){
-    for(const key of ['sections','labs']){
-      const wrapper=main.querySelector(`.data-table[data-key="${key}"]`);
-      if(!wrapper)continue;
-      wrapper.querySelectorAll('tbody tr').forEach(row=>{
-        const session=rowsFor(key,Number(email))[Number(row.dataset.rowIndex)];
-        schemas[key].forEach((spec,index)=>{
-          const person=spec.key==='instructor'?data.instructors.find(p=>staffName(p)===session.instructor):assistantFields.some(([field])=>field===spec.key)?data.instructors.find(p=>p.email===session[spec.key]):null;
-          if(person)row.cells[index].innerHTML=`<a class="text-link" href="${esc(staffHref(person))}">${esc(staffName(person))}</a>`;
-        });
-      });
-    }
   }
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
 };

@@ -254,14 +254,6 @@ const planningStages=[
   ['Faculty review (~2 weeks)','Faculties + teaching staff','Share the timetable for the two-week faculty review window. Check requested changes and review their impact on other courses.'],
   ['Publication & post-registration room fit','Scheduling office + faculties','Publish to students. Freeze meeting times during Registration and Add/Drop; review room assignments if actual enrollments shift capacity needs.']
 ];
-function staffConstraintsPanel(person){
-  const links=['hardConstraints','softConstraints'].flatMap(key=>data[key].flatMap((rule,index)=>
-    Array.isArray(rule.staffEmails)&&rule.staffEmails.includes(person.email)
-      ?[`<li><button type="button" class="text-link" data-action="edit" data-key="${key}" data-index="${index}">${esc(rule.name)}</button> · ${key==='hardConstraints'?'Hard':'Soft'}</li>`]
-      :[]));
-  return panel('Linked constraints',links.length?`<ul>${links.join('')}</ul>`:
-    '<p>No constraints linked. Add this person to a constraint under <a class="text-link" href="#rules">Rules</a>.</p>',true);
-}
 
 // The Rules page (#rules) is drawn by React (frontend/src/rules, via rules-bridge.js). These are
 // its models.
@@ -408,13 +400,6 @@ render=function(){
   renderBeforePlanning();
   const [page,action,index]=(location.hash.slice(1)||'dashboard').split('/');
   if(page==='rules')rulesPage();
-  if(page==='instructors'&&action==='edit'&&data.instructors[Number(index)]){
-    main.insertAdjacentHTML('beforeend',staffConstraintsPanel(data.instructors[Number(index)]));
-  }
   if(page==='courses'&&!action)coursesPage();
-  if(page==='courses'&&action==='edit'&&data.courses[Number(index)]){
-    main.querySelector('.page-heading p').textContent='Faculty intake attributes, alternative weekly patterns (e.g., 2+2 or 3+1), enrollment distributions, and section assignments.';
-    main.querySelector('#detail-form').insertAdjacentHTML('afterbegin','<p class="notice"><strong>Faculty intake.</strong> Faculties specify candidate weekly hour distributions (<em>Dist. of hours</em>, e.g., 2+2, 3+1), section counts, capacities, double-coded courses, corequisites, and technical room requirements (<em>Class reqs</em>). Enrollment distributions by term and department inform cohort checks.</p>');
-  }
 };
 render();

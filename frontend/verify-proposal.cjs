@@ -766,17 +766,47 @@ try{
 
   // Unlimited capacities are genuine editable numbers, not fixed example selections.
   route('classrooms/edit/0');
+  // Record pages are drawn by React: the timetable link, the form, availability and assignments.
+  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.equal(document.querySelector('.room-detail-timetable').getAttribute('href'),evaluate('roomHref(data.classrooms[0].code)'));
+  assert.deepEqual([...document.querySelectorAll('#main details.panel > summary')].map(s=>s.textContent),['Availability Calendar','Classroom Assignments']);
+  const firstSlot=document.querySelector('.calendar button[data-slot="0-8"]');
+  assert.equal(firstSlot.textContent,'Available');
+  firstSlot.click();
+  assert.equal(evaluate("data.classrooms[0].availability['0-8']"),'Preferred');
+  assert.equal(document.querySelector('.calendar button[data-slot="0-8"]').className,'preferred');
+  assert.match(document.querySelector('.calendar button[data-slot="0-8"]').getAttribute('aria-label'),/Monday .* Preferred$/);
+  document.querySelector('#undo').click();
+  assert.equal(document.querySelector('.calendar button[data-slot="0-8"]').textContent,'Available');
+  // Building offers the buildings of the chosen campus.
+  const campusBuildings=campus=>evaluate(`JSON.stringify(data.buildings.filter(b=>b.campus===${JSON.stringify(campus)}).map(b=>b.name))`);
+  const buildingChoices=()=>JSON.stringify([...document.querySelector('#detail-form').elements.building.options].map(o=>o.value));
+  assert.equal(buildingChoices(),campusBuildings(document.querySelector('#detail-form').elements.campus.value));
   const roomForm=document.querySelector('#detail-form');roomForm.elements.capacity.value='12347';
   assert.equal(roomForm.elements.capacity.getAttribute('max'),null);
   roomForm.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
   assert.equal(evaluate('data.classrooms[0].capacity'),12347);
   document.querySelector('#undo').click();
   route('courses/edit/0');
+  // A course page: its sections and labs come before the form, distributions after it.
+  assert.deepEqual([...document.querySelectorAll('#main details.panel > summary')].map(s=>s.textContent),['Sections','Labs and recitations','Percentage Distribution of the Course by the Terms']);
+  assert.ok(document.querySelector('[data-key="labs"]').compareDocumentPosition(document.querySelector('#detail-form'))&window.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(document.querySelector('[data-action="add"][data-key="sections"]').textContent,'+ Add section');
+  assert.equal(document.querySelector('[data-action="add"][data-key="sections"]').dataset.parent,'0');
+  assert.match(document.querySelector('.course-schedule-hint').textContent,/In this semester’s schedule: On\./);
+  const leadLink=document.querySelector('[data-key="sections"] tbody a.text-link');
+  if(leadLink)assert.match(leadLink.getAttribute('href'),/^#instructors\/schedule\//);
   const courseForm=document.querySelector('#detail-form');courseForm.elements.capacity.value='11113';
   courseForm.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));
   assert.equal(evaluate('data.courses[0].capacity'),11113);
   assert.equal(evaluate('validateImport(clone(data)).courses[0].capacity'),11113);
   document.querySelector('#undo').click();
+  // Undo shows the earlier value in the form again.
+  assert.equal(document.querySelector('#detail-form').elements.capacity.value,String(evaluate('data.courses[0].capacity')));
+  route('classrooms/edit/0');route('courses/edit/0');
+  assert.equal(document.title,'Defterdar · '+evaluate("data.courses[0].code+' · '+data.courses[0].name"));
+  route('courses/edit/99999');
+  assert.equal(document.querySelector('h1').textContent,'Record not found');
 
   // The new presentation scenario keeps unique catalogue codes and has a repairable conflict.
   const beforeScenario=evaluate('JSON.stringify(data)');evaluate('loadPresentationExample()');

@@ -459,15 +459,6 @@ render=function(){
   if(page==='feedback')feedbackPage();
   if(page==='exams')examsPage();
   if(page==='exam-allocation')examAllocationPage();
-  if(page==='courses'&&action==='edit'&&data.courses[Number(reference)]){
-    const course=data.courses[Number(reference)];
-    main.querySelector('.page-heading')?.insertAdjacentHTML('afterend',`<p class="course-schedule-hint"><strong>In this semester’s schedule: ${courseIsEnabled(course)?'On':'Off'}.</strong> ${courseIsEnabled(course)?'This course’s sections and labs contribute to the plan.':'This course is excluded from scheduled views and checks. Its sections, labs, and assignments are kept.'} Change “In this semester’s schedule” below and Save changes to update it.</p>`);
-    const sections=main.querySelector('[data-key="sections"]');
-    const labs=main.querySelector('[data-key="labs"]');
-    main.querySelector('#detail-form').closest('section').before(sections.closest('details'),labs.closest('details'));
-    sections.querySelector('[data-action="add"]').textContent='+ Add section';
-    labs.querySelector('[data-action="add"]').textContent='+ Add lab or recitation';
-  }
   decorateDataTables();
   document.title='Defterdar · '+(main.querySelector('h1')?.textContent||'Sabancı University');
 };

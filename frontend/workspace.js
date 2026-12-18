@@ -193,7 +193,8 @@ validate = function(record,key,index,parent) {
 
 // Keep paired selectors in sync, including new forms with default selections.
 function syncSelectors(form, changed) {
-  if(!form)return;
+  // React forms (frontend/src/records) filter these choices themselves.
+  if(!form||form.closest('[data-react-root]'))return;
   for(const [parentName,childName,source,parentProp,valueProp] of [
     ['campus','building','buildings','campus','name'],
     ['faculty','department','departments','faculty','abbreviation']
@@ -606,11 +607,14 @@ function issueCards(issues){return issues.map(issue=>`<a class="issue-card ${iss
 // text includes `query`, in `sort` order (a column key, -desc for descending; otherwise `order`, or
 // the records' own order). `cell(record,key)` can show a column differently; search and sorting use
 // what is shown, and a sort by a number column compares numbers.
-function recordTableModel(key,{query='',sort='',order=null,cell=null}={}){
+function recordTableModel(key,{query='',sort='',order=null,cell=null,parent,link=null}={}){
   const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
-  const show=(record,column)=>String((cell?cell(record,column):undefined)??record[column]??'');
+  // `link(record, column)` may make a cell a link: {href, text}.
+  const linked=(record,column)=>link?.(record,column)||null;
+  const show=(record,column)=>linked(record,column)?.text??String((cell?cell(record,column):undefined)??record[column]??'');
   const q=foldSearch(query.trim()),descending=sort.endsWith('-desc'),prop=sort.replace('-desc','');
-  const rows=data[key].map((record,index)=>({index,record,cells:columns.map(c=>show(record,c.key))}))
+  const rows=rowsFor(key,parent).map((record,index)=>({index,record,cells:columns.map(c=>show(record,c.key)),
+    links:link?columns.map(c=>linked(record,c.key)?.href||''):null}))
     .filter(row=>!q||foldSearch(row.cells.join(' ')).includes(q));
   if(prop){
     const column=columns.findIndex(c=>c.key===prop);
@@ -620,7 +624,7 @@ function recordTableModel(key,{query='',sort='',order=null,cell=null}={}){
       return result*(descending?-1:1)||a.index-b.index;
     });
   }else if(order)rows.sort((a,b)=>order(a.record,b.record)||a.index-b.index);
-  return {key,title:titles[key],columns,total:data[key].length,rows:rows.map(({index,cells})=>({index,cells}))};
+  return {key,parent,title:titles[key],columns,total:rowsFor(key,parent).length,rows:rows.map(({index,cells,links})=>({index,cells,links}))};
 }
 
 // General (#general) is drawn by React (frontend/src/general, via general-bridge.js). This is its
