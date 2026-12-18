@@ -101,7 +101,7 @@ try {
 
   // The presentation scenario demonstrates occupancy, capacity, and a valid repair.
   const beforeScenario = evaluate('JSON.stringify(data)');
-  evaluate('loadPresentationExample()');
+  evaluate('loadSyntheticRoomExample()');
   assert.equal(evaluate("slotOccupancy(data.classrooms,'MONDAY','09:30','10:30').occupied"), 5);
   assert.equal(evaluate('validateImport(clone(data)).courses.length'), 12);
   // Room comparison is drawn by React (tested in verify-proposal.cjs); here the engine behind it.

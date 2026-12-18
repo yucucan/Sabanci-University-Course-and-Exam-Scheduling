@@ -170,14 +170,11 @@ function normalizePlanningData(workspace) {
 normalizePlanningData(data);
 normalizePlanningData(window.EXAMPLE_DATA);
 
-const validateBeforePlanning=validate;
-validate=function(record,key,...args){
-  const error=validateBeforePlanning(record,key,...args);
-  if(error)return error;
+function validatePlanningRecord(record,key){
   if(key==='courses'&&record.plannedSections!==''&&record.plannedSections!==undefined&&record.plannedSections<1)return 'Number of sections must be at least 1, or left blank until confirmed.';
   if(['softConstraints','standardRules','orderRules'].includes(key)&&(!Number.isInteger(record.importance)||record.importance<0||record.importance>100))return 'Importance must be a whole number between 0 and 100.';
   return '';
-};
+}
 
 const planningStages=[
   ['Catalog preparation','Scheduling office + faculties','Share the term course opening, closing, and modification calendar; finalize new catalog entries and course updates.'],
@@ -315,10 +312,4 @@ function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){
   return {columns:intakeColumns.map(([label])=>label),rows:indices.map(index=>({index,cells:intakeColumns.map(([,value])=>{
     const cell=value(data.courses[index]);return cell===undefined?'':String(cell);})}))};
 }
-const renderBeforePlanning=render;
-render=function(){
-  // Also covers reset, Undo, imported legacy workspaces, and presentation examples.
-  normalizePlanningData(data);
-  renderBeforePlanning();
-};
-render();
+

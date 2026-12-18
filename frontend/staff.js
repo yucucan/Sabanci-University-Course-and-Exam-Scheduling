@@ -51,12 +51,6 @@ for (const key of ['sections', 'labs']) {
     {...f('teachingAssistant', 'Teaching assistant', 'select', 'teachingAssistantEmails'), optional: true},
     {...f('learningAssistant', 'Learning assistant', 'select', 'learningAssistantEmails'), optional: true});
 }
-const optionsBeforeStaff = options;
-options = function(source,parent) {
-  if (source === 'teachingAssistantEmails') return data.instructors.filter(p => staffRole(p) === 'Teaching Assistant').map(p => p.email);
-  if (source === 'learningAssistantEmails') return data.instructors.filter(p => staffRole(p) === 'Learning Assistant').map(p => p.email);
-  return optionsBeforeStaff(source,parent);
-};
 function optionLabel(source, value) {
   if (source === 'courseCodes') {
     const course = data.courses.find(record => record.code === value);
@@ -229,9 +223,7 @@ function staffScheduleModel(email) {
   };
 }
 
-const validateBeforeStaff=validate;
-validate=function(record,key,index,parent){
-  const error=validateBeforeStaff(record,key,index,parent);if(error)return error;
+function validateStaffRecord(record,key,index){
   if(key==='instructors'){
     const old=index===undefined?data.instructors.find(p=>p===record):data.instructors[index];
     if(data.instructors.some(p=>p!==old&&staffName(p)===staffName(record)))return 'Use a distinct full name for each staff member; lead assignments currently use full names.';
@@ -246,7 +238,7 @@ validate=function(record,key,index,parent){
     if(team.length!==Number(Boolean(record.instructor))+assigned.length)return 'Choose existing staff members for every assignment.';
   }
   return '';
-};
+}
 
 function staffAssignmentProblems(session){
   if(!isScheduled(session))return [];
@@ -257,14 +249,14 @@ function staffAssignmentProblems(session){
     return reasons;
   });
 }
-const candidatesBeforeStaff=roomCandidates;
-roomCandidates=function(session,...args){
+// The rooms for a session (roomCandidatesByRoom, occupancy.js), each also showing the staff's clashes.
+function roomCandidates(session,...args){
   const problems=staffAssignmentProblems(session);
-  return candidatesBeforeStaff(session,...args).map(candidate=>({...candidate,reasons:[...new Set([...candidate.reasons,...problems])]}));
-};
-const issuesBeforeStaff=scheduleIssues;
-scheduleIssues=function(){
-  const issues=issuesBeforeStaff(),sessions=allSessions();
+  return roomCandidatesByRoom(session,...args).map(candidate=>({...candidate,reasons:[...new Set([...candidate.reasons,...problems])]}));
+}
+// Every finding: the workspace's (workspaceIssues, workspace.js), then the staff's.
+function scheduleIssues(){
+  const issues=workspaceIssues(),sessions=allSessions();
   const byEmail=new Map(data.instructors.map(p=>[p.email,p]));
   const byName=new Map(data.instructors.map(p=>[staffName(p),p]));
   const scheduledByEmail=new Map();
@@ -303,7 +295,7 @@ scheduleIssues=function(){
     }
   }
   return issues;
-};
+}
 
 function addAssistantExamples(){
   const examples=window.EXAMPLE_DATA.instructors.filter(p=>staffRole(p)!=='Instructor'&&!data.instructors.some(existing=>existing.email.toLowerCase()===p.email.toLowerCase()||staffName(existing)===staffName(p))&&data.departments.some(d=>d.abbreviation===p.department&&d.faculty===p.faculty));
@@ -311,9 +303,3 @@ function addAssistantExamples(){
   checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(`${examples.length} example assistants added. Assign them inside a course’s sections or labs.`);
 }
 
-const renderBeforeStaff=render;
-render=function(){
-  renderBeforeStaff();
-  document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
-};
-render();

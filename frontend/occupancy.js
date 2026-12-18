@@ -258,7 +258,7 @@ function roomTimetableModel(code) {
 }
 
 // Single-session classroom evaluator used in the Session Room Explorer tab.
-function roomCandidates(session, requiredType, spaceWeight) {
+function roomCandidatesByRoom(session, requiredType, spaceWeight) {
   if (!isScheduled(session)) return [];
   const instructor = data.instructors.find(i=>i.name+' '+i.surname===session.instructor);
   const instructorConflicts = scheduledSessions().filter(s=>sessionKey(s)!==sessionKey(session)&&s.instructor===session.instructor&&s.day===session.day&&overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)));
@@ -302,7 +302,9 @@ function applyRoomCandidate(code) {
   return true;
 }
 
-function loadPresentationExample() {
+// A small synthetic room example for the occupancy checks (verify.cjs). The sidebar's practice
+// scenario is loadPresentationExample (proposal.js).
+function loadSyntheticRoomExample() {
   if(!confirm('Load synthetic presentation data and replace the current workspace? Export first if you want a backup. Undo can restore this workspace.'))return;
   checkpoint();data=clone(window.EXAMPLE_DATA);
   const labs=[['WEDNESDAY','13:30','15:20'],['THURSDAY','13:30','15:20'],['FRIDAY','13:30','15:20'],['THURSDAY','09:30','11:20'],['WEDNESDAY','09:30','11:20']];
@@ -329,9 +331,3 @@ document.addEventListener('click',event=>{
   if(event.target.closest('.skip-link')){event.preventDefault();main.focus();return;}
 });
 
-const renderBeforeOccupancy=render;
-render=function(){
-  renderBeforeOccupancy();
-  document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
-};
-render();

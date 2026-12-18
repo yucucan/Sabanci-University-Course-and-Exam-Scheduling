@@ -120,10 +120,7 @@ function deletionBlock(key,index,parent) {
 }
 
 // Validate fields as well as references before a save or JSON import.
-const originalValidate = validate;
-validate = function(record,key,index,parent) {
-  const basic=originalValidate(record,key);
-  if(basic)return basic;
+function validateRecordFields(record,key,index,parent) {
   for(const spec of schemas[key]) {
     const value=record[spec.key];
     if(spec.multiple){
@@ -189,7 +186,7 @@ validate = function(record,key,index,parent) {
     }
   }
   return '';
-};
+}
 
 // Keep paired selectors in sync, including new forms with default selections.
 // Imported meetings carry a block count that the solver trusts; recount it after a time edit.
@@ -197,9 +194,9 @@ function freshBlocks(meeting,previous){
   if(!isScheduled(meeting))return previous;
   return teachingBlockCount(meeting.start,meeting.end)||(previous===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230?4:previous);
 }
-const readBaseForm=readForm;
-readForm=function(form,key){
-  const record=readBaseForm(form,key);
+// Reads the dialog's fields (readFormFields, app.js), then the parts the record dialog draws itself.
+function readForm(form,key){
+  const record=readFormFields(form,key);
   if(key==='exams'&&form.elements.extraRooms)record.roomDetails=[...form.querySelectorAll('[data-coverage-room]')].map(row=>({room:row.dataset.coverageRoom,staff:row.querySelector('select')?.value||'',range:row.querySelector('input').value.trim()})).filter(row=>row.staff||row.range);
   if(key==='exams'&&form.elements.extraRooms)record.extraRooms=record.classroom?[...form.elements.extraRooms.selectedOptions].map(o=>o.value):[];
   if(['sections','labs'].includes(key)&&activeEdit?.index!==undefined){const old=rowsFor(key,activeEdit.parent)[activeEdit.index];if(old?.sourceType){record.sourceType=old.sourceType;record.blocks=freshBlocks(record,old.blocks);}}
@@ -214,7 +211,7 @@ readForm=function(form,key){
     return merged;
   });
   return record;
-};
+}
 
 // View sorting changes only the visible rows, preserving their edit/delete indices.
 document.addEventListener('click',e=>{
@@ -362,7 +359,7 @@ function blockPairConflict(policy,a,b){
   if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
   return sessionIsSingle(a)&&sessionIsSingle(b);
 }
-function scheduleIssues() {
+function workspaceIssues() {
   const sessions=allSessions(),issues=[],use40=usesSabanciBlocks();
   const teachingSlots=configuredTeachingStarts();
   const roomByCode=new Map(data.classrooms.map(r=>[r.code,r]));
@@ -605,19 +602,6 @@ function scheduleChecksModel(){
     counts:{capacity:count('capacity'),travel:count('travel'),cohort:count('cohort'),waste:count('waste'),errors,warnings:issues.length-errors,total:issues.length}
   };
 }
-const originalRender=render;
-render=function() {
-  const page=location.hash.slice(1).split('/')[0]||'dashboard';
-  originalRender();
-  document.querySelectorAll('nav a').forEach(a=>{
-    const selected=a.hash==='#'+page;
-    a.classList.toggle('active',selected);
-    if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
-  });
-  document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
-  document.querySelector('#workspace').classList.toggle('login-workspace',page==='login');
-};
-
 // Import uses a strict shape check before replacing any existing browser data.
 function validateImport(candidate) {
   if(window.WorkspaceSchema?.validateWorkspaceImport){

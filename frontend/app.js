@@ -83,16 +83,30 @@ function notify(message){
  }
  const t=document.querySelector('#toast');t.textContent=message;t.style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.style.display='none',3000);}
 function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));return true;}catch(_){notify('Changes are in memory only. Export data to keep them.');return false;}}
-function options(source,parent){if(Array.isArray(source))return source;if(source==='courseSections')return (data.courses[parent]?.sections||[]).map(r=>r.name);if(source==='departmentCodes')return data.departments.map(r=>r.abbreviation);if(source==='instructorNames')return data.instructors.map(r=>r.name+' '+r.surname);if(source==='classroomCodes')return data.classrooms.map(r=>r.code);if(source==='courseCodes')return data.courses.map(r=>r.code);if(source==='staffEmails')return data.instructors.map(r=>r.email);return (data[source]||[]).map(r=>r.name);}
+function options(source,parent){if(Array.isArray(source))return source;if(source==='teachingAssistantEmails')return data.instructors.filter(p=>staffRole(p)==='Teaching Assistant').map(p=>p.email);if(source==='learningAssistantEmails')return data.instructors.filter(p=>staffRole(p)==='Learning Assistant').map(p=>p.email);if(source==='courseSections')return (data.courses[parent]?.sections||[]).map(r=>r.name);if(source==='departmentCodes')return data.departments.map(r=>r.abbreviation);if(source==='instructorNames')return data.instructors.map(r=>r.name+' '+r.surname);if(source==='classroomCodes')return data.classrooms.map(r=>r.code);if(source==='courseCodes')return data.courses.map(r=>r.code);if(source==='staffEmails')return data.instructors.map(r=>r.email);return (data[source]||[]).map(r=>r.name);}
 function rowsFor(key,parent){return parent===undefined?data[key]:data.courses[parent][key];}
 function panel(title,content,open=false){return `<details class="panel" ${open?'open':''}><summary>${esc(title)}</summary><div class="panel-content">${content}</div></details>`;}
 function heading(title,description){return `<div class="page-heading"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div></div>`;}
 // The record dialog is drawn by React (frontend/src/records/RecordDialog.jsx; src/records/dialogState.js
 // replaces this function). It is saved by the submit handler below.
 function edit(key,index,parent){activeEdit={key,index,parent};dialog.showModal();}
-function render(){const [page='dashboard',action,id]=(location.hash.slice(1)||'dashboard').split('/');document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page));document.querySelector('#sidebar').hidden=page==='login';document.querySelector('#workspace').style.marginLeft=page==='login'?'0':'';
+// The app's frame for the current route: the sidebar and the workspace margin. React draws #main
+// (react-shell.js wraps this) and names the tab. The older route #exams/allocate is renamed, and
+// the planning fields are filled in for workspaces saved, restored or imported before they existed.
+function render(){
+  if(location.hash==='#exams/allocate')history.replaceState(null,'','#exam-allocation');
+  if(typeof normalizePlanningData==='function')normalizePlanningData(data);
+  const page=location.hash.slice(1).split('/')[0]||'dashboard';
+  document.querySelectorAll('nav a').forEach(a=>{
+    const selected=a.hash==='#'+page;
+    a.classList.toggle('active',selected);
+    if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
+  });
+  document.querySelector('#sidebar').hidden=page==='login';
+  document.querySelector('#workspace').style.marginLeft=page==='login'?'0':'';
+  document.querySelector('#workspace').classList.toggle('login-workspace',page==='login');
 }
-function readForm(form,key){
+function readFormFields(form,key){
  return Object.fromEntries(schemas[key].map(spec=>{
   if(spec.multiple){
    const select=form.elements[spec.key];
@@ -102,7 +116,10 @@ function readForm(form,key){
   return [spec.key,spec.type==='number'&&value!==''?Number(value):value.trim()];
  }));
 }
-function validate(record,key){if(key==='instructors'&&record.min>record.max)return 'Minimum working hours must not exceed maximum.';if(key==='distributions'&&record.percentage>100)return 'Percentage must be between 0 and 100.';if(key==='timeStructure'&&record.start>=record.end)return 'End time must be later than start time.';if(key==='classrooms'&&!data.buildings.some(b=>b.name===record.building&&b.campus===record.campus))return 'Choose a building belonging to the selected campus.';return '';}
+// A record's problems before a save or JSON import, checked in turn: these basics, its fields and
+// references (workspace.js), staff (staff.js) and planning values (planning.js).
+function validate(record,key,index,parent){return validateBasics(record,key)||validateRecordFields(record,key,index,parent)||validateStaffRecord(record,key,index,parent)||validatePlanningRecord(record,key)||'';}
+function validateBasics(record,key){if(key==='instructors'&&record.min>record.max)return 'Minimum working hours must not exceed maximum.';if(key==='distributions'&&record.percentage>100)return 'Percentage must be between 0 and 100.';if(key==='timeStructure'&&record.start>=record.end)return 'End time must be later than start time.';if(key==='classrooms'&&!data.buildings.some(b=>b.name===record.building&&b.campus===record.campus))return 'Choose a building belonging to the selected campus.';return '';}
 document.addEventListener('submit',e=>{e.preventDefault();let ctx=e.target.id==='edit-form'?activeEdit:e.target.id==='detail-form'?{key:e.target.dataset.key,index:Number(e.target.dataset.index)}:null;if(!ctx)return;const {key,index,parent}=ctx,record=readForm(e.target,key),error=validate(record,key,index,parent)||(typeof validateTeachingPlacement==='function'?validateTeachingPlacement(record,key):'');if(error){notify(error);return;}const rows=rowsFor(key,parent);
  const identity=recordIdentity(key,record);
  if(identity&&rows.some((row,i)=>i!==index&&recordIdentity(key,row)===identity)){

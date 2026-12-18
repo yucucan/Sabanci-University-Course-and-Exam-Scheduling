@@ -313,7 +313,7 @@ function downloadWorkspaceBackup(suffix){
   const link=document.createElement('a');link.href=url;link.download=entry.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-loadPresentationExample=function(skipConfirm=false){
+function loadPresentationExample(skipConfirm=false){
   if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
     notify('The practice scenario replaces the whole workspace. Switch to the local browser workspace first.');return;
   }
@@ -350,7 +350,7 @@ loadPresentationExample=function(skipConfirm=false){
   if(!['planning','issues','timetable','occupancy'].includes(currentRoute().split('/')[0]))location.hash='planning';
   render();
   if(saved)notify('Conflict scenario loaded. Generate candidate placements in Schedule review.');
-};
+}
 
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
@@ -373,9 +373,4 @@ document.addEventListener('click',event=>{
   }
 });
 
-const renderBeforeProposal=render;
-render=function(){
-  if(currentRoute()==='exams/allocate')history.replaceState(null,'','#exam-allocation');
-  renderBeforeProposal();
-};
 render();
