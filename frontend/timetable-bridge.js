@@ -411,14 +411,11 @@
     if (!focus().entity) timetableStudio.paintMode = false;
   }
 
-  timetable = function () {
-    normalize();
-    showReactPage('timetable', 'timetable-root', heading('Weekly timetable', 'Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.'));
-  };
 
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();
+    if (currentRoute().split('/')[0] === 'timetable') normalize();
     emit();
   };
 })();

@@ -157,10 +157,6 @@ function occupancyModel() {
   };
 }
 
-function occupancyPage() {
-  main.innerHTML = heading('Room occupancy', 'See how full each time slot is, then open a classroom’s weekly schedule.') + '<p role="status">Loading…</p>';
-}
-
 function statusLabel(state) {
   if (state.collision) return ['conflict', 'Room conflict'];
   if (state.occupied && state.blocked) return ['conflict', 'Occupied + unavailable'];
@@ -204,10 +200,6 @@ function classroomFinderModel() {
     unscheduled: allSessions().filter(session => !isScheduled(session)).length,
     rows
   };
-}
-
-function classroomFinder() {
-  main.innerHTML = heading('Classrooms', 'Choose a day and time to see which rooms are occupied, free, or unavailable.') + '<p role="status">Loading…</p>';
 }
 
 function layoutEvents(sessions) {
@@ -259,12 +251,6 @@ function roomTimetableModel(code) {
   };
 }
 
-function roomTimetable(code) {
-  main.innerHTML = roomTimetableModel(code)
-    ? heading(code, 'Loading the classroom timetable…')
-    : heading('Classroom not found', 'The room may have been renamed or removed.') + '<a class="button primary" href="#classrooms">Return to classrooms</a>';
-}
-
 // Single-session classroom evaluator used in the Session Room Explorer tab.
 function roomCandidates(session, requiredType, spaceWeight) {
   if (!isScheduled(session)) return [];
@@ -297,12 +283,6 @@ function roomCandidates(session, requiredType, spaceWeight) {
     const score=Math.round(seatScore*(spaceWeight/100)+Math.min(100,buildingPreference)*(1-spaceWeight/100));
     return {room,reasons,score,seatScore:Math.round(seatScore),buildingPreference};
   }).sort((a,b)=>Number(a.reasons.length>0)-Number(b.reasons.length>0)||b.score-a.score||a.room.code.localeCompare(b.room.code));
-}
-
-// Room comparison (#planning/session) is drawn by React (frontend/src/planning/RoomComparisonPage.jsx);
-// planning-bridge.js replaces this placeholder once the page has loaded.
-function planningPage() {
-  main.innerHTML=heading('Room comparison','Compare room choices for a teaching session and explain the checks behind each one.')+'<p role="status">Loading…</p>';
 }
 
 // Assigns the room to the session chosen in Room comparison, if the room still passes the checks.
@@ -347,13 +327,6 @@ document.addEventListener('click',event=>{
 const renderBeforeOccupancy=render;
 render=function(){
   renderBeforeOccupancy();
-  const [page,action,code]=(location.hash.slice(1)||'dashboard').split('/');
-  if(page==='occupancy'){
-    if(action==='room'){let decoded;try{decoded=decodeURIComponent(code||'');}catch(_){decoded='';}roomTimetable(decoded);}
-    else occupancyPage();
-  }
-  if(page==='classrooms'&&!action)classroomFinder();
-  if(page==='planning')planningPage();
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
 };
 render();

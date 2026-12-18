@@ -76,10 +76,6 @@
     },
   };
 
-  coursesPage = function () {
-    showReactPage('courses', 'courses-root', heading('Courses', 'Explore the course catalogue and collect the inputs needed for a teaching plan.'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();

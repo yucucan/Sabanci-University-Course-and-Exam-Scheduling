@@ -188,19 +188,17 @@
     print: () => window.print(),
   };
 
-  classroomFinder = function () {
-    showReactPage('classrooms', 'classrooms-root', heading('Classrooms', 'Choose a day and time to see which rooms are occupied, free, or unavailable.'));
-  };
-  occupancyPage = function () {
-    showReactPage('occupancy', 'occupancy-root', heading('Room occupancy', 'See how full each time slot is, then open a classroom’s weekly schedule.'));
-  };
-  roomTimetable = function (code) {
-    roomCode = code;
-    showReactPage('occupancy/room', 'room-timetable-root', heading(code || 'Classroom', 'Loading the classroom timetable…'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
+    // #occupancy/room/CODE: the classroom whose timetable is open.
+    const [page, action, code] = currentRoute().split('/');
+    if (page === 'occupancy' && action === 'room') {
+      try {
+        roomCode = decodeURIComponent(code || '');
+      } catch {
+        roomCode = '';
+      }
+    }
     renderBeforeBridge();
     emit();
   };

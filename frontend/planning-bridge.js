@@ -340,22 +340,9 @@
     loadPractice: () => loadPresentationExample(),
   };
 
-  // #planning, #planning/counterfactual and #planning/session: one React page each, kept between visits.
-  const PAGES = {
-    planning: ['planning-root', 'Schedule review', 'Generate candidate placements and review the changes before applying them.'],
-    'planning/counterfactual': ['capacity-root', 'Capacity comparison', 'Review saved schedule results and room availability for the current timetable.'],
-    'planning/session': ['rooms-root', 'Room comparison', 'Compare room choices for a teaching session and explain the checks behind each one.'],
-  };
-  planningPage = function () {
-    const route = PAGES[currentRoute()] ? currentRoute() : 'planning';
-    const [id, title, description] = PAGES[route];
-    showReactPage(route, id, heading(title, description));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();
     emit();
   };
-  window.addEventListener('defterdar-react-ready', () => render());
 })();

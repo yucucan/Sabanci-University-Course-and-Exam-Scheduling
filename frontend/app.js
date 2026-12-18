@@ -85,20 +85,13 @@ function notify(message){
 function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));return true;}catch(_){notify('Changes are in memory only. Export data to keep them.');return false;}}
 function options(source,parent){if(Array.isArray(source))return source;if(source==='courseSections')return (data.courses[parent]?.sections||[]).map(r=>r.name);if(source==='departmentCodes')return data.departments.map(r=>r.abbreviation);if(source==='instructorNames')return data.instructors.map(r=>r.name+' '+r.surname);if(source==='classroomCodes')return data.classrooms.map(r=>r.code);if(source==='courseCodes')return data.courses.map(r=>r.code);if(source==='staffEmails')return data.instructors.map(r=>r.email);return (data[source]||[]).map(r=>r.name);}
 function rowsFor(key,parent){return parent===undefined?data[key]:data.courses[parent][key];}
-function table(key,parent){const fields=schemas[key],rows=rowsFor(key,parent),scope=parent===undefined?'':` data-parent="${parent}"`;return `<div class="data-table" data-key="${key}"${scope}><div class="toolbar"><input class="search" aria-label="Search ${esc(titles[key])}" placeholder="Search ${esc(titles[key]).toLowerCase()}…"><button class="primary" data-action="add" data-key="${key}"${scope}>+ Add ${esc(titles[key])}</button></div><div class="table-wrap"><table><thead><tr>${fields.map(f=>`<th scope="col" aria-sort="none"><button class="sort-button" data-sort="${f.key}">${esc(f.label)} <span aria-hidden="true">↕</span></button></th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-row-index="${i}">${fields.map(f=>`<td>${esc(r[f.key])}</td>`).join('')}<td><div class="actions">${['instructors','classrooms','courses'].includes(key)?`<a class="tag" href="#${key}/edit/${i}">Open</a>`:''}<button data-action="edit" data-key="${key}" data-index="${i}"${scope}>Edit</button><button class="danger" data-action="delete" data-key="${key}" data-index="${i}"${scope}>Delete</button></div></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="empty">No records yet. Add the first one above.</p>'}</div><small class="row-count">${rows.length} records</small></div>`;}
 function panel(title,content,open=false){return `<details class="panel" ${open?'open':''}><summary>${esc(title)}</summary><div class="panel-content">${content}</div></details>`;}
 function heading(title,description){return `<div class="page-heading"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div></div>`;}
 // The record dialog is drawn by React (frontend/src/records/RecordDialog.jsx, via
 // dialog-bridge.js), which replaces this. It is saved by the submit handler below.
 function edit(key,index,parent){activeEdit={key,index,parent};dialog.showModal();}
-// Record pages are drawn by React (frontend/src/records, via records-bridge.js); this shows until the
-// React bundle loads.
-function detail(key,index){const r=data[key][index];main.innerHTML=r?heading(key==='instructors'?r.name+' '+r.surname:r.code+' · '+r.name,'Edit details and scheduling preferences.'):heading('Record not found','Return to the list to select another record.');}
 function render(){const [page='dashboard',action,id]=(location.hash.slice(1)||'dashboard').split('/');document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page));document.querySelector('#sidebar').hidden=page==='login';document.querySelector('#workspace').style.marginLeft=page==='login'?'0':'';
- if(page==='login')return;
- if(['instructors','classrooms','courses'].includes(page)){if(action==='edit'){detail(page,Number(id));return;}main.innerHTML=heading(titles[page],'Manage '+titles[page].toLowerCase()+' and open a record for its scheduling details.')+`<section class="panel"><div class="panel-content">${table(page)}</div></section>`;return;}
- if(page==='rules'){main.innerHTML=heading('Rules','Define scheduling relationships between courses and sections.')+``+panel('Standard Rules',table('standardRules'),true)+panel('Order Rules',table('orderRules'),true);return;}
- if(page==='general')main.innerHTML=heading('General','Configure the university, teaching spaces, and academic timetable.');}
+}
 function readForm(form,key){
  return Object.fromEntries(schemas[key].map(spec=>{
   if(spec.multiple){

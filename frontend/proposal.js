@@ -41,7 +41,7 @@ intakeColumns.splice(3,0,['Catalogue ECTS',c=>c.catalogEcts]);
 const courseView={query:'',department:'',status:'',scheduleStatus:'',min:'',max:''};
 const proposalSort={};
 const timetableView={weekends:false};
-timetableFilters={course:'',instructor:'',classroom:''};
+let timetableFilters={course:'',instructor:'',classroom:''};
 
 function resetViewFilters(page){
   if(['occupancy','classrooms'].includes(page))Object.assign(roomView,{types:[],campus:'',building:'',minSeats:0,day:'',start:'08:40',end:'19:30',status:'',query:'',selectedSlot:null});
@@ -85,27 +85,6 @@ staffInScope=function(){
 };
 const roomScopeBeforeProposal=roomsInScope;
 roomsInScope=function(){const page=currentRoute().split('/')[0];return roomScopeBeforeProposal().sort((a,b)=>compareRecords(a,b,proposalSort[page]||'code'));};
-function decorateDataTables(){
-  main.querySelectorAll('.data-table').forEach((wrapper,tableIndex)=>{
-    // React tables (Courses, Rules) have their own search and sorting.
-    if(wrapper.closest('[data-react-root]'))return;
-    const toolbar=wrapper.querySelector('.toolbar'),search=toolbar?.querySelector('.search');if(!search)return;
-    const id='table-controls-'+tableIndex,key=wrapper.dataset.key;
-    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='☷ Filters';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',id);
-    const filter=document.createElement('div');filter.id=id;filter.hidden=true;filter.className='table-filter-panel';filter.append(search);toolbar.prepend(toggle);toolbar.after(filter);
-    toggle.onclick=()=>{filter.hidden=!filter.hidden;toggle.setAttribute('aria-expanded',String(!filter.hidden));};
-    const sort=document.createElement('button');sort.type='button';sort.textContent='↕ Sort';sort.setAttribute('aria-expanded','false');
-    const sortPanel=document.createElement('div');sortPanel.className='table-filter-panel';sortPanel.hidden=true;
-    sortPanel.id=id+'-sort';sort.setAttribute('aria-controls',sortPanel.id);
-    sortPanel.innerHTML=`<label>Sort column<select><option value="">Choose a column</option>${schemas[key].map(spec=>`<option value="${spec.key}">${esc(spec.label)}</option>`).join('')}</select></label><label>Direction<select data-sort-direction><option value="ascending">Ascending</option><option value="descending">Descending</option></select></label>`;
-    toolbar.append(sort);filter.after(sortPanel);sort.onclick=()=>{sortPanel.hidden=!sortPanel.hidden;sort.setAttribute('aria-expanded',String(!sortPanel.hidden));};
-    sortPanel.onchange=()=>{
-      const prop=sortPanel.querySelector('select').value;if(!prop)return;
-      const th=[...wrapper.querySelectorAll('th')].find(th=>th.querySelector('[data-sort]')?.dataset.sort===prop);if(!th)return;
-      const descending=sortPanel.querySelector('[data-sort-direction]').value==='descending';th.setAttribute('aria-sort',descending?'ascending':'none');th.querySelector('button').click();
-    };
-  });
-}
 
 function filteredCourseIndices(){
   const query=foldSearch(courseView.query.trim());
@@ -229,10 +208,6 @@ function sessionCardModel(s,{hideClassroom=false,hideInstructor=false,roomCapaci
     line2:(hideClassroom||hideInstructor)?'':(s.instructor||'Unassigned'),href:`#courses/edit/${s.courseIndex}`
   };
 }
-function sessionCard(s,options={}){
-  const c=sessionCardModel(s,options);
-  return `<a class="session-card ${c.lab?'lab':''} ${c.selected?'is-selected':''}" data-session-key="${esc(c.key)}" href="${c.href}"><span class="session-time">${esc(c.time)}</span><strong>${esc(c.label)}</strong><span>${esc(c.course)}</span><small>${esc(c.line1)}</small>${c.line2?`<small>${esc(c.line2)}</small>`:''}</a>`;
-}
 
 // The geometry of a weekly calendar: days, :40 teaching slots (closed, preferred, or a drop target
 // for the selected session), unavailable hours of the focused room or person, and laid-out sessions.
@@ -269,19 +244,6 @@ function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,
     })
   };
 }
-function weeklyCalendar(sessions,{entity=null,card=sessionCard,weekends=true,label='Weekly timetable',selectedSession=null,paintMode=false}={}){
-  const m=calendarModel(sessions,{entity,weekends,selectedSession,paintMode});
-  const slot=x=>`<div class="proposal-empty-slot ${x.drop} ${x.preferred?'is-preferred-slot':''}" data-slot-day="${x.day}" data-slot-start="${x.start}" data-slot-hour="${x.hour}" style="top:${x.top}px;height:${x.height}px" aria-label="${x.label}">${x.closed?'<small>Closed to teaching</small>':x.preferred?'<small class="slot-pref-tag">Preferred</small>':''}</div>`;
-  return `<div class="proposal-calendar-scroll" tabindex="0" role="region" aria-label="${esc(label)}; scroll horizontally to view all days"><div class="proposal-calendar" style="--display-days:${m.days.length};--slot-height:${m.rowHeight}px"><div class="calendar-corner">Time</div>${m.days.map(d=>`<div class="room-day-heading">${d.day}${d.weekend?'<small>Substitute classes</small>':''}</div>`).join('')}<div class="proposal-time-axis" style="height:${m.height}px">${m.axis.map(a=>`<span style="top:${a.top}px">${a.label}<small>${a.end}</small></span>`).join('')}</div>${m.days.map(d=>
-    `<div class="proposal-day-track" data-calendar-day="${d.upper}" style="height:${m.height}px">${d.slots.map(x=>slot({...x,day:d.upper})).join('')}${d.unavailable.map(u=>`<div class="unavailable-block" style="top:${u.top}px;height:${u.height}px"><span>Unavailable</span></div>`).join('')}${d.events.map(({session:s,lane,columns,top,height})=>`<div class="proposal-event ${columns>1?'has-overlap':''}" style="top:${top}px;height:${height}px;left:calc(${lane/columns*100}% + 5px);width:calc(${100/columns}% - 10px)" ${columns>1?'title="Overlapping sessions are shown side by side"':''}>${card(s)}</div>`).join('')}</div>`
-  ).join('')}</div></div>`;
-}
-
-// #timetable is drawn by React (frontend/src/timetable) through timetable-bridge.js, which replaces
-// this placeholder; the studio state, studioCommit and the calendar model above stay here.
-timetable=function(){
-  main.innerHTML=heading('Weekly timetable','Focus on a classroom, instructor, or course to inspect and edit its weekly schedule directly.')+'<p role="status">Loading…</p>';
-};
 
 const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',relax:{splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false}};
 
@@ -383,11 +345,6 @@ function downloadWorkspaceBackup(suffix){
   const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download=entry.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-// Shown until the React bundle loads.
-dashboard=function(){
-  main.innerHTML=heading('Scheduling and capacity overview','Live academic timetable, classroom inventory, and exam readiness for Sabancı University.');
-};
-
 
 loadPresentationExample=function(skipConfirm=false){
   if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
@@ -455,11 +412,5 @@ const renderBeforeProposal=render;
 render=function(){
   if(currentRoute()==='exams/allocate')history.replaceState(null,'','#exam-allocation');
   renderBeforeProposal();
-  const route=currentRoute(),[page,action,reference]=route.split('/');
-  if(page==='feedback')feedbackPage();
-  if(page==='exams')examsPage();
-  if(page==='exam-allocation')examAllocationPage();
-  decorateDataTables();
-  document.title='Defterdar · '+(main.querySelector('h1')?.textContent||'Sabancı University');
 };
 render();

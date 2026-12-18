@@ -36,10 +36,6 @@
     readFile: (file) => readFeedbackFile(file),
   };
 
-  feedbackPage = function () {
-    showReactPage('feedback', 'feedback-root', heading('Improvements and bugs', 'Suggest a change, report a bug, or read recent feedback from other testers.'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     const route = currentRoute();

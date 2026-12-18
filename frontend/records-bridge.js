@@ -48,10 +48,6 @@
     },
   };
 
-  detail = function (key, index) {
-    showReactPage('record', 'record-root', heading('Record', 'Loading the record…'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     const [page, action, index] = currentRoute().split('/');
@@ -61,7 +57,5 @@
     cached = null;
     renderBeforeBridge();
     emit();
-    // The page is drawn again only now, so the title set during render named the previous record.
-    if (now) document.title = 'Defterdar · ' + (main.querySelector('h1')?.textContent || 'Sabancı University');
   };
 })();

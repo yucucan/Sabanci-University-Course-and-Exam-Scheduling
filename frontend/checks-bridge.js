@@ -31,10 +31,6 @@
     },
   };
 
-  issuesPage = function () {
-    showReactPage('issues', 'checks-root', heading('Schedule checks & feasibility verification', 'Loading the schedule checks…'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     // Leaving the page shows every finding again next time.

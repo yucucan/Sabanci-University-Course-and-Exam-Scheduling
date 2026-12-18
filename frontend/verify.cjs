@@ -30,17 +30,9 @@ const change = (selector, value) => {
 };
 
 try {
-  // Existing screens and new deep links render without database or network access.
-  for (const hash of ['dashboard', 'general', 'instructors', 'courses', 'rules', 'issues',
-    'timetable', 'classrooms', 'classrooms/edit/0',
-    'courses/edit/0', 'occupancy', 'occupancy/room/TH-101', 'planning']) {
-    route(hash);
-    assert.ok(document.querySelector('h1'), hash);
-  }
-  route('occupancy/room/does-not-exist');
-  assert.equal(document.querySelector('h1').textContent, 'Classroom not found');
-  route('occupancy/room/%E0%A4%A'); // Invalid encoded URL should show a useful empty state.
-  assert.equal(document.querySelector('h1').textContent, 'Classroom not found');
+  // Every page is drawn by React (verify-proposal.cjs walks the routes); here the models behind them.
+  assert.equal(evaluate("roomTimetableModel('TH-101').room.code"), 'TH-101');
+  assert.equal(evaluate("roomTimetableModel('does-not-exist')"), null);
 
   // One of nine rooms is occupied by CS101 on Monday morning in the starting data.
   assert.equal(evaluate("slotOccupancy(data.classrooms, 'MONDAY', '09:30', '10:30').occupied"), 1);
@@ -140,18 +132,11 @@ try {
   const deniz = evaluate("staffScheduleModel('deniz.kaya@example.com')");
   assert.equal(evaluate("staffName(staffScheduleModel('deniz.kaya@example.com').person)"), 'Deniz Kaya');
   assert.ok(deniz.assigned.some(s => s.assignment === 'Teaching Assistant' && s.classroom === 'TH-101'));
-  route('instructors/schedule/deniz.kaya%40example.com');
-  assert.equal(document.querySelector('h1').textContent,'Deniz Kaya');
-  route('instructors/schedule/not-found');
-  assert.equal(document.querySelector('h1').textContent,'Staff member not found');
-  route('instructors/schedule/%E0%A4%A');
-  assert.equal(document.querySelector('h1').textContent,'Staff member not found');
+  assert.equal(evaluate("staffScheduleModel('not-found')"), null);
   evaluate("staffView.slot={day:'MONDAY',start:'09:30',end:'10:30'}");
   assert.equal(evaluate('staffHeatmapModel().inspector.people.length'),13);
   assert.equal(evaluate("staffHeatmapModel().inspector.people.filter(p=>p.style==='occupied').length"),3);
   evaluate('staffView.slot=null');
-  route('instructors');
-  assert.equal(document.querySelector('h1').textContent,'Teaching staff');
   assert.ok(evaluate('staffFinderModel().rows[0].href').startsWith('#instructors/schedule/'));
   evaluate("staffView.roles=['Teaching Assistant','Learning Assistant']");
   assert.equal(evaluate('staffFinderModel().rows.length'),4);
@@ -161,11 +146,8 @@ try {
   assert.equal(evaluate('staffFinderModel().valid'),false);
   evaluate("Object.assign(staffView,{roles:[],day:'MONDAY',start:'09:30',end:'10:30',status:''})");
 
-  // Teacher filters in the existing timetable include assistant assignments.
-  evaluate("timetableFilters.instructor='Deniz Kaya'");
-  route('timetable');
-  assert.ok([...document.querySelectorAll('.session-card')].some(card=>card.textContent.includes('CS101.01')));
-  evaluate("timetableFilters.instructor=''");
+  // Teacher filters in the timetable include assistant assignments.
+  assert.ok(evaluate("allSessions().some(s=>s.name==='CS101.01'&&sessionStaff(s).some(p=>staffName(p)==='Deniz Kaya'))"));
 
   // Assignments are optional, constrained by role, and included in delete/rename guards.
   route('courses/edit/0');evaluate("edit('sections',0,0)");

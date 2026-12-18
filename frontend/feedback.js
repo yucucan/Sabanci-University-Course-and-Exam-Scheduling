@@ -91,8 +91,3 @@ async function readFeedbackFile(file){
   return JSON.parse(await file.text());
 }
 
-// The page is drawn by React (frontend/src/feedback, via feedback-bridge.js); this shows until the
-// React bundle loads.
-function feedbackPage(){
-  main.innerHTML=heading('Improvements and bugs','Suggest a change, report a bug, or read recent feedback from other testers.');
-}

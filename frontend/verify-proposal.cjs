@@ -97,7 +97,7 @@ try{
   await settleFeedback();
   assert.equal(document.querySelector('#feedback-improvements h3').textContent,'Show archived schedules');
   // The form is drawn by React: what is typed stays through a render (a language change, say).
-  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.ok(document.querySelector('#main[data-react-root]'));
   document.querySelector('#feedback-form').elements.summary.value='Typed before a render';
   evaluate('render()');
   assert.equal(document.querySelector('#feedback-form').elements.summary.value,'Typed before a render');
@@ -626,7 +626,7 @@ try{
   assert.ok(evaluate("options(schemas.timeStructure[0].options).includes('Saturday')"));
   assert.ok(evaluate("options(schemas.timeStructure[0].options).includes('Sunday')"));
   // General is drawn by React: every list has a search box and an Add button, in collapsible panels.
-  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.ok(document.querySelector('#main[data-react-root]'));
   assert.equal(document.querySelectorAll('#main .data-table').length,10);
   assert.ok([...document.querySelectorAll('.data-table .toolbar')].every(toolbar=>toolbar.querySelector('input.search')&&toolbar.querySelector('[data-action="add"]')));
   assert.equal(document.querySelector('.stats a.stat[href="#classrooms"] strong').textContent,String(evaluate('data.classrooms.length')));
@@ -798,7 +798,7 @@ try{
   // Unlimited capacities are genuine editable numbers, not fixed example selections.
   route('classrooms/edit/0');
   // Record pages are drawn by React: the timetable link, the form, availability and assignments.
-  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.ok(document.querySelector('#main[data-react-root]'));
   assert.equal(document.querySelector('.room-detail-timetable').getAttribute('href'),evaluate('roomHref(data.classrooms[0].code)'));
   assert.deepEqual([...document.querySelectorAll('#main details.panel > summary')].map(s=>s.textContent),['Availability Calendar','Classroom Assignments']);
   const firstSlot=document.querySelector('.calendar button[data-slot="0-8"]');
@@ -850,7 +850,7 @@ try{
   assert.equal(evaluate('JSON.stringify(data)'),beforeScenario);
   route('help');
   assert.equal(document.querySelectorAll('.guide-function').length,10);
-  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.ok(document.querySelector('#main[data-react-root]'));
   assert.equal(document.querySelector('.guide-function a[href="#courses"]').textContent,'Open courses (spreadsheet #2) →');
   assert.match(document.querySelector('.guide-function:nth-child(4)').textContent,/On\/Off switch/);
   assert.equal(document.title,'Defterdar · Defterdar guide');
@@ -1027,7 +1027,7 @@ try{
   route('dashboard');
   assert.ok(document.querySelector('[data-open-fit-all]'));
   // The Overview is drawn by React: one host, the room-load grid, KPI cards, findings and actions.
-  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.ok(document.querySelector('#main[data-react-root]'));
   assert.equal(document.querySelectorAll('.overview-view-tabs a.is-active').length,1);
   assert.equal(document.querySelectorAll('.hero-mini-load .mini-cell').length,20);
   assert.ok(document.querySelectorAll('.stats a.stat').length>=4);

@@ -302,11 +302,6 @@ function toggleRelationshipStrength(key,index){
   const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
 }
 
-// Shown until the React bundle loads.
-function rulesPage(){
-  main.innerHTML=heading('Scheduling rules','Record mandatory restrictions and weighted preferences.');
-}
-
 const intakeColumns=[
   ['Course',c=>c.code],['Course title',c=>c.name],['SU credit',c=>c.credits],['Open status',c=>c.openStatus],
   ['Double coded course',c=>c.doubleCodedCourse],['Special approval',c=>c.specialApproval],['Total hrs/week',c=>c.weeklyHours],
@@ -320,19 +315,10 @@ function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){
   return {columns:intakeColumns.map(([label])=>label),rows:indices.map(index=>({index,cells:intakeColumns.map(([,value])=>{
     const cell=value(data.courses[index]);return cell===undefined?'':String(cell);})}))};
 }
-// The Courses list is a React page (frontend/src/courses, via courses-bridge.js); this is all that
-// shows before the React bundle loads.
-function coursesPage(){
-  main.innerHTML=heading('Courses','Explore the course catalogue and collect the inputs needed for a teaching plan.');
-}
-
 const renderBeforePlanning=render;
 render=function(){
   // Also covers reset, Undo, imported legacy workspaces, and presentation examples.
   normalizePlanningData(data);
   renderBeforePlanning();
-  const [page,action,index]=(location.hash.slice(1)||'dashboard').split('/');
-  if(page==='rules')rulesPage();
-  if(page==='courses'&&!action)coursesPage();
 };
 render();

@@ -541,10 +541,3 @@ function downloadExamAllocationsCsv(){
   downloadCsvFile('exam-allocations.csv',['Exam','Type','Date','Start','End','Room','Allocated students','Exam seats','Proctor','Surname range','Total demand'],out);
 }
 
-// Shown until the React bundle loads.
-function examsPage(){
-  main.innerHTML=heading('Exam scheduling','Manage midterms, finals, and the windows when they can be scheduled.');
-}
-function examAllocationPage(){
-  main.innerHTML=heading('Allocate rooms and times','Generate and review proposed placements for midterms and finals.');
-}

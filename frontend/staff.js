@@ -214,19 +214,6 @@ function staffScheduleModel(email) {
   };
 }
 
-function staffFinder() {
-  main.innerHTML = heading('Teaching staff', 'Find instructors, teaching assistants, and learning assistants, or open their weekly schedules.') + '<p role="status">Loading…</p>';
-}
-function staffHeatmap() {
-  main.innerHTML = heading('Weekly staff availability', 'See how many people are teaching in each slot, then open an individual schedule.') + '<p role="status">Loading…</p>';
-}
-function staffSchedule(email) {
-  const model = staffScheduleModel(email);
-  main.innerHTML = model
-    ? heading(staffName(model.person), 'Loading the weekly teaching schedule…')
-    : heading('Staff member not found', 'This person may have been renamed or removed.') + '<a class="button primary" href="#instructors">Return to teaching staff</a>';
-}
-
 const validateBeforeStaff=validate;
 validate=function(record,key,index,parent){
   const error=validateBeforeStaff(record,key,index,parent);if(error)return error;
@@ -312,12 +299,6 @@ function addAssistantExamples(){
 const renderBeforeStaff=render;
 render=function(){
   renderBeforeStaff();
-  const [page,action,email]=(location.hash.slice(1)||'dashboard').split('/');
-  if(page==='instructors'){
-    if(action==='schedule'){let decoded;try{decoded=decodeURIComponent(email||'');}catch(_){decoded='';}staffSchedule(decoded);}
-    else if(action==='occupancy')staffHeatmap();
-    else if(!action)staffFinder();
-  }
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
 };
 render();

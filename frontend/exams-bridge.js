@@ -97,13 +97,6 @@
     apply: () => applyExamReview(),
   };
 
-  examsPage = function () {
-    showReactPage('exams', 'exams-root', heading('Exam scheduling', 'Manage midterms, finals, and the windows when they can be scheduled.'));
-  };
-  examAllocationPage = function () {
-    showReactPage('exam-allocation', 'exam-allocation-root', heading('Allocate rooms and times', 'Generate and review proposed placements for midterms and finals.'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();

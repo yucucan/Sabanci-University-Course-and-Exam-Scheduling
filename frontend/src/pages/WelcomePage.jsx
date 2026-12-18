@@ -1,11 +1,9 @@
 import { t } from '../i18n.js';
-import { usePages } from './store.js';
 
 // The welcome page (#login). The sidebar is hidden here (app.js).
 export default function WelcomePage() {
-  const [, ref] = usePages((p) => p.view());
   return (
-    <section className="login" ref={ref}>
+    <section className="login">
       <img src="defterdar.svg" alt="" />
       <h1>{t('Welcome to Defterdar')}</h1>
       <p>{t('Course and classroom scheduling for Sabancı University.')}</p>

@@ -22,10 +22,6 @@
     downloadBackup: (suffix) => downloadWorkspaceBackup(suffix),
   };
 
-  dashboard = function () {
-    showReactPage('dashboard', 'overview-root', heading('Scheduling and capacity overview', 'Live academic timetable, classroom inventory, and exam readiness for Sabancı University.'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();

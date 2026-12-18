@@ -543,7 +543,6 @@ function scheduleIssues() {
   }
   return issues;
 }
-function issueCards(issues){return issues.map(issue=>`<a class="issue-card ${issue.severity}" href="#courses/edit/${issue.courseIndex}"><span class="issue-symbol" aria-hidden="true">${issue.severity==='error'?'!':'i'}</span><div><strong>${esc(issue.title)}</strong><p>${esc(issue.description)}</p></div><span aria-hidden="true">↗</span></a>`).join('')||'<div class="empty"><strong>No schedule issues found by these checks.</strong><p>Open Capacity comparison to inspect room availability.</p></div>';}
 // A list of records (data[key]) as a React table draws it: the schema's columns, and the rows whose
 // text includes `query`, in `sort` order (a column key, -desc for descending; otherwise `order`, or
 // the records' own order). `cell(record,key)` can show a column differently; search and sorting use
@@ -593,34 +592,6 @@ function scheduleChecksModel(){
     counts:{capacity:count('capacity'),travel:count('travel'),cohort:count('cohort'),waste:count('waste'),errors,warnings:issues.length-errors,total:issues.length}
   };
 }
-// Shown until the React bundle loads.
-function issuesPage(){
-  main.innerHTML=heading('Schedule checks & feasibility verification','Detect room overflows, wasted classroom capacity, unreachable consecutive buildings, and same-term student cohort clashes.');
-}
-function dashboard() {
-  const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues();
-  const seats=data.classrooms.reduce((n,r)=>n+r.capacity,0);
-  main.innerHTML=heading('Your academic workspace','Plan teaching, organize resources, and review the week ahead.')+
-    `<section class="welcome"><div><span class="eyebrow">DEFTERDAR / ACADEMIC PLANNING</span><h2>A clear view of your teaching week.</h2><p>${data.courses.length} courses, ${sessions.length} teaching sessions, and ${data.classrooms.length} classrooms in one workspace.</p><a class="button primary" href="#timetable">View weekly timetable →</a><a class="button welcome-secondary" href="#courses">Manage courses</a></div><div class="welcome-art" aria-hidden="true"><span>MON</span><span>TUE</span><span>WED</span><i></i><i></i><i></i><i></i><i></i><i></i></div></section>`+
-    `<div class="stats">${[['Courses',data.courses.length,'courses','Course catalog'],['Teaching staff',data.instructors.length,'instructors','Instructors, TAs, and LAs'],['Classrooms',data.classrooms.length,'classrooms',seats+' total seats'],['Scheduled sessions',scheduled.length,'timetable',sessions.length-scheduled.length+' need a time']].map(([label,value,href,note])=>`<a class="stat" href="#${href}"><span>${label}</span><strong>${value}</strong><small>${note} ↗</small></a>`).join('')}</div>`+
-    `<div class="dashboard-columns"><section class="panel"><div class="section-heading"><h2>Teaching by department</h2><a href="#courses">View courses →</a></div><div class="panel-content">${data.departments.map(d=>{const count=data.courses.filter(c=>c.department===d.abbreviation).length;return `<div class="department-row"><span>${esc(d.name)}</span><strong>${count} course${count===1?'':'s'}</strong><div class="bar-track"><span style="width:${Math.round(count/Math.max(data.courses.length,1)*100)}%"></span></div></div>`;}).join('')||'<p>Add a department to get started.</p>'}</div></section><section class="panel"><div class="section-heading"><h2>Schedule checks <span class="count-badge">${issues.length}</span></h2><a href="#issues">Review all →</a></div><div class="panel-content">${issueCards(issues.slice(0,3))}</div></section></div>`+
-    `<section class="panel"><div class="section-heading"><h2>Quick actions</h2></div><div class="quick-actions"><button data-action="add" data-key="courses"><strong>+ Add a course</strong><small>Create sections and labs</small></button><button data-action="add" data-key="instructors"><strong>+ Add staff member</strong><small>Build your teaching team</small></button><button data-action="add" data-key="classrooms"><strong>+ Add a classroom</strong><small>Set capacity and availability</small></button></div></section>`;
-}
-
-let timetableFilters={department:'',instructor:'',classroom:''};
-function timetable() {
-  const filters=[['department','Department',data.departments.map(r=>r.abbreviation)],['instructor','Teaching staff',options('instructorNames')],['classroom','Classroom',options('classroomCodes')]];
-  const sessions=allSessions().filter(s=>!timetableFilters.department||data.courses[s.courseIndex].department===timetableFilters.department).filter(s=>!timetableFilters.instructor||(typeof sessionStaff==='function'?sessionStaff(s).some(p=>staffName(p)===timetableFilters.instructor):s.instructor===timetableFilters.instructor)).filter(s=>!timetableFilters.classroom||s.classroom===timetableFilters.classroom);
-  main.innerHTML=heading('Weekly timetable','Browse scheduled teaching sessions, or open a card to adjust its course.')+
-    `<section class="panel"><div class="panel-content filter-bar">${filters.map(([key,label,values])=>`<label>${label}<select data-timetable-filter="${key}"><option value="">${key==='instructor'?'All teaching staff':'All '+label.toLowerCase()+'s'}</option>${values.map(v=>`<option ${timetableFilters[key]===v?'selected':''}>${esc(v)}</option>`).join('')}</select></label>`).join('')}<button id="clear-filters">Clear filters</button><button id="print-timetable">Print timetable</button></div></section>`+
-    `<div class="timetable-summary"><span><b>${sessions.filter(isScheduled).length}</b> scheduled sessions</span><span><b>${sessions.filter(s=>!isScheduled(s)).length}</b> awaiting a time</span><span class="legend"><i></i> Lecture <i class="lab-dot"></i> Lab / recitation</span></div>`+
-    `<section class="panel"><div class="week-scroll"><div class="week-grid">${days.map(day=>{const entries=sessions.filter(s=>s.day===day.toUpperCase()&&isScheduled(s)).sort((a,b)=>a.start.localeCompare(b.start));return `<section class="week-day"><h2>${day}</h2><small>${entries.length} session${entries.length===1?'':'s'}</small><div class="day-sessions">${entries.map(s=>`<a class="session-card ${s.kind==='Lab'?'lab':''}" href="#courses/edit/${s.courseIndex}"><span class="session-time">${esc(s.start)} – ${esc(s.end)}</span><strong>${esc(s.name)}</strong><span>${esc(data.courses[s.courseIndex].name)}</span><small>${esc(s.classroom)} · ${s.demand} students</small><small>${esc(s.instructor)}</small></a>`).join('')||'<p class="day-empty">No sessions scheduled</p>'}</div></section>`;}).join('')}</div></div></section>`+
-    panel('Awaiting a time',sessions.filter(s=>!isScheduled(s)).map(s=>`<a class="unscheduled-row" href="#courses/edit/${s.courseIndex}"><div><strong>${esc(s.name)}</strong><small>${esc(s.instructor)} · ${esc(s.classroom)}</small></div><span class="tag">Assign time →</span></a>`).join('')||'<p>All sessions in this view have a time assigned.</p>',true);
-  document.querySelector('#clear-filters').onclick=()=>{timetableFilters={department:'',instructor:'',classroom:''};render();};
-  document.querySelector('#print-timetable').onclick=()=>window.print();
-}
-document.addEventListener('change',e=>{const key=e.target.dataset.timetableFilter;if(key){timetableFilters[key]=e.target.value;render();main.querySelector(`[data-timetable-filter="${key}"]`)?.focus();}});
-
 const originalRender=render;
 render=function() {
   const page=location.hash.slice(1).split('/')[0]||'dashboard';
@@ -630,9 +601,6 @@ render=function() {
     a.classList.toggle('active',selected);
     if(selected)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
-  if(page==='dashboard')dashboard();
-  if(page==='timetable')timetable();
-  if(page==='issues')issuesPage();
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
   document.querySelector('#workspace').classList.toggle('login-workspace',page==='login');
 };

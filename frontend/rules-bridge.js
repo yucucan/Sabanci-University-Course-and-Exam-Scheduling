@@ -71,10 +71,6 @@
     jump: (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   };
 
-  rulesPage = function () {
-    showReactPage('rules', 'rules-root', heading('Scheduling rules', 'Record mandatory restrictions and weighted preferences.'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();

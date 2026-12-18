@@ -1,6 +1,5 @@
 import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
-import { usePages } from './store.js';
 
 // The Guide (#help): where to start, and one card per part of the workspace.
 const GUIDES = [
@@ -26,9 +25,8 @@ const GUIDES = [
 ];
 
 export default function GuidePage() {
-  const [, ref] = usePages((p) => p.view());
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Defterdar guide" description="Manage scheduling data, review placements, and check capacity." />
       <section className="guide-intro panel">
         <div className="panel-content">

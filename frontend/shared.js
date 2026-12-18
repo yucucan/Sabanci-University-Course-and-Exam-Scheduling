@@ -682,24 +682,6 @@
       render();
     }
   }
-  let reactHost;
-  function mountPage() {
-    const react = window.DefterdarReact;
-    if (!react) {
-      // The React bundle (build/react-app.js) loads after the classic scripts and renders again.
-      main.innerHTML =
-        heading('Shared semesters', 'Invite planners, edit semester records, and review scheduling runs.') +
-        '<p role="status">Loading…</p>';
-      return;
-    }
-    if (!reactHost) {
-      reactHost = document.createElement('div');
-      reactHost.id = 'semesters-root';
-      reactHost.dataset.reactRoot = '';
-      react.mount('semesters', reactHost);
-    }
-    main.replaceChildren(reactHost);
-  }
   window.DefterdarShared = {
     // The local server is there (shared semesters can be used), not a file or a test page.
     online: isHttpHost,
@@ -738,7 +720,6 @@
     updateHeaderBar();
     if (current()) {
       document.title = 'Defterdar · Shared semesters';
-      mountPage();
       init();
       syncPoll();
       emit();

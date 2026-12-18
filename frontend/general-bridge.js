@@ -39,8 +39,7 @@
   const renderBeforeBridge = render;
   render = function () {
     renderBeforeBridge();
-    if (currentRoute() === 'general') showReactPage('general', 'general-root', heading('General', 'Configure the university, teaching spaces, and academic timetable.'));
-    else for (const table of Object.values(tables)) Object.assign(table, { query: '', sort: '' });
+    if (currentRoute() !== 'general') for (const table of Object.values(tables)) Object.assign(table, { query: '', sort: '' });
     emit();
   };
 })();

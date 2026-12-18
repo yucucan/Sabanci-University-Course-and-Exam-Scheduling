@@ -151,19 +151,17 @@
     print: () => window.print(),
   };
 
-  staffFinder = function () {
-    showReactPage('instructors', 'staff-root', heading('Teaching staff', 'Find instructors, teaching assistants, and learning assistants, or open their weekly schedules.'));
-  };
-  staffHeatmap = function () {
-    showReactPage('instructors/occupancy', 'staff-heatmap-root', heading('Weekly staff availability', 'See how many people are teaching in each slot, then open an individual schedule.'));
-  };
-  staffSchedule = function (email) {
-    scheduleEmail = email;
-    showReactPage('instructors/schedule', 'staff-schedule-root', heading('Teaching staff', 'Loading the weekly teaching schedule…'));
-  };
-
   const renderBeforeBridge = render;
   render = function () {
+    // #instructors/schedule/EMAIL: the person whose schedule is open.
+    const [page, action, email] = currentRoute().split('/');
+    if (page === 'instructors' && action === 'schedule') {
+      try {
+        scheduleEmail = decodeURIComponent(email || '');
+      } catch {
+        scheduleEmail = '';
+      }
+    }
     renderBeforeBridge();
     emit();
   };
