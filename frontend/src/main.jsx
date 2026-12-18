@@ -17,6 +17,7 @@ import ChecksPage from './checks/ChecksPage.jsx';
 import ExamsPage from './exams/ExamsPage.jsx';
 import ExamAllocationPage from './exams/ExamAllocationPage.jsx';
 import OverviewPage from './overview/OverviewPage.jsx';
+import FeedbackPage from './feedback/FeedbackPage.jsx';
 import GeneralPage from './general/GeneralPage.jsx';
 import GuidePage from './pages/GuidePage.jsx';
 import WelcomePage from './pages/WelcomePage.jsx';
@@ -31,6 +32,7 @@ import './occupancy/occupancy.css';
 const pages = {
   dashboard: OverviewPage,
   general: GeneralPage,
+  feedback: FeedbackPage,
   help: GuidePage,
   login: WelcomePage,
   'not-found': NotFoundPage,

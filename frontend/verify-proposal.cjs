@@ -96,6 +96,12 @@ try{
   route('feedback');
   await settleFeedback();
   assert.equal(document.querySelector('#feedback-improvements h3').textContent,'Show archived schedules');
+  // The form is drawn by React: what is typed stays through a render (a language change, say).
+  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  document.querySelector('#feedback-form').elements.summary.value='Typed before a render';
+  evaluate('render()');
+  assert.equal(document.querySelector('#feedback-form').elements.summary.value,'Typed before a render');
+  document.querySelector('#feedback-form').elements.summary.value='';
   const reportedBug=document.querySelector('#feedback-bugs li');
   assert.equal(reportedBug.querySelector('h3').textContent,'Room filter issue');
   assert.equal(reportedBug.querySelector('img'),null);
