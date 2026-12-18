@@ -388,23 +388,6 @@ dashboard=function(){
   main.innerHTML=heading('Scheduling and capacity overview','Live academic timetable, classroom inventory, and exam readiness for Sabancı University.');
 };
 
-function guidePage(){
-  const guides=[
-    ['planning','Schedule review','Review placements before applying changes','Select a planning stage and generate candidate placements. Compare each changed section, check remaining issues, and apply the reviewed schedule when ready.'],
-    ['planning/counterfactual','Capacity comparison','Measure booked and available capacity','Compare saved before and after measurements, check free configured room hours by type, and estimate seat shortages at higher demand.'],
-    ['general','General (Spreadsheet #1)','Configure university inventory & travel times','Define campuses, buildings, classroom types, the 08:40–19:30 time structure, room turnaround gaps, and inter-building travel times.'],
-    ['courses','Courses (Spreadsheet #2)','Collect the 18 Sabancı faculty intake fields','Browse catalogue entries, edit the 18 internal faculty intake columns (SU credit, Dist. of hours, Double coded course, Corequisites, Class reqs, Room request), and manage sections, labs, and term distributions.'],
-    ['instructors','Teaching staff','Manage hard unavailability & soft preferred hours','Filter instructors, TAs, and LAs by department or time window. Open a staff record to toggle Available, Preferred, and Unavailable slots.'],
-    ['classrooms','Classrooms','Inspect capacities, attributes, and turnaround gaps','Filter rooms by capacity, building, or required technical type (Lecture Hall, Classroom, Computer Laboratory, Science Lab).'],
-    ['timetable','Weekly timetable','Visualize the complete 08:40–19:30 teaching week','See every teaching block, including gaps and side-by-side overlaps. Filter by course, instructor, or classroom.'],
-    ['exams','Exams','Allocate times and rooms for midterms and finals','Enter exam durations, student counts, and allowed windows. Generate, review, and apply date-specific classroom and time assignments.'],
-    ['occupancy','Room occupancy','Explore campus heatmaps and slot utilization','Inspect the share of rooms occupied in each 50-minute teaching block. Use Show weekends to include Saturday and Sunday.'],
-    ['issues','Schedule checks','Audit overflows, travel violations, and cohort clashes','Automatically verify classroom capacity overflows, wasted large halls, inter-building travel times, room turnaround gaps, academic conflict blocks, and same-term student clashes.']
-  ];
-  main.innerHTML=heading('Defterdar guide','Manage scheduling data, review placements, and check capacity.')+
-    `<section class="guide-intro panel"><div class="panel-content"><h2>Start with your scheduling data</h2><p>Import inventory and intake CSVs, review the timetable, and generate placements for review. Use Filters to narrow a list and Undo to recover the previous workspace.</p><div class="guide-start"><a class="button primary" href="#planning">Schedule review</a><button type="button" class="button" data-open-spreadsheets>Open spreadsheets</button></div></div></section>`+
-    `<div class="guide-grid">${guides.map(([href,title,subtitle,text],index)=>`<section class="panel guide-function"><div class="panel-content"><span class="guide-number">${String(index+1).padStart(2,'0')}</span><h2>${title}</h2><h3>${subtitle}</h3><p>${text}</p><a class="text-link" href="#${href}">Open ${title.toLowerCase()} →</a></div></section>`).join('')}</div>`;
-}
 
 loadPresentationExample=function(skipConfirm=false){
   if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
@@ -473,11 +456,9 @@ render=function(){
   if(currentRoute()==='exams/allocate')history.replaceState(null,'','#exam-allocation');
   renderBeforeProposal();
   const route=currentRoute(),[page,action,reference]=route.split('/');
-  if(page==='help')guidePage();
   if(page==='feedback')feedbackPage();
   if(page==='exams')examsPage();
   if(page==='exam-allocation')examAllocationPage();
-  if(page==='help')main.querySelector('.guide-function a[href="#courses"]')?.insertAdjacentHTML('beforebegin','<p><strong>Choose courses for this semester:</strong> each course has an On/Off switch. Off courses stay in the catalogue, but their sections and labs are excluded from timetables, occupancy, staff hours, checks, and room comparisons. Switch them back On to restore their saved assignments. Course details also offer this setting; select a value and Save changes. Filters can show On or Off courses.</p>');
   if(page==='courses'&&action==='edit'&&data.courses[Number(reference)]){
     const course=data.courses[Number(reference)];
     main.querySelector('.page-heading')?.insertAdjacentHTML('afterend',`<p class="course-schedule-hint"><strong>In this semester’s schedule: ${courseIsEnabled(course)?'On':'Off'}.</strong> ${courseIsEnabled(course)?'This course’s sections and labs contribute to the plan.':'This course is excluded from scheduled views and checks. Its sections, labs, and assignments are kept.'} Change “In this semester’s schedule” below and Save changes to update it.</p>`);

@@ -336,7 +336,6 @@ render=function(){
       });
     }
   }
-  if(page==='help')main.insertAdjacentHTML('afterbegin','<div class="notice"><strong>Teaching staff:</strong> choose a day/time and filter by Instructor, Teaching Assistant, or Learning Assistant. Click a person to open their weekly schedule. Assign optional TAs and LAs when editing course sections or labs. Their assignments affect availability and schedule checks.</div>');
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
 };
 render();

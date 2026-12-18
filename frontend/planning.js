@@ -254,9 +254,6 @@ const planningStages=[
   ['Faculty review (~2 weeks)','Faculties + teaching staff','Share the timetable for the two-week faculty review window. Check requested changes and review their impact on other courses.'],
   ['Publication & post-registration room fit','Scheduling office + faculties','Publish to students. Freeze meeting times during Registration and Add/Drop; review room assignments if actual enrollments shift capacity needs.']
 ];
-function planningWorkflow(){
-  return `<section class="panel planning-workflow"><div class="section-heading"><div><span class="eyebrow">SABANCI UNIVERSITY ACADEMIC PLANNING CYCLE</span><h2>From course intake to publication</h2></div><span class="tag">University-wide · Cross-faculty</span></div><div class="panel-content"><p class="muted">Plan for roughly 3–4 months overall. Review courses across faculties together so students can take classes in different departments.</p><ol class="planning-stages">${planningStages.map(([title,owner,text])=>`<li><h3>${title}</h3><small>${owner}</small><p>${text}</p></li>`).join('')}</ol><div class="workflow-links"><a class="text-link" href="#planning">Review schedule →</a> · <a class="text-link" href="#planning/counterfactual">Compare capacity →</a> · <a class="text-link" href="#rules">Review hard and soft constraints →</a></div></div></section>`;
-}
 function staffConstraintsPanel(person){
   const links=['hardConstraints','softConstraints'].flatMap(key=>data[key].flatMap((rule,index)=>
     Array.isArray(rule.staffEmails)&&rule.staffEmails.includes(person.email)
@@ -420,6 +417,5 @@ render=function(){
     main.querySelector('#detail-form').insertAdjacentHTML('afterbegin','<p class="notice"><strong>Faculty intake.</strong> Faculties specify candidate weekly hour distributions (<em>Dist. of hours</em>, e.g., 2+2, 3+1), section counts, capacities, double-coded courses, corequisites, and technical room requirements (<em>Class reqs</em>). Enrollment distributions by term and department inform cohort checks.</p>');
   }
   if(page==='general')main.insertAdjacentHTML('afterbegin','<div class="notice"><strong>University Inventory Spreadsheet (#1):</strong> configure campuses, buildings, classroom capacities & attributes, turnaround gaps, inter-building travel times, and the 08:40–19:30 academic time structure across all faculties. <a href="#rules">Review hard constraints and soft objectives →</a></div>');
-  if(page==='help')main.insertAdjacentHTML('afterbegin',planningWorkflow());
 };
 render();

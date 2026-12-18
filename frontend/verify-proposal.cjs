@@ -757,6 +757,18 @@ try{
   assert.equal(evaluate('JSON.stringify(data)'),beforeScenario);
   route('help');
   assert.equal(document.querySelectorAll('.guide-function').length,10);
+  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.equal(document.querySelector('.guide-function a[href="#courses"]').textContent,'Open courses (spreadsheet #2) →');
+  assert.match(document.querySelector('.guide-function:nth-child(4)').textContent,/On\/Off switch/);
+  assert.equal(document.title,'Defterdar · Defterdar guide');
+  route('login');
+  assert.equal(document.querySelector('.login h1').textContent,'Welcome to Defterdar');
+  assert.equal(document.querySelector('#sidebar').hidden,true);
+  route('no-such-page');
+  assert.equal(document.querySelector('h1').textContent,'Page not found');
+  assert.equal(document.title,'Defterdar · Page not found');
+  route('help');
+  assert.equal(document.querySelector('#sidebar').hidden,false);
   assert.ok(!document.querySelector('#main').textContent.includes('Customize the files'));
   assert.ok(document.querySelector('#main').textContent.includes('Filters'));
   assert.ok(document.querySelector('#main').textContent.includes('Undo'));

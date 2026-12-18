@@ -674,15 +674,6 @@ render=function() {
   if(page==='dashboard')dashboard();
   if(page==='timetable')timetable();
   if(page==='issues')issuesPage();
-  if(page==='help')main.innerHTML=heading('Workspace guide','Set up your workspace and plan the teaching week.')+`<div class="guide-grid">${[
-    ['1. Set up the university','Start in General with campuses, buildings, faculties, departments, and the daily time structure. Linked names update when you rename a record.'],
-    ['2. Add people and rooms','Create instructors and classrooms, then open a record to set availability. Click a calendar cell to cycle its status.'],
-    ['3. Build the teaching plan','Open a course to add sections, labs, and term distributions. Give each session a day, time, room, and instructor.'],
-    ['4. Review the week','Use Timetable to filter by department, instructor, or room. Schedule checks highlight capacity and overlap problems.'],
-    ['5. Keep your changes','Changes save in this browser when storage is available. Export JSON for a backup; Import data restores it. Undo recovers up to 20 changes in the current session.'],
-    ['6. Restore defaults','Restore default data replaces the current workspace after confirmation. Use Undo to recover previous records.']
-  ].map(([title,text])=>`<section class="panel"><div class="panel-content"><h2>${title}</h2><p>${text}</p></div></section>`).join('')}</div>`;
-  if(!['dashboard','timetable','occupancy','planning','issues','help','general','instructors','classrooms','courses','rules','login'].includes(page))main.innerHTML=heading('Page not found','Use the navigation to return to your workspace.')+'<a class="button primary" href="#dashboard">Go to overview</a>';
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
   syncSelectors(document.querySelector('#detail-form'));
   document.querySelector('#workspace').classList.toggle('login-workspace',page==='login');

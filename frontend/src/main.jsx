@@ -17,6 +17,9 @@ import ChecksPage from './checks/ChecksPage.jsx';
 import ExamsPage from './exams/ExamsPage.jsx';
 import ExamAllocationPage from './exams/ExamAllocationPage.jsx';
 import OverviewPage from './overview/OverviewPage.jsx';
+import GuidePage from './pages/GuidePage.jsx';
+import WelcomePage from './pages/WelcomePage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
 import TimetablePage from './timetable/TimetablePage.jsx';
 import CapacityPage from './planning/CapacityPage.jsx';
 import RoomComparisonPage from './planning/RoomComparisonPage.jsx';
@@ -26,6 +29,9 @@ import './occupancy/occupancy.css';
 
 const pages = {
   dashboard: OverviewPage,
+  help: GuidePage,
+  login: WelcomePage,
+  'not-found': NotFoundPage,
   semesters: SemestersPage,
   planning: ScheduleReviewPage,
   'planning/counterfactual': CapacityPage,

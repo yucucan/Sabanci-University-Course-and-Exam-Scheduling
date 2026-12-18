@@ -30,7 +30,7 @@ const change = (selector, value) => {
 try {
   // Existing screens and new deep links render without database or network access.
   for (const hash of ['dashboard', 'general', 'instructors', 'courses', 'rules', 'issues',
-    'help', 'login', 'timetable', 'classrooms', 'classrooms/edit/0',
+    'timetable', 'classrooms', 'classrooms/edit/0',
     'courses/edit/0', 'occupancy', 'occupancy/room/TH-101', 'planning']) {
     route(hash);
     assert.ok(document.querySelector('h1'), hash);
@@ -295,9 +295,8 @@ try {
     assert.equal(vm.runInContext('data.courses[0].credits',restoredContext),'');
   } finally { restoredDom.window.close(); }
 
-  route('help');
-  assert.equal(document.querySelectorAll('.planning-stages li').length,6);
-  assert.ok(document.querySelector('.planning-workflow').textContent.includes('3–4 months'));
+  assert.equal(evaluate('planningStages.length'),6);
+  assert.ok(evaluate('planningStages.some(([title])=>title.startsWith("Faculty review"))'));
   console.log('PASS: routes, occupancy boundaries, peak seat fill, room conflicts, availability, type/capacity/status filters, search, heatmap drill-down, scaled timetable, event layout, recommendations, room assignment, undo, import, and reference guards.');
   console.log('PASS: teaching staff roles, individual schedules, staff heatmap/finder, assistant assignments, cross-role conflicts, assistant availability, rename/delete guards, undo, legacy import, and optional example loading.');
   console.log('PASS: hard/soft policy CRUD, persistence and undo, escaped text, intake fields and decimal credits, optional numeric inputs, legacy imports and browser saves, empty policy groups, and planning workflow.');
