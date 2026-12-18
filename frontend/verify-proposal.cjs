@@ -593,7 +593,33 @@ try{
   assert.equal(document.querySelector('.data-table[data-key="buildingScores"]'),null);
   assert.ok(evaluate("options(schemas.timeStructure[0].options).includes('Saturday')"));
   assert.ok(evaluate("options(schemas.timeStructure[0].options).includes('Sunday')"));
-  assert.ok([...document.querySelectorAll('.data-table .toolbar')].every(toolbar=>toolbar.textContent.includes('Filters')&&toolbar.textContent.includes('Sort')));
+  // General is drawn by React: every list has a search box and an Add button, in collapsible panels.
+  assert.equal(document.querySelectorAll('main > [data-react-root]').length,1);
+  assert.equal(document.querySelectorAll('#main .data-table').length,10);
+  assert.ok([...document.querySelectorAll('.data-table .toolbar')].every(toolbar=>toolbar.querySelector('input.search')&&toolbar.querySelector('[data-action="add"]')));
+  assert.equal(document.querySelector('.stats a.stat[href="#classrooms"] strong').textContent,String(evaluate('data.classrooms.length')));
+  assert.ok(document.querySelector('.notice').textContent.startsWith('Planning foundations.'));
+  const buildingRows=()=>[...document.querySelectorAll('.data-table[data-key="buildings"] tbody tr')].map(tr=>tr.cells[0].textContent);
+  const allBuildings=buildingRows();
+  const buildingSearch=document.querySelector('.data-table[data-key="buildings"] input.search');
+  buildingSearch.value=allBuildings[1];buildingSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  assert.deepEqual(buildingRows(),[allBuildings[1]]);
+  buildingSearch.value='';buildingSearch.dispatchEvent(new window.Event('input',{bubbles:true}));
+  document.querySelector('.data-table[data-key="buildings"] [data-sort="name"]').click();
+  assert.deepEqual(buildingRows(),[...allBuildings].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})));
+  assert.equal(document.querySelector('.data-table[data-key="buildings"] th[aria-sort="ascending"]').textContent.trim().startsWith('Building name'),true);
+  document.querySelector('.data-table[data-key="buildings"] [data-sort="name"]').click();
+  assert.deepEqual(buildingRows(),[...allBuildings].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true})));
+  document.querySelector('[data-action="add"][data-key="faculties"]').click();
+  const facultyForm=document.querySelector('#edit-form');
+  facultyForm.elements.name.value='Faculty of Testing';
+  facultyForm.querySelector('[type="submit"]').click();
+  assert.ok([...document.querySelectorAll('.data-table[data-key="faculties"] tbody td')].some(td=>td.textContent==='Faculty of Testing'));
+  assert.equal(document.querySelector('.data-table[data-key="faculties"] .row-count').textContent,evaluate('data.faculties.length')+' records');
+  document.querySelector('#undo').click();
+  assert.ok(![...document.querySelectorAll('.data-table[data-key="faculties"] tbody td')].some(td=>td.textContent==='Faculty of Testing'));
+  route('rooms');route('general');
+  assert.equal(document.querySelector('.data-table[data-key="buildings"] th[aria-sort="descending"]'),null);
 
   // Heatmap uses teaching blocks, with weekend cells included only when requested.
   route('occupancy');

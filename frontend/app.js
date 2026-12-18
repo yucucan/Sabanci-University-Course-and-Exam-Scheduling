@@ -108,7 +108,7 @@ function render(){const [page='dashboard',action,id]=(location.hash.slice(1)||'d
  if(page==='login')return;
  if(['instructors','classrooms','courses'].includes(page)){if(action==='edit'){detail(page,Number(id));return;}main.innerHTML=heading(titles[page],'Manage '+titles[page].toLowerCase()+' and open a record for its scheduling details.')+`<section class="panel"><div class="panel-content">${table(page)}</div></section>`;return;}
  if(page==='rules'){main.innerHTML=heading('Rules','Define scheduling relationships between courses and sections.')+``+panel('Standard Rules',table('standardRules'),true)+panel('Order Rules',table('orderRules'),true);return;}
- if(page==='general'){main.innerHTML=heading('General','Configure the university, teaching spaces, and academic timetable.')+`<div class="stats">${['campuses','instructors','classrooms','courses'].map(k=>`<a class="stat" href="#${k==='campuses'?'general':k}">${titles[k]}<strong>${data[k].length}</strong></a>`).join('')}</div>`+['campuses','buildings','faculties','departments','classroomTypes','courseTypes','timeStructure'].map((k,i)=>panel(titles[k],table(k),i===0)).join('')+panel('Minimum Travel Time',['campusTravel','buildingTravel','campusBuildingTravel'].map(k=>panel(titles[k],table(k),true)).join(''));}}
+ if(page==='general')main.innerHTML=heading('General','Configure the university, teaching spaces, and academic timetable.');}
 function readForm(form,key){
  return Object.fromEntries(schemas[key].map(spec=>{
   if(spec.multiple){

@@ -623,6 +623,20 @@ function recordTableModel(key,{query='',sort='',order=null,cell=null}={}){
   return {key,title:titles[key],columns,total:data[key].length,rows:rows.map(({index,cells})=>({index,cells}))};
 }
 
+// General (#general) is drawn by React (frontend/src/general, via general-bridge.js). This is its
+// model: the record counts, then the university's lists and the minimum travel times, each with its
+// search and column order (`tables`, by key).
+const GENERAL_TABLES=['campuses','buildings','faculties','departments','classroomTypes','courseTypes','timeStructure'];
+const TRAVEL_TABLES=['campusTravel','buildingTravel','campusBuildingTravel'];
+function generalModel(tables={}){
+  const list=key=>({...recordTableModel(key,tables[key]),...tables[key]});
+  return {
+    stats:['campuses','instructors','classrooms','courses'].map(key=>({key,label:titles[key],count:data[key].length,href:key==='campuses'?'general':key})),
+    tables:GENERAL_TABLES.map(list),
+    travel:TRAVEL_TABLES.map(list)
+  };
+}
+
 // Schedule checks (#issues) is drawn by React (frontend/src/checks, via checks-bridge.js). This is
 // its model: every finding, the counts per category and severity, and the sidebar badge's summary.
 function scheduleChecksModel(){

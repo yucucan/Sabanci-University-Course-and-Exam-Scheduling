@@ -468,9 +468,6 @@ render=function(){
     sections.querySelector('[data-action="add"]').textContent='+ Add section';
     labs.querySelector('[data-action="add"]').textContent='+ Add lab or recitation';
   }
-  if(page==='general'){
-    const notice=main.querySelector('.notice');if(notice)notice.innerHTML='<strong>Planning foundations.</strong> Teaching blocks run for 50 minutes, from :40 to :30. A meeting can span up to three consecutive blocks. Saturday and Sunday support substitute classes. Confirm term-specific windows, event blocks, and registration dates before scheduling classes.';
-  }
   decorateDataTables();
   document.title='Defterdar · '+(main.querySelector('h1')?.textContent||'Sabancı University');
 };
