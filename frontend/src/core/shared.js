@@ -1,11 +1,15 @@
-'use strict';
+import { afterRender, clone, data, downloadJson, esc, main, notify, persistLocally, render, setData, workspaceHooks } from './app.js';
+import { checkpointLocally, undoHistory, validateImport } from './workspace.js';
+import { setScheduleReview } from './schedule-review.js';
+import { setExamReview } from './exams.js';
+import { feedbackKey } from './feedback.js';
+
 (() => {
-  const localPersist = persist,
-    localRender = render;
+  const localPersist = persistLocally;
   const localUndo = document.querySelector('#undo').onclick;
-  const localCheckpoint = checkpoint;
+  const localCheckpoint = checkpointLocally;
   let ownRevisions = [];
-  checkpoint = function () {
+  workspaceHooks.checkpoint = function () {
     if (!term) localCheckpoint();
   };
   const badge = document.createElement('a');
@@ -129,7 +133,7 @@
         remember();
         status('Saving');
       } else {
-        data = clone(baseline);
+        setData(clone(baseline));
         pending = null;
         sessionStorage.removeItem(key());
         status('Saved revision ' + revision);
@@ -143,7 +147,7 @@
       else render();
     }
   }
-  persist = function () {
+  workspaceHooks.persist = function () {
     if (!term) return localPersist();
     if (role !== 'viewer' && saving && pending && !error) {
       // Keep editing while the previous save is on its way; the newest state is sent right after it.
@@ -153,7 +157,7 @@
       return false;
     }
     if (role === 'viewer' || saving || pending) {
-      data = clone(pending?.state || baseline);
+      setData(clone(pending?.state || baseline));
       notify(
         role === 'viewer'
           ? 'This semester is read-only.'
@@ -169,8 +173,8 @@
     return false;
   };
   function clearReview() {
-    scheduleReview = null;
-    examReview = null;
+    setScheduleReview(null);
+    setExamReview(null);
     ownRevisions = [];
     undoHistory.length = 0;
     document.querySelector('#undo').disabled = true;
@@ -186,7 +190,7 @@
     role = snapshot.role;
     savedName = snapshot.name;
     baseline = snapshot.state;
-    data = clone(baseline);
+    setData(clone(baseline));
     clearReview();
     ownRevisions = keptRevisions;
     report = comparison = null;
@@ -196,7 +200,7 @@
     } catch {
       pending = null;
     }
-    if (pending) data = clone(pending.state);
+    if (pending) setData(clone(pending.state));
     status(pending ? 'Unsaved draft' : 'Saved revision ' + revision);
     generation++;
     await lists();
@@ -204,7 +208,7 @@
   function leave() {
     if (saving || pending) throw Error('Resolve the pending save before leaving.');
     term = null;
-    data = localState || data;
+    setData(localState || data);
     localState = null;
     baseline = null;
     jobs = [];
@@ -459,7 +463,7 @@
       const latest = await api('open');
       pending = null;
       sessionStorage.removeItem(key());
-      data = clone(latest.state);
+      setData(clone(latest.state));
       baseline = latest.state;
       revision = latest.revision;
       clearReview();
@@ -715,8 +719,7 @@
       },
     });
   };
-  render = function () {
-    localRender();
+  afterRender(function () {
     updateHeaderBar();
     if (current()) {
       document.title = 'Defterdar · Shared semesters';
@@ -742,7 +745,7 @@
         Boolean(pending) || role === 'viewer' || !ownRevisions.length;
     if (saving) main.inert = true;
     else if (!busy) main.inert = false;
-  };
+  });
   let previous;
   try {
     previous = sessionStorage.getItem('active-semester');
@@ -759,3 +762,4 @@
   }
   render();
 })();
+

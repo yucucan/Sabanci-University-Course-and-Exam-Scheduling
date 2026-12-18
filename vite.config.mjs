@@ -10,24 +10,18 @@ export default defineConfig({
   build: {
     outDir: 'build',
     emptyOutDir: true,
+    // One stylesheet, build/react-app.css, which index.html links.
+    cssCodeSplit: false,
     sourcemap: true,
     rollupOptions: {
       input: 'frontend/src/main.jsx',
-      output: [
-        {
-          format: 'es',
-          entryFileNames: 'react-app.js',
-          chunkFileNames: 'react-[name].js',
-          assetFileNames: 'react-app[extname]',
-        },
-        // The same bundle as a classic script, for the DOM checks (frontend/verify-proposal.cjs),
-        // which run the page's scripts in jsdom without ES modules.
-        {
-          format: 'iife',
-          entryFileNames: 'react-app.iife.js',
-          assetFileNames: 'react-app[extname]',
-        },
-      ],
+      // One script, not an ES module: the page also opens from disk (browsers refuse ES modules from
+      // file://), and the DOM checks (frontend/verify*.cjs) run the same file in jsdom.
+      output: {
+        format: 'iife',
+        entryFileNames: 'react-app.iife.js',
+        assetFileNames: 'react-app[extname]',
+      },
     },
   },
 });

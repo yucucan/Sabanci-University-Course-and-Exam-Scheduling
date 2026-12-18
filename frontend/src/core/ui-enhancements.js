@@ -1,5 +1,8 @@
 /* Defterdar UI Enhancements: Light/Dark theme toggle, EN/TR localization, and live sidebar badges. */
-'use strict';
+import { afterRender, beforeRender, data, render } from './app.js';
+import { scheduleIssues } from './staff.js';
+import { examIsAssigned } from './exams.js';
+
 (function () {
   const THEME_KEY = 'defterdar-theme';
   const LANG_KEY = 'defterdar-lang';
@@ -326,17 +329,17 @@
     }
   });
 
-  if (typeof render === 'function') {
-    const prevRender = render;
-    render = function () {
-      window.__lastIssuesSummary = null;
-      prevRender();
-      updateSidebarBadges();
-      translatePageChrome();
-    };
-  }
+  // The issue counts are worked out again by the page (or the badges) on each render.
+  beforeRender(() => {
+    window.__lastIssuesSummary = null;
+  });
+  afterRender(() => {
+    updateSidebarBadges();
+    translatePageChrome();
+  });
 
   applyTheme(currentTheme);
   updateSidebarBadges();
   translatePageChrome();
 })();
+

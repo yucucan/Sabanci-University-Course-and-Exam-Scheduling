@@ -61,7 +61,7 @@ export function pageFor(route) {
   return [NotFoundPage, 'not-found'];
 }
 
-// frontend/react-shell.js: the route, and a new view after every render() of the classic scripts.
+// src/core/react-shell.js: the route, and a new view after every render() of the workspace.
 const shell = () => window.DefterdarShell;
 const subscribe = (notify) => shell().subscribe(notify);
 const read = () => shell().view();

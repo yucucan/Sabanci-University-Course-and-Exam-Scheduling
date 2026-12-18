@@ -16,10 +16,9 @@ const evaluate = code => vm.runInContext(code, context);
 window.confirm = () => true;
 window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
 window.HTMLDialogElement.prototype.close = function() { this.open = false; };
-// The record dialog is drawn by React: these tests load the React bundle too.
-for (const file of ['data.js', 'app.js', 'workspace.js', 'occupancy.js', 'staff.js', 'planning.js', 'records.js', 'classic-exports.js']) {
-  evaluate(fs.readFileSync(path.join(__dirname, file), 'utf8'));
-}
+// The small starting example (data.js, without the Sabancı catalogue), then the bundle: the
+// workspace modules (src/core) and React.
+evaluate(fs.readFileSync(path.join(__dirname, 'data.js'), 'utf8'));
 evaluate(fs.readFileSync(path.join(__dirname, 'build', 'react-app.iife.js'), 'utf8'));
 // The room and staff pages' filters are React's; the models take them as an argument.
 evaluate("globalThis.roomView=Object.assign(roomViewDefaults(),{day:'MONDAY',start:'09:30',end:'10:30'});globalThis.staffView=Object.assign(staffViewDefaults(),{day:'MONDAY',start:'09:30',end:'10:30'})");
@@ -243,7 +242,8 @@ try {
   // Faculty metadata preserves unknown numbers as blank; decimal credits round-trip.
   // The Courses list is a React page (checked in verify-proposal.cjs); here its model and the add dialog.
   route('courses');
-  assert.equal(evaluate('intakeRegisterModel().columns.length'),19);
+  // 19 fields, and the Catalogue ECTS column (proposal.js).
+  assert.equal(evaluate('intakeRegisterModel().columns.length'),20);
   evaluate("edit('courses')");
   assert.equal(document.querySelector('#edit-form [name="plannedSections"]').value,'');
   document.querySelector('#cancel').click();
@@ -275,7 +275,7 @@ try {
   try {
     restoredDom.window.localStorage.setItem('defterdar-proposal-v2',legacyBrowserSave);
     const restoredContext=restoredDom.getInternalVMContext();
-    for(const script of ['data.js','app.js','workspace.js','occupancy.js','staff.js','planning.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,script),'utf8'),restoredContext);
+    for(const script of ['data.js','build/react-app.iife.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,script),'utf8'),restoredContext);
     assert.equal(vm.runInContext('data.courses[0].code',restoredContext),evaluate('data.courses[0].code'));
     assert.equal(vm.runInContext('data.hardConstraints.length',restoredContext),planningRuleCounts.hard);
     assert.equal(vm.runInContext('data.courses[0].credits',restoredContext),'');

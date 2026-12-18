@@ -1,4 +1,9 @@
-'use strict';
+import { courseIsEnabled, data, days, options, persist, rowsFor, schemas, titles } from './app.js';
+import { allSessions, checkpoint, isScheduled, recordTableModel, usesSabanciBlocks } from './workspace.js';
+import { roomHref } from './occupancy.js';
+import { assistantFields, optionLabel, sessionsForStaff, staffAssignment, staffHref, staffName } from './staff.js';
+import { expose } from './expose.js';
+
 // Record pages (#courses/edit/N, #instructors/edit/N, #classrooms/edit/N) are drawn by React
 // (frontend/src/records), which works them out from these models. The details form is saved
 // by the workspace's submit handler (app.js), which reads the fields by name.
@@ -118,3 +123,8 @@ function recordDialogModel(key,index,parent){
   model.staffPicker=['hardConstraints','softConstraints'].includes(key);
   return model;
 }
+
+
+export { RECORD_FIELD_DEPENDENCIES, recordFieldsModel, availabilityModel, cycleAvailability, recordPageModel, recordDialogModel };
+// For the scripts and checks that still read these as globals.
+expose({ RECORD_FIELD_DEPENDENCIES, recordFieldsModel, availabilityModel, cycleAvailability, recordPageModel, recordDialogModel });

@@ -2,7 +2,7 @@ import { classic, sharedViewer } from '../classic.js';
 
 // The exam pages' models and changes (exams.js). Each change saves and calls render().
 
-// The shared semester open in this browser, when there is one (frontend/shared.js).
+// The shared semester open in this browser, when there is one (frontend/src/core/shared.js).
 const sharedTerm = () => {
   const s = window.DefterdarShared?.snapshot?.();
   return s?.term ? s : null;

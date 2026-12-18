@@ -1,15 +1,21 @@
 /* Additional workspace screens. All records remain local to this browser. */
-'use strict';
+import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.js';
+import { expose } from './expose.js';
+
 
 const undoHistory = [];
 function checkpoint() {
+  if(workspaceHooks.checkpoint)return workspaceHooks.checkpoint();
+  checkpointLocally();
+}
+function checkpointLocally() {
   undoHistory.push(clone(data));
   if (undoHistory.length > 20) undoHistory.shift();
   document.querySelector('#undo').disabled = false;
 }
 document.querySelector('#undo').onclick = () => {
   if (!undoHistory.length) return;
-  data = undoHistory.pop();
+  setData(undoHistory.pop());
   const saved = persist();
   dialog.close();
   document.querySelector('#undo').disabled = !undoHistory.length;
@@ -616,7 +622,7 @@ function validateImport(candidate) {
     if(candidate[key].length>10000)throw new Error('A table exceeds the 10,000 record import limit.');
   }
   const saved=data;
-  data=candidate;
+  setData(candidate);
   try{
     const checkRows=(key,rows,parent)=>{
       const unique=new Set();
@@ -649,7 +655,7 @@ function validateImport(candidate) {
     });
     for(const key of expected)checkRows(key,candidate[key]);
     candidate.courses.forEach((c,parent)=>['sections','labs','distributions'].forEach(key=>checkRows(key,c[key],parent)));
-  }finally{data=saved;}
+  }finally{setData(saved);}
   if(candidate.modelInputs!==undefined){
     if(!candidate.modelInputs||typeof candidate.modelInputs!=='object'||Array.isArray(candidate.modelInputs))throw Error('Invalid workbook inputs.');
     expected.push('modelInputs');
@@ -665,8 +671,13 @@ document.querySelector('#import-file').onchange=async e=>{
     if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?'Choose a JSON file smaller than 3.9 MB for a shared semester.':'Choose a JSON file smaller than 5 MB.');
     const next=validateImport(JSON.parse(await file.text()));
     if(!confirm(shared?`Replace the shared semester "${shared}" with the imported data for every planner? Undo change in Shared semesters can restore it.`:'Replace this workspace with the imported data? You can undo this change.'))return;
-    checkpoint();data=clone(next);const saved=persist();location.hash='dashboard';render();if(saved)notify('Workspace imported');
+    checkpoint();setData(clone(next));const saved=persist();location.hash='dashboard';render();if(saved)notify('Workspace imported');
   }catch(error){notify('Import failed: '+error.message);}finally{e.target.value='';}
 };
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();main.focus({preventScroll:true});});
 render();
+
+
+export { undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport };
+// For the scripts and checks that still read these as globals.
+expose({ undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport });

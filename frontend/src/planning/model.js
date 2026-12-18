@@ -5,7 +5,7 @@ import { classic } from '../classic.js';
 // scheduling engine stays in schedule-review.js; these shape it for the pages, and `planning`
 // holds the pages' changes. Each change calls render(), so the pages work their views out again.
 
-// The shared semester open in this browser, when there is one (frontend/shared.js).
+// The shared semester open in this browser, when there is one (frontend/src/core/shared.js).
 function sharedTerm() {
   const s = window.DefterdarShared?.snapshot?.();
   return s?.term ? s : null;

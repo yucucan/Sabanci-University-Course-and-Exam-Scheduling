@@ -1,5 +1,8 @@
 /* Classroom occupancy and room-fit prototype. No remote data or optimizer is used. */
-'use strict';
+import { clone, data, days, esc, foldSearch, main, notify, persist, render, setData } from './app.js';
+import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.js';
+import { expose } from './expose.js';
+
 
 // The room pages' filters and order (`view` below). They are React's (frontend/src/occupancy/view.js);
 // these are their starting values. `sort` orders the rooms in scope.
@@ -306,7 +309,7 @@ function applyRoomCandidate(code) {
 // scenario is loadPresentationExample (proposal.js).
 function loadSyntheticRoomExample() {
   if(!confirm('Load synthetic presentation data and replace the current workspace? Export first if you want a backup. Undo can restore this workspace.'))return;
-  checkpoint();data=clone(window.EXAMPLE_DATA);
+  checkpoint();setData(clone(window.EXAMPLE_DATA));
   const labs=[['WEDNESDAY','13:30','15:20'],['THURSDAY','13:30','15:20'],['FRIDAY','13:30','15:20'],['THURSDAY','09:30','11:20'],['WEDNESDAY','09:30','11:20']];
   let labIndex=0;data.courses.forEach(course=>course.labs.forEach(lab=>{const [day,start,end]=labs[labIndex++%labs.length];Object.assign(lab,{day,start,end});}));
   // Extra, clearly synthetic courses make density and room-fit differences easy to demonstrate.
@@ -331,3 +334,8 @@ document.addEventListener('click',event=>{
   if(event.target.closest('.skip-link')){event.preventDefault();main.focus();return;}
 });
 
+
+
+export { roomViewDefaults, planningView, dayCodes, roomHref, overlaps, percentage, roomTitle, sessionKey, windowValid, roomsInScope, scheduledSessions, roomWindow, slotOccupancy, selectControl, statCards, timeBounds, teachingHeatmapRows, occupancyModel, statusLabel, slotInspectorModel, classroomFinderModel, layoutEvents, roomTimetableModel, roomCandidatesByRoom, applyRoomCandidate, loadSyntheticRoomExample };
+// For the scripts and checks that still read these as globals.
+expose({ roomViewDefaults, planningView, dayCodes, roomHref, overlaps, percentage, roomTitle, sessionKey, windowValid, roomsInScope, scheduledSessions, roomWindow, slotOccupancy, selectControl, statCards, timeBounds, teachingHeatmapRows, occupancyModel, statusLabel, slotInspectorModel, classroomFinderModel, layoutEvents, roomTimetableModel, roomCandidatesByRoom, applyRoomCandidate, loadSyntheticRoomExample });

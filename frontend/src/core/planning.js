@@ -1,5 +1,9 @@
 /* Faculty intake and constraint catalogue aligned with Sabancı University scheduling workflow and Project #467 MIP model. */
-'use strict';
+import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.js';
+import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes, recordTableModel, workbookBlockPolicy } from './workspace.js';
+import { staffName, staffRole } from './staff.js';
+import { expose } from './expose.js';
+
 
 const planningRuleExamples = {
   hardConstraints: [
@@ -313,3 +317,8 @@ function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){
     const cell=value(data.courses[index]);return cell===undefined?'':String(cell);})}))};
 }
 
+
+
+export { planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel };
+// For the scripts and checks that still read these as globals.
+expose({ planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel });

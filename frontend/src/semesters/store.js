@@ -1,6 +1,6 @@
 import { useEffect, useReducer } from 'react';
 
-// frontend/shared.js owns the semester session (sign-in, saving, polling) and exposes it here.
+// frontend/src/core/shared.js owns the semester session (sign-in, saving, polling) and exposes it here.
 export const shared = () => window.DefterdarShared;
 
 export function useShared() {

@@ -1,4 +1,9 @@
-'use strict';
+import { clone, data, esc, notify, persist, render, schemas, setData, validate } from './app.js';
+import { allSessions, checkpoint, sessionLabel, sessionType, validateImport, validateTeachingPlacement } from './workspace.js';
+import { normalizePlanningData } from './planning.js';
+import { inspectWorkspace } from './schedule-review.js';
+import { expose } from './expose.js';
+
 
 const inventoryColumns = ['Record_Type','Code_Or_From','Name_Or_To','Campus','Building','Classroom_Type','Capacity','Turnaround_Gap_Min','Travel_Min','Slot_Window','Availability','Exam_Capacity','Equipment'];
 const intakeCsvFields = [
@@ -232,7 +237,7 @@ function openSpreadsheetModal() {
         if (!staged.candidate || !changed) return;
         if (staged.baseline !== JSON.stringify(data)) { preview.textContent='The workspace changed. Select the CSV again to review it.'; return; }
         checkpoint();
-        data = staged.candidate;
+        setData(staged.candidate);
         const saved = persist();
         modal.close();
         render();
@@ -243,3 +248,8 @@ function openSpreadsheetModal() {
     } finally { if (version===latest) input.value = ''; }
   };
 }
+
+
+export { inventoryColumns, intakeCsvFields, formulaPrefix, csvString, downloadCsvFile, universityCsvRows, departmentCsvRows, exportUniversitySpreadsheetCsv, exportDepartmentIntakeCsv, exportScheduleCsv, readCsv, inventoryCsvRecord, csvNumber, courseCsvRecord, stageSpreadsheet, openSpreadsheetModal };
+// For the scripts and checks that still read these as globals.
+expose({ inventoryColumns, intakeCsvFields, formulaPrefix, csvString, downloadCsvFile, universityCsvRows, departmentCsvRows, exportUniversitySpreadsheetCsv, exportDepartmentIntakeCsv, exportScheduleCsv, readCsv, inventoryCsvRecord, csvNumber, courseCsvRecord, stageSpreadsheet, openSpreadsheetModal });

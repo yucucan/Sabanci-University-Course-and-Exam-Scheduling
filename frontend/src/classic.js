@@ -1,24 +1,21 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
-// The classic scripts (index.html) load before this bundle and leave their models and changes as
-// globals: React reaches them through `classic` only, so they can become imports later. Their let
-// and const bindings are in window.DefterdarClassic (frontend/classic-exports.js); the rest are on
-// window.
-const exported = () => window.DefterdarClassic || {};
+// The workspace modules (src/core) put their names on window (src/core/expose.js). The pages still
+// reach them through `classic`, which reads and sets those globals (a let's accessor sets the
+// binding itself), until they import from src/core directly.
 export const classic = new Proxy(
   {},
   {
-    get: (_, key) => (key in exported() ? exported()[key] : window[key]),
+    get: (_, key) => window[key],
     set(_, key, value) {
-      if (key in exported()) exported()[key] = value;
-      else window[key] = value;
+      window[key] = value;
       return true;
     },
   },
 );
 
-// frontend/react-shell.js counts the classic render() calls: after each one the workspace may have
+// src/core/react-shell.js counts the workspace render() calls: after each one the workspace may have
 // changed, so models are worked out again.
 const shell = () => window.DefterdarShell;
 const subscribe = (notify) => shell().subscribe(notify);
@@ -31,7 +28,7 @@ export function useModel(compute, deps) {
   return useMemo(compute, [version, ...deps]);
 }
 
-// A viewer of a shared semester cannot change it (frontend/shared.js).
+// A viewer of a shared semester cannot change it (frontend/src/core/shared.js).
 export function sharedViewer() {
   const s = window.DefterdarShared?.snapshot?.();
   return Boolean(s?.term && s.role === 'viewer');

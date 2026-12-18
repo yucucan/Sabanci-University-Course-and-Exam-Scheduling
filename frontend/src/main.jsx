@@ -1,6 +1,8 @@
 // React entry point. React draws every page: App (App.jsx) fills #main, picking the page from the
-// route that frontend/react-shell.js hands over after each render() of the classic scripts. The
+// route that src/core/react-shell.js hands over after each render() of the workspace. The
 // record dialog has its own root in <dialog id="editor">, drawn when it first opens.
+// The workspace modules come first: the pages read them as they load.
+import './core/index.js';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import App from './App.jsx';
@@ -27,9 +29,8 @@ window.DefterdarReact = {
 // Every Add and Edit button opens the record dialog, which React draws in <dialog id="editor">.
 installRecordDialog((dialog) => show(dialog, RecordDialog));
 
-// Without react-shell.js (a test page that loads only some classic scripts) there is no app to draw.
 const main = document.getElementById('main');
-if (window.DefterdarShell && main) show(main, App);
+if (main) show(main, App);
 
-// This bundle loads after the classic scripts: draw the current page again now that React is here.
+// The workspace modules ran first: draw the current page again now that React is here.
 window.dispatchEvent(new Event('defterdar-react-ready'));

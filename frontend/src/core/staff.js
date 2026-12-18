@@ -1,5 +1,9 @@
 /* Teaching-team schedules. Existing instructor records and URLs stay compatible. */
-'use strict';
+import { clone, data, days, f, foldSearch, notify, persist, render, schemas, titles } from './app.js';
+import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minutes, unavailableHours, workspaceIssues } from './workspace.js';
+import { dayCodes, overlaps, percentage, roomCandidatesByRoom, roomHref, scheduledSessions, sessionKey, teachingHeatmapRows, windowValid } from './occupancy.js';
+import { expose } from './expose.js';
+
 
 const staffRoles = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];
 const staffPolicies = ['Check Conflicts', 'Coordinator Only', 'Team-Taught Pool'];
@@ -303,3 +307,8 @@ function addAssistantExamples(){
   checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(`${examples.length} example assistants added. Assign them inside a course’s sections or labs.`);
 }
 
+
+
+export { staffRoles, staffPolicies, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, staffViewDefaults, staffName, staffRole, staffHref, assistantFields, normalizeStaffData, optionLabel, sessionStaff, staffSessionMap, sessionsForStaff, staffAssignment, occupiedMinutes, staffWindow, staffStatus, staffSortRecord, staffInScope, staffUnscheduledCount, staffSessionView, staffFinderBase, staffFinderModel, staffSlotInspectorModel, staffHeatmapModel, staffScheduleModel, validateStaffRecord, staffAssignmentProblems, roomCandidates, scheduleIssues, addAssistantExamples };
+// For the scripts and checks that still read these as globals.
+expose({ staffRoles, staffPolicies, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, staffViewDefaults, staffName, staffRole, staffHref, assistantFields, normalizeStaffData, optionLabel, sessionStaff, staffSessionMap, sessionsForStaff, staffAssignment, occupiedMinutes, staffWindow, staffStatus, staffSortRecord, staffInScope, staffUnscheduledCount, staffSessionView, staffFinderBase, staffFinderModel, staffSlotInspectorModel, staffHeatmapModel, staffScheduleModel, validateStaffRecord, staffAssignmentProblems, roomCandidates, scheduleIssues, addAssistantExamples });

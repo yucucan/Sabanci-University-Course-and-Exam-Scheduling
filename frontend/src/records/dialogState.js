@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { classic } from '../classic.js';
+import { editHooks } from '../core/app.js';
 
 // The record dialog (#editor, opened by every Add and Edit button): the record being edited, a new
 // number for each opening (which draws fresh fields) and any error. The form is saved by the
@@ -28,15 +29,14 @@ function showError(message) {
   set({ error: message });
 }
 
-// Takes over the classic edit(key, index, parent) (app.js). `mount(dialog)` draws the dialog's
+// Opens for edit(key, index, parent) (src/core/app.js), which sets activeEdit first. `mount(dialog)` draws the dialog's
 // React root the first time it opens. notify() (app.js) sends an open dialog's errors as a
 // "defterdar-error" event.
 export function installRecordDialog(mount) {
   const dialog = classic.dialog;
   let mounted = false;
   dialog.addEventListener('defterdar-error', (event) => showError(event.detail));
-  classic.edit = function (key, index, parent) {
-    classic.activeEdit = { key, index, parent };
+  editHooks.open = function (key, index, parent) {
     const model = classic.recordDialogModel(key, index, parent);
     clearTimeout(errorTimer);
     if (!mounted) {

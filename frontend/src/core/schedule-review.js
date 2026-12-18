@@ -1,4 +1,9 @@
-'use strict';
+import { STORAGE_KEY, clone, courseIsEnabled, data, days, main, notify, persist, render, setData } from './app.js';
+import { allSessions, blockPairConflict, checkpoint, isScheduled, minTravelMinutes, minutes, sessionLabel, sessionRecord, sessionType, teachingBlockCount, unavailableHours, usesSabanciBlocks, workbookBlockPolicy } from './workspace.js';
+import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy.js';
+import { scheduleIssues } from './staff.js';
+import { expose } from './expose.js';
+
 
 const scheduleComparisonKey = STORAGE_KEY + '-schedule-comparison-v1';
 let scheduleReview = null;
@@ -7,8 +12,8 @@ try { scheduleComparison = JSON.parse(localStorage.getItem(scheduleComparisonKey
 
 function inspectWorkspace(workspace, inspect) {
   const current = data;
-  data = workspace;
-  try { return inspect(); } finally { data = current; }
+  setData(workspace);
+  try { return inspect(); } finally { setData(current); }
 }
 
 function placement(session) {
@@ -997,7 +1002,7 @@ function applyScheduleReview() {
   }
   const {candidate, before, after, changes, disruption} = scheduleReview;
   checkpoint();
-  data = candidate;
+  setData(candidate);
   const saved = persist();
   scheduleComparison = {before, after, changes, disruption, appliedAt:new Date().toISOString()};
   if (saved) try { localStorage.setItem(scheduleComparisonKey, JSON.stringify(scheduleComparison)); } catch (_) {}
@@ -1049,3 +1054,17 @@ function roomTypeCapacity(slots) {
     return {type:type.name, rooms:rooms.length, roomHours:Math.round(roomMinutes/6)/10, seatHours:Math.round(seatMinutes/60), additionalSeats};
   });
 }
+
+function setScheduleReview(value) {
+  scheduleReview = value;
+  return value;
+}
+
+export { scheduleComparisonKey, scheduleReview, scheduleComparison, inspectWorkspace, placement, placementText, configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, RELAXABLE_TITLES, RELAX_OPTION_LABELS, isIssueRelaxed, buildFastPlacementIndex, probeSessionSlotFast, diagnoseWorkspaceFit, inspectedWorkspaceSession, fitWaysComparison, computeFitWaysComparison, sessionRoomRequirement, workspaceInputHash, inspectWorkspaceSection, buildScheduleReview, buildFitAllScheduleReview, applyScheduleReview, generateScheduleCandidate, generateFitAllCandidate, roomTypeCapacity, setScheduleReview };
+// For the scripts and checks that still read these as globals.
+expose({ scheduleComparisonKey, inspectWorkspace, placement, placementText, configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, RELAXABLE_TITLES, RELAX_OPTION_LABELS, isIssueRelaxed, buildFastPlacementIndex, probeSessionSlotFast, diagnoseWorkspaceFit, computeFitWaysComparison, sessionRoomRequirement, workspaceInputHash, inspectWorkspaceSection, buildScheduleReview, buildFitAllScheduleReview, applyScheduleReview, generateScheduleCandidate, generateFitAllCandidate, roomTypeCapacity, setScheduleReview }, {
+  scheduleReview: [() => scheduleReview, (value) => { scheduleReview = value; }],
+  scheduleComparison: [() => scheduleComparison, (value) => { scheduleComparison = value; }],
+  inspectedWorkspaceSession: [() => inspectedWorkspaceSession, (value) => { inspectedWorkspaceSession = value; }],
+  fitWaysComparison: [() => fitWaysComparison, (value) => { fitWaysComparison = value; }],
+});

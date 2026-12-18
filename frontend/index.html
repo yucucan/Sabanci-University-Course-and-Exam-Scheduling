@@ -88,29 +88,16 @@
   <dialog id="editor" aria-labelledby="dialog-title"></dialog>
   <dialog id="spreadsheet-dialog" aria-labelledby="spreadsheet-dialog-title"></dialog>
   <div id="toast" role="status"></div>
-  <!-- Edit data.js to change the starting examples; app.js handles the interface. -->
+  <!-- Edit data.js to change the starting examples. The workspace itself (frontend/src/core) and the
+       React pages are one bundle, built by npm run build into frontend/build. -->
   <script src="data.js"></script>
   <script src="catalog.js"></script>
   <script src="sabanci.js"></script>
   <script src="fall2026-data.js"></script>
   <script src="workspace-schema.js"></script>
-  <script src="app.js"></script>
-  <script src="workspace.js"></script>
-  <script src="occupancy.js"></script>
-  <script src="staff.js"></script>
-  <script src="planning.js"></script>
-  <script src="schedule-review.js"></script>
-  <script src="spreadsheet-io.js"></script>
-  <script src="exams.js"></script>
-  <script src="feedback.js"></script>
-  <script src="records.js"></script>
-  <script src="proposal.js"></script>
-  <script src="shared.js"></script>
-  <script src="classic-exports.js"></script>
-  <script src="react-shell.js"></script>
-  <script src="ui-enhancements.js"></script>
-  <!-- React pages (frontend/src, built by npm run build into frontend/build). -->
   <link rel="stylesheet" href="build/react-app.css">
-  <script type="module" src="build/react-app.js"></script>
+  <!-- Not an ES module, so the page also opens straight from disk (file://); defer keeps it after the
+       data scripts, like a module. -->
+  <script defer src="build/react-app.iife.js"></script>
 </body>
 </html>

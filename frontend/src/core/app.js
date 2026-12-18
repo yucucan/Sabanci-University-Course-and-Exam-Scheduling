@@ -1,5 +1,6 @@
 /* Plain JavaScript: no server, database, framework, or installation required. */
-'use strict';
+import { expose } from './expose.js';
+
 const STORAGE_KEY = 'defterdar-proposal-v2';
 const clone = value => JSON.parse(JSON.stringify(value));
 let data = clone(window.EXAMPLE_DATA);
@@ -82,18 +83,30 @@ function notify(message){
   clearTimeout(notify.dialogTimer);notify.dialogTimer=setTimeout(()=>{note.hidden=true;},6000);
  }
  const t=document.querySelector('#toast');t.textContent=message;t.style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>t.style.display='none',3000);}
-function persist(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));return true;}catch(_){notify('Changes are in memory only. Export data to keep them.');return false;}}
+// An open shared semester (shared.js) saves to the server instead: it sets workspaceHooks.persist,
+// and workspaceHooks.checkpoint for Undo (checkpoint, workspace.js).
+const workspaceHooks={persist:null,checkpoint:null};
+function persist(){return workspaceHooks.persist?workspaceHooks.persist():persistLocally();}
+function persistLocally(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));return true;}catch(_){notify('Changes are in memory only. Export data to keep them.');return false;}}
 function options(source,parent){if(Array.isArray(source))return source;if(source==='teachingAssistantEmails')return data.instructors.filter(p=>staffRole(p)==='Teaching Assistant').map(p=>p.email);if(source==='learningAssistantEmails')return data.instructors.filter(p=>staffRole(p)==='Learning Assistant').map(p=>p.email);if(source==='courseSections')return (data.courses[parent]?.sections||[]).map(r=>r.name);if(source==='departmentCodes')return data.departments.map(r=>r.abbreviation);if(source==='instructorNames')return data.instructors.map(r=>r.name+' '+r.surname);if(source==='classroomCodes')return data.classrooms.map(r=>r.code);if(source==='courseCodes')return data.courses.map(r=>r.code);if(source==='staffEmails')return data.instructors.map(r=>r.email);return (data[source]||[]).map(r=>r.name);}
 function rowsFor(key,parent){return parent===undefined?data[key]:data.courses[parent][key];}
 function panel(title,content,open=false){return `<details class="panel" ${open?'open':''}><summary>${esc(title)}</summary><div class="panel-content">${content}</div></details>`;}
 function heading(title,description){return `<div class="page-heading"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div></div>`;}
 // The record dialog is drawn by React (frontend/src/records/RecordDialog.jsx; src/records/dialogState.js
 // replaces this function). It is saved by the submit handler below.
-function edit(key,index,parent){activeEdit={key,index,parent};dialog.showModal();}
+// Add and Edit open the record dialog. React draws it (src/records/dialogState.js sets editHooks.open).
+const editHooks={open:null};
+function edit(key,index,parent){activeEdit={key,index,parent};if(editHooks.open)editHooks.open(key,index,parent);else dialog.showModal();}
 // The app's frame for the current route: the sidebar and the workspace margin. React draws #main
 // (react-shell.js wraps this) and names the tab. The older route #exams/allocate is renamed, and
 // the planning fields are filled in for workspaces saved, restored or imported before they existed.
+// Run around render(): shared semesters (shared.js), the React app (react-shell.js) and the sidebar
+// (ui-enhancements.js) add their own steps, in that order.
+const renderHooks={before:[],after:[]};
+function beforeRender(hook){renderHooks.before.push(hook);}
+function afterRender(hook){renderHooks.after.push(hook);}
 function render(){
+  for(const hook of renderHooks.before)hook();
   if(location.hash==='#exams/allocate')history.replaceState(null,'','#exam-allocation');
   if(typeof normalizePlanningData==='function')normalizePlanningData(data);
   const page=location.hash.slice(1).split('/')[0]||'dashboard';
@@ -105,6 +118,7 @@ function render(){
   document.querySelector('#sidebar').hidden=page==='login';
   document.querySelector('#workspace').style.marginLeft=page==='login'?'0':'';
   document.querySelector('#workspace').classList.toggle('login-workspace',page==='login');
+  for(const hook of renderHooks.after)hook();
 }
 function readFormFields(form,key){
  return Object.fromEntries(schemas[key].map(spec=>{
@@ -140,3 +154,15 @@ function downloadJson(filename,value){
 }
 document.querySelector('#export').onclick=()=>downloadJson('defterdar-data.json',data);
 window.addEventListener('hashchange',()=>render());render();
+
+function setData(value) {
+  data = value;
+  return value;
+}
+
+export { editHooks, STORAGE_KEY, clone, data, savedWorkspaceFits, main, dialog, esc, foldSearch, days, courseIsEnabled, field, f, schemas, titles, activeEdit, notify, workspaceHooks, persist, persistLocally, options, rowsFor, panel, heading, edit, renderHooks, beforeRender, afterRender, render, readFormFields, validate, validateBasics, downloadJson, setData };
+// For the scripts and checks that still read these as globals.
+expose({ editHooks, STORAGE_KEY, clone, savedWorkspaceFits, main, dialog, esc, foldSearch, days, courseIsEnabled, field, f, schemas, titles, notify, workspaceHooks, persist, persistLocally, options, rowsFor, panel, heading, edit, renderHooks, beforeRender, afterRender, render, readFormFields, validate, validateBasics, downloadJson, setData }, {
+  data: [() => data, (value) => { data = value; }],
+  activeEdit: [() => activeEdit, (value) => { activeEdit = value; }],
+});

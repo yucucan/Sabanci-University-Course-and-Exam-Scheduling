@@ -1,4 +1,9 @@
-'use strict';
+import { data, days, notify, persist, render } from './app.js';
+import { allSessions, checkpoint, clock, isScheduled, minutes, recordTableModel, sessionLabel, unavailableHours, undoHistory } from './workspace.js';
+import { sessionStaff, staffName, staffRole } from './staff.js';
+import { downloadCsvFile } from './spreadsheet-io.js';
+import { expose } from './expose.js';
+
 
 let examReview=null;
 let avoidExamTeachingConflicts=true;
@@ -541,3 +546,15 @@ function downloadExamAllocationsCsv(){
   downloadCsvFile('exam-allocations.csv',['Exam','Type','Date','Start','End','Room','Allocated students','Exam seats','Proctor','Surname range','Total demand'],out);
 }
 
+
+function setExamReview(value) {
+  examReview = value;
+  return value;
+}
+
+export { examReview, avoidExamTeachingConflicts, examRelaxSettings, EXAM_RELAX_LABELS, examStartStep, examIsAssigned, examRoomList, examSeats, examOverlap, examDayIndex, examProctors, teachingActiveOn, examTeachingSessions, examCohortLabel, examCohortIndex, keptRoomProctor, examFindings, diagnoseExamFit, splitSurnameRanges, buildExamReview, buildFitAllExamReview, applyExamReview, examAllocationModel, setExamSearchOption, generateExamReview, fitAllExams, proctorBoardState, collectExamRoomBookings, computeProctorWorkloadMap, eligibleProctorsForBooking, assignBookingProctor, autoAssignUncoveredProctors, proctorBoardModel, setProctorBoard, setBookingProctor, examListModel, addFallFinalPeriods, downloadExamAllocationsCsv, setExamReview };
+// For the scripts and checks that still read these as globals.
+expose({ examRelaxSettings, EXAM_RELAX_LABELS, examStartStep, examIsAssigned, examRoomList, examSeats, examOverlap, examDayIndex, examProctors, teachingActiveOn, examTeachingSessions, examCohortLabel, examCohortIndex, keptRoomProctor, examFindings, diagnoseExamFit, splitSurnameRanges, buildExamReview, buildFitAllExamReview, applyExamReview, examAllocationModel, setExamSearchOption, generateExamReview, fitAllExams, proctorBoardState, collectExamRoomBookings, computeProctorWorkloadMap, eligibleProctorsForBooking, assignBookingProctor, autoAssignUncoveredProctors, proctorBoardModel, setProctorBoard, setBookingProctor, examListModel, addFallFinalPeriods, downloadExamAllocationsCsv, setExamReview }, {
+  examReview: [() => examReview, (value) => { examReview = value; }],
+  avoidExamTeachingConflicts: [() => avoidExamTeachingConflicts, (value) => { avoidExamTeachingConflicts = value; }],
+});

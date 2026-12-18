@@ -1,4 +1,6 @@
-'use strict';
+import { STORAGE_KEY } from './app.js';
+import { expose } from './expose.js';
+
 
 const feedbackStorageKey=STORAGE_KEY+'-feedback';
 
@@ -91,3 +93,8 @@ async function readFeedbackFile(file){
   return JSON.parse(await file.text());
 }
 
+
+
+export { feedbackStorageKey, readLocalFeedback, feedbackKey, feedbackUuid, publishReport, feedbackArchive, feedbackIsLocal, feedbackDraftKey, readFeedbackDraft, saveFeedbackDraft, clearFeedbackDraft, saveLocalFeedback, stageFeedbackArchive, readFeedbackFile };
+// For the scripts and checks that still read these as globals.
+expose({ feedbackStorageKey, readLocalFeedback, feedbackKey, feedbackUuid, publishReport, feedbackArchive, feedbackIsLocal, feedbackDraftKey, readFeedbackDraft, saveFeedbackDraft, clearFeedbackDraft, saveLocalFeedback, stageFeedbackArchive, readFeedbackFile });

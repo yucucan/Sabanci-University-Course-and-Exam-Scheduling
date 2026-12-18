@@ -1,5 +1,14 @@
 /* Defterdar proposal experience. UI state is separate from saved academic records. */
-'use strict';
+import { STORAGE_KEY, clone, courseIsEnabled, data, days, f, foldSearch, main, notify, persist, render, schemas, setData, validate } from './app.js';
+import { allSessions, checkpoint, clock, compareRecords, configuredTeachingStarts, isScheduled, minutes, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, validateImport, validateTeachingPlacement } from './workspace.js';
+import { layoutEvents, planningView, roomWindow, scheduledSessions, sessionKey, slotOccupancy, timeBounds } from './occupancy.js';
+import { leadConflictsChecked, scheduleIssues, staffName, staffWindow } from './staff.js';
+import { intakeColumns, intakeRegisterModel, normalizePlanningData, planningStages } from './planning.js';
+import { buildFastPlacementIndex, issueIdentity, probeSessionSlotFast, setScheduleReview, unplacedMeetingDuration } from './schedule-review.js';
+import { exportDepartmentIntakeCsv, exportScheduleCsv, exportUniversitySpreadsheetCsv, openSpreadsheetModal } from './spreadsheet-io.js';
+import { examIsAssigned } from './exams.js';
+import { expose } from './expose.js';
+
 
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
 function trimEarlierCatalogue(workspace){
@@ -24,7 +33,7 @@ if(introMigrationPending){
   if(introCatalogue){
     try{
       localStorage.setItem(STORAGE_KEY+'-before-intro-catalogue',localStorage.getItem(STORAGE_KEY)||JSON.stringify(data));
-      data=introCatalogue;
+      setData(introCatalogue);
       if(persist())try{localStorage.setItem(INTRO_CATALOGUE_REVISION,'done');}catch(_){}
     }catch(_){
       // Preserve the earlier saved workspace when a backup cannot be written.
@@ -110,7 +119,7 @@ function studioCommit(session,mutate){
   const hardBefore=new Set(scheduleIssues().filter(i=>i.severity==='error').map(issueIdentity));
   const live=data;
   let problem='',added=[];
-  data=clone(live);
+  setData(clone(live));
   try{
     mutate(data);
     const record=data.courses[session.courseIndex]?.[kind]?.[session.sessionIndex];
@@ -120,7 +129,7 @@ function studioCommit(session,mutate){
       const closed=added.find(i=>i.title==='Meeting outside configured teaching hours');
       if(closed)problem=closed.description;
     }
-  }finally{data=live;}
+  }finally{setData(live);}
   if(problem){notify('Not saved: '+problem);return false;}
   if(added.length&&!confirm(`This change adds ${added.length} hard conflict${added.length===1?'':'s'}, for example ${added[0].title}: ${added[0].description}\n\nSave it anyway?`))return false;
   checkpoint();
@@ -305,7 +314,7 @@ function overviewModel(){
 // The workspace an older version of this page kept in this browser, after confirmation (Undo restores).
 function restoreLegacyWorkspace(){
   const legacy=storedItem(LEGACY_WORKSPACE_KEY);if(!legacy)return;
-  try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();data=restored;const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
+  try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
 }
 function downloadWorkspaceBackup(suffix){
   const backup=storedItem(STORAGE_KEY+suffix),entry=WORKSPACE_BACKUPS.find(b=>b.suffix===suffix);if(!backup||!entry)return;
@@ -319,7 +328,7 @@ function loadPresentationExample(skipConfirm=false){
   }
   if(!skipConfirm&&!confirm('Load the illustrative manual-scheduling conflict scenario? This populates room overflows, wasted hall capacity, an unreachable building transition, a same-term cohort clash, and an unplaced high-capacity section. Undo restores your current workspace.'))return;
   // The scenario is written for the demonstration catalogue (IE311, DEMO-102, …), not the Fall 2026 data.
-  checkpoint();data=clone(window.SABANCI_DEMO_DATA||window.EXAMPLE_DATA);
+  checkpoint();setData(clone(window.SABANCI_DEMO_DATA||window.EXAMPLE_DATA));
   normalizePlanningData(data);
   // 1. Overflowing section: IE311.DEMO (68 students in DEMO-102 with 53 seats -> +15 overflow)
   const ie311=data.courses.find(c=>c.code==='IE311');
@@ -345,7 +354,7 @@ function loadPresentationExample(skipConfirm=false){
   // 6. Unavailable room slot overlap on DEMO-PC1 during CS202.L-A (Friday 16:40)
   const pc1=data.classrooms.find(r=>r.code==='DEMO-PC1');
   if(pc1)pc1.availability={'4-16':'Unavailable'};
-  scheduleReview=null;
+  setScheduleReview(null);
   const saved=persist();
   if(!['planning','issues','timetable','occupancy'].includes(currentRoute().split('/')[0]))location.hash='planning';
   render();
@@ -374,3 +383,11 @@ document.addEventListener('click',event=>{
 });
 
 render();
+
+
+export { trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, introMigrationPending, timetableView, timetableFilters, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample };
+// For the scripts and checks that still read these as globals.
+expose({ trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, timetableView, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample }, {
+  introMigrationPending: [() => introMigrationPending, (value) => { introMigrationPending = value; }],
+  timetableFilters: [() => timetableFilters, (value) => { timetableFilters = value; }],
+});
