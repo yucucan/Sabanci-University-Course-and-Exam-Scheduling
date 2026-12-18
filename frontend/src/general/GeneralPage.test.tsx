@@ -56,3 +56,11 @@ describe('General', () => {
     expect(table('buildings').querySelector('th[aria-sort="descending"]')).toBeNull();
   });
 });
+
+test('there is no building score list, and teaching hours can fall on a weekend', () => {
+  app.route('general');
+  expect(document.querySelector('.data-table[data-key="buildingScores"]')).toBeNull();
+  const days = app.options(app.schemas.timeStructure[0].options!);
+  expect(days).toContain('Saturday');
+  expect(days).toContain('Sunday');
+});
