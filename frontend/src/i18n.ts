@@ -25,23 +25,45 @@ export function setLang(next: Lang) {
 
 /** The label for key in the current language; {name} in it is replaced by params.name. */
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
-  const text = (lang === 'tr' && tr[key]) || en[key];
+  // A key missing from the catalogue (a stale saved value, say) shows as itself rather than blank.
+  const text: string = (lang === 'tr' && tr[key]) || en[key] || key;
   return params ? text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? String(params[name]) : all)) : text;
 }
 
 export const isMessageKey = (value: string): value is MessageKey => Object.hasOwn(en, value);
 
-// The English labels by their text, for tText.
-let byText: Map<string, MessageKey> | undefined;
+/** A label's English, whatever the language: for file headers and the workspace's own messages. */
+export const english = (key: MessageKey): string => en[key];
 
-/**
- * Text a workspace model or a component's caller hands over in English (a day, a room state, a
- * column title), shown in the current language when the catalogue has it. The models still give
- * labels as English text; once they give keys, these calls become t().
- */
-export function tText(text: string): string {
-  if (lang === 'en' || !text) return text;
-  byText ??= new Map(Object.entries(en).map(([key, value]) => [value as string, key as MessageKey]));
-  const key = byText.get(text);
-  return key ? t(key) : text;
+const DAY_KEYS: Record<string, MessageKey> = {
+  Monday: 'day.monday', Tuesday: 'day.tuesday', Wednesday: 'day.wednesday', Thursday: 'day.thursday',
+  Friday: 'day.friday', Saturday: 'day.saturday', Sunday: 'day.sunday',
+  Mon: 'day.mon', Tue: 'day.tue', Wed: 'day.wed', Thu: 'day.thu', Fri: 'day.fri', Sat: 'day.sat', Sun: 'day.sun',
+};
+
+/** A day as the workspace stores it (Monday, or MONDAY in a session; Mon for short), in the current language. */
+export function tDay(day: string): string {
+  const name = day.length > 3 ? day[0] + day.slice(1).toLowerCase() : day;
+  if (lang === 'en' || !DAY_KEYS[name]) return day;
+  const text = t(DAY_KEYS[name]);
+  return day === day.toUpperCase() && day !== name ? text.toLocaleUpperCase('tr') : text;
 }
+
+const ROLE_KEYS: Record<string, MessageKey> = {
+  Instructor: 'role.instructor',
+  'Teaching Assistant': 'role.teachingAssistant',
+  'Learning Assistant': 'role.learningAssistant',
+  'Lead instructor': 'role.leadInstructor',
+};
+
+/** A staff role or class assignment (a StaffRole, or Lead instructor) in the current language. */
+export const tRole = (role: string): string => (ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role);
+
+const AVAILABILITY_KEYS: Record<string, MessageKey> = {
+  Available: 'availability.available',
+  Preferred: 'availability.preferred',
+  Unavailable: 'availability.unavailable',
+};
+
+/** A weekly availability value (Available, Preferred or Unavailable) in the current language. */
+export const tAvailability = (state: string): string => (AVAILABILITY_KEYS[state] ? t(AVAILABILITY_KEYS[state]) : state);

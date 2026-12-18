@@ -36,7 +36,7 @@ export default function ScheduleReviewPage() {
       <div className="stats occupancy-stats">
         <Stat label="Active sections and labs" value={v.metrics.sessions} note={`${v.metrics.unplaced} awaiting a time`} />
         <Stat label="Schedule errors" value={v.metrics.hardErrors} note="Review the current schedule before changing assignments" />
-        <Stat label="Booked seat fill" value={`${v.metrics.seatFillPct}%`} note={`${v.metrics.wastedSeatHours} unused seat-hours`} />
+        <Stat label={t('overview.bookedSeatFill')} value={`${v.metrics.seatFillPct}%`} note={`${v.metrics.wastedSeatHours} unused seat-hours`} />
       </div>
       <Settings v={v} />
       {v.review ? <Review review={v.review} filter={v.settings.disruptionFilter} shared={shared} /> : <FitDiagnostics surface="planning" sharedName={shared?.name} />}

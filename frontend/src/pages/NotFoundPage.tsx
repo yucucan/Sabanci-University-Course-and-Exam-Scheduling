@@ -5,7 +5,7 @@ import { PageHeading } from '../ui.tsx';
 export default function NotFoundPage() {
   return (
     <div>
-      <PageHeading title="Page not found" description="Use the navigation to return to your workspace." />
+      <PageHeading title='notFound.pageNotFound' description='notFound.useTheNavigationToReturn' />
       <a className="button primary" href="#dashboard">
         {t('notFound.goToOverview')}
       </a>

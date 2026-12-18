@@ -6,6 +6,7 @@ import { feedbackKey } from './feedback.ts';
 import type { Workspace } from '../../../shared/workspace';
 import type { HistoricalArchive, Job, ReviewedRun, Revision, RunSettings, TermSummary } from '../semesters/types.ts';
 import type { SemesterSnapshot, SharedSemester } from './shared-session.ts';
+import { t } from '../i18n.ts';
 
 /** A reply of the planner API (server/planner.ts); each action answers with its own fields. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -284,20 +285,22 @@ window.DefterdarShared = sharedSemester;
       return;
     }
     dbHeaderBar.hidden = false;
-    const statusDot = term ? '<span class="db-dot is-live" aria-hidden="true"></span>PostgreSQL Live' : '<span class="db-dot" aria-hidden="true"></span>PostgreSQL Ready';
+    const statusDot = term
+      ? '<span class="db-dot is-live" aria-hidden="true"></span>' + esc(t('shared.postgresqlLive'))
+      : '<span class="db-dot" aria-hidden="true"></span>' + esc(t('shared.postgresqlReady'));
     const switcher =
       terms.length > 0
         ? '<select id="header-db-semester" aria-label="Switch database semester">' +
-          '<option value=""' + (!term ? ' selected' : '') + '>Local browser workspace</option>' +
+          '<option value=""' + (!term ? ' selected' : '') + '>' + esc(t('shared.localBrowserWorkspace')) + '</option>' +
           terms
             .map(
-              (t) =>
+              (entry) =>
                 '<option value="' +
-                esc(t.id) +
+                esc(entry.id) +
                 '" ' +
-                (t.id === term ? 'selected' : '') +
+                (entry.id === term ? 'selected' : '') +
                 '>' +
-                esc(t.name) +
+                esc(entry.name) +
                 '</option>',
             )
             .join('') +
@@ -305,7 +308,7 @@ window.DefterdarShared = sharedSemester;
         : '';
     const archiveLink =
       !current() && historicalArchive?.terms?.length
-        ? '<a class="db-archive-pill" href="#semesters">83 BannerWeb terms →</a>'
+        ? '<a class="db-archive-pill" href="#semesters">' + esc(t('shared.bannerwebTerms')) + '</a>'
         : '';
     dbHeaderBar.innerHTML = '<span class="db-pill">' + statusDot + '</span>' + switcher + archiveLink;
     const sel = dbHeaderBar.querySelector<HTMLSelectElement>('#header-db-semester');

@@ -27,7 +27,7 @@ export default function ExamsPage() {
   const v = useMemo(() => ({ ...list, ...tableModels }), [list, tableModels]);
   return (
     <div>
-      <PageHeading title="Exam scheduling" description="Manage midterms, finals, and the windows when they can be scheduled." />
+      <PageHeading title='common.examScheduling' description='common.manageMidtermsFinalsAndThe' />
       <section className="panel">
         <div className="section-heading">
           <h2>{t('exams.exams2')}</h2>
@@ -44,7 +44,7 @@ export default function ExamsPage() {
             onSort={(column) => sortColumn('exams', column)}
             extra={[
               {
-                label: 'Exam checks',
+                label: 'common.examChecks',
                 render: (row) =>
                   row.findings.length ? (
                     <ul className="exam-findings">

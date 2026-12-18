@@ -282,7 +282,7 @@ try {
   } finally { restoredDom.window.close(); }
 
   assert.equal(evaluate('planningStages.length'),6);
-  assert.ok(evaluate('planningStages.some(([title])=>title.startsWith("Faculty review"))'));
+  assert.ok(evaluate('planningStages.some(([title])=>title==="rules.facultyReview2Weeks")'));
   console.log('PASS: routes, occupancy boundaries, peak seat fill, room conflicts, availability, type/capacity/status filters, search, heatmap drill-down, scaled timetable, event layout, recommendations, room assignment, undo, import, and reference guards.');
   console.log('PASS: teaching staff roles, individual schedules, staff heatmap/finder, assistant assignments, cross-role conflicts, assistant availability, rename/delete guards, undo, legacy import, and optional example loading.');
   console.log('PASS: hard/soft policy CRUD, persistence and undo, escaped text, intake fields and decimal credits, optional numeric inputs, legacy imports and browser saves, empty policy groups, and planning workflow.');

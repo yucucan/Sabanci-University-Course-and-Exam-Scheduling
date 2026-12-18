@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, tDay, tRole, type MessageKey } from '../i18n.ts';
 import { PageHeading, Stat } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.tsx';
@@ -11,11 +11,11 @@ import { people, useStaffView } from './view.ts';
 // The staff finder (#instructors): who is free, teaching or unavailable for the whole of a time
 // window. Model: staffFinderModel (staff.ts). Add, Edit and Delete use the workspace's record
 // dialogs (the [data-action] handler in app.ts).
-const STATUSES = [
-  ['free', 'Free'],
-  ['busy', 'Teaching'],
-  ['blocked', 'Unavailable'],
-  ['conflict', 'Schedule conflict'],
+const STATUSES: [string, MessageKey][] = [
+  ['free', 'occupancy.free'],
+  ['busy', 'staff.teaching2'],
+  ['blocked', 'common.unavailable2'],
+  ['conflict', 'staff.scheduleConflict'],
 ];
 
 export default function StaffFinderPage() {
@@ -26,7 +26,7 @@ export default function StaffFinderPage() {
   const v = useMemo(() => finderModel(view, base), [view, base]);
   return (
     <div>
-      <PageHeading title="Teaching staff" description="Find instructors, teaching assistants, and learning assistants, or open their weekly schedules." />
+      <PageHeading title='common.teachingStaff' description='staff.findInstructorsTeachingAssistantsAnd' />
       <StaffNav active="instructors" readOnly={v.readOnly} />
       <ViewControls view={v} active={v.active} onClear={() => people.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => people.setSort(value)}>
         <TimeWindow v={v} />
@@ -70,7 +70,7 @@ function TimeWindow({ v }: { v: FinderView }) {
               <option value="">{t('common.allDays')}</option>
               {v.days.map((d) => (
                 <option key={d.value} value={d.value}>
-                  {tText(d.label)}
+                  {tDay(d.label)}
                 </option>
               ))}
             </select>
@@ -89,7 +89,7 @@ function TimeWindow({ v }: { v: FinderView }) {
               <option value="">{t('common.allStatuses')}</option>
               {STATUSES.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {tText(label)}
+                  {t(label)}
                 </option>
               ))}
             </select>
@@ -148,13 +148,13 @@ function Results({ v }: { v: FinderView }) {
                     </a>
                   </td>
                   <td>
-                    <strong>{tText(r.role)}</strong>
+                    <strong>{tRole(r.role)}</strong>
                     <small>
                       {r.department} · {r.faculty}
                     </small>
                   </td>
                   <td>
-                    <span className={'room-status ' + r.style}>{tText(r.label)}</span>
+                    <span className={'room-status ' + r.style}>{t(r.label)}</span>
                   </td>
                   <td>
                     {r.hours} {t('staff.hours')}
@@ -168,7 +168,7 @@ function Results({ v }: { v: FinderView }) {
                       <a className="class-link" href={'#courses/edit/' + s.courseIndex} key={s.key}>
                         {s.name}
                         <small>
-                          {tText(s.day)} · {s.start}–{s.end} · {s.classroom} · {tText(s.assignment)}
+                          {tDay(s.day)} · {s.start}–{s.end} · {s.classroom} · {tRole(s.assignment)}
                         </small>
                       </a>
                     ))}

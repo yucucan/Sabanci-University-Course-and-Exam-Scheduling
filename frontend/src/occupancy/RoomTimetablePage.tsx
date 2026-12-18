@@ -16,7 +16,7 @@ export default function RoomTimetablePage() {
   if (v.missing)
     return (
       <div>
-        <PageHeading title="Classroom not found" description="The room may have been renamed or removed." />
+        <PageHeading title='occupancy.classroomNotFound' description='occupancy.theRoomMayHaveBeen' />
         <a className="button primary" href="#classrooms">
           {t('occupancy.returnToClassrooms')}
         </a>
@@ -66,7 +66,7 @@ export default function RoomTimetablePage() {
             <span>▧ {t('common.unavailable2')}</span>
           </div>
         </div>
-        <Calendar model={v.calendar} label="Personal weekly timetable" />
+        <Calendar model={v.calendar} label='occupancy.personalWeeklyTimetable' />
       </section>
       <details className="panel" open>
         <summary>{t('occupancy.classDetails')}</summary>

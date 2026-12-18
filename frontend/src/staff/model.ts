@@ -1,4 +1,5 @@
 import { sharedViewer } from '../hooks.ts';
+import type { MessageKey } from '../i18n.ts';
 import { studio } from '../timetable/model.ts';
 import { data, days } from '../core/app.ts';
 import { dayCodes, windowValid } from '../core/occupancy.ts';
@@ -16,11 +17,11 @@ export type FinderView = ReturnType<typeof finderModel>;
 export type HeatmapView = ReturnType<typeof heatmapModel>;
 export type ScheduleView = ReturnType<typeof scheduleModel>;
 
-const SORTS = [
-  ['name', 'Name: A–Z'],
-  ['name-desc', 'Name: Z–A'],
-  ['hours-desc', 'Teaching hours: highest first'],
-  ['hours', 'Teaching hours: lowest first'],
+const SORTS: [string, MessageKey][] = [
+  ['name', 'staff.nameAZ'],
+  ['name-desc', 'staff.nameZA'],
+  ['hours-desc', 'staff.teachingHoursHighestFirst'],
+  ['hours', 'staff.teachingHoursLowestFirst'],
 ];
 
 // Faculty, department and roles: the people both lists are drawn from (staffInScope).

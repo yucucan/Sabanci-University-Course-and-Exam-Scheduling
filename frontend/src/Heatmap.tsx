@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { t, tText } from './i18n.ts';
+import { t, tDay, type MessageKey } from './i18n.ts';
 
 /** One day of a block; `none` where the day has no teaching block. */
 export interface HeatCell {
@@ -16,17 +16,17 @@ export interface HeatRow<C extends HeatCell> {
 
 // The weekly heatmap of Room occupancy and staff availability: one row per teaching block, one
 // column per day. Cells without a configured block show a dash; renderCell draws the others.
-export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCell }: { caption: string; days: string[]; rows: HeatRow<C>[]; renderCell: (cell: DrawnCell<C>) => ReactNode }) {
+export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCell }: { caption: MessageKey; days: string[]; rows: HeatRow<C>[]; renderCell: (cell: DrawnCell<C>) => ReactNode }) {
   return (
     <div className="occupancy-scroll">
       <table className="heatmap">
-        <caption className="sr-only">{tText(caption)}</caption>
+        <caption className="sr-only">{t(caption)}</caption>
         <thead>
           <tr>
             <th scope="col">{t('common.time')}</th>
             {days.map((day) => (
               <th scope="col" key={day}>
-                {tText(day)}
+                {tDay(day)}
               </th>
             ))}
           </tr>
@@ -55,15 +55,15 @@ export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCe
   );
 }
 
-export function HeatLegend({ less, more, note }: { less: string; more: string; note?: string }) {
+export function HeatLegend({ less, more, note }: { less: MessageKey; more: MessageKey; note?: MessageKey }) {
   return (
     <div className="heat-legend">
-      <span>{tText(less)}</span>
+      <span>{t(less)}</span>
       {[0, 1, 2, 3, 4].map((level) => (
         <i key={level} className={'heat-' + level} />
       ))}
-      <span>{tText(more)}</span>
-      {note && <span>{tText(note)}</span>}
+      <span>{t(more)}</span>
+      {note && <span>{t(note)}</span>}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 // render(), which the rest of the app hooks into. No server is needed; shared semesters
 // (shared.ts) save through workspaceHooks instead.
 import type { CourseTableKey, RecordKey, TableKey, WeekDay, Workspace } from '../../../shared/workspace';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -13,12 +14,12 @@ export type FieldType = 'text' | 'number' | 'select' | 'time' | 'date' | 'email'
 /** One field of a record dialog. `options` names a list (see options()) or gives the choices. */
 export interface FieldSpec {
   key: string;
-  label: string;
+  label: MessageKey;
   type: FieldType;
   options: string | readonly string[] | null;
   optional?: boolean;
   multiple?: boolean;
-  emptyLabel?: string;
+  emptyLabel?: MessageKey;
   default?: string | number;
   min?: number;
   max?: number;
@@ -59,78 +60,78 @@ const foldSearch = (value: unknown): string =>
   String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').toLowerCase();
 const days: WeekDay[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const courseIsEnabled = (course: { scheduleStatus?: string }): boolean => course.scheduleStatus !== 'Off';
-const field = (key: string, label: string, type: FieldType = 'text', options: FieldSpec['options'] = null): FieldSpec => ({ key, label, type, options });
+const field = (key: string, label: MessageKey, type: FieldType = 'text', options: FieldSpec['options'] = null): FieldSpec => ({ key, label, type, options });
 const f = field;
 const sessionDays = days.map((d) => d.toUpperCase());
 // The record dialog's fields per table. planning.ts adds the constraint tables, workspace.ts and
 // staff.ts the staff and assistant fields.
 const schemas = {
-  campuses: [f('name', 'Campus name')],
-  buildings: [f('name', 'Building name'), f('campus', 'Campus', 'select', 'campuses')],
-  faculties: [f('name', 'Faculty name')],
-  departments: [f('name', 'Department name'), f('abbreviation', 'Abbreviation'), f('faculty', 'Faculty', 'select', 'faculties')],
-  buildingScores: [f('department', 'Department', 'select', 'departmentCodes'), f('building', 'Building', 'select', 'buildings'), f('score', 'Score', 'number')],
-  classroomTypes: [f('name', 'Classroom type')],
-  courseTypes: [f('name', 'Course type')],
-  timeStructure: [f('day', 'Day', 'select', days), f('start', 'Start time', 'time'), f('end', 'End time', 'time')],
-  campusTravel: [f('from', 'From campus', 'select', 'campuses'), f('to', 'To campus', 'select', 'campuses'), f('minutes', 'Minimum minutes', 'number')],
-  buildingTravel: [f('from', 'From building', 'select', 'buildings'), f('to', 'To building', 'select', 'buildings'), f('minutes', 'Minimum minutes', 'number')],
-  campusBuildingTravel: [f('from', 'From campus', 'select', 'campuses'), f('to', 'To building', 'select', 'buildings'), f('minutes', 'Minimum minutes', 'number')],
+  campuses: [f('name', 'field.campusName')],
+  buildings: [f('name', 'field.buildingName'), f('campus', 'occupancy.campus', 'select', 'campuses')],
+  faculties: [f('name', 'field.facultyName')],
+  departments: [f('name', 'field.departmentName'), f('abbreviation', 'field.abbreviation'), f('faculty', 'staff.faculty', 'select', 'faculties')],
+  buildingScores: [f('department', 'common.department', 'select', 'departmentCodes'), f('building', 'occupancy.building', 'select', 'buildings'), f('score', 'planning.score', 'number')],
+  classroomTypes: [f('name', 'field.classroomType')],
+  courseTypes: [f('name', 'field.courseType')],
+  timeStructure: [f('day', 'common.day', 'select', days), f('start', 'field.startTime', 'time'), f('end', 'field.endTime', 'time')],
+  campusTravel: [f('from', 'field.fromCampus', 'select', 'campuses'), f('to', 'field.toCampus', 'select', 'campuses'), f('minutes', 'field.minimumMinutes', 'number')],
+  buildingTravel: [f('from', 'field.fromBuilding', 'select', 'buildings'), f('to', 'field.toBuilding', 'select', 'buildings'), f('minutes', 'field.minimumMinutes', 'number')],
+  campusBuildingTravel: [f('from', 'field.fromCampus', 'select', 'campuses'), f('to', 'field.toBuilding', 'select', 'buildings'), f('minutes', 'field.minimumMinutes', 'number')],
   instructors: [
-    f('name', 'Name'), f('surname', 'Surname'), f('email', 'Email', 'email'), f('faculty', 'Faculty', 'select', 'faculties'),
-    f('department', 'Department', 'select', 'departmentCodes'), f('min', 'Min working hours per day', 'number'), f('max', 'Max working hours per day', 'number'),
+    f('name', 'field.name'), f('surname', 'field.surname'), f('email', 'field.email', 'email'), f('faculty', 'staff.faculty', 'select', 'faculties'),
+    f('department', 'common.department', 'select', 'departmentCodes'), f('min', 'field.minWorkingHoursPerDay', 'number'), f('max', 'field.maxWorkingHoursPerDay', 'number'),
   ],
   classrooms: [
-    f('code', 'Code'), f('name', 'Name'), f('capacity', 'Capacity', 'number'), f('type', 'Type', 'select', 'classroomTypes'),
-    f('campus', 'Campus', 'select', 'campuses'), f('building', 'Building', 'select', 'buildings'), f('gap', 'Minimum minutes between classes', 'number'),
+    f('code', 'field.code'), f('name', 'field.name'), f('capacity', 'field.capacity', 'number'), f('type', 'feedback.type', 'select', 'classroomTypes'),
+    f('campus', 'occupancy.campus', 'select', 'campuses'), f('building', 'occupancy.building', 'select', 'buildings'), f('gap', 'field.minimumMinutesBetweenClasses', 'number'),
   ],
-  courses: [f('code', 'Course code'), f('name', 'Course name'), f('department', 'Department', 'select', 'departmentCodes'), f('patterns', 'Patterns (comma separated)')],
-  standardRules: [f('name', 'Rule name'), f('type', 'Rule type', 'select', ['Same Time', 'Different Time', 'Same Day', 'Different Day']), f('elements', 'Course / section elements (comma separated)')],
-  orderRules: [f('name', 'Rule name'), f('before', 'Before elements (comma separated)'), f('after', 'After elements (comma separated)')],
+  courses: [f('code', 'field.courseCode'), f('name', 'field.courseName'), f('department', 'common.department', 'select', 'departmentCodes'), f('patterns', 'field.patternsCommaSeparated')],
+  standardRules: [f('name', 'field.ruleName'), f('type', 'field.ruleType', 'select', ['Same Time', 'Different Time', 'Same Day', 'Different Day']), f('elements', 'field.courseSectionElementsCommaSeparated')],
+  orderRules: [f('name', 'field.ruleName'), f('before', 'field.beforeElementsCommaSeparated'), f('after', 'field.afterElementsCommaSeparated')],
   sections: [
-    f('name', 'Section name'), f('demand', 'Expected students', 'number'),
-    { ...f('instructor', 'Instructor', 'select', 'instructorNames'), optional: true, emptyLabel: 'Unassigned' },
-    { ...f('classroom', 'Classroom', 'select', 'classroomCodes'), optional: true, emptyLabel: 'Unassigned' },
-    { ...f('day', 'Day', 'select', sessionDays), optional: true, emptyLabel: 'Unassigned' },
-    { ...f('start', 'Start time', 'time'), optional: true }, { ...f('end', 'End time', 'time'), optional: true },
+    f('name', 'field.sectionName'), f('demand', 'field.expectedStudents', 'number'),
+    { ...f('instructor', 'common.instructor', 'select', 'instructorNames'), optional: true, emptyLabel: 'common.unassigned' },
+    { ...f('classroom', 'common.classroom', 'select', 'classroomCodes'), optional: true, emptyLabel: 'common.unassigned' },
+    { ...f('day', 'common.day', 'select', sessionDays), optional: true, emptyLabel: 'common.unassigned' },
+    { ...f('start', 'field.startTime', 'time'), optional: true }, { ...f('end', 'field.endTime', 'time'), optional: true },
   ],
   labs: [
-    f('name', 'Lab / recitation name'),
-    { ...f('activityType', 'Activity type', 'select', ['Lab', 'Recitation']), optional: true, default: 'Lab', emptyLabel: 'Use default (Lab)' },
-    { ...f('linkedSection', 'Linked lecture section', 'select', 'courseSections'), optional: true, emptyLabel: 'Entire course' },
-    { ...f('instructor', 'Instructor', 'select', 'instructorNames'), optional: true, emptyLabel: 'Unassigned' },
-    { ...f('classroom', 'Classroom', 'select', 'classroomCodes'), optional: true, emptyLabel: 'Unassigned' },
-    f('demand', 'Expected students', 'number'), f('scheduleType', 'Schedule type', 'select', ['Weekly', 'Biweekly']),
-    { ...f('pattern', 'Pattern'), optional: true },
-    { ...f('day', 'Day', 'select', sessionDays), optional: true, emptyLabel: 'Unassigned' },
-    { ...f('start', 'Start time', 'time'), optional: true }, { ...f('end', 'End time', 'time'), optional: true },
+    f('name', 'field.labRecitationName'),
+    { ...f('activityType', 'field.activityType', 'select', ['Lab', 'Recitation']), optional: true, default: 'Lab', emptyLabel: 'field.useDefaultLab' },
+    { ...f('linkedSection', 'field.linkedLectureSection', 'select', 'courseSections'), optional: true, emptyLabel: 'field.entireCourse' },
+    { ...f('instructor', 'common.instructor', 'select', 'instructorNames'), optional: true, emptyLabel: 'common.unassigned' },
+    { ...f('classroom', 'common.classroom', 'select', 'classroomCodes'), optional: true, emptyLabel: 'common.unassigned' },
+    f('demand', 'field.expectedStudents', 'number'), f('scheduleType', 'field.scheduleType', 'select', ['Weekly', 'Biweekly']),
+    { ...f('pattern', 'field.pattern'), optional: true },
+    { ...f('day', 'common.day', 'select', sessionDays), optional: true, emptyLabel: 'common.unassigned' },
+    { ...f('start', 'field.startTime', 'time'), optional: true }, { ...f('end', 'field.endTime', 'time'), optional: true },
   ],
   exams: [
-    f('course', 'Course', 'select', 'courseCodes'), f('type', 'Exam type', 'select', ['Midterm', 'Final']),
-    { ...f('duration', 'Duration (minutes)', 'number'), min: 1, default: 120 }, f('demand', 'Expected students', 'number'),
-    { ...f('preferredClassroomType', 'Preferred classroom type', 'select', 'classroomTypes'), optional: true, emptyLabel: 'No preference' },
-    { ...f('invigilator', 'Invigilator', 'select', 'staffEmails'), optional: true, emptyLabel: 'Unassigned' },
-    { ...f('date', 'Assigned date', 'date'), optional: true }, { ...f('start', 'Assigned start', 'time'), optional: true },
-    { ...f('end', 'Assigned end', 'time'), optional: true },
-    { ...f('classroom', 'Assigned classroom', 'select', 'classroomCodes'), optional: true, emptyLabel: 'Unassigned' },
+    f('course', 'rules.course', 'select', 'courseCodes'), f('type', 'field.examType', 'select', ['Midterm', 'Final']),
+    { ...f('duration', 'field.durationMinutes', 'number'), min: 1, default: 120 }, f('demand', 'field.expectedStudents', 'number'),
+    { ...f('preferredClassroomType', 'field.preferredClassroomType', 'select', 'classroomTypes'), optional: true, emptyLabel: 'field.noPreference' },
+    { ...f('invigilator', 'field.invigilator', 'select', 'staffEmails'), optional: true, emptyLabel: 'common.unassigned' },
+    { ...f('date', 'field.assignedDate', 'date'), optional: true }, { ...f('start', 'field.assignedStart', 'time'), optional: true },
+    { ...f('end', 'field.assignedEnd', 'time'), optional: true },
+    { ...f('classroom', 'field.assignedClassroom', 'select', 'classroomCodes'), optional: true, emptyLabel: 'common.unassigned' },
   ],
-  examWindows: [f('type', 'Exam type', 'select', ['Midterm', 'Final']), f('date', 'Date', 'date'), f('start', 'Earliest start', 'time'), f('end', 'Latest finish', 'time')],
-  distributions: [f('term', 'Term', 'number'), f('department', 'Department', 'select', 'departmentCodes'), f('percentage', 'Percentage', 'number')],
-} as Record<RecordKey, FieldSpec[]>;
-const titles: Record<string, string> = {
-  campuses: 'Campuses', buildings: 'Buildings', faculties: 'Faculties', departments: 'Departments', buildingScores: 'Score Building',
-  classroomTypes: 'Classroom Types', courseTypes: 'Course Types', timeStructure: 'Time Structure', campusTravel: 'Campus to Campus',
-  buildingTravel: 'Building to Building', campusBuildingTravel: 'Campus to Building', instructors: 'Instructors', classrooms: 'Classrooms',
-  courses: 'Courses', standardRules: 'Standard Rules', orderRules: 'Order Rules', sections: 'Sections', labs: 'Labs and recitations',
-  distributions: 'Percentage Distribution of the Course by the Terms',
-  exams: 'Exam', examWindows: 'Exam window',
+  examWindows: [f('type', 'field.examType', 'select', ['Midterm', 'Final']), f('date', 'exams.date', 'date'), f('start', 'field.earliestStart', 'time'), f('end', 'field.latestFinish', 'time')],
+  distributions: [f('term', 'field.term', 'number'), f('department', 'common.department', 'select', 'departmentCodes'), f('percentage', 'field.percentage', 'number')],
+} satisfies Partial<Record<RecordKey, FieldSpec[]>> as Record<RecordKey, FieldSpec[]>;
+const titles: Record<string, MessageKey> = {
+  campuses: 'field.campuses', buildings: 'field.buildings', faculties: 'field.faculties', departments: 'field.departments', buildingScores: 'field.scoreBuilding',
+  classroomTypes: 'field.classroomTypes', courseTypes: 'field.courseTypes', timeStructure: 'field.timeStructure', campusTravel: 'field.campusToCampus',
+  buildingTravel: 'field.buildingToBuilding', campusBuildingTravel: 'field.campusToBuilding', instructors: 'field.instructors', classrooms: 'app.classrooms',
+  courses: 'app.courses', standardRules: 'field.standardRules', orderRules: 'field.orderRules', sections: 'field.sections', labs: 'field.labsAndRecitations',
+  distributions: 'field.percentageDistributionOfTheCourse',
+  exams: 'exams.exam', examWindows: 'field.examWindow',
 };
-schemas.classrooms.push({ ...f('examCapacity', 'Exam seats', 'number'), optional: true }, { ...f('equipment', 'Equipment (semicolon separated)'), optional: true });
-schemas.exams.push({ ...f('confirmedGroups', 'Confirmed student or cohort IDs (comma separated)'), optional: true });
-schemas.instructors.push({ ...f('accessRoomType', 'Accessibility room type request', 'select', 'classroomTypes'), optional: true, emptyLabel: 'No preference' });
+schemas.classrooms.push({ ...f('examCapacity', 'field.examSeats', 'number'), optional: true }, { ...f('equipment', 'field.equipmentSemicolonSeparated'), optional: true });
+schemas.exams.push({ ...f('confirmedGroups', 'field.confirmedStudentOrCohortIds'), optional: true });
+schemas.instructors.push({ ...f('accessRoomType', 'field.accessibilityRoomTypeRequest', 'select', 'classroomTypes'), optional: true, emptyLabel: 'field.noPreference' });
 for (const key of ['sections', 'labs'] as const)
-  schemas[key].push({ ...f('fromDate', 'First teaching date', 'date'), optional: true }, { ...f('toDate', 'Last teaching date', 'date'), optional: true });
-schemas.labs.push({ ...f('weekAnchor', 'Week containing first biweekly meeting', 'date'), optional: true });
+  schemas[key].push({ ...f('fromDate', 'field.firstTeachingDate', 'date'), optional: true }, { ...f('toDate', 'field.lastTeachingDate', 'date'), optional: true });
+schemas.labs.push({ ...f('weekAnchor', 'field.weekContainingFirstBiweeklyMeeting', 'date'), optional: true });
 
 /** The record the dialog is editing (set by edit()). */
 let activeEdit: EditTarget | null = null;

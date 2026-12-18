@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, tDay } from '../i18n.ts';
 import { PageHeading, Stat } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import ScopeFilters from './ScopeFilters.tsx';
@@ -15,7 +15,7 @@ export default function OccupancyPage() {
   const v = useModel(() => heatmapModel(view), [view]);
   return (
     <div>
-      <PageHeading title="Room occupancy" description="See how full each time slot is, then open a classroom’s weekly schedule." />
+      <PageHeading title='common.roomOccupancy' description='occupancy.seeHowFullEachTime' />
       <div className="view-switch">
         <a className="selected" href="#occupancy" aria-current="page">
           {t('occupancy.campusHeatmap')}
@@ -67,10 +67,10 @@ function Heatmap({ v }: { v: HeatmapView }) {
           </button>
         </div>
       </div>
-      <HeatLegend less="Less occupied" more="More occupied" note="Each cell also lists free rooms." />
+      <HeatLegend less='occupancy.lessOccupied' more='occupancy.moreOccupied' note='occupancy.eachCellAlsoListsFree' />
       {v.rooms.length && v.rows.length ? (
         <HeatmapTable
-          caption="Room occupancy by day and teaching block"
+          caption='occupancy.roomOccupancyByDayAnd'
           days={v.days}
           rows={v.rows}
           renderCell={(c) => (
@@ -81,7 +81,7 @@ function Heatmap({ v }: { v: HeatmapView }) {
               data-inspect-start={c.start}
               data-inspect-end={c.end}
               aria-pressed={c.selected}
-              aria-label={`${tText(c.day)} ${c.start}–${c.end}, ${c.occupied} / ${v.rooms.length} ${t('occupancy.roomsOccupied')}, ${c.free} ${t('common.free')}`}
+              aria-label={`${tDay(c.day)} ${c.start}–${c.end}, ${c.occupied} / ${v.rooms.length} ${t('occupancy.roomsOccupied')}, ${c.free} ${t('common.free')}`}
               onClick={() => rooms.inspect(c.day, c.start, c.end)}
             >
               <strong>{c.percent}%</strong>
@@ -110,7 +110,7 @@ function Inspector({ s }: { s: NonNullable<HeatmapView['inspector']> }) {
       <div className="section-heading">
         <div>
           <h2 tabIndex={-1} id="slot-heading">
-            {tText(s.day)} · {s.start}–{s.end}
+            {tDay(s.day)} · {s.start}–{s.end}
           </h2>
           <small>
             {s.free} {t('common.free')} · {s.occupied} {t('common.occupied')} · {s.blocked} {t('common.unavailable')}
@@ -130,8 +130,8 @@ function Inspector({ s }: { s: NonNullable<HeatmapView['inspector']> }) {
                   {r.name} · {r.capacity} {t('common.seats')}
                 </small>
               </div>
-              <span className={'room-status ' + r.style}>{tText(r.label)}</span>
-              <small>{tText(r.detail)}</small>
+              <span className={'room-status ' + r.style}>{t(r.label)}</span>
+              <small>{r.classes || t(r.note)}</small>
             </a>
           ))}
           {!s.rooms.length && <p>{t('occupancy.noRoomsInThisScope')}</p>}
@@ -152,7 +152,7 @@ function RoomLinks({ v }: { v: HeatmapView }) {
           <select id="occupancy-sort" ref={sort}>
             {v.sorts.map((o) => (
               <option key={o.value} value={o.value}>
-                {tText(o.label)}
+                {t(o.label)}
               </option>
             ))}
           </select>
@@ -167,7 +167,7 @@ function RoomLinks({ v }: { v: HeatmapView }) {
             <strong>{r.code}</strong>
             <span>{r.label}</span>
             <small>
-              {tText(r.type)} · {r.capacity} {t('common.seats')}
+              {r.type} · {r.capacity} {t('common.seats')}
             </small>
             <span className="text-link">{t('occupancy.viewTimetable')}</span>
           </a>

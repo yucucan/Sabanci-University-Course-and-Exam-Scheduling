@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, type MessageKey } from '../i18n.ts';
 import { studio, useTimetable } from './store.ts';
 import Calendar from '../Calendar.tsx';
 import Editor from './Editor.tsx';
@@ -9,16 +9,20 @@ import type { FocusKind, TimetableView } from './model.ts';
 // the calendar. State and checks: timetableStudio and studioCommit (proposal.ts), called
 // from ./model.ts.
 const MODES = [
-  ['classroom', 'Classroom Timetable'],
-  ['instructor', 'Instructor Timetable'],
-  ['course', 'Course Timetable'],
+  ['classroom', 'common.classroomTimetable'],
+  ['instructor', 'common.instructorTimetable'],
+  ['course', 'common.courseTimetable'],
 ] as const;
 const FOCUS = [
-  ['classroom', 'timetable-classroom', 'Classroom', 'All classrooms', 'classroom'],
-  ['instructor', 'timetable-instructor', 'Teaching staff', 'All teaching staff', 'instructor'],
-  ['course', 'timetable-course', 'Courses', 'All enabled courses', 'course'],
+  ['classroom', 'timetable-classroom', 'common.classroom', 'timetable.allClassrooms', 'classroom'],
+  ['instructor', 'timetable-instructor', 'common.teachingStaff', 'exams.allTeachingStaff', 'instructor'],
+  ['course', 'timetable-course', 'app.courses', 'timetable.allEnabledCourses', 'course'],
 ] as const;
-const STEP_TITLES = { classroom: 'classroom', instructor: 'instructor', course: 'course' };
+const STEP_TITLES = {
+  classroom: ['occupancy.previousClassroom', 'occupancy.nextClassroom'],
+  instructor: ['timetable.previousInstructor', 'timetable.nextInstructor'],
+  course: ['timetable.previousCourse', 'timetable.nextCourse'],
+} satisfies Record<FocusKind, [MessageKey, MessageKey]>;
 
 export default function TimetablePage() {
   const v = useTimetable();
@@ -58,7 +62,7 @@ function StudioBar({ v }: { v: TimetableView }) {
           <div className="studio-mode-tabs" role="tablist" aria-label={t('timetable.timetableFocusMode')}>
             {MODES.map(([mode, label]) => (
               <button key={mode} type="button" className={v.mode === mode ? 'is-active' : undefined} data-studio-mode={mode} onClick={() => actions.setMode(mode)}>
-                {tText(label)}
+                {t(label)}
               </button>
             ))}
             {v.allCampusTab && (
@@ -122,14 +126,14 @@ function Departments({ v }: { v: TimetableView }) {
   );
 }
 
-function Focus({ v, kind, id, label, all }: { v: TimetableView; kind: FocusKind; id: string; label: string; all: string }) {
+function Focus({ v, kind, id, label, all }: { v: TimetableView; kind: FocusKind; id: string; label: MessageKey; all: MessageKey }) {
   const field = useField(v, v.filters[kind], (el) => studio().setFocus(kind, el.value));
   return (
     <div className="studio-stepper-wrap">
       <label>
-        {tText(label)}
+        {t(label)}
         <select id={id} ref={field}>
-          <option value="">{tText(all)}</option>
+          <option value="">{t(all)}</option>
           {v.choices[kind].map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -139,10 +143,10 @@ function Focus({ v, kind, id, label, all }: { v: TimetableView; kind: FocusKind;
       </label>
       {v.steppers[kind] && (
         <div className="studio-step-btns">
-          <button type="button" data-studio-step="-1" title={tText('Previous ' + STEP_TITLES[kind])} aria-label={tText('Previous ' + STEP_TITLES[kind])} onClick={() => studio().step(-1)}>
+          <button type="button" data-studio-step="-1" title={t(STEP_TITLES[kind][0])} aria-label={t(STEP_TITLES[kind][0])} onClick={() => studio().step(-1)}>
             ◀
           </button>
-          <button type="button" data-studio-step="1" title={tText('Next ' + STEP_TITLES[kind])} aria-label={tText('Next ' + STEP_TITLES[kind])} onClick={() => studio().step(1)}>
+          <button type="button" data-studio-step="1" title={t(STEP_TITLES[kind][1])} aria-label={t(STEP_TITLES[kind][1])} onClick={() => studio().step(1)}>
             ▶
           </button>
         </div>

@@ -6,6 +6,7 @@ import type { Classroom, Constraint, Instructor, RecordKey, TableKey } from '../
 import type { FormRecord } from './app.ts';
 import type { AvailabilityRow, CoursePage, RecordDialogModel, RecordField, RecordPageModel, RoomPage, StaffPage } from './record-models.ts';
 import type { RecordTableOptions } from './workspace.ts';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 // Record pages (#courses/edit/N, #instructors/edit/N, #classrooms/edit/N) are drawn by React
@@ -17,6 +18,8 @@ import { expose } from './expose.ts';
 // faculty (`choicesBy`, by the value of `dependsOn`).
 const RECORD_FIELD_DEPENDENCIES: [string, string, TableKey, string, string][]=[['campus','building','buildings','campus','name'],['faculty','department','departments','faculty','abbreviation']];
 // In the record dialog (`dialog`), a required number starts at 0.
+const NONE_ASSIGNED: MessageKey='records.noneAssigned';
+const PAGE_DESCRIPTIONS: Record<'courses' | 'other', MessageKey>={courses:'records.facultyIntakeAttributesAlternativeWeekly',other:'records.editDetailsAndSchedulingPreferences'};
 function recordFieldsModel(key: RecordKey, record: FormRecord={}, parent?: number, {dialog=false}={}): RecordField[]{
   const names=new Set(schemas[key].map(spec=>spec.key));
   return schemas[key].map(spec=>{
@@ -26,7 +29,7 @@ function recordFieldsModel(key: RecordKey, record: FormRecord={}, parent?: numbe
       const selected=spec.multiple?(Array.isArray(value)?value:[]):value?[String(value)]:[];
       field.multiple=Boolean(spec.multiple);
       field.value=spec.multiple?selected:String(value);
-      field.empty=spec.optional&&!spec.multiple?(spec.emptyLabel||'None assigned'):null;
+      field.empty=spec.optional&&!spec.multiple?(spec.emptyLabel||NONE_ASSIGNED):null;
       field.options=[...new Set([...options(spec.options,parent),...selected])]
         .map(v=>({value:v,label:typeof spec.options==='string'?optionLabel(spec.options,v):v}));
       const dependency=RECORD_FIELD_DEPENDENCIES.find(([from,to])=>to===spec.key&&names.has(from));
@@ -72,7 +75,7 @@ function recordPageModel(key: string, index: number, tables: Partial<Record<stri
   const model={
     index,missing:false as const,listTitle:titles[key],
     title:key==='instructors'?record.name+' '+record.surname:record.code+' · '+record.name,
-    description:key==='courses'?'Faculty intake attributes, alternative weekly patterns (e.g., 2+2 or 3+1), enrollment distributions, and section assignments.':'Edit details and scheduling preferences.',
+    description:PAGE_DESCRIPTIONS[key==='courses'?'courses':'other'],
     fields:recordFieldsModel(key,record),
     // Changes whenever the record does, so the form shows the saved values again (after Undo, say).
     version:JSON.stringify(record)
@@ -116,15 +119,15 @@ function recordDialogModel(key: RecordKey, index?: number, parent?: number): Rec
   const model: RecordDialogModel={key,index,parent,adding,title:titles[key],hint:null,
     fields:recordFieldsModel(key,record,parent,{dialog:true}),staffPicker:false};
   if(['sections','labs'].includes(key)){
-    model.hint={className:'section-form-hint',text:'You can assign the instructor, room, and time later.'};
+    model.hint={className:'section-form-hint',text:'records.youCanAssignTheInstructor'};
     model.meetings={list:record.additionalMeetings||[],days,rooms:options('classroomCodes')};
   }
   if(key==='exams'){
     if(adding){
       model.fields=model.fields.filter(field=>!['date','start','end','classroom'].includes(field.key));
-      model.hint={className:'exam-form-hint',text:'After saving, open Allocate rooms and times to place the exam. If the preferred classroom type is unavailable, the allocator can use another suitable room.'};
+      model.hint={className:'exam-form-hint',text:'records.afterSavingOpenAllocateRooms'};
     }else{
-      model.hint={className:'exam-form-hint',text:'To return this exam to automatic allocation, clear the assigned date, times, and classroom.'};
+      model.hint={className:'exam-form-hint',text:'records.toReturnThisExamTo'};
       model.examRooms={rooms:data.classrooms.map(room=>room.code),extra:record.extraRooms||[],details:record.roomDetails||[],
         staff:data.instructors.map(person=>({email:person.email,name:staffName(person)}))};
     }

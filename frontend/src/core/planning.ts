@@ -5,6 +5,7 @@ import { staffName, staffRole } from './staff.ts';
 import type { BlockPolicy, Constraint, Course, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
 import type { FieldSpec, FormRecord } from './app.ts';
 import type { CohortCheck } from './late.ts';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: SoftConstraint[] } = {
@@ -29,35 +30,35 @@ const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: So
   ]
 };
 const intakeFields: FieldSpec[] = [
-  {...f('credits','SU credit','number'), step:'any' as const},
-  f('openStatus','Open status','select',['Not specified','Planned','Open','Closed']),
-  f('doubleCodedCourse','Double coded course'),
-  f('specialApproval','Special approval','select',['Not specified','Required','Not required']),
-  {...f('weeklyHours','Total hrs/week','number'), step:'any' as const},
-  f('capacity','Capacity','number'),
-  f('plannedSections','Number of sections','number'),
-  f('sectionCapacity','Capacity of section','number'),
-  f('partOfTerm','Part of term'),
-  f('notes','Course notes'),
-  f('corequisites','Course corequisite relationship'),
-  f('instructorRequest','Instructors (faculty request)'),
-  f('classRequirements','Class requirements'),
-  f('correctionStatus','Correction status','select',['Not specified','Pending review','Revision requested','Reviewed']),
-  f('roomRequest','Room (faculty request)')
-].map((spec): FieldSpec=>({...spec, optional:true, emptyLabel:'Not supplied'}));
-schemas.courses[0].label='Course';
-schemas.courses[1].label='Course title';
-schemas.courses.find(spec=>spec.key==='patterns')!.label='Distribution of hours';
+  {...f('credits','rules.suCredit','number'), step:'any' as const},
+  f('openStatus','rules.openStatus','select',['Not specified','Planned','Open','Closed']),
+  f('doubleCodedCourse','rules.doubleCodedCourse'),
+  f('specialApproval','rules.specialApproval','select',['Not specified','Required','Not required']),
+  {...f('weeklyHours','rules.totalHrsWeek','number'), step:'any' as const},
+  f('capacity','field.capacity','number'),
+  f('plannedSections','rules.numberOfSections','number'),
+  f('sectionCapacity','rules.capacityOfSection','number'),
+  f('partOfTerm','rules.partOfTerm'),
+  f('notes','rules.courseNotes'),
+  f('corequisites','rules.courseCorequisiteRelationship'),
+  f('instructorRequest','rules.instructorsFacultyRequest'),
+  f('classRequirements','rules.classRequirements'),
+  f('correctionStatus','rules.correctionStatus','select',['Not specified','Pending review','Revision requested','Reviewed']),
+  f('roomRequest','rules.roomFacultyRequest')
+].map((spec): FieldSpec=>({...spec, optional:true, emptyLabel:'courses.notSupplied'}));
+schemas.courses[0].label='rules.course';
+schemas.courses[1].label='rules.courseTitle';
+schemas.courses.find(spec=>spec.key==='patterns')!.label='rules.distributionOfHours';
 schemas.courses.push(...intakeFields);
-schemas.courses.splice(2,0,{...f('scheduleStatus','In this semester’s schedule','select',['On','Off']),default:'On'});
+schemas.courses.splice(2,0,{...f('scheduleStatus','rules.inThisSemestersSchedule','select',['On','Off']),default:'On'});
 for (const key of ['hardConstraints','softConstraints'] as const) {
-  titles[key]=key==='hardConstraints'?'Hard constraints':'Soft constraints';
-  schemas[key]=[f('name','Constraint name'),f('scope','Applies to'),f('requirement','Requirement / preference','textarea')];
-  schemas[key].splice(2,0,{...f('staffEmails','Teaching staff','select','staffEmails'),multiple:true,optional:true});
-  if(key==='softConstraints')schemas[key].push({...f('importance','Importance (0–100)','number'),max:100,default:50});
+  titles[key]=key==='hardConstraints'?'rules.hardConstraints':'rules.softConstraints';
+  schemas[key]=[f('name','rules.constraintName'),f('scope','rules.appliesTo'),f('requirement','rules.requirementPreference','textarea')];
+  schemas[key].splice(2,0,{...f('staffEmails','common.teachingStaff','select','staffEmails'),multiple:true,optional:true});
+  if(key==='softConstraints')schemas[key].push({...f('importance','rules.importance0100','number'),max:100,default:50});
 }
-for(const key of ['standardRules','orderRules'] as const)schemas[key].push({...f('enforcement','Constraint strength','select',['Hard','Soft']),default:'Hard'},{...f('importance','Soft importance (0–100)','number'),max:100,default:50});
-schemas.standardRules.push({...f('blockPolicy','Block overlap policy','select',['All-Pairs','Multi-Section Choice','Lectures Only']),optional:true,default:'All-Pairs',emptyLabel:'All-Pairs (default)'});
+for(const key of ['standardRules','orderRules'] as const)schemas[key].push({...f('enforcement','rules.constraintStrength','select',['Hard','Soft']),default:'Hard'},{...f('importance','rules.softImportance0100','number'),max:100,default:50});
+schemas.standardRules.push({...f('blockPolicy','rules.blockOverlapPolicy','select',['All-Pairs','Multi-Section Choice','Lectures Only']),optional:true,default:'All-Pairs',emptyLabel:'rules.allPairsDefault'});
 
 interface Interval { day: string; start: number; end: number }
 function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck {
@@ -186,13 +187,13 @@ function validatePlanningRecord(record: FormRecord, key: string): string {
   return '';
 }
 
-const planningStages: [string, string, string][]=[
-  ['Catalog preparation','Scheduling office + faculties','Share the term course opening, closing, and modification calendar; finalize new catalog entries and course updates.'],
-  ['Faculty intake (Spreadsheet #2)','Faculties → internal collection system','Collect course titles, section counts, weekly hour patterns (2+2, 3+1), instructors, double codes, capacities, Class Reqs, and room requests; gather instructor time preferences.'],
-  ['Inventory & constraint setup (Spreadsheet #1)','Scheduling office','Load university time structure (08:40–19:30), classroom capacities & attributes, turnaround gaps, inter-building travel matrices, academic conflict blocks, and fixed blocks.'],
-  ['Placement and checks','Scheduling office','Review candidate time and room placements. Compare booked capacity and check remaining issues before applying changes.'],
-  ['Faculty review (~2 weeks)','Faculties + teaching staff','Share the timetable for the two-week faculty review window. Check requested changes and review their impact on other courses.'],
-  ['Publication & post-registration room fit','Scheduling office + faculties','Publish to students. Freeze meeting times during Registration and Add/Drop; review room assignments if actual enrollments shift capacity needs.']
+const planningStages: [MessageKey, MessageKey, MessageKey][]=[
+  ['rules.catalogPreparation','rules.schedulingOfficeFaculties','rules.shareTheTermCourseOpening'],
+  ['rules.facultyIntakeSpreadsheet2','rules.facultiesInternalCollectionSystem','rules.collectCourseTitlesSectionCounts'],
+  ['rules.inventoryConstraintSetupSpreadsheet1','rules.schedulingOffice','rules.loadUniversityTimeStructure08'],
+  ['rules.placementAndChecks','rules.schedulingOffice','rules.reviewCandidateTimeAndRoom'],
+  ['rules.facultyReview2Weeks','rules.facultiesTeachingStaff','rules.shareTheTimetableForThe'],
+  ['rules.publicationPostRegistrationRoomFit','rules.schedulingOfficeFaculties','rules.publishToStudentsFreezeMeeting']
 ];
 
 // The Rules page (#rules) is drawn by React (frontend/src/rules). These are
@@ -317,13 +318,13 @@ function toggleRelationshipStrength(key: 'standardRules' | 'orderRules', index: 
   const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
 }
 
-const intakeColumns: [string, (course: Course) => unknown][]=[
-  ['Course',c=>c.code],['Course title',c=>c.name],['SU credit',c=>c.credits],['Open status',c=>c.openStatus],
-  ['Double coded course',c=>c.doubleCodedCourse],['Special approval',c=>c.specialApproval],['Total hrs/week',c=>c.weeklyHours],
-  ['Dist. of hours',c=>c.patterns],['Capacity',c=>c.capacity],['Number of sections',c=>c.plannedSections],
-  ['Capacity of section',c=>c.sectionCapacity],['Part of term',c=>c.partOfTerm],['Course notes',c=>c.notes],
-  ['Course coreq. rel.',c=>c.corequisites],['Instructors',c=>c.instructorRequest],['Class reqs',c=>c.classRequirements],
-  ['Correction status',c=>c.correctionStatus],['Room',c=>c.roomRequest],['In schedule',c=>c.scheduleStatus||'On']
+const intakeColumns: [MessageKey, (course: Course) => unknown][]=[
+  ['rules.course',c=>c.code],['rules.courseTitle',c=>c.name],['rules.suCredit',c=>c.credits],['rules.openStatus',c=>c.openStatus],
+  ['rules.doubleCodedCourse',c=>c.doubleCodedCourse],['rules.specialApproval',c=>c.specialApproval],['rules.totalHrsWeek',c=>c.weeklyHours],
+  ['records.distOfHours',c=>c.patterns],['field.capacity',c=>c.capacity],['rules.numberOfSections',c=>c.plannedSections],
+  ['rules.capacityOfSection',c=>c.sectionCapacity],['rules.partOfTerm',c=>c.partOfTerm],['rules.courseNotes',c=>c.notes],
+  ['rules.courseCoreqRel',c=>c.corequisites],['field.instructors',c=>c.instructorRequest],['records.classReqs',c=>c.classRequirements],
+  ['rules.correctionStatus',c=>c.correctionStatus],['records.room',c=>c.roomRequest],['rules.inSchedule',c=>c.scheduleStatus||'On']
 ];
 // The faculty intake register under the Courses list: one row per course, in catalogue order.
 function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){

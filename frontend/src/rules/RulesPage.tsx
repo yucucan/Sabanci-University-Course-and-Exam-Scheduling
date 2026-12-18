@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, tRole, type MessageKey } from '../i18n.ts';
 import RecordTable from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
@@ -10,17 +10,17 @@ import { useViewState, viewState } from '../viewState.ts';
 import { blockPolicyModel, constraintGroupModel, relationshipTableModel } from '../core/planning.ts';
 
 // The constraint cards' order (constraintGroupModel in planning.ts), kept for the whole visit.
-const SORTS = [
-  ['default', 'Priority and name'],
-  ['name', 'Constraint name: A–Z'],
-  ['name-desc', 'Constraint name: Z–A'],
-  ['importance-desc', 'Importance: highest first'],
-  ['importance', 'Importance: lowest first'],
-].map(([value, label]) => ({ value, label }));
+const SORTS = ([
+  ['default', 'rules.priorityAndName'],
+  ['name', 'rules.constraintNameAZ'],
+  ['name-desc', 'rules.constraintNameZA'],
+  ['importance-desc', 'rules.importanceHighestFirst'],
+  ['importance', 'rules.importanceLowestFirst'],
+] satisfies [string, MessageKey][]).map(([value, label]) => ({ value, label }));
 const ruleOrder = viewState([], () => ({ sort: 'default' }));
 
 type Group = ReturnType<typeof constraintGroupModel>;
-type Page = ReturnType<typeof blockPolicyModel> & { readOnly: boolean; hard: Group; soft: Group; sort: string; sorts: { value: string; label: string }[] };
+type Page = ReturnType<typeof blockPolicyModel> & { readOnly: boolean; hard: Group; soft: Group; sort: string; sorts: { value: string; label: MessageKey }[] };
 type Relationships = ReturnType<typeof relationshipTableModel> & { key: 'standardRules' | 'orderRules'; query: string; sort: string };
 
 // The Rules page (#rules): hard and soft constraints as cards, academic block and staff policies,
@@ -45,7 +45,7 @@ export default function RulesPage() {
   );
   return (
     <div>
-      <PageHeading title="Scheduling rules" description="Record mandatory restrictions and weighted preferences." />
+      <PageHeading title='common.schedulingRules' description='rules.recordMandatoryRestrictionsAndWeighted' />
       <div className="constraint-intro">
         <div>
           <span className="eyebrow">{t('rules.universityWideScheduling')}</span>
@@ -67,11 +67,11 @@ export default function RulesPage() {
         <strong>{t('rules.manageConstraints')}</strong> {t('rules.chooseHardOrSoftOn')}
       </div>
       <ViewControls view={v} active={0} sorts={v.sorts} sort={v.sort} onSort={(value) => ruleOrder.set({ sort: value })} />
-      <ConstraintSection v={v} group={v.hard} description="Review institutional and physical restrictions before publishing the timetable." />
+      <ConstraintSection v={v} group={v.hard} description='rules.reviewInstitutionalAndPhysicalRestrictions' />
       <ConstraintSection
         v={v}
         group={v.soft}
-        description="Use these priorities during faculty review. Schedule review ranks rooms using its seat fit and building preference settings."
+        description='rules.useThesePrioritiesDuringFaculty'
       />
       <BlockPolicyPanel v={v} />
       <details className="panel">
@@ -105,7 +105,7 @@ export default function RulesPage() {
   );
 }
 
-function ConstraintSection({ v, group, description }: { v: Page; group: Group; description: string }) {
+function ConstraintSection({ v, group, description }: { v: Page; group: Group; description: MessageKey }) {
   const { key, hard } = group;
   return (
     <section className={'panel constraint-section ' + (hard ? 'hard' : 'soft')} aria-labelledby={key + '-heading'}>
@@ -113,7 +113,7 @@ function ConstraintSection({ v, group, description }: { v: Page; group: Group; d
         <div>
           <span className="constraint-kind">{hard ? t('rules.mandatoryRestrictions') : t('rules.weightedPreferences')}</span>
           <h2 id={key + '-heading'}>
-            {tText(group.title)} <span className="count-badge">{group.count}</span>
+            {t(group.title)} <span className="count-badge">{group.count}</span>
           </h2>
         </div>
         <button type="button" className={hard ? 'primary' : undefined} data-action="add" data-key={key} disabled={v.readOnly}>
@@ -121,7 +121,7 @@ function ConstraintSection({ v, group, description }: { v: Page; group: Group; d
         </button>
       </div>
       <div className="panel-content">
-        <p>{tText(description)}</p>
+        <p>{t(description)}</p>
         <div className="constraint-grid">
           {group.rules.map((rule) => (
             <ConstraintCard v={v} group={group} rule={rule} key={rule.index} />
@@ -152,7 +152,7 @@ function ConstraintCard({ v, group, rule }: { v: Page; group: Group; rule: Group
                 <a className="text-link" href={'#instructors/edit/' + person.index}>
                   {person.name}
                 </a>{' '}
-                · {tText(person.role)}
+                · {tRole(person.role)}
               </li>
             ))}
           </ul>
@@ -193,7 +193,7 @@ function BlockPolicySelect({ v, block, position }: { v: Page; block: Page['block
     <select {...attr} aria-label={`${t('rules.blockOverlapPolicyFor')} ${block.id}`} ref={field} disabled={v.readOnly}>
       {block.options.map((o) => (
         <option key={o.value} value={o.value}>
-          {tText(o.label)}
+          {o.label}
         </option>
       ))}
     </select>

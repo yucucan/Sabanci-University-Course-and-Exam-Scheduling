@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { t, tText } from '../i18n.ts';
+import { t, tDay } from '../i18n.ts';
 import RecordFields from '../RecordFields.tsx';
 import { closeDialog, useRecordDialog } from './dialogState.ts';
 import { now } from '../hooks.ts';
@@ -18,14 +18,14 @@ export default function RecordDialog() {
   return (
     <form id="edit-form">
       <div className="dialog-heading">
-        <h2 id="dialog-title">{m && `${(m.adding ? t('common.add') : t('common.edit'))} · ${tText(m.title)}`}</h2>
+        <h2 id="dialog-title">{m && `${(m.adding ? t('common.add') : t('common.edit'))} · ${t(m.title)}`}</h2>
         <button type="button" id="close-dialog" aria-label={t('records.close')} onClick={closeDialog}>
           ×
         </button>
       </div>
       {v.error && (
         <p className="dialog-error" role="alert">
-          {tText(v.error)}
+          {v.error}
         </p>
       )}
       <div id="fields" className="form-grid">
@@ -53,7 +53,7 @@ function Fields({ m }: { m: RecordDialogModel }) {
   };
   return (
     <>
-      {m.hint && <p className={m.hint.className}>{tText(m.hint.text)}</p>}
+      {m.hint && <p className={m.hint.className}>{t(m.hint.text)}</p>}
       <RecordFields fields={m.fields} onSelect={onSelect} custom={m.staffPicker ? { staffEmails: (field: RecordField) => <StaffPicker field={field} /> } : {}} />
       {m.examRooms && (
         <>
@@ -145,7 +145,7 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
               >
                 {meetings.days.map((day) => (
                   <option value={day.toUpperCase()} key={day}>
-                    {tText(day)}
+                    {tDay(day)}
                   </option>
                 ))}
               </select>
@@ -207,7 +207,7 @@ function StaffPicker({ field }: { field: RecordField }) {
   return (
     <>
       <label hidden>
-        {tText(field.label)}
+        {t(field.label)}
         <select name="staffEmails" multiple size={5} value={selected} disabled={independent} onChange={() => {}}>
           {options.map((o) => (
             <option value={o.value} key={o.value}>

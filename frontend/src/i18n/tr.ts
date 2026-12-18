@@ -7,6 +7,11 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'app.classrooms': 'Derslikler',
   'app.courses': 'Dersler',
 
+  // availability
+  'availability.available': 'Uygun',
+  'availability.preferred': 'Tercih edilen',
+  'availability.unavailable': 'Uygun değil',
+
   // checks
   'checks.allFindings': 'Tüm bulgular',
   'checks.noFindingsOfThisKind': 'Bu türde bulgu yok.',
@@ -29,7 +34,6 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'common.edit': 'Düzenle',
   'common.examChecks': 'Sınav kontrolleri',
   'common.examScheduling': 'Sınav planlaması',
-  'common.findRooms': 'Derslik bul',
   'common.general': 'Genel Ayarlar',
   'common.generatePlacementsRunMinimalDisruption': 'Yerleşim oluşturun, en az bozulmayla onarım yapın veya sığdırma yollarını karşılaştırın.',
   'common.hardConflicts': 'Kesin çakışmalar',
@@ -83,14 +87,8 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'exams.awaitingAllocation': 'yer bekliyor',
   'exams.exams2': 'Sınavlar',
 
-  // feedback
-
   // footer
   'footer.sub': 'Ders, derslik ve sınav planlama',
-
-  // general
-
-  // guide
 
   // header
   'header.data': 'Veri ▾',
@@ -98,9 +96,9 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'header.importJson': 'JSON İçe Aktar',
   'header.reset': 'Varsayılan veriyi geri yükle',
   'header.spreadsheets': 'E-Tablolar',
+  'header.subtitle': 'Ders, derslik ve sınav planlama',
   'header.themeDark': '☾ Koyu',
   'header.themeLight': '☀ Açık',
-  'header.subtitle': 'Ders, derslik ve sınav planlama',
   'header.undo': 'Geri Al',
 
   // nav
@@ -124,8 +122,6 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'nav.rules': 'Rol & Blok Kuralları',
   'nav.semesters': 'Paylaşılan dönemler',
   'nav.timetable': 'Haftalık ders programı',
-
-  // notFound
 
   // occupancy
   'occupancy.free': 'Boş',
@@ -151,19 +147,16 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'overview.weeklyRoomLoad40Grid': 'HAFTALIK DERSLİK YOĞUNLUĞU (:40)',
   'overview.weeklyTimetable40': 'Haftalık Program (:40)',
 
-  // planning
-
   // records
-  'records.available': 'Uygun',
   'records.cancel': 'İptal',
   'records.saveChanges': 'Değişiklikleri kaydet',
-
-  // rules
 
   // semesters
   'semesters.sharedSemesters': 'Paylaşılan dönemler',
 
   // shared
+  'shared.bannerwebTerms': '83 BannerWeb dönemi →',
+  'shared.localBrowserWorkspace': 'Yerel tarayıcı çalışma alanı',
   'shared.postgresqlLive': 'PostgreSQL Canlı',
   'shared.postgresqlReady': 'PostgreSQL Hazır',
 
@@ -190,6 +183,4 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'timetable.savePlacement': 'Yerleşimi kaydet',
   'timetable.unplaceTime': 'Saati kaldır',
   'timetable.weeklyTimetable': 'Haftalık ders programı',
-
-  // welcome
 };

@@ -1,4 +1,5 @@
 import { sharedViewer } from '../hooks.ts';
+import type { MessageKey } from '../i18n.ts';
 import { studio } from '../timetable/model.ts';
 import { data, days } from '../core/app.ts';
 import { classroomFinderModel, dayCodes, occupancyModel, percentage, roomTimetableModel, roomTitle, sessionKey, windowValid } from '../core/occupancy.ts';
@@ -16,11 +17,11 @@ export type FinderView = ReturnType<typeof finderModel>;
 export type HeatmapView = ReturnType<typeof heatmapModel>;
 export type RoomPageView = ReturnType<typeof roomModel>;
 
-const SORTS = [
-  ['code', 'Room code: A–Z'],
-  ['name', 'Room name: A–Z'],
-  ['capacity-desc', 'Capacity: highest first'],
-  ['capacity', 'Capacity: lowest first'],
+const SORTS: [string, MessageKey][] = [
+  ['code', 'planning.roomCodeAZ'],
+  ['name', 'occupancy.roomNameAZ'],
+  ['capacity-desc', 'planning.capacityHighestFirst'],
+  ['capacity', 'planning.capacityLowestFirst'],
 ];
 
 // Campus, building, minimum seats and classroom types: the scope both pages filter rooms by.

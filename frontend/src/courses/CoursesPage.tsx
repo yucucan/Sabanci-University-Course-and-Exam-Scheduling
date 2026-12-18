@@ -1,7 +1,7 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, type MessageKey } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
-import ViewControls from '../ViewControls.tsx';
+import ViewControls, { type SortChoice } from '../ViewControls.tsx';
 import { useMemo, useReducer } from 'react';
 import { now, sharedViewer, useModel } from '../hooks.ts';
 import { useViewState } from '../viewState.ts';
@@ -12,7 +12,7 @@ import type { Choice } from '../core/record-models.ts';
 
 type Page = ReturnType<typeof courseListModel> & {
   filters: Record<Filter, string>;
-  sorts: Choice[];
+  sorts: SortChoice[];
   active: number;
   refused: number;
   readOnly: boolean;
@@ -32,19 +32,23 @@ export default function CoursesPage() {
   const model = useModel(() => courseListModel(view), [view]);
   const v = useMemo((): Page => {
     const filters = Object.fromEntries((Object.keys(FILTERS) as Filter[]).map((key) => [key, view[key]])) as Record<Filter, string>;
-    const sorts: Choice[] = SORTS.map(([value, label]) => ({ value, label }));
+    const sorts: SortChoice[] = SORTS.map(([value, label]) => ({ value, label }));
     // A column heading can sort by any column; the Sort list then names that column too.
     if (!SORTS.some(([value]) => value === view.sort)) {
       const key = view.sort.replace('-desc', ''),
         column = model.columns.find((col) => col.key === key);
-      sorts.push({ value: view.sort, label: `${column?.label || key}: ${view.sort.endsWith('-desc') ? 'descending' : 'ascending'}` });
+      sorts.push({
+        value: view.sort,
+        label: 'courses.columnOrder',
+        params: { column: column ? t(column.label) : key, order: t(view.sort.endsWith('-desc') ? 'courses.descending' : 'courses.ascending') },
+      });
     }
     return { ...model, filters, sorts, active: Object.values(filters).filter((value) => value !== '').length, refused, readOnly: sharedViewer() };
   }, [model, view, refused]);
   const c = actions(refuse);
   return (
     <div>
-      <PageHeading title="Courses" description="Explore the course catalogue and collect the inputs needed for a teaching plan." />
+      <PageHeading title='app.courses' description='courses.exploreTheCourseCatalogueAnd' />
       <p className="course-schedule-hint">
         <strong>{t('courses.semesterPlanning')}</strong>{' '}
         {t(
@@ -66,10 +70,10 @@ export default function CoursesPage() {
 
 interface SelectProps {
   id: string;
-  label: string;
+  label: MessageKey;
   value: string;
   options: Choice[];
-  placeholder: string;
+  placeholder: MessageKey;
   onChange: (value: string) => void;
   view: unknown;
 }
@@ -78,12 +82,12 @@ function Select({ id, label, value, options, placeholder, onChange, view }: Sele
   const field = useField(view, value, (el) => onChange(el.value));
   return (
     <label>
-      {tText(label)}
+      {t(label)}
       <select id={id} ref={field}>
-        <option value="">{tText(placeholder)}</option>
+        <option value="">{t(placeholder)}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {tText(o.label)}
+            {o.label}
           </option>
         ))}
       </select>
@@ -104,14 +108,14 @@ function Filters({ v, c }: { v: Page; c: Actions }) {
           {t('courses.searchCourses')}
           <input id="course-search" type="search" placeholder={t('courses.courseCodeTitleOrNotes')} ref={search} />
         </label>
-        <Select id="course-department" label="Subject" value={f.department} options={v.departments} placeholder="All subjects" onChange={(value: string) => c.setFilter('department', value)} view={v} />
-        <Select id="course-status" label="Open status" value={f.status} options={plain(OPEN_STATUSES)} placeholder="All statuses" onChange={(value) => c.setFilter('status', value)} view={v} />
+        <Select id="course-department" label='courses.subject' value={f.department} options={v.departments} placeholder='courses.allSubjects' onChange={(value: string) => c.setFilter('department', value)} view={v} />
+        <Select id="course-status" label='rules.openStatus' value={f.status} options={plain(OPEN_STATUSES)} placeholder='common.allStatuses' onChange={(value) => c.setFilter('status', value)} view={v} />
         <Select
           id="course-schedule-status"
-          label="In this semester’s schedule"
+          label='rules.inThisSemestersSchedule'
           value={f.scheduleStatus}
           options={plain(['On', 'Off'])}
-          placeholder="All courses"
+          placeholder='courses.allCourses'
           onChange={(value) => c.setFilter('scheduleStatus', value)}
           view={v}
         />
@@ -144,7 +148,7 @@ function CourseTable({ v, c }: { v: Page; c: Actions }) {
               {v.columns.map((col) => (
                 <th scope="col" aria-sort={order(col.key)} key={col.key}>
                   <button type="button" className="sort-button" data-sort={col.key} onClick={() => c.sortColumn(col.key)}>
-                    {tText(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓', none: '↕' }[order(col.key)]}</span>
+                    {t(col.label)} <span aria-hidden="true">{{ ascending: '↑', descending: '↓', none: '↕' }[order(col.key)]}</span>
                   </button>
                 </th>
               ))}
@@ -238,7 +242,7 @@ function IntakeRegister({ register }: { register: Page['register'] }) {
               <tr>
                 {register.columns.map((label) => (
                   <th scope="col" key={label}>
-                    {tText(label)}
+                    {t(label)}
                   </th>
                 ))}
               </tr>

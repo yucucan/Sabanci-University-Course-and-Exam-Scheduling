@@ -2,20 +2,20 @@ import { planning } from './store.ts';
 
 export { useCommit, useField } from '../fields.ts';
 export { PageHeading, Stat } from '../ui.tsx';
-import { t, tText } from '../i18n.ts';
+import { t } from '../i18n.ts';
 
 // Links between the three Schedule & Repair pages.
 const PAGES = [
-  ['planning', 'Schedule review'],
-  ['planning/counterfactual', 'Capacity comparison'],
-  ['planning/session', 'Room comparison'],
+  ['planning', 'common.scheduleReview'],
+  ['planning/counterfactual', 'guide.capacityComparison'],
+  ['planning/session', 'planning.roomComparison'],
 ] as const;
 export function PlanningNav({ active }: { active: string }) {
   return (
     <div className="view-switch" role="navigation" aria-label="Schedule planning">
       {PAGES.map(([route, name]) => (
         <a key={route} href={'#' + route} {...(route === active ? { className: 'selected', 'aria-current': 'page' } : {})}>
-          {tText(name)}
+          {t(name)}
         </a>
       ))}
     </div>

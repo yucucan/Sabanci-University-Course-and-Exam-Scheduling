@@ -19,6 +19,12 @@ if(!fs.existsSync(reactBundle))throw Error('Run npm run build first: '+reactBund
 evaluate(fs.readFileSync(reactBundle,'utf8'));
 const route=hash=>{window.location.hash=hash;evaluate('render()');};
 const change=(selector,value)=>{const input=document.querySelector(selector);assert.ok(input,selector);input.value=value;input.dispatchEvent(new window.Event('change',{bubbles:true}));};
+// Label keys (src/i18n/en.ts) must never reach the page: every one is shown through t().
+const labelKeys=new Set([...fs.readFileSync(path.join(__dirname,'src','i18n','en.ts'),'utf8').matchAll(/^  '([^']+)': /gm)].map(m=>m[1]));
+const leakedKeys=()=>{
+  const texts=[document.body.textContent,...[...document.querySelectorAll('[aria-label],[title],[placeholder]')].flatMap(el=>['aria-label','title','placeholder'].map(a=>el.getAttribute(a)||''))];
+  return [...new Set(texts.flatMap(text=>text.match(/\b[a-z]+\.[a-z][A-Za-z0-9]*\b/g)||[]).filter(word=>labelKeys.has(word)))];
+};
 const visible=selector=>[...document.querySelectorAll(selector)].filter(el=>!el.hidden);
 (async()=>{
 try{
@@ -51,6 +57,7 @@ try{
     assert.ok(!document.querySelector('#main').textContent.includes('Kitai'),hash);
     assert.doesNotMatch(document.title+' '+document.body.textContent,
       /\b(?:draft|proposal|proposed|prototype)\b|About these examples|Load presentation example/i,hash);
+    assert.deepEqual(leakedKeys(),[],hash);
   }
   const feedbackRecords=[];
   let rejectFeedback=false;
@@ -1234,6 +1241,8 @@ try{
   route('occupancy');
   assert.equal(document.querySelector('#main h1').textContent,'Derslik doluluğu');
   assert.match(document.querySelector('#main').textContent,/Pazartesi|Pzt/);
+  for(const hash of ['dashboard','general','instructors','instructors/occupancy','classrooms','courses','rules','issues','planning','planning/session','planning/counterfactual','help','timetable','occupancy','exams','exam-allocation','feedback','courses/edit/0','instructors/edit/0']){route(hash);assert.deepEqual(leakedKeys(),[],'tr '+hash);}
+  route('occupancy');
   langButton('en').click();
   assert.equal(document.querySelector('[data-i18n="nav.courses"]').textContent,'Courses');
   assert.equal(document.querySelector('#main h1').textContent,'Room occupancy');

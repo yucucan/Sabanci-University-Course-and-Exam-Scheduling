@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, tRole, type MessageKey } from '../i18n.ts';
 import { people } from './view.ts';
 import type { HeatmapView } from './model.ts';
 
@@ -7,12 +7,14 @@ import type { HeatmapView } from './model.ts';
 export function StaffNav({ active, readOnly }: { active: string; readOnly: boolean }) {
   return (
     <div className="view-switch">
-      {[
-        ['instructors', 'Find teaching staff'],
-        ['instructors/occupancy', 'Weekly staff availability'],
-      ].map(([route, label]) => (
+      {(
+        [
+          ['instructors', 'staff.findTeachingStaff'],
+          ['instructors/occupancy', 'staff.weeklyStaffAvailability'],
+        ] satisfies [string, MessageKey][]
+      ).map(([route, label]) => (
         <a key={route} href={'#' + route} {...(route === active ? { className: 'selected', 'aria-current': 'page' } : {})}>
-          {tText(label)}
+          {t(label)}
         </a>
       ))}
       <button type="button" className="primary" data-action="add" data-key="instructors" disabled={readOnly}>
@@ -66,7 +68,7 @@ export function StaffFilters({ view, scope }: { view: unknown; scope: HeatmapVie
           {scope.roles.map((role) => (
             <label className="type-chip" key={role.value}>
               <input type="checkbox" data-staff-role={role.value} checked={role.checked} onChange={() => toggleRole(role.value)} />
-              <span>{tText(role.value)}</span>
+              <span>{tRole(role.value)}</span>
             </label>
           ))}
         </fieldset>

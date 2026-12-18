@@ -1,4 +1,4 @@
-import { t, tText } from '../i18n.ts';
+import { t, isMessageKey } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import { exams, allocationModel, type AllocationModel } from './model.ts';
 import { useModel } from '../hooks.ts';
@@ -11,7 +11,7 @@ export default function ExamAllocationPage() {
   const e = exams;
   return (
     <div>
-      <PageHeading title="Allocate rooms and times" description="Generate and review proposed placements for midterms and finals." />
+      <PageHeading title='exams.allocateRoomsAndTimes2' description='exams.generateAndReviewProposedPlacements' />
       <p className="backend-solver-link">
         <a href="#semesters">{t('exams.openPostgresqlSchedulingRuns83')}</a>
       </p>
@@ -38,7 +38,7 @@ export default function ExamAllocationPage() {
               {v.relax.map((option) => (
                 <label key={option.key}>
                   <input type="checkbox" data-exam-relax={option.key} checked={option.checked} onChange={(event) => e.setOption(option.key, event.target.checked)} />{' '}
-                  {tText(option.label)}
+                  {t(option.label)}
                 </label>
               ))}
             </div>
@@ -75,7 +75,7 @@ function Review({ review, readOnly }: { review: NonNullable<AllocationModel['rev
           </strong>
           <ul>
             {relaxLabels.map((label) => (
-              <li key={label}>{tText(label)}</li>
+              <li key={label}>{isMessageKey(label) ? t(label) : label}</li>
             ))}
           </ul>
           {constraintChanges.length > 0 && (

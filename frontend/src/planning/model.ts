@@ -127,13 +127,13 @@ function reviewView() {
 
 // Capacity comparison: saved before/after measurements and free room capacity by type.
 const MEASURES = [
-  ['Booked seat fill', 'seatFillPct', '%'],
-  ['Unused booked capacity', 'wastedSeatHours', ' seat-hours'],
-  ['Sections over capacity', 'overflowSections', ''],
-  ['Unplaced sessions', 'unplacedSessions', ''],
-  ['Travel and turnaround findings', 'travelViolations', ''],
-  ['Cohort and rule findings', 'cohortClashes', ''],
-  ['Building preference score', 'avgBuildingScore', ' / 100'],
+  ['overview.bookedSeatFill', 'seatFillPct', '%'],
+  ['planning.unusedBookedCapacity', 'wastedSeatHours', ' seat-hours'],
+  ['planning.sectionsOverCapacity', 'overflowSections', ''],
+  ['planning.unplacedSessions', 'unplacedSessions', ''],
+  ['planning.travelAndTurnaroundFindings', 'travelViolations', ''],
+  ['planning.cohortAndRuleFindings', 'cohortClashes', ''],
+  ['planning.buildingPreferenceScore', 'avgBuildingScore', ' / 100'],
 ] as const;
 function capacityView() {
   const current = computeScheduleMetrics();

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { t, tText } from '../i18n.ts';
+import { t, tDay } from '../i18n.ts';
 import { studio } from './store.ts';
 import type { EditorView } from './model.ts';
 
@@ -85,7 +85,7 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
           <select name="day" value={day} onChange={(ev) => setDay(ev.target.value)}>
             {e.days.map((d) => (
               <option key={d.value} value={d.value}>
-                {tText(d.label)}
+                {tDay(d.label)}
               </option>
             ))}
           </select>
@@ -159,9 +159,9 @@ function AssignSlot({ e }: { e: Of<'assign'> }) {
     studio().place(String(new FormData(event.currentTarget).get('sessionKey') || ''));
   };
   return (
-    <Card title={`${t('timetable.assign')} ${tText(e.day)} ${e.start}`} onClose={() => studio().clearSlot()}>
+    <Card title={`${t('timetable.assign')} ${tDay(e.day)} ${e.start}`} onClose={() => studio().clearSlot()}>
       <p className="muted">
-        {t('timetable.placeASectionInto')} <strong>{e.target}</strong> ({tText(e.day)} {e.start}–{e.end}).
+        {t('timetable.placeASectionInto')} <strong>{e.target}</strong> ({tDay(e.day)} {e.start}–{e.end}).
       </p>
       <form id="studio-place-slot-form" className="studio-form" onSubmit={submit}>
         <label>

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
-import { t, tText } from '../i18n.ts';
+import { t, type MessageKey } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import { feedback, type FeedbackEntry, type StagedReport } from './model.ts';
 import { now } from '../hooks.ts';
@@ -24,9 +24,9 @@ const message = (error: unknown) => (error instanceof Error ? error.message : ''
 //
 // The form fields are uncontrolled: what is typed stays in the form until it is sent. Updates that
 // follow a request are drawn at once (flushSync), so the page is up to date when the request settles.
-const NOTE: Record<Kind, string> = {
-  improvement: 'Describe the change and which scheduling task it would help.',
-  bug: 'Include the page, steps, and what you expected to happen.',
+const NOTE: Record<Kind, MessageKey> = {
+  improvement: 'feedback.describeTheChangeAndWhich',
+  bug: 'feedback.includeThePageStepsAnd',
 };
 
 export default function FeedbackPage() {
@@ -85,7 +85,7 @@ export default function FeedbackPage() {
     const summary = fields.summary.value.trim();
     const details = fields.details.value.trim();
     if (!summary || !details) {
-      setStatus('Enter a summary and details before saving.');
+      setStatus(t('feedback.enterASummaryAndDetails'));
       fields[summary ? 'details' : 'summary'].focus();
       return;
     }
@@ -98,12 +98,12 @@ export default function FeedbackPage() {
       const entries = f.saveLocal(entry);
       done();
       setBoard({ state: 'ready', entries });
-      setStatus('Feedback saved in this browser.');
+      setStatus(t('feedback.feedbackSavedInThisBrowser'));
       return;
     }
     now(() => {
       setBusy(true);
-      setStatus('Submitting feedback…');
+      setStatus(t('feedback.submittingFeedback'));
     });
     try {
       await f.publish(entry, submissionKey.current);
@@ -112,10 +112,10 @@ export default function FeedbackPage() {
       await refresh();
       now(() => {
         done();
-        setStatus('Feedback submitted.');
+        setStatus(t('feedback.feedbackSubmitted'));
       });
     } catch (error) {
-      now(() => setStatus((message(error) || 'Feedback could not be submitted.') + ' ' + t('feedback.yourTextIsStillIn')));
+      now(() => setStatus((message(error) || t('feedback.feedbackCouldNotBeSubmitted')) + ' ' + t('feedback.yourTextIsStillIn')));
     } finally {
       now(() => setBusy(false));
     }
@@ -124,13 +124,13 @@ export default function FeedbackPage() {
   // Reports kept in this browser download at once; the shared board's archive is read page by page.
   async function download() {
     setDownloading(true);
-    setStatus('Preparing download…');
+    setStatus(t('feedback.preparingDownload'));
     try {
       const entries = v.local ? f.all(true) : await f.all(false);
       f.download(entries);
       now(() => setStatus(`${t('feedback.downloaded')} ${entries.length} ${t('feedback.feedbackEntries')}`));
     } catch {
-      now(() => setStatus('The complete feedback list could not be downloaded.'));
+      now(() => setStatus(t('feedback.theCompleteFeedbackListCould')));
     } finally {
       now(() => setDownloading(false));
     }
@@ -140,14 +140,14 @@ export default function FeedbackPage() {
   const failed = board.state === 'error';
   const visibility = !loaded
     ? failed
-      ? 'Feedback could not be loaded. Retry when the shared service is available.'
-      : 'Checking feedback availability…'
+      ? 'feedback.feedbackCouldNotBeLoaded'
+      : 'feedback.checkingFeedbackAvailability'
     : v.local
-      ? 'Reports are saved in this browser. Download them to share with others.'
-      : 'Planners using this local installation can read and download your report’s type, summary, details, and date.';
+      ? 'feedback.reportsAreSavedInThis'
+      : 'feedback.plannersUsingThisLocalInstallation';
   return (
     <div>
-      <PageHeading title="Improvements and bugs" description="Suggest a change, report a bug, or read recent feedback from other testers." />
+      <PageHeading title='common.improvementsAndBugs' description='feedback.suggestAChangeReportA' />
       <section className="panel">
         <div className="section-heading">
           <h2>{t('feedback.feedback')}</h2>
@@ -157,7 +157,7 @@ export default function FeedbackPage() {
         </div>
         <div className="panel-content">
           <form id="feedback-form" ref={form} onSubmit={onSubmit} onInput={onInput}>
-            <p id="feedback-visibility">{tText(visibility)}</p>
+            <p id="feedback-visibility">{t(visibility)}</p>
             <div className="form-grid">
               <label>
                 {t('feedback.type')}
@@ -175,7 +175,7 @@ export default function FeedbackPage() {
                   {t('common.details')}
                   <textarea name="details" rows={4} required maxLength={2000} aria-describedby="feedback-details-note" disabled={busy} />
                 </label>
-                <small id="feedback-details-note">{tText(NOTE[kind] || NOTE.improvement)}</small>
+                <small id="feedback-details-note">{t(NOTE[kind] || NOTE.improvement)}</small>
               </div>
             </div>
             <div className="dialog-actions">
@@ -184,7 +184,7 @@ export default function FeedbackPage() {
               </button>
             </div>
             <p id="feedback-status" role="status">
-              {tText(status)}
+              {status}
             </p>
           </form>
           {loaded && !v.local && <ImportPanel onPublished={refresh} />}
@@ -198,19 +198,19 @@ export default function FeedbackPage() {
         </div>
       </section>
       <div className="dashboard-columns" id="feedback-board">
-        <Column title="Recent improvements" id="feedback-improvements" board={board} kind="improvement" empty="No improvements submitted yet." />
-        <Column title="Recent bug reports" id="feedback-bugs" board={board} kind="bug" empty="No bugs reported yet." />
+        <Column title='feedback.recentImprovements' id="feedback-improvements" board={board} kind="improvement" empty='feedback.noImprovementsSubmittedYet' />
+        <Column title='feedback.recentBugReports' id="feedback-bugs" board={board} kind="bug" empty='feedback.noBugsReportedYet' />
       </div>
     </div>
   );
 }
 
-function Column({ title, id, board, kind, empty }: { title: string; id: string; board: Board; kind: Kind; empty: string }) {
+function Column({ title, id, board, kind, empty }: { title: MessageKey; id: string; board: Board; kind: Kind; empty: MessageKey }) {
   const records = board.entries.filter((record) => record.kind === kind);
   return (
     <section className="panel">
       <div className="section-heading">
-        <h2>{tText(title)}</h2>
+        <h2>{t(title)}</h2>
       </div>
       <div className="panel-content" id={id}>
         {board.state === 'loading' && t('feedback.loading')}
@@ -226,7 +226,7 @@ function Column({ title, id, board, kind, empty }: { title: string; id: string; 
               ))}
             </ul>
           ) : (
-            <p className="empty">{tText(empty)}</p>
+            <p className="empty">{t(empty)}</p>
           ))}
       </div>
     </section>

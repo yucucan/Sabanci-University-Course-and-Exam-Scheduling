@@ -3,6 +3,7 @@ import type { BlockPolicy, Classroom, Course, Lab, RecordKey, Section, TableKey,
 import type { Issue } from '../IssueCard.tsx';
 import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
 import type { FormRecord } from './app.ts';
+import { english } from '../i18n.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -160,15 +161,15 @@ function validateRecordFields(record: FormRecord, key: RecordKey, index?: number
       if(spec.optional&&value===undefined)continue;
       const allowed=new Set(options(spec.options));
       if(!Array.isArray(value)||new Set(value).size!==value.length||value.some(item=>!allowed.has(item))){
-        return `Choose existing ${spec.label.toLowerCase()} without duplicates.`;
+        return `Choose existing ${english(spec.label).toLowerCase()} without duplicates.`;
       }
       continue;
     }
     if(spec.optional&&(value===undefined||value===''))continue;
-    if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(value):Number.isInteger(value))||value<0))return `${spec.label} must be a nonnegative ${spec.step==='any'?'number':'whole number'}.`;
-    if(spec.type!=='number'&&(typeof value!=='string'||!value.trim()))return `${spec.label} is required.`;
-    if(spec.type==='select'&&!options(spec.options,parent).includes(value))return `Choose an existing ${spec.label.toLowerCase()}.`;
-    if(spec.type==='time'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return `${spec.label} must be a valid time.`;
+    if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(value):Number.isInteger(value))||value<0))return `${english(spec.label)} must be a nonnegative ${spec.step==='any'?'number':'whole number'}.`;
+    if(spec.type!=='number'&&(typeof value!=='string'||!value.trim()))return `${english(spec.label)} is required.`;
+    if(spec.type==='select'&&!options(spec.options,parent).includes(value))return `Choose an existing ${english(spec.label).toLowerCase()}.`;
+    if(spec.type==='time'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return `${english(spec.label)} must be a valid time.`;
     if(spec.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return 'Enter a valid email address.';
   }
   if(key==='instructors'&&!data.departments.some(d=>d.abbreviation===record.department&&d.faculty===record.faculty))return 'Choose a department belonging to the selected faculty.';
@@ -673,16 +674,16 @@ function validateImport(input: unknown): Workspace {
         if(['sections','labs'].includes(key)&&r.fixedTime!==undefined&&typeof r.fixedTime!=='boolean')throw new Error('Fixed time must be true or false.');
         if(['sections','labs'].includes(key)){
           const meetingProblem=meetingValidation(r,false);
-          if(meetingProblem)throw new Error(`${titles[key]}: ${meetingProblem}`);
+          if(meetingProblem)throw new Error(`${english(titles[key])}: ${meetingProblem}`);
         }
         for(const spec of schemas[key]){
           if(spec.multiple)continue; // validate() checks membership and shape against the imported workspace.
           if(spec.optional&&(r[spec.key]===undefined||r[spec.key]===''))continue;
-          if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(r[spec.key]):Number.isInteger(r[spec.key]))||r[spec.key]<0))throw new Error(`Invalid ${key}: ${spec.label}.`);
-          if(spec.type!=='number'&&typeof r[spec.key]!=='string')throw new Error(`Invalid ${key}: ${spec.label}.`);
+          if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(r[spec.key]):Number.isInteger(r[spec.key]))||r[spec.key]<0))throw new Error(`Invalid ${key}: ${english(spec.label)}.`);
+          if(spec.type!=='number'&&typeof r[spec.key]!=='string')throw new Error(`Invalid ${key}: ${english(spec.label)}.`);
         }
         const problem=validate(r,key,undefined,parent);
-        if(problem)throw new Error(`${titles[key]}: ${problem}`);
+        if(problem)throw new Error(`${english(titles[key])}: ${problem}`);
         const identity=recordIdentity(key,r);
         if(identity){if(unique.has(identity))throw new Error(`Duplicate ${key}: ${identity}`);unique.add(identity);}
         if(r.availability!==undefined){

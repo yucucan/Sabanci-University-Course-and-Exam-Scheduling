@@ -6,6 +6,7 @@ import type { Instructor, RecordKey, StaffPolicy, StaffRole, Workspace } from '.
 import type { Issue } from '../IssueCard.tsx';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 /** What decides how a session's lead instructor is checked for clashes. */
@@ -51,15 +52,15 @@ function normalizeStaffData(workspace: Workspace): Workspace {
 }
 normalizeStaffData(data);
 normalizeStaffData(window.EXAMPLE_DATA);
-titles.instructors = 'Teaching staff';
-schemas.instructors.splice(3, 0, {...f('role', 'Staff role', 'select', staffRoles), default: 'Instructor'});
+titles.instructors = 'common.teachingStaff';
+schemas.instructors.splice(3, 0, {...f('role', 'staff.staffRole', 'select', staffRoles), default: 'Instructor'});
 for (const key of ['sections', 'labs'] as const) {
   const leadIdx = schemas[key].findIndex(spec => spec.key === 'instructor');
-  schemas[key][leadIdx].label = 'Lead instructor';
-  schemas[key].splice(leadIdx + 1, 0, {...f('staffPolicy', 'Staff conflict policy', 'select', staffPolicies), optional: true, default: 'Check Conflicts', emptyLabel: 'Check Conflicts (default)'});
+  schemas[key][leadIdx].label = 'common.leadInstructor';
+  schemas[key].splice(leadIdx + 1, 0, {...f('staffPolicy', 'staff.staffConflictPolicy', 'select', staffPolicies), optional: true, default: 'Check Conflicts', emptyLabel: 'staff.checkConflictsDefault'});
   schemas[key].splice(2, 0,
-    {...f('teachingAssistant', 'Teaching assistant', 'select', 'teachingAssistantEmails'), optional: true},
-    {...f('learningAssistant', 'Learning assistant', 'select', 'learningAssistantEmails'), optional: true});
+    {...f('teachingAssistant', 'staff.teachingAssistant', 'select', 'teachingAssistantEmails'), optional: true},
+    {...f('learningAssistant', 'staff.learningAssistant', 'select', 'learningAssistantEmails'), optional: true});
 }
 function optionLabel(source: string, value: string): string {
   if (source === 'courseCodes') {
@@ -131,11 +132,11 @@ function staffWindow(person: Instructor, day: string, start: string, end: string
   const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && calendarsMeet(a, b) && !(staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b))));
   return {sessions, busy: sessions.length > 0, blocked: unavailable.length > 0, free: !sessions.length && !unavailable.length, collision};
 }
-function staffStatus(state: Pick<StaffState, 'collision' | 'busy' | 'blocked'>): [string, string] {
-  if (state.collision || state.busy && state.blocked) return ['conflict', 'Schedule conflict'];
-  if (state.busy) return ['occupied', 'Teaching'];
-  if (state.blocked) return ['blocked', 'Unavailable'];
-  return ['free', 'Free'];
+function staffStatus(state: Pick<StaffState, 'collision' | 'busy' | 'blocked'>): [string, MessageKey] {
+  if (state.collision || state.busy && state.blocked) return ['conflict', 'staff.scheduleConflict'];
+  if (state.busy) return ['occupied', 'staff.teaching2'];
+  if (state.blocked) return ['blocked', 'common.unavailable2'];
+  return ['free', 'occupancy.free'];
 }
 // A person's teaching hours on `day` (every day when blank), for sorting.
 function staffSortRecord(person: Instructor, sessions: Session[] = sessionsForStaff(person, true), day = '') {
@@ -161,7 +162,7 @@ function staffUnscheduledCount(people: Instructor[]): number {
 }
 export interface StaffSessionView { key: string; name: string; courseIndex: number; day: string; start: string; end: string; classroom?: string; assignment: string }
 export interface StaffFinderRow {
-  index: number; email: string; href: string; name: string; role: string; department: string; faculty: string; style: string; label: string;
+  index: number; email: string; href: string; name: string; role: string; department: string; faculty: string; style: string; label: MessageKey;
   hours: string; min: number; max: number; aboveMax: boolean; sessions: StaffSessionView[]; search: string;
 }
 const staffSessionView = (person: Instructor, s: Session): StaffSessionView => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end,
@@ -199,6 +200,7 @@ function staffFinderModel(view: Partial<StaffView> = staffViewDefaults(), base =
   return {...base, query: view.query || '', rows: query ? base.rows.filter(row => row.search.includes(query)) : base.rows};
 }
 
+const STAFF_NOTES: Record<'blocked' | 'free', MessageKey> = { blocked: 'staff.personalAvailabilityRestriction', free: 'staff.freeForTheEntireInterval' };
 function staffSlotInspectorModel(view: Partial<StaffView> = staffViewDefaults()) {
   const slot = view.slot;
   if (!slot) return null;
@@ -207,7 +209,7 @@ function staffSlotInspectorModel(view: Partial<StaffView> = staffViewDefaults())
   return {...slot, free: states.filter(s => s.free).length, teaching: states.filter(s => s.busy).length, people: states.map(state => {
     const [style, label] = staffStatus(state);
     return {email: state.person.email, href: staffHref(state.person), name: staffName(state.person), role: staffRole(state.person), style, label,
-      detail: state.sessions.map(s => s.name).join(', ') || (state.blocked ? 'Personal availability restriction' : 'Free for the entire interval')};
+      classes: state.sessions.map(s => s.name).join(', '), note: STAFF_NOTES[state.blocked ? 'blocked' : 'free']};
   })};
 }
 

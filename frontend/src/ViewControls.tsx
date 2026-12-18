@@ -1,17 +1,24 @@
 import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useField } from './fields.ts';
-import { t, tText } from './i18n.ts';
+import { t, type MessageKey } from './i18n.ts';
 
 // The Filters and Sort bar of list pages: the filters stay folded away until asked for, and the
 // count says how many are narrowing the list. Same structure and ids as the classic pages.
+/** An order of the Sort list: its value and label, with the label's {placeholders}. */
+export interface SortChoice {
+  value: string;
+  label: MessageKey;
+  params?: Record<string, string>;
+}
+
 interface Props {
   /** The page's view: the Sort list shows `sort` again whenever it changes. */
   view: unknown;
   /** How many filters narrow the list (0 for none). */
   active?: number;
   onClear?: () => void;
-  sorts?: { value: string; label: string }[];
+  sorts?: SortChoice[];
   sort?: string;
   onSort?: (sort: string) => void;
   /** The filter fields; without them there is no Filters button. */
@@ -57,7 +64,7 @@ export default function ViewControls({ view, active, onClear, sorts, sort, onSor
             <select id="view-sort" ref={sortField}>
               {sorts.map((o) => (
                 <option key={o.value} value={o.value}>
-                  {tText(o.label)}
+                  {t(o.label, o.params)}
                 </option>
               ))}
             </select>

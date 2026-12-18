@@ -1,17 +1,17 @@
 import { PageHeading, PlanningNav, Stat, useField } from './common.tsx';
 import { planning, usePlanning } from './store.ts';
 import { useMemo, useState } from 'react';
-import { t, tText } from '../i18n.ts';
+import { t } from '../i18n.ts';
 import { now } from '../hooks.ts';
 import { compareRecords } from '../core/workspace.ts';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and
 // building preference. Ranking and checks: roomCandidates (occupancy.ts), through ./model.ts.
 const SORTS = [
-  ['score-desc', 'Recommendation score: highest first'],
-  ['code', 'Room code: A–Z'],
-  ['capacity', 'Capacity: lowest first'],
-  ['capacity-desc', 'Capacity: highest first'],
+  ['score-desc', 'planning.recommendationScoreHighestFirst'],
+  ['code', 'planning.roomCodeAZ'],
+  ['capacity', 'planning.capacityLowestFirst'],
+  ['capacity-desc', 'planning.capacityHighestFirst'],
 ] as const;
 
 // Whole percentages only; anything else is refused by the model and the field shows the saved value again.
@@ -39,7 +39,7 @@ export default function RoomComparisonPage() {
   const building = useField<HTMLInputElement>(v, 100 - v.weight, (el) => planning().setRooms('weight', 100 - percent(el)));
   return (
     <div>
-      <PageHeading title="Room comparison" description="Compare room choices for a teaching session and explain the checks behind each one." />
+      <PageHeading title='planning.roomComparison' description='planning.compareRoomChoicesForA' />
       <PlanningNav active="planning/session" />
       <div className="notice">
         {t('planning.compareRoomsForASelected')}
@@ -77,7 +77,7 @@ export default function RoomComparisonPage() {
               <select id="planning-sort" ref={sort}>
                 {SORTS.map(([value, label]) => (
                   <option key={value} value={value}>
-                    {tText(label)}
+                    {t(label)}
                   </option>
                 ))}
               </select>

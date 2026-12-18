@@ -1,4 +1,4 @@
-import { t, tText } from './i18n.ts';
+import {  } from './i18n.ts';
 
 /** One schedule finding (scheduleIssues in src/core/workspace.ts and staff.ts). */
 export interface Issue {
@@ -17,7 +17,7 @@ export default function IssueCard({ issue }: { issue: Issue }) {
         {issue.severity === 'error' ? '!' : 'i'}
       </span>
       <div>
-        <strong>{tText(issue.title)}</strong>
+        <strong>{issue.title}</strong>
         <p>{issue.description}</p>
       </div>
       <span aria-hidden="true">↗</span>

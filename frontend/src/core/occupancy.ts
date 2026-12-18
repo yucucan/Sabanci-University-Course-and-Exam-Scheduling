@@ -3,6 +3,7 @@ import { clone, data, days, esc, foldSearch, main, notify, persist, render, setD
 import type { Classroom, SessionDay } from '../../../shared/workspace';
 import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.ts';
 import type { Session } from './workspace.ts';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -173,14 +174,15 @@ function occupancyModel(view: Partial<RoomView> = roomViewDefaults()) {
   };
 }
 
-function statusLabel(state: Pick<RoomState, 'collision' | 'occupied' | 'blocked'>): [string, string] {
-  if (state.collision) return ['conflict', 'Room conflict'];
-  if (state.occupied && state.blocked) return ['conflict', 'Occupied + unavailable'];
-  if (state.occupied) return ['occupied', 'Occupied'];
-  if (state.blocked) return ['blocked', 'Unavailable'];
-  return ['free', 'Free'];
+function statusLabel(state: Pick<RoomState, 'collision' | 'occupied' | 'blocked'>): [string, MessageKey] {
+  if (state.collision) return ['conflict', 'occupancy.roomConflict'];
+  if (state.occupied && state.blocked) return ['conflict', 'occupancy.occupiedUnavailable'];
+  if (state.occupied) return ['occupied', 'occupancy.occupied'];
+  if (state.blocked) return ['blocked', 'common.unavailable2'];
+  return ['free', 'occupancy.free'];
 }
 
+const ROOM_NOTES: Record<'blocked' | 'free', MessageKey> = { blocked: 'occupancy.roomAvailabilityRestriction', free: 'occupancy.freeForTheCompleteInterval' };
 function slotInspectorModel(view: RoomView = roomViewDefaults()) {
   const slot = view.selectedSlot;
   if (!slot) return null;
@@ -188,7 +190,7 @@ function slotInspectorModel(view: RoomView = roomViewDefaults()) {
   return {...slot, free: summary.free, occupied: summary.occupied, blocked: summary.blocked, rooms: summary.states.map(state => {
     const [style, label] = statusLabel(state);
     return {code: state.room.code, href: roomHref(state.room.code), name: state.room.name, capacity: state.room.capacity, style, label,
-      detail: state.sessions.map(s => s.name).join(', ') || (state.blocked ? 'Room availability restriction' : 'Free for the complete interval')};
+      classes: state.sessions.map(s => s.name).join(', '), note: ROOM_NOTES[state.blocked ? 'blocked' : 'free']};
   })};
 }
 

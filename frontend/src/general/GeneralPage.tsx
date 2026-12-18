@@ -1,4 +1,4 @@
-import { t, tText } from '../i18n.ts';
+import { t } from '../i18n.ts';
 import RecordTable, { type RecordTableView } from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import { useMemo } from 'react';
@@ -16,7 +16,7 @@ export default function GeneralPage() {
   const list = { v, readOnly, setQuery, sortColumn };
   return (
     <div>
-      <PageHeading title="General" description="Configure the university, teaching spaces, and academic timetable." />
+      <PageHeading title='common.general' description='general.configureTheUniversityTeachingSpaces' />
       <div className="notice">
         <strong>{t('general.planningFoundations')}</strong>{' '}
         {t('general.teachingBlocksRunFor50')}
@@ -24,7 +24,7 @@ export default function GeneralPage() {
       <div className="stats">
         {v.stats.map((s) => (
           <a className="stat" href={'#' + s.href} key={s.key}>
-            {tText(s.label)}
+            {t(s.label)}
             <strong>{s.count}</strong>
           </a>
         ))}
@@ -56,7 +56,7 @@ interface ListProps {
 function ListPanel({ v, readOnly, table, open, setQuery, sortColumn }: ListProps) {
   return (
     <details className="panel" open={open}>
-      <summary>{tText(table.title)}</summary>
+      <summary>{t(table.title)}</summary>
       <div className="panel-content">
         <RecordTable view={v} table={table} readOnly={readOnly} onQuery={(value) => setQuery(table.key, value)} onSort={(column) => sortColumn(table.key, column)} />
       </div>

@@ -4,6 +4,7 @@ import { sessionStaff, staffName, staffRole } from './staff.ts';
 import { downloadCsvFile } from './spreadsheet-io.ts';
 import type { Classroom, Exam, ExamRoomDetail, ExamWindow } from '../../../shared/workspace';
 import type { Session } from './workspace.ts';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 /** The options Allocate rooms and times may bend; the fit-all search can also allow finals in class hours. */
@@ -22,12 +23,12 @@ let examReview: ExamReview | null=null;
 let avoidExamTeachingConflicts=true;
 const examRelaxSettings: Record<ExamRelaxFlag, boolean>={splitAcrossRooms:false,allowSameCourseParallel:false,rescheduleAssigned:false,allowSeatOverflow:false,ignoreUnavailability:false};
 const EXAM_RELAX_LABELS={
-  splitAcrossRooms:'Split large exams across multiple rooms (up to 4 rooms)',
-  allowSameCourseParallel:'Allow parallel exam sittings of the same course in separate rooms',
-  rescheduleAssigned:'Allow rescheduling already-assigned exams to free windows/rooms',
-  allowSeatOverflow:'Allow exam seat capacity overflow when total room seats fall short',
-  ignoreUnavailability:'Allow overriding classroom or invigilator unavailable slots'
-};
+  splitAcrossRooms:'exams.splitLargeExamsAcrossMultiple',
+  allowSameCourseParallel:'exams.allowParallelExamSittingsOf',
+  rescheduleAssigned:'exams.allowReschedulingAlreadyAssignedExams',
+  allowSeatOverflow:'exams.allowExamSeatCapacityOverflow',
+  ignoreUnavailability:'exams.allowOverridingClassroomOrInvigilator'
+} satisfies Record<string, MessageKey>;
 const examStartStep=15;
 /** An exam with a date, times and a room (the other fields are set together). */
 type AssignedExam = Exam & ExamSlot & { classroom: string };
@@ -279,8 +280,8 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
       unallocated.push({exam,reason});
     }
   }
-  const activeRelaxLabels: string[]=[];
-  if(relax.disableAvoidTeaching&&avoidTeaching)activeRelaxLabels.push('Allow scheduling finals during weekly class hours');
+  const activeRelaxLabels: MessageKey[]=[];
+  if(relax.disableAvoidTeaching&&avoidTeaching)activeRelaxLabels.push('exams.allowSchedulingFinalsDuringWeekly');
   for(const [k,lbl] of Object.entries(EXAM_RELAX_LABELS))if(relax[k as ExamRelaxFlag])activeRelaxLabels.push(lbl);
   return {baseline:JSON.stringify(data),placements,unallocated,constraintChanges,activeRelaxLabels,anyRelax};
 }

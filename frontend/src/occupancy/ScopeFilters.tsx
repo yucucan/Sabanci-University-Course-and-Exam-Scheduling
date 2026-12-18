@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t } from '../i18n.ts';
 import { rooms } from './view.ts';
 import type { HeatmapView } from './model.ts';
 
@@ -51,7 +51,7 @@ export default function ScopeFilters({ view, scope, onClear }: { view: unknown; 
           {scope.types.map((type) => (
             <label className="type-chip" key={type.value}>
               <input type="checkbox" data-room-type={type.value} checked={type.checked} onChange={() => toggleType(type.value)} />
-              <span>{tText(type.label)}</span>
+              <span>{type.label}</span>
             </label>
           ))}
         </fieldset>

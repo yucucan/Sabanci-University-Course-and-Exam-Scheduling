@@ -1,6 +1,6 @@
 import Calendar from '../Calendar.tsx';
 import { useField } from '../fields.ts';
-import { t, tText } from '../i18n.ts';
+import { t, tDay, tRole } from '../i18n.ts';
 import { PageHeading, Stat } from '../ui.tsx';
 import { UnscheduledNotice } from './common.tsx';
 import { useModel } from '../hooks.ts';
@@ -16,7 +16,7 @@ export default function StaffSchedulePage() {
   if (v.missing)
     return (
       <div>
-        <PageHeading title="Staff member not found" description="This person may have been renamed or removed." />
+        <PageHeading title='staff.staffMemberNotFound' description='staff.thisPersonMayHaveBeen' />
         <a className="button primary" href="#instructors">
           {t('staff.returnToTeachingStaff')}
         </a>
@@ -43,7 +43,7 @@ export default function StaffSchedulePage() {
       </div>
       <Switcher v={v} />
       <div className="stats occupancy-stats">
-        <Stat label={t('staff.role')} value={tText(v.role)} note={t('staff.includesAllLeadTaAnd')} />
+        <Stat label={t('staff.role')} value={tRole(v.role)} note={t('staff.includesAllLeadTaAnd')} />
         <Stat label={t('staff.assignedSessions')} value={v.assigned.length} note={`${v.assigned.length - v.scheduled} ${t('staff.stillNeedATime')}`} />
         <Stat label={t('staff.scheduledTeaching')} value={v.hours + ' h'} note={t('staff.weeklyBookedTimeOverlapsCount')} />
         <Stat label={t('staff.overlappingSessions')} value={v.conflicts} note={t('staff.reviewConflictsBeforeFinalizing')} />
@@ -63,7 +63,7 @@ export default function StaffSchedulePage() {
             <span>▧ {t('common.unavailable2')}</span>
           </div>
         </div>
-        <Calendar model={v.calendar} label="Personal weekly timetable" />
+        <Calendar model={v.calendar} label='occupancy.personalWeeklyTimetable' />
       </section>
       <details className="panel" open>
         <summary>{t('staff.assignedClasses')}</summary>
@@ -87,8 +87,8 @@ export default function StaffSchedulePage() {
                         {a.name}
                       </a>
                     </td>
-                    <td>{tText(a.assignment)}</td>
-                    <td>{a.scheduled ? `${tText(a.day)} · ${a.start}–${a.end}` : t('staff.timeNotAssigned')}</td>
+                    <td>{tRole(a.assignment)}</td>
+                    <td>{a.scheduled ? `${tDay(a.day)} · ${a.start}–${a.end}` : t('staff.timeNotAssigned')}</td>
                     <td>
                       {a.classroom ? (
                         <a className="text-link" href={a.roomHref}>

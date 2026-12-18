@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { t, tText } from './i18n.ts';
+import { t, tDay, type MessageKey } from './i18n.ts';
 
 /** A session block (sessionCardModel in src/core/proposal.ts, or the page's own). */
 export interface CalendarCard {
@@ -62,19 +62,19 @@ export interface SlotChoice {
 // clicks on empty slots. Without them (classroom timetables) the calendar only shows the week.
 interface Props {
   model: CalendarView;
-  label?: string;
+  label?: MessageKey;
   onSelect?: (key: string) => void;
   onSlot?: (slot: SlotChoice) => void;
 }
 
-export default function Calendar({ model, label = 'Weekly timetable', onSelect, onSlot }: Props) {
+export default function Calendar({ model, label = 'nav.timetable', onSelect, onSlot }: Props) {
   return (
-    <div className="proposal-calendar-scroll" tabIndex={0} role="region" aria-label={`${tText(label)}; ${t('common.scrollHorizontallyToViewAll')}`}>
+    <div className="proposal-calendar-scroll" tabIndex={0} role="region" aria-label={`${t(label)}; ${t('common.scrollHorizontallyToViewAll')}`}>
       <div className="proposal-calendar" style={{ '--display-days': model.days.length, '--slot-height': model.rowHeight + 'px' } as CSSProperties}>
         <div className="calendar-corner">{t('common.time')}</div>
         {model.days.map((d) => (
           <div className="room-day-heading" key={d.upper}>
-            {tText(d.day)}
+            {tDay(d.day)}
             {d.weekend && <small>{t('common.substituteClasses')}</small>}
           </div>
         ))}

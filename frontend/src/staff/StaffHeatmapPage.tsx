@@ -1,5 +1,5 @@
 import { HeatLegend, HeatmapTable } from '../Heatmap.tsx';
-import { t, tText } from '../i18n.ts';
+import { t, tDay, tRole } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.tsx';
@@ -14,7 +14,7 @@ export default function StaffHeatmapPage() {
   const v = useModel(() => heatmapModel(view), [view]);
   return (
     <div>
-      <PageHeading title="Weekly staff availability" description="See how many people are teaching in each slot, then open an individual schedule." />
+      <PageHeading title='staff.weeklyStaffAvailability' description='staff.seeHowManyPeopleAre' />
       <StaffNav active="instructors/occupancy" readOnly={v.readOnly} />
       <ViewControls view={v} active={v.scope.active} onClear={() => people.clearScope()} sorts={v.sorts} sort={v.sort} onSort={(value) => people.setSort(value)}>
         <StaffFilters view={v} scope={v.scope} />
@@ -32,10 +32,10 @@ export default function StaffHeatmapPage() {
             {v.people} {t('staff.people')} · {t('staff.teachingMatchingStaff')}
           </small>
         </div>
-        <HeatLegend less="Less busy" more="More busy" />
+        <HeatLegend less='staff.lessBusy' more='staff.moreBusy' />
         {v.people ? (
           <HeatmapTable
-            caption="Teaching staff availability by day and time"
+            caption='staff.teachingStaffAvailabilityByDay'
             days={v.days}
             rows={v.rows}
             renderCell={(c) => (
@@ -46,7 +46,7 @@ export default function StaffHeatmapPage() {
                 data-staff-slot-start={c.start}
                 data-staff-slot-end={c.end}
                 aria-pressed={c.selected}
-                aria-label={`${tText(c.day)} ${c.start}: ${c.busy} / ${v.people} ${t('staff.teaching')}, ${c.free} ${t('common.free')}`}
+                aria-label={`${tDay(c.day)} ${c.start}: ${c.busy} / ${v.people} ${t('staff.teaching')}, ${c.free} ${t('common.free')}`}
                 onClick={() => people.inspect(c.day, c.start, c.end)}
               >
                 <strong>{c.percent}%</strong>
@@ -77,7 +77,7 @@ function Inspector({ s }: { s: NonNullable<HeatmapView['inspector']> }) {
       <div className="section-heading">
         <div>
           <h2 id="staff-slot-heading" tabIndex={-1}>
-            {tText(s.day)} · {s.start}–{s.end}
+            {tDay(s.day)} · {s.start}–{s.end}
           </h2>
           <small>
             {s.free} {t('common.free')} · {s.teaching} {t('staff.teaching')}
@@ -92,10 +92,10 @@ function Inspector({ s }: { s: NonNullable<HeatmapView['inspector']> }) {
           <a className={'slot-room ' + p.style} href={p.href} key={p.email}>
             <div>
               <strong>{p.name}</strong>
-              <small>{tText(p.role)}</small>
+              <small>{tRole(p.role)}</small>
             </div>
-            <span className={'room-status ' + p.style}>{tText(p.label)}</span>
-            <small>{tText(p.detail)}</small>
+            <span className={'room-status ' + p.style}>{t(p.label)}</span>
+            <small>{p.classes || t(p.note)}</small>
           </a>
         ))}
         {!s.people.length && <p>{t('staff.noStaffMatchTheseFilters')}</p>}

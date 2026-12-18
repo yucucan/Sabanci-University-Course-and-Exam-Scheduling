@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { t, tText } from './i18n.ts';
+import { t } from './i18n.ts';
 import type { RecordField } from './core/record-models.ts';
 
 type OnSelect = (key: string, element: HTMLSelectElement) => void;
@@ -35,7 +35,7 @@ interface FieldProps {
 }
 
 function Field({ field, parents, setParent, onSelect }: FieldProps) {
-  const label = tText(field.label);
+  const label = t(field.label);
   if (field.type === 'textarea')
     return (
       <label>
@@ -71,7 +71,7 @@ function Field({ field, parents, setParent, onSelect }: FieldProps) {
           onSelect?.(field.key, e.target);
         }}
       >
-        {field.empty != null && !field.dependsOn && <option value="">{tText(field.empty)}</option>}
+        {field.empty != null && !field.dependsOn && <option value="">{t(field.empty)}</option>}
         {choices.map((o) => (
           <option value={o.value} key={o.value}>
             {o.label}

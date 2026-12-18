@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { RecordKey } from '../../shared/workspace';
 import { useField } from './fields.ts';
-import { t, tText } from './i18n.ts';
+import { t, type MessageKey } from './i18n.ts';
 
 /** One row: its index in the table, the text of each column and, for linked cells, their href. */
 export interface RecordTableRow {
@@ -14,8 +14,8 @@ export interface RecordTableRow {
 export interface RecordTableView<R extends RecordTableRow = RecordTableRow> {
   key: RecordKey;
   parent?: number;
-  title: string;
-  columns: { key: string; label: string }[];
+  title: MessageKey;
+  columns: { key: string; label: MessageKey }[];
   total: number;
   rows: R[];
   query: string;
@@ -29,11 +29,11 @@ interface Props<R extends RecordTableRow> {
   onQuery: (query: string) => void;
   onSort: (column: string) => void;
   readOnly: boolean;
-  extra?: { label: string; render: (row: R) => ReactNode }[];
+  extra?: { label: MessageKey; render: (row: R) => ReactNode }[];
   actions?: (row: R) => ReactNode;
   tools?: ReactNode;
-  empty?: string;
-  addLabel?: string;
+  empty?: MessageKey;
+  addLabel?: MessageKey;
 }
 
 // A list of records (recordTableModel in src/core/workspace.ts): search, column sorting, and Add, Edit and
@@ -48,9 +48,9 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
   return (
     <div className="data-table" data-key={table.key}>
       <div className="toolbar">
-        <input className="search" type="search" aria-label={`${t('common.search')} ${tText(table.title)}`} placeholder={`${t('common.search')} ${tText(table.title).toLowerCase()}…`} ref={search} />
+        <input className="search" type="search" aria-label={`${t('common.search')} ${t(table.title)}`} placeholder={`${t('common.search')} ${t(table.title).toLowerCase()}…`} ref={search} />
         <button type="button" className="primary" data-action="add" data-key={table.key} data-parent={table.parent} disabled={readOnly}>
-          {addLabel ? tText(addLabel) : `+ ${t('common.add')} ${tText(table.title)}`}
+          {addLabel ? t(addLabel) : `+ ${t('common.add')} ${t(table.title)}`}
         </button>
         {tools}
       </div>
@@ -61,13 +61,13 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
               {table.columns.map((col) => (
                 <th scope="col" aria-sort={order(col.key)} key={col.key}>
                   <button type="button" className="sort-button" data-sort={col.key} onClick={() => onSort(col.key)}>
-                    {tText(col.label)} <span aria-hidden="true">{({ ascending: '↑', descending: '↓', none: '↕' } as const)[order(col.key)]}</span>
+                    {t(col.label)} <span aria-hidden="true">{({ ascending: '↑', descending: '↓', none: '↕' } as const)[order(col.key)]}</span>
                   </button>
                 </th>
               ))}
               {extra.map((col) => (
                 <th scope="col" key={col.label}>
-                  {tText(col.label)}
+                  {t(col.label)}
                 </th>
               ))}
               <th>{t('common.actions')}</th>
@@ -105,7 +105,7 @@ export default function RecordTable<R extends RecordTableRow>({ view, table, onQ
             ))}
           </tbody>
         </table>
-        {!table.rows.length && <p className="empty">{tText(table.total ? 'No records match this search.' : empty || 'No records yet. Add the first one above.')}</p>}
+        {!table.rows.length && <p className="empty">{table.total ? t('common.noRecordsMatchThisSearch') : (empty ? t(empty) : t('courses.noRecordsYetAddThe'))}</p>}
       </div>
       <small className="row-count">
         {table.rows.length === table.total ? `${table.total} ${t('common.records')}` : `${table.rows.length} ${t('common.of')} ${table.total} ${t('common.records')}`}

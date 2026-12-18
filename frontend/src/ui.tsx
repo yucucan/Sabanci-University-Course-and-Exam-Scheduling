@@ -1,13 +1,13 @@
 import type { ReactNode } from 'react';
-import { t, tText } from './i18n.ts';
+import { t, type MessageKey } from './i18n.ts';
 
 // Page parts shared by the React pages.
-export function PageHeading({ title, description }: { title: string; description: string }) {
+export function PageHeading({ title, description }: { title: MessageKey; description: MessageKey }) {
   return (
     <div className="page-heading">
       <div>
-        <h1>{tText(title)}</h1>
-        <p>{tText(description)}</p>
+        <h1>{t(title)}</h1>
+        <p>{t(description)}</p>
       </div>
     </div>
   );

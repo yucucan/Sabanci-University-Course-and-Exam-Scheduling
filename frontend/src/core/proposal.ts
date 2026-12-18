@@ -12,6 +12,7 @@ import type { Issue } from '../IssueCard.tsx';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
 import type { Relax } from './schedule-review.ts';
+import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
@@ -49,8 +50,8 @@ if(introMigrationPending){
 }
 
 schemas.courses.find(s=>s.key==='patterns')!.optional=true;
-schemas.courses.push({...f('catalogEcts','Catalogue ECTS','number'),optional:true,step:'any'});
-intakeColumns.splice(3,0,['Catalogue ECTS',c=>c.catalogEcts]);
+schemas.courses.push({...f('catalogEcts','courses.catalogueEcts','number'),optional:true,step:'any'});
+intakeColumns.splice(3,0,['courses.catalogueEcts',c=>c.catalogEcts]);
 const timetableView={weekends:false};
 let timetableFilters={course:'',instructor:'',classroom:''};
 
@@ -83,7 +84,7 @@ function filteredCourseIndices(view: CourseFilters={}){
 const courseListColumns=['code','name','scheduleStatus','department','catalogEcts','credits','openStatus','patterns','capacity','plannedSections'];
 function courseListModel(view: CourseFilters={}){
   const sort=view.sort||'code',matches=filteredCourseIndices(view);
-  const columns=courseListColumns.map(key=>({key,label:key==='scheduleStatus'?'In schedule':schemas.courses.find(spec=>spec.key===key)!.label}));
+  const columns=courseListColumns.map(key=>({key,label:key==='scheduleStatus'?'rules.inSchedule':schemas.courses.find(spec=>spec.key===key)!.label}));
   const rows=matches.map(index=>data.courses[index]).sort((a,b)=>compareRecords(a,b,sort)).map(course=>{
     const index=data.courses.indexOf(course);
     return {index,code:course.code,name:course.name,sections:course.sections.length,enabled:courseIsEnabled(course),
@@ -287,12 +288,14 @@ function computeScheduleMetrics(precomputedIssues: Issue[] | null=null){
 // findings, the planning cycle, and notices about earlier workspaces kept in this browser.
 const OVERVIEW_DAYS=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];
 const OVERVIEW_SLOTS=[['08:40','10:30'],['10:40','12:30'],['13:40','15:30'],['15:40','17:30']];
-const WORKSPACE_BACKUPS=[
+const WORKSPACE_BACKUPS: {suffix: string, id: string, filename: string, title: MessageKey, button: MessageKey}[]=[
   {suffix:'-before-intro-catalogue',id:'download-catalogue-backup',filename:'defterdar-before-intro-catalogue.json',
-    title:'Your catalogue was reduced to the introductory selection.',button:'Download earlier catalogue backup'},
+    title:'courses.yourCatalogueWasReducedTo',button:'courses.downloadEarlierCatalogueBackup'},
   {suffix:'-before-fall2026',id:'download-demo-backup',filename:'defterdar-before-fall2026.json',
-    title:'The demonstration workspace was replaced by the Fall 2026 data.',button:'Download earlier workspace'}
+    title:'courses.theDemonstrationWorkspaceWasReplaced',button:'courses.downloadEarlierWorkspace'}
 ];
+/** A KPI card of the Overview: its label, figure, link and note. */
+interface OverviewStat {label: MessageKey, value: string | number, href: string, note: string, pct: number, tone: string}
 const LEGACY_WORKSPACE_KEY='kitai-static-demo-v1';
 const storedItem=(key: string)=>{try{return localStorage.getItem(key);}catch(_){return null;}};
 function overviewModel(){
@@ -312,13 +315,13 @@ function overviewModel(){
     sessions:sessions.length,scheduled:scheduled.length,rooms:data.classrooms.length,seats,
     exams:data.exams.length,allocatedExams:data.exams.filter(examIsAssigned).length,
     load:{days:OVERVIEW_DAYS.map(([,short])=>short),rows,peak},
-    stats:[
-      {label:'Active courses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:sessions.length+' teaching sessions',pct:pct(enabledCourses,data.courses.length),tone:''},
-      {label:'Booked seat fill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:m.wastedSeatHours+' unused seat-hrs',pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
-      {label:'Classrooms & labs',value:data.classrooms.length,href:'classrooms',note:seats.toLocaleString('en')+' total seats',pct:pct(scheduled.length,sessions.length),tone:''},
-      {label:'Schedule checks',value:issues.length,href:'issues',note:m.hardErrors?m.hardErrors+' hard conflict(s)':'0 hard errors',
+    stats:([
+      {label:'overview.activeCourses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:sessions.length+' teaching sessions',pct:pct(enabledCourses,data.courses.length),tone:''},
+      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:m.wastedSeatHours+' unused seat-hrs',pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
+      {label:'overview.classroomsLabs',value:data.classrooms.length,href:'classrooms',note:seats.toLocaleString('en')+' total seats',pct:pct(scheduled.length,sessions.length),tone:''},
+      {label:'common.scheduleChecks',value:issues.length,href:'issues',note:m.hardErrors?m.hardErrors+' hard conflict(s)':'0 hard errors',
         pct:Math.min(100,issues.length?Math.max(14,issues.length*8):0),tone:m.hardErrors?'is-crimson':'is-emerald'}
-    ],
+    ] satisfies OverviewStat[]) as OverviewStat[],
     checks:{total:issues.length,unplaced:m.unplacedSessions,hardErrors:m.hardErrors,top:issues.slice(0,5).map((issue,key)=>({...issue,key}))},
     stages:planningStages.map(([title,owner,text])=>({title,owner,text})),
     legacyWorkspace:Boolean(storedItem(LEGACY_WORKSPACE_KEY)),

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Disruption, PageHeading, PlanningNav, useField } from './common.tsx';
 import { planning, usePlanning } from './store.ts';
-import { t, tText } from '../i18n.ts';
+import { t } from '../i18n.ts';
 import type { CapacityView } from './model.ts';
 
 // Capacity comparison (#planning/counterfactual). Measures: computeScheduleMetrics and
@@ -11,7 +11,7 @@ export default function CapacityPage() {
   const c = v.comparison;
   return (
     <div>
-      <PageHeading title="Capacity comparison" description="Review saved schedule results and room availability for the current timetable." />
+      <PageHeading title='guide.capacityComparison' description='planning.reviewSavedScheduleResultsAnd' />
       <PlanningNav active="planning/counterfactual" />
       <section className="panel">
         <div className="section-heading">
@@ -46,7 +46,7 @@ export default function CapacityPage() {
               <tbody>
                 {v.measures.map((m) => (
                   <tr key={m.label}>
-                    <th scope="row">{tText(m.label)}</th>
+                    <th scope="row">{t(m.label)}</th>
                     {c && (
                       <>
                         <td>
