@@ -1,6 +1,8 @@
 import { PageHeading, PlanningNav, Stat, useField } from './common.jsx';
 import { planning, useBridge } from './store.js';
+import { useMemo, useState } from 'react';
 import { t } from '../i18n.js';
+import { classic, now } from '../classic.js';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and
 // building preference. Ranking and checks: roomCandidates (occupancy.js) through the bridge.
@@ -15,12 +17,22 @@ const SORTS = [
 const percent = (el) => (el.value.trim() === '' ? NaN : Number(el.value));
 
 export default function RoomComparisonPage() {
-  const [v, ref] = useBridge((p) => p.rooms());
+  const [view, ref] = useBridge((p) => p.rooms());
+  // The order of the room list, kept while the page is open. Rooms that pass the checks come first.
+  const [order, setOrder] = useState('score-desc');
+  const rows = useMemo(
+    () =>
+      order === 'score-desc'
+        ? view.rows
+        : [...view.rows].sort((a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0) || classic.compareRecords(a, b, order)),
+    [view.rows, order],
+  );
+  const v = { ...view, sort: order, rows };
   const s = v.session;
   const set = (field) => (el) => planning().setRooms(field, el.value);
   const session = useField(v, v.session?.key || '', set('session'));
   const type = useField(v, v.requiredType, set('requiredType'));
-  const sort = useField(v, v.sort, set('sort'));
+  const sort = useField(view, order, (el) => now(() => setOrder(el.value)));
   const range = useField(v, v.weight, (el) => planning().setRooms('weight', Number(el.value)));
   const seat = useField(v, v.weight, (el) => planning().setRooms('weight', percent(el)));
   const building = useField(v, 100 - v.weight, (el) => planning().setRooms('weight', 100 - percent(el)));

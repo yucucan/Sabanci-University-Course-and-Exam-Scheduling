@@ -3,14 +3,13 @@
 // (#exams) and "Allocate rooms and times" (#exam-allocation). Their models and changes stay in
 // exams.js (examListModel, recordTableModel for the windows, proctorBoardModel,
 // examAllocationModel); this bridge hands React a view of them and the pages' actions, as
-// window.DefterdarExams. Add, Edit and Delete use the workspace's record dialogs (the [data-action]
+// window.DefterdarExams. The exam and window tables' search and column order are the page's own
+// state, and the page works those two tables out itself. Add, Edit and Delete use the workspace's record dialogs (the [data-action]
 // handler in app.js).
 (() => {
   const channel = reactChannel();
   let cachedList = null,
     cachedAllocation = null;
-  // Each table's search and column order; kept while the page is open.
-  const tables = { exams: { query: '', sort: '' }, examWindows: { query: '', sort: '' } };
 
   function emit() {
     cachedList = cachedAllocation = null;
@@ -39,8 +38,6 @@
   function list() {
     if (cachedList) return cachedList;
     cachedList = {
-      exams: { ...examListModel(tables.exams.query, tables.exams.sort), ...tables.exams },
-      windows: { ...recordTableModel('examWindows', tables.examWindows), ...tables.examWindows },
       board: proctorBoardModel(),
       readOnly: readOnly(),
     };
@@ -64,15 +61,6 @@
     subscribe: channel.subscribe,
     list,
     allocation,
-    tableQuery(key, value) {
-      tables[key].query = value;
-      emit();
-    },
-    // A column heading: ascending first, then descending.
-    sortTable(key, column) {
-      tables[key].sort = tables[key].sort === column ? column + '-desc' : column;
-      emit();
-    },
     addFallFinalPeriods: () => addFallFinalPeriods(),
     downloadCsv: () => downloadExamAllocationsCsv(),
     // Proctor board: uncoveredOnly, date and roleFilter.

@@ -2,14 +2,13 @@
 // The Rules page (#rules) is drawn by React (frontend/src/rules). Its models are in planning.js
 // (constraintGroupModel, blockPolicyModel, relationshipTableModel) and so are its changes
 // (moveConstraint, setConstraintImportance, setBlockPolicy, setCourseStaffPolicies,
-// toggleRelationshipStrength); the card order is proposalSort.rules. This bridge hands React a view
+// toggleRelationshipStrength); the card order is proposalSort.rules. The relationship tables' search
+// and column order are the page's own state. This bridge hands React a view
 // of them and the page's actions, as window.DefterdarRules. Add, Edit and Delete use the
 // workspace's record dialogs (the [data-action] handler in app.js).
 (() => {
   const channel = reactChannel();
   let cached = null;
-  // Each relationship table's search and column order; kept while the page is open.
-  const tables = { standardRules: { query: '', sort: '' }, orderRules: { query: '', sort: '' } };
 
   function emit() {
     cached = null;
@@ -26,7 +25,6 @@
       hard: constraintGroupModel('hardConstraints', sort),
       soft: constraintGroupModel('softConstraints', sort),
       ...blockPolicyModel(),
-      relationships: Object.entries(tables).map(([key, t]) => ({ ...relationshipTableModel(key, t.query, t.sort), query: t.query, sort: t.sort })),
       readOnly: Boolean(shared?.term && shared.role === 'viewer'),
     };
     return cached;
@@ -59,15 +57,6 @@
     },
     setStaffPolicies: (index, mode) => setCourseStaffPolicies(index, mode),
     toggleStrength: (key, index) => toggleRelationshipStrength(key, index),
-    tableQuery(key, value) {
-      tables[key].query = value;
-      emit();
-    },
-    // A column heading: ascending first, then descending.
-    sortTable(key, column) {
-      tables[key].sort = tables[key].sort === column ? column + '-desc' : column;
-      emit();
-    },
     jump: (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
   };
 

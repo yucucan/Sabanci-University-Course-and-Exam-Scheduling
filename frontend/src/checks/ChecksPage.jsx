@@ -2,7 +2,8 @@ import { t } from '../i18n.js';
 import IssueCard from '../IssueCard.jsx';
 import FitDiagnostics from '../planning/FitDiagnostics.jsx';
 import { PageHeading } from '../ui.jsx';
-import { checks, useChecks } from './store.js';
+import { useState } from 'react';
+import { classic, now, useModel } from '../classic.js';
 
 // Schedule checks (#issues): counts per category, the "ways to fit everything" panel, and every
 // finding, filtered by severity. Model: scheduleChecksModel (workspace.js, over scheduleIssues).
@@ -14,14 +15,17 @@ const CATEGORIES = [
 ];
 
 export default function ChecksPage() {
-  const [v, ref] = useChecks((c) => c.view());
+  // all, error (hard conflicts) or warning (advisories); every finding again on the next visit.
+  const [severity, setSeverity] = useState('all');
+  const model = useModel(() => classic.scheduleChecksModel(), []);
+  const v = { ...model, severity, shown: severity === 'all' ? model.issues : model.issues.filter((i) => i.severity === severity) };
   const severities = [
     ['all', 'All', v.counts.total],
     ['error', 'Hard conflicts', v.counts.errors],
     ['warning', 'Advisories', v.counts.warnings],
   ];
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading
         title="Schedule checks & feasibility verification"
         description="Detect room overflows, wasted classroom capacity, unreachable consecutive buildings, and same-term student cohort clashes."
@@ -61,7 +65,7 @@ export default function ChecksPage() {
                 data-issue-sev={value}
                 className={v.severity === value ? 'selected' : undefined}
                 aria-pressed={v.severity === value}
-                onClick={() => checks().setSeverity(value)}
+                onClick={() => now(() => setSeverity(value))}
               >
                 {t(label)} ({count})
               </button>

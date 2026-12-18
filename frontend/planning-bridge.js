@@ -163,8 +163,8 @@
   }
 
   // Room comparison: rooms for one session, ranked by seat fit and building preference
-  // (roomCandidates in occupancy.js, with the staff checks of staff.js).
-  let roomSort = 'score-desc';
+  // (roomCandidates in occupancy.js, with the staff checks of staff.js), best first; the page can
+  // order them otherwise.
   function roomsView() {
     if (cachedRooms) return cachedRooms;
     const sessions = allSessions();
@@ -183,8 +183,6 @@
       reasons: c.reasons,
       current: Boolean(session && c.room.code === session.classroom),
     }));
-    // Rooms that pass the checks first, then the chosen order.
-    if (roomSort !== 'score-desc') rows.sort((a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0) || compareRecords(a, b, roomSort));
     cachedRooms = {
       sessions: sessions.map((s) => ({ key: sessionKey(s), label: `${s.name} · ${s.day || 'No day'} ${s.start || ''}` })),
       types: data.classroomTypes.map((t) => ({ value: t.name, label: roomTitle(t.name) })),
@@ -200,7 +198,6 @@
       },
       requiredType: planningView.requiredType,
       weight: planningView.spaceWeight,
-      sort: roomSort,
       rows,
       suitable: rows.filter((r) => !r.reasons.length).length,
     };
@@ -322,8 +319,7 @@
     },
     rooms: roomsView,
     setRooms(field, value) {
-      if (field === 'sort') roomSort = value;
-      else if (field === 'weight') {
+      if (field === 'weight') {
         if (!Number.isInteger(value) || value < 0 || value > 100) {
           notify('Enter a whole percentage between 0 and 100.');
           emit();

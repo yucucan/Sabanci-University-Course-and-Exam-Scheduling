@@ -4,6 +4,7 @@ import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { rules, useRules } from './store.js';
+import { classic, useModel, useTables } from '../classic.js';
 
 // The Rules page (#rules): hard and soft constraints as cards, academic block and staff policies,
 // and the course relationship tables. Models: constraintGroupModel, blockPolicyModel and
@@ -12,6 +13,16 @@ import { rules, useRules } from './store.js';
 export default function RulesPage() {
   const [v, ref] = useRules((r) => r.view());
   const r = rules();
+  // Each relationship table's search and column order, kept while the page is open.
+  const [tables, setQuery, sortColumn] = useTables();
+  const relationships = useModel(
+    () =>
+      ['standardRules', 'orderRules'].map((key) => {
+        const { query = '', sort = '' } = tables[key] || {};
+        return { ...classic.relationshipTableModel(key, query, sort), query, sort };
+      }),
+    [tables],
+  );
   return (
     <div ref={ref}>
       <PageHeading title="Scheduling rules" description="Record mandatory restrictions and weighted preferences." />
@@ -47,11 +58,11 @@ export default function RulesPage() {
         <summary>{t('Course & academic block relationships')}</summary>
         <div className="panel-content">
           <p className="muted">{t('Define cross-faculty academic conflict blocks (Same/Different Time or Day) and lecture-before-lab ordering constraints.')}</p>
-          {v.relationships.map((table) => (
+          {relationships.map((table) => (
             <details className="panel" open key={table.key}>
               <summary>{t(table.key === 'standardRules' ? 'Standard relationships (Academic blocks)' : 'Order relationships (Prerequisite sequence in week)')}</summary>
               <div className="panel-content">
-                <RelationshipTable v={v} table={table} />
+                <RelationshipTable v={v} table={table} setQuery={setQuery} sortColumn={sortColumn} />
               </div>
             </details>
           ))}
@@ -283,15 +294,15 @@ function BlockPolicyPanel({ v }) {
   );
 }
 
-function RelationshipTable({ v, table }) {
+function RelationshipTable({ v, table, setQuery, sortColumn }) {
   const r = rules();
   return (
     <RecordTable
       view={v}
       table={table}
       readOnly={v.readOnly}
-      onQuery={(value) => r.tableQuery(table.key, value)}
-      onSort={(column) => r.sortTable(table.key, column)}
+      onQuery={(value) => setQuery(table.key, value)}
+      onSort={(column) => sortColumn(table.key, column)}
       actions={(row) => (
         <button type="button" data-convert-rule={table.key} data-index={row.index} disabled={v.readOnly} onClick={() => r.toggleStrength(table.key, row.index)}>
           {t(row.enforcement === 'Hard' ? 'Make soft' : 'Make hard')}

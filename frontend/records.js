@@ -75,7 +75,7 @@ function recordPageModel(key,index,tables={}){
     };
     model.enabled=courseIsEnabled(record);
     model.children=Object.fromEntries(['sections','labs','distributions'].map(child=>[child,
-      {...recordTableModel(child,{...tables[child],parent:index,link:child==='distributions'?null:staffLink}),...tables[child]}]));
+      {...recordTableModel(child,{...tables[child],parent:index,link:child==='distributions'?null:staffLink}),query:'',sort:'',...tables[child]}]));
     return model;
   }
   model.availability=availabilityModel(key,index);

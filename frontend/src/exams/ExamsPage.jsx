@@ -3,13 +3,25 @@ import { t } from '../i18n.js';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import { exams, useExams } from './store.js';
+import { classic, useModel, useTables } from '../classic.js';
 
 // The exam list (#exams): every exam with its checks, the allowed exam windows, and the proctor
 // coverage board. Models: examListModel, recordTableModel and proctorBoardModel (exams.js,
 // workspace.js). Rooms and times are allocated on #exam-allocation.
 export default function ExamsPage() {
-  const [v, ref] = useExams((e) => e.list());
+  const [list, ref] = useExams((e) => e.list());
   const e = exams();
+  // Each table's search and column order, kept while the page is open.
+  const [tables, setQuery, sortColumn] = useTables();
+  const tableModels = useModel(() => {
+    const table = (key) => ({ query: '', sort: '', ...tables[key] });
+    const [examsTable, windows] = [table('exams'), table('examWindows')];
+    return {
+      exams: { ...classic.examListModel(examsTable.query, examsTable.sort), ...examsTable },
+      windows: { ...classic.recordTableModel('examWindows', windows), ...windows },
+    };
+  }, [tables]);
+  const v = { ...list, ...tableModels };
   return (
     <div ref={ref}>
       <PageHeading title="Exam scheduling" description="Manage midterms, finals, and the windows when they can be scheduled." />
@@ -25,8 +37,8 @@ export default function ExamsPage() {
             view={v}
             table={v.exams}
             readOnly={v.readOnly}
-            onQuery={(value) => e.tableQuery('exams', value)}
-            onSort={(column) => e.sortTable('exams', column)}
+            onQuery={(value) => setQuery('exams', value)}
+            onSort={(column) => sortColumn('exams', column)}
             extra={[
               {
                 label: 'Exam checks',
@@ -62,7 +74,7 @@ export default function ExamsPage() {
           <button type="button" id="fall-final-periods" disabled={v.readOnly} onClick={() => e.addFallFinalPeriods()}>
             {t('Add Fall 2026 final periods')}
           </button>
-          <RecordTable view={v} table={v.windows} readOnly={v.readOnly} onQuery={(value) => e.tableQuery('examWindows', value)} onSort={(column) => e.sortTable('examWindows', column)} />
+          <RecordTable view={v} table={v.windows} readOnly={v.readOnly} onQuery={(value) => setQuery('examWindows', value)} onSort={(column) => sortColumn('examWindows', column)} />
         </div>
       </section>
       <ProctorBoard v={v} board={v.board} />

@@ -2,16 +2,20 @@ import { t } from '../i18n.js';
 import RecordFields from '../RecordFields.jsx';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
-import { records, useRecords } from './store.js';
+import { classic, sharedViewer, useModel, useTables } from '../classic.js';
 
 // A record page: a course (#courses/edit/N) with its sections, labs and term distributions, or a
 // staff member or classroom (#instructors/edit/N, #classrooms/edit/N) with their weekly
-// availability and assignments. Model: recordPageModel (records.js).
+// availability and assignments. Model: recordPageModel (records.js). The page is drawn afresh for
+// each record (App.jsx), so a course's lists start unfiltered.
 export default function RecordPage() {
-  const [v, ref] = useRecords((r) => r.view());
+  const [key, , index] = classic.currentRoute().split('/');
+  const [tables, setQuery, sortColumn] = useTables();
+  const model = useModel(() => classic.recordPageModel(key, Number(index), tables), [key, index, tables]);
+  const v = { ...model, readOnly: sharedViewer(), setQuery, sortColumn };
   if (v.missing)
     return (
-      <div ref={ref}>
+      <div>
         <PageHeading title="Record not found" description="Return to the list to select another record." />
       </div>
     );
@@ -30,7 +34,7 @@ export default function RecordPage() {
   );
   if (v.key === 'courses')
     return (
-      <div ref={ref}>
+      <div>
         {back}
         {heading}
         <p className="course-schedule-hint">
@@ -53,7 +57,7 @@ export default function RecordPage() {
     );
   const staff = v.key === 'instructors';
   return (
-    <div ref={ref}>
+    <div>
       {back}
       {heading}
       <a className="button primary room-detail-timetable" href={v.href}>
@@ -99,17 +103,15 @@ function Panel({ title, children }) {
 }
 
 function ChildPanel({ v, table, addLabel }) {
-  const r = records();
   return (
     <Panel title={table.title}>
-      <RecordTable view={v} table={table} readOnly={v.readOnly} addLabel={addLabel} onQuery={(value) => r.setQuery(table.key, value)} onSort={(column) => r.sortColumn(table.key, column)} />
+      <RecordTable view={v} table={table} readOnly={v.readOnly} addLabel={addLabel} onQuery={(value) => v.setQuery(table.key, value)} onSort={(column) => v.sortColumn(table.key, column)} />
     </Panel>
   );
 }
 
 // Each cell cycles through Available, Preferred and Unavailable.
 function Availability({ v }) {
-  const r = records();
   return (
     <Panel title="Availability Calendar">
       <p className="muted">{t('Click a cell to cycle through Available, Preferred, and Unavailable.')}</p>
@@ -135,7 +137,10 @@ function Availability({ v }) {
                       data-slot={c.slot}
                       aria-label={`${t(c.day)} ${row.label} ${t(c.state)}`}
                       disabled={v.readOnly}
-                      onClick={() => r.cycleAvailability(v.key, v.index, c.slot)}
+                      onClick={() => {
+                        classic.cycleAvailability(v.key, v.index, c.slot);
+                        classic.render();
+                      }}
                     >
                       {t(c.state)}
                     </button>
