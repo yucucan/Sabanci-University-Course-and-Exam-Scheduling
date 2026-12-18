@@ -16,7 +16,7 @@ export default defineConfig({
     rollupOptions: {
       input: 'frontend/src/main.tsx',
       // One script, not an ES module: the page also opens from disk (browsers refuse ES modules from
-      // file://), and the DOM checks (frontend/verify*.cjs) run the same file in jsdom.
+      // file://).
       output: {
         format: 'iife',
         entryFileNames: 'react-app.iife.js',

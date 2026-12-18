@@ -171,8 +171,8 @@ describe('Exam scheduling, then allocation', () => {
     expect(all('.backend-solver-link')).toHaveLength(1);
   });
 
-  test('with a shared semester open the buttons queue server runs, and a viewer cannot start them', () => {
-    const shared = window.DefterdarShared!;
+  test('with a shared semester open the buttons queue server runs, and a viewer cannot start them', async () => {
+    const { sharedSemester: shared } = await import('../core/shared.ts');
     const real = shared.snapshot;
     try {
       shared.snapshot = () => ({ ...real(), term: 'fall', role: 'viewer', pending: false });

@@ -1,6 +1,6 @@
 // The workspace modules (this folder) were classic scripts that shared their names as globals.
-// They still put them on window: the DOM checks (verify*.cjs) call them as globals, and a module
-// calls a later module's functions through window (late.ts) to keep the imports in load order.
+// They still put them on window: a module calls a later module's functions through window (late.ts)
+// to keep the imports in load order.
 // The React pages import them. `live` names are let bindings: window reads and sets the binding.
 type Live = Record<string, [get: () => unknown, set: (value: any) => void]>;
 

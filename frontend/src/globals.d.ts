@@ -15,8 +15,6 @@ declare global {
     /** The introductory catalogue (catalog.js) and the demonstration workspace (sabanci.js). */
     SABANCI_CATALOG?: Course[];
     SABANCI_DEMO_DATA?: Workspace;
-    /** The shared semester session (src/core/shared.ts), for the DOM checks. */
-    DefterdarShared?: SharedSemester;
     /** The open shared semester's name, or '' (src/core/shared.ts). */
     sharedSemesterName?: () => string;
     /** The Turkish label for an English one, when Turkish is on (src/core/ui-enhancements.ts). */

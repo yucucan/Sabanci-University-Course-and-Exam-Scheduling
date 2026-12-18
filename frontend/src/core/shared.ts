@@ -15,9 +15,8 @@ type ApiReply = Record<string, any>;
 interface Draft { operation: string; revision: number | null | undefined; state: Workspace }
 
 // The open shared semester, for the React pages (src/semesters, Schedule review, exams): its
-// snapshot, subscribe and actions. The DOM checks reach it as window.DefterdarShared.
+// snapshot, subscribe and actions.
 const sharedSemester = {} as SharedSemester;
-window.DefterdarShared = sharedSemester;
 
 (() => {
   const localPersist = persistLocally;

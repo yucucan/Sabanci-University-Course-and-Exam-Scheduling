@@ -317,7 +317,7 @@ function applyRoomCandidate(code: string) {
   return true;
 }
 
-// A small synthetic room example for the occupancy checks (verify.cjs). The sidebar's practice
+// A small synthetic room example for the occupancy tests (occupancy.test.ts). The sidebar's practice
 // scenario is loadPresentationExample (proposal.ts).
 function loadSyntheticRoomExample() {
   if(!confirm('Load synthetic presentation data and replace the current workspace? Export first if you want a backup. Undo can restore this workspace.'))return;

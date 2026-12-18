@@ -23,7 +23,7 @@ export function sharedViewer(): boolean {
   return Boolean(s?.term && s.role === 'viewer');
 }
 
-// Drawn at once: the DOM checks read the page right after a click or a change.
+// Drawn at once: a click or a change is on the page when it returns, for the code (and tests) after it.
 export const now = (update: () => void): void => flushSync(update);
 
 // The search and column order of each list on a page (by key), kept while the page is open. A list

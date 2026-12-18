@@ -16,7 +16,7 @@ export interface ViewStore<S> {
 export function viewState<S extends object>(pages: string[], initial: () => S, clear: (state: S) => S = () => initial()): ViewStore<S> {
   let state = initial();
   const listeners = new Set<() => void>();
-  // Drawn at once: the DOM checks read the list right after a change.
+  // Drawn at once: a change is on the page when it returns, for the code (and tests) after it.
   const notify = () => flushSync(() => listeners.forEach((listener) => listener()));
   const store: ViewStore<S> = {
     get: () => state,

@@ -72,8 +72,5 @@ Export data makes a JSON backup. Undo restores up to 20 changes in the current v
 Run from the repository root:
 
     npm test
-    # or individually:
-    npm run test:unit
-    node frontend/verify.cjs
 
-`npm run test:unit` runs the component tests (Vitest and Testing Library; see `frontend/README.md`), which start the app as delivered, with every data script, and drive its pages. `verify.cjs` checks the workspace models on the small `data.js` example. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.
+`npm test` runs the component tests (Vitest and Testing Library, on Node 22.12 or later; see `frontend/README.md`): they start the app as delivered, with its data scripts, drive its pages and check the workspace models. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.
