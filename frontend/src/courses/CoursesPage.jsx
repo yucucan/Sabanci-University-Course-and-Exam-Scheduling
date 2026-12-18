@@ -2,19 +2,36 @@ import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
-import { courses, useCourses } from './store.js';
+import { useMemo, useReducer } from 'react';
+import { classic, now, sharedViewer, useModel } from '../classic.js';
+import { useViewState } from '../viewState.js';
+import { courseView, FILTERS, SORTS } from './view.js';
 
 // The Courses list (#courses): the catalogue with its filters and sort, each course's In schedule
 // switch, and the faculty intake register. Model: courseListModel (proposal.js). The switches and
 // the Add, Edit and Delete buttons use the classic click handlers ([data-course-schedule] in
-// proposal.js, [data-action] in app.js); a course record (#courses/edit/N) is still classic.
+// proposal.js, [data-action] in app.js). The filters and order are the page's (view.js).
 const OPEN_STATUSES = ['Not specified', 'Planned', 'Open', 'Closed'];
 
 export default function CoursesPage() {
-  const [v, ref] = useCourses((c) => c.view());
-  const c = courses();
+  const view = useViewState(courseView);
+  // A refused capacity draws the page again, so the field shows the saved value.
+  const [refused, refuse] = useReducer((n) => n + 1, 0);
+  const model = useModel(() => classic.courseListModel(view), [view]);
+  const v = useMemo(() => {
+    const filters = Object.fromEntries(Object.keys(FILTERS).map((key) => [key, view[key]]));
+    const sorts = SORTS.map(([value, label]) => ({ value, label }));
+    // A column heading can sort by any column; the Sort list then names that column too.
+    if (!SORTS.some(([value]) => value === view.sort)) {
+      const key = view.sort.replace('-desc', ''),
+        column = model.columns.find((col) => col.key === key);
+      sorts.push({ value: view.sort, label: `${column?.label || key}: ${view.sort.endsWith('-desc') ? 'descending' : 'ascending'}` });
+    }
+    return { ...model, filters, sorts, active: Object.values(filters).filter((value) => value !== '').length, refused, readOnly: sharedViewer() };
+  }, [model, view, refused]);
+  const c = actions(refuse);
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Courses" description="Explore the course catalogue and collect the inputs needed for a teaching plan." />
       <p className="course-schedule-hint">
         <strong>{t('Semester planning:')}</strong>{' '}
@@ -23,11 +40,11 @@ export default function CoursesPage() {
         )}
       </p>
       <ViewControls view={v} active={v.active} onClear={() => c.clearFilters()} sorts={v.sorts} sort={v.sort} onSort={(value) => c.setSort(value)}>
-        <Filters v={v} />
+        <Filters v={v} c={c} />
       </ViewControls>
       <section className="panel">
         <div className="panel-content">
-          <CourseTable v={v} />
+          <CourseTable v={v} c={c} />
         </div>
       </section>
       <IntakeRegister register={v.register} />
@@ -52,8 +69,7 @@ function Select({ id, label, value, options, placeholder, onChange, view }) {
   );
 }
 
-function Filters({ v }) {
-  const c = courses();
+function Filters({ v, c }) {
   const f = v.filters;
   const search = useField(v, f.query, (el) => c.setQuery(el.value), 'input');
   const min = useField(v, f.min, (el) => c.setFilter('min', el.value));
@@ -90,8 +106,7 @@ function Filters({ v }) {
   );
 }
 
-function CourseTable({ v }) {
-  const c = courses();
+function CourseTable({ v, c }) {
   const order = (key) => (v.sort === key ? 'ascending' : v.sort === key + '-desc' ? 'descending' : 'none');
   return (
     <div className="data-table" data-key="courses">
@@ -230,4 +245,27 @@ function IntakeRegister({ register }) {
       </div>
     </details>
   );
+}
+
+// The page's changes to its filters and order. A capacity must be a nonnegative whole number (or
+// blank), and the minimum cannot exceed the maximum; a refused value is undone.
+function actions(refuse) {
+  const refuseWith = (message) => {
+    classic.notify(message);
+    now(refuse);
+  };
+  return {
+    clearFilters: () => courseView.clear(),
+    // Search runs as you type.
+    setQuery: (query) => courseView.set({ query }),
+    setFilter(key, value) {
+      if (['min', 'max'].includes(key) && value !== '' && !/^\d+$/.test(value.trim())) return refuseWith('Enter a nonnegative whole capacity, or leave it blank.');
+      const next = { ...courseView.get(), [key]: value };
+      if (next.min !== '' && next.max !== '' && Number(next.min) > Number(next.max)) return refuseWith('Minimum capacity cannot exceed maximum capacity.');
+      courseView.set({ [key]: value });
+    },
+    setSort: (sort) => courseView.set({ sort }),
+    // A column heading: ascending first, then descending.
+    sortColumn: (key) => courseView.set((state) => ({ sort: state.sort === key ? key + '-desc' : key })),
+  };
 }

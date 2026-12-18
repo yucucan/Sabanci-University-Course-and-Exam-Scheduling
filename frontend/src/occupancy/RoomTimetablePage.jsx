@@ -3,11 +3,14 @@ import { useField } from '../fields.js';
 import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import { occupancy, useOccupancy } from './store.js';
+import { roomView, rooms } from './view.js';
+import { useViewState } from '../viewState.js';
 
 // A classroom's week (#occupancy/room/CODE): capacity, use and seat fill, the calendar and the
 // classes in it. Model: roomTimetableModel (occupancy.js) and calendarModel (proposal.js).
 export default function RoomTimetablePage() {
-  const [v, ref] = useOccupancy((o) => o.room());
+  const { weekends } = useViewState(roomView);
+  const [v, ref] = useOccupancy((o) => o.room(weekends));
   if (v.missing)
     return (
       <div ref={ref}>
@@ -136,7 +139,7 @@ function Switcher({ v }) {
           </a>
         </div>
         <label className="weekend-switch">
-          <input id="room-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => o.setRoomWeekends(e.target.checked)} />{' '}
+          <input id="room-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => rooms.setRoomWeekends(e.target.checked)} />{' '}
           {t('Show weekends')}
         </label>
         <button type="button" className="primary" id="room-edit-studio-btn" onClick={() => o.editInStudio(v.code)}>

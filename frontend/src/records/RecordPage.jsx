@@ -2,6 +2,7 @@ import { t } from '../i18n.js';
 import RecordFields from '../RecordFields.jsx';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
+import { useMemo } from 'react';
 import { classic, sharedViewer, useModel, useTables } from '../classic.js';
 
 // A record page: a course (#courses/edit/N) with its sections, labs and term distributions, or a
@@ -12,7 +13,8 @@ export default function RecordPage() {
   const [key, , index] = classic.currentRoute().split('/');
   const [tables, setQuery, sortColumn] = useTables();
   const model = useModel(() => classic.recordPageModel(key, Number(index), tables), [key, index, tables]);
-  const v = { ...model, readOnly: sharedViewer(), setQuery, sortColumn };
+  const readOnly = sharedViewer();
+  const v = useMemo(() => ({ ...model, readOnly, setQuery, sortColumn }), [model, readOnly]);
   if (v.missing)
     return (
       <div>

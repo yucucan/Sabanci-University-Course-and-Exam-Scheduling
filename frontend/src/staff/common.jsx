@@ -1,6 +1,6 @@
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
-import { staff } from './store.js';
+import { people } from './view.js';
 
 // Links between the staff finder and weekly availability, and Add staff member.
 export function StaffNav({ active, readOnly }) {
@@ -23,11 +23,10 @@ export function StaffNav({ active, readOnly }) {
 
 // Faculty, department and staff roles (staffInScope in staff.js).
 export function StaffFilters({ view, scope }) {
-  const s = staff();
-  const faculty = useField(view, scope.faculty, (el) => s.setScope('faculty', el.value));
-  const department = useField(view, scope.department, (el) => s.setScope('department', el.value));
+  const faculty = useField(view, scope.faculty, (el) => people.setScope('faculty', el.value));
+  const department = useField(view, scope.department, (el) => people.setScope('department', el.value));
   const toggleRole = (role) =>
-    s.setScope(
+    people.setScope(
       'roles',
       scope.roles.filter((x) => (x.value === role ? !x.checked : x.checked)).map((x) => x.value),
     );
@@ -55,7 +54,7 @@ export function StaffFilters({ view, scope }) {
               ))}
             </select>
           </label>
-          <button id="clear-staff-filters" type="button" onClick={() => s.clearScope()}>
+          <button id="clear-staff-filters" type="button" onClick={() => people.clearScope()}>
             {t('Clear filters')}
           </button>
         </div>

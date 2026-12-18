@@ -1,16 +1,15 @@
 import { useField } from '../fields.js';
 import { t } from '../i18n.js';
-import { occupancy } from './store.js';
+import { rooms } from './view.js';
 
 // Campus, building, minimum seats and classroom types: the room scope of Room occupancy and the
 // classroom finder (roomsInScope in occupancy.js).
 export default function ScopeFilters({ view, scope, onClear }) {
-  const o = occupancy();
-  const campus = useField(view, scope.campus, (el) => o.setScope('campus', el.value));
-  const building = useField(view, scope.building, (el) => o.setScope('building', el.value));
-  const seats = useField(view, scope.minSeats, (el) => o.setScope('minSeats', el.value));
+  const campus = useField(view, scope.campus, (el) => rooms.setScope('campus', el.value));
+  const building = useField(view, scope.building, (el) => rooms.setScope('building', el.value));
+  const seats = useField(view, scope.minSeats, (el) => rooms.setScope('minSeats', el.value));
   const toggleType = (type) =>
-    o.setScope(
+    rooms.setScope(
       'types',
       scope.types.filter((x) => (x.value === type ? !x.checked : x.checked)).map((x) => x.value),
     );

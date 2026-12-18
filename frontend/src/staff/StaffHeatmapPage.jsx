@@ -4,17 +4,19 @@ import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
 import { staff, useStaff } from './store.js';
+import { people, useStaffView } from './view.js';
 
 // Weekly staff availability (#instructors/occupancy): the share of staff in scope teaching in each
 // block, and who is free, teaching or unavailable in one block. Model: staffHeatmapModel (staff.js).
 export default function StaffHeatmapPage() {
-  const [v, ref] = useStaff((s) => s.heatmap());
+  const view = useStaffView();
+  const [v, ref] = useStaff((s) => s.heatmap(view));
   const s = staff();
   return (
     <div ref={ref}>
       <PageHeading title="Weekly staff availability" description="See how many people are teaching in each slot, then open an individual schedule." />
       <StaffNav active="instructors/occupancy" readOnly={v.readOnly} />
-      <ViewControls view={v} active={v.scope.active} onClear={() => s.clearScope()} sorts={v.sorts} sort={v.sort} onSort={(value) => s.setSort(value)}>
+      <ViewControls view={v} active={v.scope.active} onClear={() => people.clearScope()} sorts={v.sorts} sort={v.sort} onSort={(value) => people.setSort(value)}>
         <StaffFilters view={v} scope={v.scope} />
       </ViewControls>
       <div className="toolbar">
@@ -45,7 +47,7 @@ export default function StaffHeatmapPage() {
                 data-staff-slot-end={c.end}
                 aria-pressed={c.selected}
                 aria-label={`${t(c.day)} ${c.start}: ${c.busy} / ${v.people} ${t('teaching')}, ${c.free} ${t('free')}`}
-                onClick={() => s.inspect(c.day, c.start, c.end)}
+                onClick={() => people.inspect(c.day, c.start, c.end)}
               >
                 <strong>{c.percent}%</strong>
                 <span>
@@ -81,7 +83,7 @@ function Inspector({ s }) {
             {s.free} {t('free')} · {s.teaching} {t('teaching')}
           </small>
         </div>
-        <button id="staff-find-this-slot" type="button" onClick={() => staff().findStaff()}>
+        <button id="staff-find-this-slot" type="button" onClick={() => people.findStaff()}>
           {t('Find staff for this time →')}
         </button>
       </div>

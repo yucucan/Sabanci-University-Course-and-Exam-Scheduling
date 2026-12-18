@@ -144,7 +144,7 @@
       paintMode: timetableStudio.paintMode,
     });
     const order = (a, b) =>
-      compareRecords({ code: a.course, name: data.courses[a.courseIndex].name }, { code: b.course, name: data.courses[b.courseIndex].name }, proposalSort.timetable || 'code');
+      compareRecords({ code: a.course, name: data.courses[a.courseIndex].name }, { code: b.course, name: data.courses[b.courseIndex].name }, 'code');
     cached = {
       mode,
       allCampusTab: pool.length > 35,

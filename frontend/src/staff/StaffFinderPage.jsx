@@ -4,6 +4,7 @@ import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { StaffFilters, StaffNav, UnscheduledNotice } from './common.jsx';
 import { staff, useStaff } from './store.js';
+import { people, useStaffView } from './view.js';
 
 // The staff finder (#instructors): who is free, teaching or unavailable for the whole of a time
 // window. Model: staffFinderModel (staff.js). Add, Edit and Delete use the workspace's record
@@ -16,13 +17,14 @@ const STATUSES = [
 ];
 
 export default function StaffFinderPage() {
-  const [v, ref] = useStaff((s) => s.finder());
+  const view = useStaffView();
+  const [v, ref] = useStaff((s) => s.finder(view));
   const s = staff();
   return (
     <div ref={ref}>
       <PageHeading title="Teaching staff" description="Find instructors, teaching assistants, and learning assistants, or open their weekly schedules." />
       <StaffNav active="instructors" readOnly={v.readOnly} />
-      <ViewControls view={v} active={v.active} onClear={() => s.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => s.setSort(value)}>
+      <ViewControls view={v} active={v.active} onClear={() => people.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => people.setSort(value)}>
         <TimeWindow v={v} />
         <StaffFilters view={v} scope={v.scope} />
         <Search v={v} />
@@ -49,11 +51,10 @@ export default function StaffFinderPage() {
 }
 
 function TimeWindow({ v }) {
-  const s = staff();
-  const day = useField(v, v.day, (el) => s.setWindow('day', el.value));
-  const start = useField(v, v.start, (el) => s.setWindow('start', el.value));
-  const end = useField(v, v.end, (el) => s.setWindow('end', el.value));
-  const status = useField(v, v.status, (el) => s.setWindow('status', el.value));
+  const day = useField(v, v.day, (el) => people.setWindow('day', el.value));
+  const start = useField(v, v.start, (el) => people.setWindow('start', el.value));
+  const end = useField(v, v.end, (el) => people.setWindow('end', el.value));
+  const status = useField(v, v.status, (el) => people.setWindow('status', el.value));
   return (
     <section className="panel time-picker">
       <div className="panel-content">
@@ -89,7 +90,7 @@ function TimeWindow({ v }) {
               ))}
             </select>
           </label>
-          <button id="staff-show-heatmap" type="button" onClick={() => s.showInWeek()}>
+          <button id="staff-show-heatmap" type="button" onClick={() => people.showInWeek()}>
             {t('Show in weekly view')}
           </button>
         </div>
@@ -100,7 +101,7 @@ function TimeWindow({ v }) {
 }
 
 function Search({ v }) {
-  const search = useField(v, v.query, (el) => staff().setQuery(el.value), 'input');
+  const search = useField(v, v.query, (el) => people.setQuery(el.value), 'input');
   return (
     <label className="room-search">
       {t('Search teaching staff')}

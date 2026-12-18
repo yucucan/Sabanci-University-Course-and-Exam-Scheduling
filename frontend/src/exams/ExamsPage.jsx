@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import { exams, useExams } from './store.js';
+import { useMemo } from 'react';
 import { classic, useModel, useTables } from '../classic.js';
 
 // The exam list (#exams): every exam with its checks, the allowed exam windows, and the proctor
@@ -21,7 +22,7 @@ export default function ExamsPage() {
       windows: { ...classic.recordTableModel('examWindows', windows), ...windows },
     };
   }, [tables]);
-  const v = { ...list, ...tableModels };
+  const v = useMemo(() => ({ ...list, ...tableModels }), [list, tableModels]);
   return (
     <div ref={ref}>
       <PageHeading title="Exam scheduling" description="Manage midterms, finals, and the windows when they can be scheduled." />

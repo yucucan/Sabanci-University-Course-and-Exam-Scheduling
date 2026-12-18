@@ -1,9 +1,10 @@
 'use strict';
 // Room occupancy (#occupancy), classroom timetables (#occupancy/room/CODE) and the classroom finder
-// (#classrooms) are drawn by React
-// (frontend/src/occupancy). The models stay in occupancy.js (occupancyModel, slotInspectorModel,
-// roomTimetableModel, classroomFinderModel) and the calendar in proposal.js (calendarModel); this bridge hands React a view
-// of them and the page's actions, as window.DefterdarOccupancy.
+// (#classrooms) are drawn by React (frontend/src/occupancy). The models stay in occupancy.js
+// (occupancyModel, slotInspectorModel, roomTimetableModel, classroomFinderModel) and the calendar
+// in proposal.js (calendarModel); this bridge hands React a view of them, as
+// window.DefterdarOccupancy. The filters, orders, inspected block and weekends are the pages' own
+// (src/occupancy/view.js): each view is worked out for the `view` the page passes.
 (() => {
   const channel = reactChannel();
   let cachedHeatmap = null,
@@ -24,62 +25,58 @@
   ];
 
   // Campus, building, minimum seats and classroom types: the scope both pages filter rooms by.
-  function scope() {
+  function scope(view) {
     return {
-      campus: roomView.campus,
-      building: roomView.building,
-      minSeats: roomView.minSeats,
+      campus: view.campus,
+      building: view.building,
+      minSeats: view.minSeats,
       campuses: data.campuses.map((c) => c.name),
-      buildings: data.buildings.filter((b) => !roomView.campus || b.campus === roomView.campus).map((b) => b.name),
-      types: data.classroomTypes.map((type) => ({ value: type.name, label: roomTitle(type.name), checked: roomView.types.includes(type.name) })),
-      active: roomView.types.length + [roomView.campus, roomView.building].filter(Boolean).length + Number(roomView.minSeats > 0),
+      buildings: data.buildings.filter((b) => !view.campus || b.campus === view.campus).map((b) => b.name),
+      types: data.classroomTypes.map((type) => ({ value: type.name, label: roomTitle(type.name), checked: view.types.includes(type.name) })),
+      active: view.types.length + [view.campus, view.building].filter(Boolean).length + Number(view.minSeats > 0),
     };
   }
   const sorts = () => SORTS.map(([value, label]) => ({ value, label }));
+  // The finder's filters in use, its time window included.
+  const active = (view) =>
+    scope(view).active + [view.status, view.query, view.day].filter(Boolean).length + Number(view.start !== '08:40' || view.end !== '19:30');
   // Viewers of a shared semester see the finder without Add, Edit and Delete.
   function readOnly() {
     const shared = window.DefterdarShared?.snapshot?.();
     return Boolean(shared?.term && shared.role === 'viewer');
   }
 
-  function finder() {
-    if (cachedFinder) return cachedFinder;
-    const model = classroomFinderModel();
-    const sort = proposalSort.classrooms || 'code';
+  // `view` carries the finder's order as `sort`.
+  function finder(view) {
+    if (cachedFinder?.for === view) return cachedFinder;
+    const model = classroomFinderModel(view);
     cachedFinder = {
       ...model,
-      rows: [...model.rows].sort((a, b) => compareRecords(a.room, b.room, sort)).map(({ room, ...row }) => row),
+      for: view,
+      rows: model.rows.map(({ room, ...row }) => row),
       days: days.map((label, i) => ({ value: dayCodes()[i], label })),
-      sort,
+      sort: view.sort,
       sorts: sorts(),
-      scope: scope(),
-      active: activeFilters('classrooms'),
+      scope: scope(view),
+      active: active(view),
       readOnly: readOnly(),
     };
     return cachedFinder;
   }
 
-  function heatmap() {
-    if (cachedHeatmap) return cachedHeatmap;
-    const model = occupancyModel();
-    const sort = proposalSort.occupancy || 'code';
-    const record = (room) => data.classrooms.find((r) => r.code === room.code) || {};
-    cachedHeatmap = {
-      ...model,
-      rooms: [...model.rooms].sort((a, b) => compareRecords(record(a), record(b), sort)),
-      sort,
-      sorts: sorts(),
-      scope: scope(),
-    };
+  // `view` carries the heatmap's order as `sort`.
+  function heatmap(view) {
+    if (cachedHeatmap?.for === view) return cachedHeatmap;
+    cachedHeatmap = { ...occupancyModel(view), for: view, sort: view.sort, sorts: sorts(), scope: scope(view) };
     return cachedHeatmap;
   }
 
-  function room() {
-    if (cachedRoom?.code === roomCode) return cachedRoom;
+  function room(weekends) {
+    if (cachedRoom?.code === roomCode && cachedRoom.weekends === weekends) return cachedRoom;
     const model = roomTimetableModel(roomCode);
-    if (!model) return (cachedRoom = { code: roomCode, missing: true });
+    if (!model) return (cachedRoom = { code: roomCode, weekends, missing: true });
     const { room: r, sessions } = model;
-    const calendar = calendarModel(sessions, { entity: r, weekends: Boolean(roomView.weekends) });
+    const calendar = calendarModel(sessions, { entity: r, weekends });
     const card = (s) => ({ ...sessionCardModel(s, { hideClassroom: true, roomCapacity: r.capacity }), selected: false });
     cachedRoom = {
       code: r.code,
@@ -92,7 +89,7 @@
       utilization: model.utilization,
       bookedHours: model.bookedHours,
       seatFill: model.seatFill,
-      weekends: Boolean(roomView.weekends),
+      weekends,
       choices: data.classrooms.map((x) => ({
         value: x.code,
         label: x.name && x.name !== x.code ? `${x.code} · ${x.name}` : `${x.code} (${x.capacity} seats · ${x.building})`,
@@ -119,69 +116,8 @@
     heatmap,
     room,
     finder,
-    // Campus, building, minimum seats and classroom types narrow the rooms in scope.
-    setScope(field, value) {
-      if (field === 'campus') Object.assign(roomView, { campus: value, building: '' });
-      else if (field === 'minSeats') roomView.minSeats = Math.max(0, Number(value) || 0);
-      else roomView[field] = value;
-      render();
-    },
-    clearScope() {
-      Object.assign(roomView, { types: [], campus: '', building: '', minSeats: 0, status: '', query: '' });
-      render();
-    },
-    setSort(value) {
-      proposalSort.occupancy = value;
-      render();
-    },
-    // The finder's day, start, end and status; an invalid window shows a notice instead of rooms.
-    setWindow(field, value) {
-      roomView[field] = value;
-      render();
-    },
-    // Search runs as you type, so it redraws only the finder, not the whole page.
-    setQuery(value) {
-      roomView.query = value;
-      emit();
-    },
-    setFinderSort(value) {
-      proposalSort.classrooms = value;
-      render();
-    },
-    clearFinder() {
-      resetViewFilters('classrooms');
-      render();
-    },
-    showInHeatmap() {
-      if (!windowValid(roomView.start, roomView.end) || !dayCodes().includes(roomView.day)) {
-        notify('Choose a valid day and time first.');
-        return;
-      }
-      if (['SATURDAY', 'SUNDAY'].includes(roomView.day)) roomView.weekends = true;
-      roomView.selectedSlot = { day: roomView.day, start: roomView.start, end: roomView.end };
-      location.hash = 'occupancy';
-    },
-    toggleWeekends() {
-      roomView.weekends = !roomView.weekends;
-      if (!roomView.weekends && ['SATURDAY', 'SUNDAY'].includes(roomView.selectedSlot?.day)) roomView.selectedSlot = null;
-      render();
-    },
-    inspect(day, start, end) {
-      roomView.selectedSlot = { day, start, end };
-      render();
-      document.querySelector('#slot-heading')?.focus();
-    },
-    // "Find rooms for this time": the classroom finder, set to the inspected block.
-    findRooms() {
-      const slot = roomView.selectedSlot;
-      if (!slot) return;
-      Object.assign(roomView, { day: slot.day, start: slot.start, end: slot.end });
-      location.hash = 'classrooms';
-    },
-    setRoomWeekends(on) {
-      roomView.weekends = on;
-      render();
-    },
+    // A day and a valid time window, which the heatmap can show.
+    validSlot: (view) => windowValid(view.start, view.end) && dayCodes().includes(view.day),
     editInStudio(code) {
       window.DefterdarTimetable.open('classroom', code);
     },

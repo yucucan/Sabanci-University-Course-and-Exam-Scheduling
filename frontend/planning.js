@@ -204,7 +204,7 @@ function compareConstraints(a,b,sort){
   return result*(descending?-1:1)||byName;
 }
 // One group of constraints (hardConstraints or softConstraints) as cards, in `sort` order
-// (proposalSort.rules: 'default' lists hard ones by name and soft ones by importance, highest first).
+// (the Rules page's order: 'default' lists hard ones by name and soft ones by importance, highest first).
 function constraintGroupModel(key,sort='default'){
   const groupSort=sort==='default'?(key==='softConstraints'?'importance-desc':'name'):sort;
   const rules=data[key].map((rule,index)=>({

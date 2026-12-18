@@ -5,11 +5,13 @@ import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
 import { HeatLegend, HeatmapTable } from '../Heatmap.jsx';
 import { occupancy, useOccupancy } from './store.js';
+import { rooms, useRoomView } from './view.js';
 
 // Room occupancy (#occupancy): the share of rooms in scope that each teaching block occupies, the
 // rooms of one block, and links to every classroom timetable. Model: occupancyModel (occupancy.js).
 export default function OccupancyPage() {
-  const [v, ref] = useOccupancy((o) => o.heatmap());
+  const view = useRoomView('heatmap');
+  const [v, ref] = useOccupancy((o) => o.heatmap(view));
   return (
     <div ref={ref}>
       <PageHeading title="Room occupancy" description="See how full each time slot is, then open a classroom’s weekly schedule." />
@@ -19,8 +21,8 @@ export default function OccupancyPage() {
         </a>
         <a href="#classrooms">{t('Find a classroom')}</a>
       </div>
-      <ViewControls view={v} active={v.scope.active} onClear={() => occupancy().clearScope()}>
-        <ScopeFilters view={v} scope={v.scope} onClear={() => occupancy().clearScope()} />
+      <ViewControls view={v} active={v.scope.active} onClear={() => rooms.clearScope()}>
+        <ScopeFilters view={v} scope={v.scope} onClear={() => rooms.clearScope()} />
       </ViewControls>
       <div className="stats occupancy-stats">
         <Stat label={t('Matching rooms')} value={v.rooms.length} note={`${v.seats} ${t('seats in the selected scope')}`} />
@@ -57,7 +59,7 @@ function Heatmap({ v }) {
           <small>{t('Occupied rooms ÷ matching rooms · select a teaching block to inspect it')}</small>
         </div>
         <div className="actions">
-          <button id="occupancy-weekends" type="button" aria-pressed={v.weekends} onClick={() => o.toggleWeekends()}>
+          <button id="occupancy-weekends" type="button" aria-pressed={v.weekends} onClick={() => rooms.toggleWeekends()}>
             {t(v.weekends ? 'Hide weekends' : 'Show weekends')}
           </button>
           <button id="print-occupancy" type="button" onClick={() => o.print()}>
@@ -80,7 +82,7 @@ function Heatmap({ v }) {
               data-inspect-end={c.end}
               aria-pressed={c.selected}
               aria-label={`${t(c.day)} ${c.start}–${c.end}, ${c.occupied} / ${v.rooms.length} ${t('rooms occupied')}, ${c.free} ${t('free')}`}
-              onClick={() => o.inspect(c.day, c.start, c.end)}
+              onClick={() => rooms.inspect(c.day, c.start, c.end)}
             >
               <strong>{c.percent}%</strong>
               <span>
@@ -114,7 +116,7 @@ function Inspector({ s }) {
             {s.free} {t('free')} · {s.occupied} {t('occupied')} · {s.blocked} {t('unavailable')}
           </small>
         </div>
-        <button id="show-slot-rooms" type="button" onClick={() => occupancy().findRooms()}>
+        <button id="show-slot-rooms" type="button" onClick={() => rooms.findRooms()}>
           {t('Find rooms for this time →')}
         </button>
       </div>
@@ -140,7 +142,7 @@ function Inspector({ s }) {
 }
 
 function RoomLinks({ v }) {
-  const sort = useField(v, v.sort, (el) => occupancy().setSort(el.value));
+  const sort = useField(v, v.sort, (el) => rooms.setSort(el.value));
   return (
     <section className="panel">
       <div className="section-heading">

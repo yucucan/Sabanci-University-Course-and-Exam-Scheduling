@@ -1,6 +1,6 @@
 'use strict';
 // Record pages (#courses/edit/N, #instructors/edit/N, #classrooms/edit/N) are drawn by React
-// (frontend/src/records, via records-bridge.js). These are their models. The details form is saved
+// (frontend/src/records), which works them out from these models. The details form is saved
 // by the workspace's submit handler (app.js), which reads the fields by name.
 
 // The fields of a record form: each schema field with its current value and choices. Building and

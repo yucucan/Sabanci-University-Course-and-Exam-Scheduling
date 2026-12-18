@@ -4,15 +4,30 @@ import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import { rules, useRules } from './store.js';
+import { useMemo } from 'react';
 import { classic, useModel, useTables } from '../classic.js';
+import { useViewState, viewState } from '../viewState.js';
+
+// The constraint cards' order (constraintGroupModel in planning.js), kept for the whole visit.
+const SORTS = [
+  ['default', 'Priority and name'],
+  ['name', 'Constraint name: A–Z'],
+  ['name-desc', 'Constraint name: Z–A'],
+  ['importance-desc', 'Importance: highest first'],
+  ['importance', 'Importance: lowest first'],
+].map(([value, label]) => ({ value, label }));
+const ruleOrder = viewState([], () => ({ sort: 'default' }));
 
 // The Rules page (#rules): hard and soft constraints as cards, academic block and staff policies,
 // and the course relationship tables. Models: constraintGroupModel, blockPolicyModel and
 // relationshipTableModel (planning.js). Add, Edit and Delete use the workspace's record dialogs
 // (the [data-action] handler in app.js).
 export default function RulesPage() {
-  const [v, ref] = useRules((r) => r.view());
+  const [view, ref] = useRules((r) => r.view());
   const r = rules();
+  const { sort } = useViewState(ruleOrder);
+  const groups = useModel(() => ({ hard: classic.constraintGroupModel('hardConstraints', sort), soft: classic.constraintGroupModel('softConstraints', sort) }), [sort]);
+  const v = useMemo(() => ({ ...view, ...groups, sort, sorts: SORTS }), [view, groups, sort]);
   // Each relationship table's search and column order, kept while the page is open.
   const [tables, setQuery, sortColumn] = useTables();
   const relationships = useModel(
@@ -46,7 +61,7 @@ export default function RulesPage() {
       <div className="notice">
         <strong>{t('Manage constraints.')}</strong> {t('Choose Hard or Soft on each constraint. By default, soft constraints are listed from highest to lowest priority.')}
       </div>
-      <ViewControls view={v} active={0} sorts={v.sorts} sort={v.sort} onSort={(value) => r.setSort(value)} />
+      <ViewControls view={v} active={0} sorts={v.sorts} sort={v.sort} onSort={(value) => ruleOrder.set({ sort: value })} />
       <ConstraintSection v={v} group={v.hard} description="Review institutional and physical restrictions before publishing the timetable." />
       <ConstraintSection
         v={v}

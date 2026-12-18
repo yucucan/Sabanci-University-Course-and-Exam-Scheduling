@@ -2,8 +2,8 @@
 // The Rules page (#rules) is drawn by React (frontend/src/rules). Its models are in planning.js
 // (constraintGroupModel, blockPolicyModel, relationshipTableModel) and so are its changes
 // (moveConstraint, setConstraintImportance, setBlockPolicy, setCourseStaffPolicies,
-// toggleRelationshipStrength); the card order is proposalSort.rules. The relationship tables' search
-// and column order are the page's own state. This bridge hands React a view
+// toggleRelationshipStrength). The card order and the relationship tables' search and column order
+// are the page's own state, and the page works out the constraint cards itself. This bridge hands React a view
 // of them and the page's actions, as window.DefterdarRules. Add, Edit and Delete use the
 // workspace's record dialogs (the [data-action] handler in app.js).
 (() => {
@@ -17,13 +17,8 @@
 
   function view() {
     if (cached) return cached;
-    const sort = proposalSort.rules || 'default';
     const shared = window.DefterdarShared?.snapshot?.();
     cached = {
-      sort,
-      sorts: sortOptions('rules').map(([value, label]) => ({ value, label })),
-      hard: constraintGroupModel('hardConstraints', sort),
-      soft: constraintGroupModel('softConstraints', sort),
       ...blockPolicyModel(),
       readOnly: Boolean(shared?.term && shared.role === 'viewer'),
     };
@@ -35,10 +30,6 @@
   window.DefterdarRules = {
     subscribe: channel.subscribe,
     view,
-    setSort(value) {
-      proposalSort.rules = value;
-      emit();
-    },
     // "Constraint type": the constraint moves to the other group; its select keeps the focus.
     setType(key, index, type) {
       const target = type === 'Hard' ? 'hardConstraints' : 'softConstraints';

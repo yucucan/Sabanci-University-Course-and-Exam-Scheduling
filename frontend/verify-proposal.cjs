@@ -353,7 +353,7 @@ try{
   document.querySelector('[data-staff-slot-day="TUESDAY"]').click();
   assert.equal(document.activeElement,document.querySelector('#staff-slot-heading'));
   assert.ok(document.querySelector('#staff-slot-heading').textContent.startsWith('TUESDAY'));
-  evaluate("staffView.roles=['Teaching Assistant']");evaluate('render()');
+  document.querySelector('[data-staff-role="Teaching Assistant"]').click();
   assert.equal(document.querySelectorAll('#staff-slot-inspector .slot-room').length,evaluate("data.instructors.filter(p=>staffRole(p)==='Teaching Assistant').length"));
   const busyPerson=evaluate("data.instructors.find(p=>sessionsForStaff(p,true).length)");
   route('instructors/schedule/'+encodeURIComponent(busyPerson.email));
@@ -364,7 +364,7 @@ try{
   document.querySelector('#staff-edit-studio-btn').click();
   assert.equal(window.location.hash,'#timetable');evaluate('render()');
   assert.equal(document.querySelector('#timetable-instructor').value,busyPerson.name+' '+busyPerson.surname);
-  evaluate("resetViewFilters('timetable');resetViewFilters('instructors');proposalSort.instructors='name'");
+  evaluate("resetViewFilters('timetable');resetViewFilters('instructors')");route('instructors');change('#view-sort','name');
   route('instructors/schedule/nobody%40example.com');
   assert.equal(document.querySelector('h1').textContent,'Staff member not found');
   route('classrooms');
@@ -426,7 +426,7 @@ try{
   assert.equal(document.querySelector('#course-max').value,'');
   change('#course-min','50');change('#course-max','10');
   assert.equal(document.querySelector('#course-max').value,'');
-  assert.equal(evaluate('courseView.max'),'');
+  assert.equal(document.querySelector('#course-max').value,'');
   change('#course-min','');
   document.querySelector('[data-sort="name"]').click();
   assert.equal(document.querySelector('[data-sort="name"]').closest('th').getAttribute('aria-sort'),'ascending');
@@ -438,7 +438,7 @@ try{
   document.querySelector('[data-sort="credits"]').click();
   assert.equal(document.querySelector('#view-sort').value,'credits');
   assert.match(document.querySelector('#view-sort').selectedOptions[0].textContent,/SU credit|credit/i);
-  evaluate("resetViewFilters('courses');delete proposalSort.courses");
+  evaluate("resetViewFilters('courses')");change('#view-sort','code');
 
   // Rule conversions preserve text and importance, support zero, and participate in Undo/import.
   route('rules');
@@ -678,7 +678,7 @@ try{
   assert.equal(document.querySelectorAll('.room-shortcuts>a').length,evaluate('data.classrooms.length'));
   change('#occupancy-sort','capacity-desc');
   assert.ok(document.querySelector('.room-shortcuts>a').textContent.includes('DEMO-201'));
-  evaluate("proposalSort.occupancy='code';roomView.selectedSlot=null");
+  change('#occupancy-sort','code');evaluate("resetViewFilters('occupancy')");
   route('occupancy/room/DEMO-101');
   assert.equal(document.querySelector('h1').textContent,evaluate("(r=>r.name&&r.name!==r.code?r.code+' · '+r.name:r.code)(data.classrooms.find(r=>r.code==='DEMO-101'))"));
   assert.equal(document.querySelectorAll('.proposal-day-track').length,5);

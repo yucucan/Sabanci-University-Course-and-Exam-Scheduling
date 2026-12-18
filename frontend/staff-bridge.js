@@ -1,9 +1,10 @@
 'use strict';
 // The teaching-staff pages are drawn by React (frontend/src/staff): the finder (#instructors), weekly
 // staff availability (#instructors/occupancy) and a person's schedule (#instructors/schedule/EMAIL).
-// The models stay in staff.js (staffFinderModel, staffHeatmapModel, staffScheduleModel), the sort
-// order in proposal.js (staffInScope) and the calendar in proposal.js (calendarModel); this bridge
-// hands React a view of them and the pages' actions, as window.DefterdarStaff.
+// The models stay in staff.js (staffInScope, staffFinderModel, staffHeatmapModel,
+// staffScheduleModel) and the calendar in proposal.js (calendarModel); this bridge hands React a
+// view of them, as window.DefterdarStaff. The filters, order, inspected block and weekends are the
+// pages' own (src/staff/view.js): each view is worked out for the `view` the page passes.
 (() => {
   const channel = reactChannel();
   let cachedFinder = null,
@@ -25,45 +26,56 @@
   ];
 
   // Faculty, department and roles: the people both lists are drawn from (staffInScope).
-  function scope() {
+  function scope(view) {
     return {
-      faculty: staffView.faculty,
-      department: staffView.department,
+      faculty: view.faculty,
+      department: view.department,
       faculties: data.faculties.map((f) => f.name),
-      departments: data.departments.filter((d) => !staffView.faculty || d.faculty === staffView.faculty).map((d) => ({ value: d.abbreviation, label: d.name })),
-      roles: staffRoles.map((role) => ({ value: role, checked: staffView.roles.includes(role) })),
-      active: staffView.roles.length + [staffView.faculty, staffView.department].filter(Boolean).length,
+      departments: data.departments.filter((d) => !view.faculty || d.faculty === view.faculty).map((d) => ({ value: d.abbreviation, label: d.name })),
+      roles: staffRoles.map((role) => ({ value: role, checked: view.roles.includes(role) })),
+      active: view.roles.length + [view.faculty, view.department].filter(Boolean).length,
     };
   }
-  const common = () => ({
-    sort: proposalSort.instructors || 'name',
+  const common = (view) => ({
+    sort: view.sort,
     sorts: SORTS.map(([value, label]) => ({ value, label })),
-    scope: scope(),
+    scope: scope(view),
     readOnly: (() => {
       const shared = window.DefterdarShared?.snapshot?.();
       return Boolean(shared?.term && shared.role === 'viewer');
     })(),
   });
+  // The finder's filters in use, its time window included.
+  const active = (view) =>
+    scope(view).active + [view.day, view.status, view.query].filter(Boolean).length + Number(view.start !== '08:40' || view.end !== '19:30');
+  // Everything but the search box: the rows stay while the user types, so search only filters them.
+  const baseKey = ({ query, ...rest }) => JSON.stringify(rest);
 
-  function finder() {
-    if (cachedFinder) return cachedFinder;
-    cachedFinderBase ||= staffFinderBase();
-    cachedFinder = { ...staffFinderModel(cachedFinderBase), ...common(), days: days.map((label, i) => ({ value: dayCodes()[i], label })), active: activeFilters('instructors') };
+  function finder(view) {
+    if (cachedFinder?.for === view) return cachedFinder;
+    if (cachedFinderBase?.key !== baseKey(view)) cachedFinderBase = { key: baseKey(view), model: staffFinderBase(view) };
+    cachedFinder = {
+      ...staffFinderModel(view, cachedFinderBase.model),
+      ...common(view),
+      for: view,
+      days: days.map((label, i) => ({ value: dayCodes()[i], label })),
+      active: active(view),
+    };
     return cachedFinder;
   }
 
-  function heatmap() {
-    if (cachedHeatmap) return cachedHeatmap;
-    cachedHeatmap = { ...staffHeatmapModel(), ...common() };
+  function heatmap(view) {
+    if (cachedHeatmap?.for === view) return cachedHeatmap;
+    cachedHeatmap = { ...staffHeatmapModel(view), ...common(view), for: view };
     return cachedHeatmap;
   }
 
-  function schedule() {
-    if (cachedSchedule?.email === scheduleEmail) return cachedSchedule;
+  function schedule(weekends) {
+    if (cachedSchedule?.email === scheduleEmail && cachedSchedule.weekends === weekends) return cachedSchedule;
     const model = staffScheduleModel(scheduleEmail);
-    if (!model) return (cachedSchedule = { email: scheduleEmail, missing: true });
+    if (!model) return (cachedSchedule = { email: scheduleEmail, weekends, missing: true });
     const { person, sessions } = model;
-    const calendar = calendarModel(sessions, { entity: person, weekends: Boolean(staffView.weekends) });
+    const calendar = calendarModel(sessions, { entity: person, weekends });
     const card = (s) => ({ ...sessionCardModel(s, { hideInstructor: true }), selected: false, note: staffAssignment(person, s) });
     cachedSchedule = {
       email: person.email,
@@ -76,7 +88,7 @@
       hours: model.hours,
       conflicts: model.conflicts,
       unscheduled: model.unscheduled,
-      weekends: Boolean(staffView.weekends),
+      weekends,
       choices: data.instructors.map((p) => ({ value: p.email, label: `${staffName(p)} · ${staffRole(p)}` })),
       calendar: {
         ...calendar,
@@ -91,59 +103,8 @@
     finder,
     heatmap,
     schedule,
-    setScope(field, value) {
-      if (field === 'faculty') Object.assign(staffView, { faculty: value, department: '' });
-      else staffView[field] = value;
-      render();
-    },
-    clearScope() {
-      Object.assign(staffView, { roles: [], faculty: '', department: '', status: '', query: '' });
-      render();
-    },
-    clearFinder() {
-      resetViewFilters('instructors');
-      render();
-    },
-    setSort(value) {
-      proposalSort.instructors = value;
-      render();
-    },
-    // The finder's day, start, end and status; an invalid window shows a notice instead of people.
-    setWindow(field, value) {
-      staffView[field] = value;
-      render();
-    },
-    // Search runs as you type, so it redraws only the finder, not the whole page.
-    setQuery(value) {
-      staffView.query = value;
-      cachedFinder = null; // keep cachedFinderBase: only the search filter changed
-      channel.notify();
-    },
-    showInWeek() {
-      const valid = windowValid(staffView.start, staffView.end) && dayCodes().includes(staffView.day);
-      if (!valid) {
-        notify('Select a single day to highlight a slot in the weekly view.');
-        return;
-      }
-      staffView.slot = { day: staffView.day, start: staffView.start, end: staffView.end };
-      location.hash = 'instructors/occupancy';
-    },
-    inspect(day, start, end) {
-      staffView.slot = { day, start, end };
-      render();
-      document.querySelector('#staff-slot-heading')?.focus();
-    },
-    // "Find staff for this time": the finder, set to the inspected block.
-    findStaff() {
-      const slot = staffView.slot;
-      if (!slot) return;
-      Object.assign(staffView, { day: slot.day, start: slot.start, end: slot.end });
-      location.hash = 'instructors';
-    },
-    setWeekends(on) {
-      staffView.weekends = on;
-      render();
-    },
+    // A single day and a valid time window, which the weekly view can highlight.
+    validSlot: (view) => windowValid(view.start, view.end) && dayCodes().includes(view.day),
     editInStudio(email) {
       const person = data.instructors.find((p) => p.email === email);
       if (person) window.DefterdarTimetable.open('instructor', staffName(person));

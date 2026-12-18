@@ -21,7 +21,8 @@ for (const file of ['data.js', 'app.js', 'workspace.js', 'occupancy.js', 'staff.
   evaluate(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 }
 evaluate(fs.readFileSync(path.join(__dirname, 'build', 'react-app.iife.js'), 'utf8'));
-evaluate("Object.assign(roomView,{day:'MONDAY',start:'09:30',end:'10:30'});Object.assign(staffView,{day:'MONDAY',start:'09:30',end:'10:30'})");
+// The room and staff pages' filters are React's; the models take them as an argument.
+evaluate("globalThis.roomView=Object.assign(roomViewDefaults(),{day:'MONDAY',start:'09:30',end:'10:30'});globalThis.staffView=Object.assign(staffViewDefaults(),{day:'MONDAY',start:'09:30',end:'10:30'})");
 const route = hash => { window.location.hash = hash; evaluate('render()'); };
 const change = (selector, value) => {
   const input = document.querySelector(selector);
@@ -61,12 +62,12 @@ try {
 
   // Type and capacity filters affect both views; multiple types form a union.
   evaluate("roomView.types=['Computer Laboratory','Amphitheater']");
-  assert.equal(evaluate('roomsInScope().length'), 3);
+  assert.equal(evaluate('roomsInScope(roomView).length'), 3);
   evaluate('roomView.minSeats=100');
-  assert.equal(evaluate('roomsInScope().length'), 2);
+  assert.equal(evaluate('roomsInScope(roomView).length'), 2);
   evaluate("Object.assign(roomView,{types:[],minSeats:0})");
   // The classroom finder is drawn by React (tested in verify-proposal.cjs); here its model.
-  const finder = () => evaluate('classroomFinderModel()');
+  const finder = () => evaluate('classroomFinderModel(roomView)');
   evaluate("roomView.status = 'occupied'");
   assert.equal(finder().rows.length, 1);
   assert.ok(finder().rows[0].href.startsWith('#occupancy/room/'));
@@ -83,11 +84,11 @@ try {
   evaluate("Object.assign(roomView, {minSeats: 0, day: '', start: '08:40', end: '19:30'})");
 
   // The heatmap and room pages are drawn by React (tested in verify-proposal.cjs); here their models.
-  const monday = evaluate("occupancyModel().rows.flatMap(row => row.cells).find(cell => cell.day === 'MONDAY' && cell.start === '09:30')");
+  const monday = evaluate("occupancyModel(roomView).rows.flatMap(row => row.cells).find(cell => cell.day === 'MONDAY' && cell.start === '09:30')");
   assert.equal(monday.occupied, 1);
   evaluate(`roomView.selectedSlot = {day: 'MONDAY', start: '09:30', end: ${JSON.stringify(monday.end)}}`);
-  assert.equal(evaluate('occupancyModel().inspector.rooms.length'), 9);
-  assert.equal(evaluate("occupancyModel().inspector.rooms.filter(room => room.style === 'occupied').length"), 1);
+  assert.equal(evaluate('occupancyModel(roomView).inspector.rooms.length'), 9);
+  assert.equal(evaluate("occupancyModel(roomView).inspector.rooms.filter(room => room.style === 'occupied').length"), 1);
   evaluate('roomView.selectedSlot = null');
   assert.ok(evaluate("roomTimetableModel('TH-101').sessions.some(s => s.name === 'CS101.01')"));
   assert.equal(evaluate("roomTimetableModel('does-not-exist')"), null);
@@ -134,16 +135,16 @@ try {
   assert.ok(deniz.assigned.some(s => s.assignment === 'Teaching Assistant' && s.classroom === 'TH-101'));
   assert.equal(evaluate("staffScheduleModel('not-found')"), null);
   evaluate("staffView.slot={day:'MONDAY',start:'09:30',end:'10:30'}");
-  assert.equal(evaluate('staffHeatmapModel().inspector.people.length'),13);
-  assert.equal(evaluate("staffHeatmapModel().inspector.people.filter(p=>p.style==='occupied').length"),3);
+  assert.equal(evaluate('staffHeatmapModel(staffView).inspector.people.length'),13);
+  assert.equal(evaluate("staffHeatmapModel(staffView).inspector.people.filter(p=>p.style==='occupied').length"),3);
   evaluate('staffView.slot=null');
-  assert.ok(evaluate('staffFinderModel().rows[0].href').startsWith('#instructors/schedule/'));
+  assert.ok(evaluate('staffFinderModel(staffView).rows[0].href').startsWith('#instructors/schedule/'));
   evaluate("staffView.roles=['Teaching Assistant','Learning Assistant']");
-  assert.equal(evaluate('staffFinderModel().rows.length'),4);
+  assert.equal(evaluate('staffFinderModel(staffView).rows.length'),4);
   evaluate("staffView.status='busy'");
-  assert.equal(evaluate('staffFinderModel().rows.length'),2);
+  assert.equal(evaluate('staffFinderModel(staffView).rows.length'),2);
   evaluate("Object.assign(staffView,{start:'10:30',end:'09:30'})");
-  assert.equal(evaluate('staffFinderModel().valid'),false);
+  assert.equal(evaluate('staffFinderModel(staffView).valid'),false);
   evaluate("Object.assign(staffView,{roles:[],day:'MONDAY',start:'09:30',end:'10:30',status:''})");
 
   // Teacher filters in the timetable include assistant assignments.

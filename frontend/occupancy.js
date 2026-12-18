@@ -1,11 +1,12 @@
 /* Classroom occupancy and room-fit prototype. No remote data or optimizer is used. */
 'use strict';
 
-const roomView = {
-  types: [], campus: '', building: '', minSeats: 0,
-  day: '', start: '08:40', end: '19:30', status: '', query: '',
-  weekends: false, selectedSlot: null
-};
+// The room pages' filters and order (`view` below). They are React's (frontend/src/occupancy/view.js);
+// these are their starting values. `sort` orders the rooms in scope.
+function roomViewDefaults() {
+  return {types: [], campus: '', building: '', minSeats: 0, day: '', start: '08:40', end: '19:30', status: '', query: '',
+    weekends: false, selectedSlot: null, sort: 'code'};
+}
 const planningView = {session: '', requiredType: '', spaceWeight: 70};
 const dayCodes = () => days.map(day => day.toUpperCase());
 const roomHref = code => '#occupancy/room/' + encodeURIComponent(code);
@@ -18,13 +19,15 @@ function windowValid(start, end) {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(end) && start < end;
 }
 
-function roomsInScope() {
+// Campus, building, minimum seats and classroom types narrow the rooms, in `view.sort` order.
+function roomsInScope(view = roomViewDefaults()) {
+  const roomView = {...roomViewDefaults(), ...view};
   return data.classrooms.filter(room =>
     (!roomView.types.length || roomView.types.includes(room.type)) &&
     (!roomView.campus || room.campus === roomView.campus) &&
     (!roomView.building || room.building === roomView.building) &&
     room.capacity >= Number(roomView.minSeats || 0)
-  );
+  ).sort((a, b) => compareRecords(a, b, roomView.sort || 'code'));
 }
 
 function scheduledSessions() { return allSessions().filter(isScheduled); }
@@ -129,9 +132,11 @@ function teachingHeatmapRows(visibleDays) {
 }
 
 // The campus heatmap (#occupancy) is drawn by React (frontend/src/occupancy) from these models,
-// through occupancy-bridge.js. The page functions below only stand in until React is loaded.
-function occupancyModel() {
-  const rooms = roomsInScope();
+// through occupancy-bridge.js, for the page's `view` (src/occupancy/view.js: weekends and the inspected
+// block too).
+function occupancyModel(view = roomViewDefaults()) {
+  const roomView = {...roomViewDefaults(), ...view};
+  const rooms = roomsInScope(roomView);
   const visibleDays = roomView.weekends ? days : days.slice(0,5);
   const selected = roomView.selectedSlot;
   let busyRoomSlots = 0, cellCount = 0, peak = 0;
@@ -153,7 +158,7 @@ function occupancyModel() {
     busyRoomSlots, totalRoomSlots, occupiedPercent: percentage(busyRoomSlots, totalRoomSlots), peak,
     scheduled: scheduledSessions().filter(s => visibleDays.some(day => day.toUpperCase() === s.day) && rooms.some(r => r.code === s.classroom)).length,
     unscheduled: allSessions().filter(session => !isScheduled(session)).length,
-    inspector: selected ? slotInspectorModel() : null
+    inspector: selected ? slotInspectorModel(roomView) : null
   };
 }
 
@@ -165,10 +170,10 @@ function statusLabel(state) {
   return ['free', 'Free'];
 }
 
-function slotInspectorModel() {
-  const slot = roomView.selectedSlot;
+function slotInspectorModel(view = roomViewDefaults()) {
+  const slot = view.selectedSlot;
   if (!slot) return null;
-  const summary = slotOccupancy(roomsInScope(), slot.day, slot.start, slot.end);
+  const summary = slotOccupancy(roomsInScope(view), slot.day, slot.start, slot.end);
   return {...slot, free: summary.free, occupied: summary.occupied, blocked: summary.blocked, rooms: summary.states.map(state => {
     const [style, label] = statusLabel(state);
     return {code: state.room.code, href: roomHref(state.room.code), name: state.room.name, capacity: state.room.capacity, style, label,
@@ -178,9 +183,10 @@ function slotInspectorModel() {
 
 // The classroom finder (#classrooms) is drawn by React (frontend/src/occupancy) from this model,
 // through occupancy-bridge.js: rooms in scope that are free, occupied or unavailable during a window.
-function classroomFinderModel() {
+function classroomFinderModel(view = roomViewDefaults()) {
+  const roomView = {...roomViewDefaults(), ...view};
   const valid = (!roomView.day || dayCodes().includes(roomView.day)) && windowValid(roomView.start, roomView.end);
-  const scope = roomsInScope();
+  const scope = roomsInScope(roomView);
   const states = valid ? scope.map(room => ({room, ...roomWindow(room, roomView.day, roomView.start, roomView.end)})) : [];
   const query = foldSearch(roomView.query);
   const rows = states
@@ -315,7 +321,6 @@ function loadPresentationExample() {
   // A capacity exception and a blocked room make both explanations visible.
   data.courses.find(c=>c.code==='CS301').sections[0].demand=68;
   data.classrooms.find(r=>r.code==='TH-LAB1').availability={'0-9':'Unavailable','0-10':'Unavailable'};
-  Object.assign(roomView,{types:[],campus:'',building:'',minSeats:0,day:'MONDAY',start:'09:30',end:'10:30',status:'',query:'',selectedSlot:null});
   planningView.session='5:Section:0';planningView.requiredType='';
   const saved=persist();location.hash='occupancy';render();if(saved)notify('Synthetic presentation example loaded. Undo restores your previous workspace.');
 }

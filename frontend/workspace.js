@@ -567,6 +567,20 @@ function recordTableModel(key,{query='',sort='',order=null,cell=null,parent,link
   return {key,parent,title:titles[key],columns,total:rowsFor(key,parent).length,rows:rows.map(({index,cells,links})=>({index,cells,links}))};
 }
 
+// Orders two records by `sort`: a property, -desc for descending. Hours, capacity, importance
+// and score compare as numbers, with blanks last; ties fall back to the code or name.
+function compareRecords(a,b,sort){
+  const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
+  let result;
+  const av=a[key],bv=b[key];
+  if(['hours','capacity','importance','score'].includes(key)){
+    const emptyA=av===''||av===undefined,emptyB=bv===''||bv===undefined;
+    if(emptyA!==emptyB)return emptyA?1:-1;
+    result=Number(av||0)-Number(bv||0);
+  }else result=String(av||'').localeCompare(String(bv||''),'en',{numeric:true,sensitivity:'base'});
+  return result*(descending?-1:1)||String(a.code||a.name||'').localeCompare(String(b.code||b.name||''),'en',{numeric:true});
+}
+
 // General (#general) is drawn by React (frontend/src/general). This is its model: the record
 // counts, then the university's lists and the minimum travel times, each with its search and column
 // order (`tables`, by key; a list not in it is unfiltered).

@@ -4,11 +4,13 @@ import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import { UnscheduledNotice } from './common.jsx';
 import { staff, useStaff } from './store.js';
+import { people, useStaffView } from './view.js';
 
 // A person's teaching week (#instructors/schedule/EMAIL): every lead, TA and LA assignment, the
 // calendar with their role in each class, and overlaps. Model: staffScheduleModel (staff.js).
 export default function StaffSchedulePage() {
-  const [v, ref] = useStaff((s) => s.schedule());
+  const { weekends } = useStaffView();
+  const [v, ref] = useStaff((s) => s.schedule(weekends));
   if (v.missing)
     return (
       <div ref={ref}>
@@ -132,7 +134,7 @@ function Switcher({ v }) {
           </select>
         </label>
         <label className="weekend-switch">
-          <input id="staff-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => s.setWeekends(e.target.checked)} /> {t('Show weekends')}
+          <input id="staff-weekends-toggle" type="checkbox" checked={v.weekends} onChange={(e) => people.setWeekends(e.target.checked)} /> {t('Show weekends')}
         </label>
         <button type="button" className="primary" id="staff-edit-studio-btn" onClick={() => s.editInStudio(v.email)}>
           {t('Edit in Timetable Studio →')}

@@ -16,7 +16,11 @@ if (typeof window !== 'undefined') {
   window.leadConflictsChecked = leadConflictsChecked;
   window.leadPairConflictsChecked = leadPairConflictsChecked;
 }
-const staffView = {roles: [], faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '', slot: null};
+// The teaching-staff pages' filters and order (`view` below). They are React's
+// (frontend/src/staff/view.js); these are their starting values. `sort` orders the people in scope.
+function staffViewDefaults() {
+  return {roles: [], faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '', slot: null, weekends: false, sort: 'name'};
+}
 const staffName = person => person.name + ' ' + person.surname;
 const staffRole = person => person.role || 'Instructor';
 const staffHref = person => '#instructors/schedule/' + encodeURIComponent(person.email);
@@ -128,9 +132,19 @@ function staffStatus(state) {
   if (state.blocked) return ['blocked', 'Unavailable'];
   return ['free', 'Free'];
 }
-function staffInScope() {
+// A person's teaching hours on `day` (every day when blank), for sorting.
+function staffSortRecord(person, sessions = sessionsForStaff(person, true), day = '') {
+  return {name: staffName(person), hours: occupiedMinutes(sessions.filter(s => !day || s.day === day)) / 60};
+}
+// Roles, faculty and department narrow the people, in `view.sort` order. Each person's sort record
+// is worked out once (teaching hours only when sorting by them).
+function staffInScope(view = staffViewDefaults()) {
+  const staffView = {...staffViewDefaults(), ...view}, sort = staffView.sort || 'name';
+  const byEmail = sort.startsWith('hours') ? staffSessionMap(true) : null;
   return data.instructors.filter(person => (!staffView.roles.length || staffView.roles.includes(staffRole(person))) &&
-    (!staffView.faculty || person.faculty === staffView.faculty) && (!staffView.department || person.department === staffView.department));
+    (!staffView.faculty || person.faculty === staffView.faculty) && (!staffView.department || person.department === staffView.department))
+    .map(person => ({person, record: byEmail ? staffSortRecord(person, byEmail.get(person.email) || [], staffView.day) : {name: staffName(person)}}))
+    .sort((a, b) => compareRecords(a.record, b.record, sort)).map(({person}) => person);
 }
 // The three teaching-staff pages are drawn by React (frontend/src/staff) from these models, through
 // staff-bridge.js: the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
@@ -145,8 +159,9 @@ const staffSessionView = (person, s) => ({key: sessionKey(s), name: s.name, cour
 
 // Everything in the finder except the search box: the bridge keeps it while the user types,
 // so each keystroke only filters these rows again.
-function staffFinderBase() {
-  const valid = (!staffView.day || dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope();
+function staffFinderBase(view = staffViewDefaults()) {
+  const staffView = {...staffViewDefaults(), ...view};
+  const valid = (!staffView.day || dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope(staffView);
   const schedMap = valid ? staffSessionMap(true) : new Map();
   const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end, '', schedMap.get(person.email) || [])})) : [];
   const rows = states
@@ -169,16 +184,16 @@ function staffFinderBase() {
   };
 }
 
-function staffFinderModel(base = staffFinderBase()) {
-  const query = foldSearch(staffView.query);
-  return {...base, query: staffView.query, rows: query ? base.rows.filter(row => row.search.includes(query)) : base.rows};
+function staffFinderModel(view = staffViewDefaults(), base = staffFinderBase(view)) {
+  const query = foldSearch(view.query || '');
+  return {...base, query: view.query || '', rows: query ? base.rows.filter(row => row.search.includes(query)) : base.rows};
 }
 
-function staffSlotInspectorModel() {
-  const slot = staffView.slot;
+function staffSlotInspectorModel(view = staffViewDefaults()) {
+  const slot = view.slot;
   if (!slot) return null;
   const schedMap = staffSessionMap(true);
-  const states = staffInScope().map(person => ({person, ...staffWindow(person, slot.day, slot.start, slot.end, '', schedMap.get(person.email) || [])}));
+  const states = staffInScope(view).map(person => ({person, ...staffWindow(person, slot.day, slot.start, slot.end, '', schedMap.get(person.email) || [])}));
   return {...slot, free: states.filter(s => s.free).length, teaching: states.filter(s => s.busy).length, people: states.map(state => {
     const [style, label] = staffStatus(state);
     return {email: state.person.email, href: staffHref(state.person), name: staffName(state.person), role: staffRole(state.person), style, label,
@@ -186,8 +201,8 @@ function staffSlotInspectorModel() {
   })};
 }
 
-function staffHeatmapModel() {
-  const people = staffInScope(), selected = staffView.slot, schedMap = staffSessionMap(true);
+function staffHeatmapModel(view = staffViewDefaults()) {
+  const people = staffInScope(view), selected = view.slot, schedMap = staffSessionMap(true);
   const rows = teachingHeatmapRows(days).map(({start, end, days: configured}) => ({start, end, cells: dayCodes().map(day => {
     if (!configured.has(day)) return {day, none: true};
     const states = people.map(p => staffWindow(p, day, start, end, '', schedMap.get(p.email) || []));
@@ -195,7 +210,7 @@ function staffHeatmapModel() {
     return {day, start, end, busy, percent, free: states.filter(s => s.free).length, blocked: states.filter(s => s.blocked && !s.busy).length,
       level: busy ? Math.max(1, Math.ceil(percent / 25)) : 0, selected: selected?.day === day && selected?.start === start};
   })}));
-  return {days, people: people.length, rows, unscheduled: staffUnscheduledCount(people), inspector: staffSlotInspectorModel()};
+  return {days, people: people.length, rows, unscheduled: staffUnscheduledCount(people), inspector: staffSlotInspectorModel(view)};
 }
 
 // A person's assignments and week; null when no staff member has this email.

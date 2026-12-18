@@ -1,6 +1,7 @@
 import { t } from '../i18n.js';
 import RecordTable from '../RecordTable.jsx';
 import { PageHeading } from '../ui.jsx';
+import { useMemo } from 'react';
 import { classic, sharedViewer, useModel, useTables } from '../classic.js';
 
 // General (#general): the university's campuses, buildings, faculties, departments, room and course
@@ -9,7 +10,8 @@ import { classic, sharedViewer, useModel, useTables } from '../classic.js';
 export default function GeneralPage() {
   const [tables, setQuery, sortColumn] = useTables();
   const model = useModel(() => classic.generalModel(tables), [tables]);
-  const v = { ...model, readOnly: sharedViewer() };
+  const readOnly = sharedViewer();
+  const v = useMemo(() => ({ ...model, readOnly }), [model, readOnly]);
   const list = { v, setQuery, sortColumn };
   return (
     <div>

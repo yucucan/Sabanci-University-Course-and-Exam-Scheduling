@@ -3,7 +3,8 @@ import { t } from '../i18n.js';
 import { PageHeading, Stat } from '../ui.jsx';
 import ViewControls from '../ViewControls.jsx';
 import ScopeFilters from './ScopeFilters.jsx';
-import { occupancy, useOccupancy } from './store.js';
+import { useOccupancy } from './store.js';
+import { rooms, useRoomView } from './view.js';
 
 // The classroom finder (#classrooms): rooms in scope that are free, occupied or unavailable for the
 // whole of a time window. Model: classroomFinderModel (occupancy.js). Add, Edit and Delete use the
@@ -15,8 +16,8 @@ const STATUSES = [
 ];
 
 export default function ClassroomFinderPage() {
-  const [v, ref] = useOccupancy((o) => o.finder());
-  const o = occupancy();
+  const view = useRoomView('finder');
+  const [v, ref] = useOccupancy((o) => o.finder(view));
   return (
     <div ref={ref}>
       <PageHeading title="Classrooms" description="Choose a day and time to see which rooms are occupied, free, or unavailable." />
@@ -29,9 +30,9 @@ export default function ClassroomFinderPage() {
           + {t('Add classroom')}
         </button>
       </div>
-      <ViewControls view={v} active={v.active} onClear={() => o.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => o.setFinderSort(value)}>
+      <ViewControls view={v} active={v.active} onClear={() => rooms.clearFinder()} sorts={v.sorts} sort={v.sort} onSort={(value) => rooms.setFinderSort(value)}>
         <TimeWindow v={v} />
-        <ScopeFilters view={v} scope={v.scope} onClear={() => o.clearFinder()} />
+        <ScopeFilters view={v} scope={v.scope} onClear={() => rooms.clearFinder()} />
         <Search v={v} />
       </ViewControls>
       {v.valid ? (
@@ -58,11 +59,10 @@ export default function ClassroomFinderPage() {
 }
 
 function TimeWindow({ v }) {
-  const o = occupancy();
-  const day = useField(v, v.day, (el) => o.setWindow('day', el.value));
-  const start = useField(v, v.start, (el) => o.setWindow('start', el.value));
-  const end = useField(v, v.end, (el) => o.setWindow('end', el.value));
-  const status = useField(v, v.status, (el) => o.setWindow('status', el.value));
+  const day = useField(v, v.day, (el) => rooms.setWindow('day', el.value));
+  const start = useField(v, v.start, (el) => rooms.setWindow('start', el.value));
+  const end = useField(v, v.end, (el) => rooms.setWindow('end', el.value));
+  const status = useField(v, v.status, (el) => rooms.setWindow('status', el.value));
   return (
     <section className="panel time-picker">
       <div className="panel-content">
@@ -98,7 +98,7 @@ function TimeWindow({ v }) {
               ))}
             </select>
           </label>
-          <button id="show-finder-heatmap" type="button" onClick={() => o.showInHeatmap()}>
+          <button id="show-finder-heatmap" type="button" onClick={() => rooms.showInHeatmap()}>
             {t('Show this slot in heatmap')}
           </button>
         </div>
@@ -109,7 +109,7 @@ function TimeWindow({ v }) {
 }
 
 function Search({ v }) {
-  const search = useField(v, v.query, (el) => occupancy().setQuery(el.value), 'input');
+  const search = useField(v, v.query, (el) => rooms.setQuery(el.value), 'input');
   return (
     <label className="room-search">
       {t('Search rooms')}

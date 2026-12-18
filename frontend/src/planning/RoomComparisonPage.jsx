@@ -27,7 +27,7 @@ export default function RoomComparisonPage() {
         : [...view.rows].sort((a, b) => Number(a.reasons.length > 0) - Number(b.reasons.length > 0) || classic.compareRecords(a, b, order)),
     [view.rows, order],
   );
-  const v = { ...view, sort: order, rows };
+  const v = useMemo(() => ({ ...view, sort: order, rows }), [view, order, rows]);
   const s = v.session;
   const set = (field) => (el) => planning().setRooms(field, el.value);
   const session = useField(v, v.session?.key || '', set('session'));

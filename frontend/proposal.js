@@ -38,55 +38,21 @@ if(introMigrationPending){
 schemas.courses.find(s=>s.key==='patterns').optional=true;
 schemas.courses.push({...f('catalogEcts','Catalogue ECTS','number'),optional:true,step:'any'});
 intakeColumns.splice(3,0,['Catalogue ECTS',c=>c.catalogEcts]);
-const courseView={query:'',department:'',status:'',scheduleStatus:'',min:'',max:''};
-const proposalSort={};
 const timetableView={weekends:false};
 let timetableFilters={course:'',instructor:'',classroom:''};
 
 function resetViewFilters(page){
-  if(['occupancy','classrooms'].includes(page))Object.assign(roomView,{types:[],campus:'',building:'',minSeats:0,day:'',start:'08:40',end:'19:30',status:'',query:'',selectedSlot:null});
-  if(page==='instructors')Object.assign(staffView,{roles:[],faculty:'',department:'',day:'',start:'08:40',end:'19:30',status:'',query:'',slot:null});
-  if(page==='courses')Object.assign(courseView,{query:'',department:'',status:'',scheduleStatus:'',min:'',max:''});
   if(page==='timetable')timetableFilters={course:'',instructor:'',classroom:''};
   if(page==='planning')planningView.requiredType='';
+  // The list pages' filters are React's (frontend/src/viewState.js).
+  window.dispatchEvent(new CustomEvent('defterdar-reset-view',{detail:page}));
 }
 function currentRoute(){return (location.hash.slice(1)||'dashboard');}
-function activeFilters(page){
-  if(page==='courses')return Object.values(courseView).filter(v=>v!=='').length;
-  if(page==='timetable')return Object.values(timetableFilters).filter(Boolean).length;
-  if(page==='instructors')return staffView.roles.length+[staffView.faculty,staffView.department,staffView.day,staffView.status,staffView.query].filter(Boolean).length+Number(staffView.start!=='08:40'||staffView.end!=='19:30');
-  if(['classrooms','occupancy'].includes(page))return roomView.types.length+[roomView.campus,roomView.building,roomView.status,roomView.query,roomView.day].filter(Boolean).length+Number(roomView.minSeats>0)+Number(roomView.start!=='08:40'||roomView.end!=='19:30');
-  return 0;
-}
-function sortOptions(page){
-  if(currentRoute().includes('/'))return [];
-  if(page==='courses')return [['code','Course code: A–Z'],['name','Course title: A–Z'],['name-desc','Course title: Z–A'],['capacity-desc','Capacity: highest first'],['capacity','Capacity: lowest first']];
-  if(page==='rules')return [['default','Priority and name'],['name','Constraint name: A–Z'],['name-desc','Constraint name: Z–A'],['importance-desc','Importance: highest first'],['importance','Importance: lowest first']];
-  return [];
-}
-function compareRecords(a,b,sort){
-  const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
-  let result;
-  const av=a[key],bv=b[key];
-  if(['hours','capacity','importance','score'].includes(key)){
-    const emptyA=av===''||av===undefined,emptyB=bv===''||bv===undefined;
-    if(emptyA!==emptyB)return emptyA?1:-1;
-    result=Number(av||0)-Number(bv||0);
-  }else result=String(av||'').localeCompare(String(bv||''),'en',{numeric:true,sensitivity:'base'});
-  return result*(descending?-1:1)||String(a.code||a.name||'').localeCompare(String(b.code||b.name||''),'en',{numeric:true});
-}
-function staffSortRecord(person,sessions=sessionsForStaff(person,true)){return {name:staffName(person),hours:occupiedMinutes(sessions.filter(s=>!staffView.day||s.day===staffView.day))/60};}
-const staffScopeBeforeProposal=staffInScope;
-// Each person's sort record is worked out once (teaching hours only when sorting by them).
-staffInScope=function(){
-  const sort=proposalSort.instructors||'name',byEmail=sort.startsWith('hours')?staffSessionMap(true):null;
-  return staffScopeBeforeProposal().map(person=>({person,record:byEmail?staffSortRecord(person,byEmail.get(person.email)||[]):{name:staffName(person)}}))
-    .sort((a,b)=>compareRecords(a.record,b.record,sort)).map(({person})=>person);
-};
-const roomScopeBeforeProposal=roomsInScope;
-roomsInScope=function(){const page=currentRoute().split('/')[0];return roomScopeBeforeProposal().sort((a,b)=>compareRecords(a,b,proposalSort[page]||'code'));};
 
-function filteredCourseIndices(){
+// The courses that pass the Courses list's filters (frontend/src/courses/view.js): search, subject,
+// open status, In schedule and the capacity range.
+function filteredCourseIndices(view={}){
+  const courseView={query:'',department:'',status:'',scheduleStatus:'',min:'',max:'',...view};
   const query=foldSearch(courseView.query.trim());
   return data.courses.map((c,index)=>({c,index})).filter(({c})=>
     (!query||foldSearch(`${c.code} ${c.name} ${c.department} ${c.notes||''}`).includes(query))&&
@@ -97,10 +63,11 @@ function filteredCourseIndices(){
   ).map(({index})=>index);
 }
 // The Courses list (#courses), drawn by React (frontend/src/courses): the filtered courses in the
-// chosen order, the table's columns, and the faculty intake register for the same courses.
+// chosen order (`view.sort`), the table's columns, and the faculty intake register for the same
+// courses.
 const courseListColumns=['code','name','scheduleStatus','department','catalogEcts','credits','openStatus','patterns','capacity','plannedSections'];
-function courseListModel(){
-  const sort=proposalSort.courses||'code',matches=filteredCourseIndices();
+function courseListModel(view={}){
+  const sort=view.sort||'code',matches=filteredCourseIndices(view);
   const columns=courseListColumns.map(key=>({key,label:key==='scheduleStatus'?'In schedule':schemas.courses.find(spec=>spec.key===key).label}));
   const rows=matches.map(index=>data.courses[index]).sort((a,b)=>compareRecords(a,b,sort)).map(course=>{
     const index=data.courses.indexOf(course);
@@ -108,7 +75,7 @@ function courseListModel(){
       cells:Object.fromEntries(courseListColumns.map(key=>[key,course[key]??'']))};
   });
   return {
-    filters:{...courseView},total:data.courses.length,sort,columns,rows,
+    total:data.courses.length,sort,columns,rows,
     departments:data.departments.map(d=>({value:d.abbreviation,label:d.abbreviation+' · '+d.name})),
     register:intakeRegisterModel(matches)
   };
@@ -218,7 +185,7 @@ function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,
   const rowHeight=64,height=(bounds.end-bounds.start)/60*rowHeight,y=time=>(time-bounds.start)/60*rowHeight;
   const configured=availabilityOffset?configuredTeachingStarts():null;
   const dropMap=selectedSession&&!paintMode?studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset):null;
-  const order=(a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},proposalSort.timetable||'code');
+  const order=(a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},'code');
   return {
     rowHeight,height,
     axis:slots.map(time=>({label:clock(time),end:clock(Math.min(time+50,bounds.end)),top:y(time)})),
