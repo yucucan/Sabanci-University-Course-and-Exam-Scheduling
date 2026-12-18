@@ -192,64 +192,6 @@ validate = function(record,key,index,parent) {
 };
 
 // Keep paired selectors in sync, including new forms with default selections.
-function syncSelectors(form, changed) {
-  // React forms (frontend/src/records) filter these choices themselves.
-  if(!form||form.closest('[data-react-root]'))return;
-  for(const [parentName,childName,source,parentProp,valueProp] of [
-    ['campus','building','buildings','campus','name'],
-    ['faculty','department','departments','faculty','abbreviation']
-  ]) {
-    if(changed&&changed!==parentName)continue;
-    const parent=form.elements[parentName],child=form.elements[childName];
-    if(!parent||!child)continue;
-    const current=child.value,available=data[source].filter(r=>r[parentProp]===parent.value).map(r=>r[valueProp]);
-    child.innerHTML=available.map(v=>`<option ${v===current?'selected':''}>${esc(v)}</option>`).join('');
-  }
-}
-const originalEdit=edit;
-edit=function(key,index,parent){
-  originalEdit(key,index,parent);
-  syncSelectors(document.querySelector('#edit-form'));
-  if(['sections','labs'].includes(key)){
-    document.querySelector('#fields').insertAdjacentHTML('afterbegin','<p class="section-form-hint">You can assign the instructor, room, and time later.</p>');
-  }
-  if(key==='exams'){
-    const fields=document.querySelector('#fields');
-    if(index===undefined){
-      for(const name of ['date','start','end','classroom']){
-        fields.querySelector(`[name="${name}"]`).closest('label').remove();
-      }
-      fields.insertAdjacentHTML('afterbegin','<p class="exam-form-hint">After saving, open Allocate rooms and times to place the exam. If the preferred classroom type is unavailable, the allocator can use another suitable room.</p>');
-    }else{
-      fields.insertAdjacentHTML('afterbegin','<p class="exam-form-hint">To return this exam to automatic allocation, clear the assigned date, times, and classroom.</p>');
-      fields.insertAdjacentHTML('beforeend',`<label>Additional exam rooms<select name="extraRooms" multiple>${data.classrooms.map(room=>`<option value="${esc(room.code)}" ${(data.exams[index].extraRooms||[]).includes(room.code)?'selected':''}>${esc(room.code)}</option>`).join('')}</select></label>`);
-    }
-  }
-  if(key==='exams'&&index!==undefined)examCoverageEditor(document.querySelector('#edit-form'),data.exams[index]);
-  if(!['sections','labs'].includes(key))return;
-  const fields=document.querySelector('#fields');
-  fields.insertAdjacentHTML('beforeend',`<fieldset class="meeting-editor"><legend>Additional weekly meetings</legend><p>Use a separate meeting for each part of a split pattern such as 2 + 1 or 2 + 2. Each meeting can occupy one, two, or three consecutive teaching blocks.</p><div data-meetings></div><button type="button" data-add-meeting>Add meeting</button></fieldset>`);
-  const container=fields.querySelector('[data-meetings]');
-  const addMeeting=(meeting={})=>{
-    const row=document.createElement('div');row.className='meeting-fields';
-    row.innerHTML=`<label>Day<select data-meeting-field="day">${days.map(day=>`<option value="${day.toUpperCase()}" ${day.toUpperCase()===meeting.day?'selected':''}>${day}</option>`).join('')}</select></label>
-      <label>Start<input data-meeting-field="start" type="time" value="${esc(meeting.start||'08:40')}" required></label>
-      <label>End<input data-meeting-field="end" type="time" value="${esc(meeting.end||'09:30')}" required></label>
-      <label>Room<select data-meeting-field="classroom"><option value="" ${meeting.classroom?'':'selected'}>No room yet</option>${options('classroomCodes').map(code=>`<option ${code===meeting.classroom?'selected':''}>${esc(code)}</option>`).join('')}</select></label>
-      <button type="button">Remove meeting</button>`;
-    row.querySelector('button').onclick=()=>row.remove();
-    row.meetingSource=meeting;
-    if(meeting.fixedTime===true)row.dataset.fixedTime='true';
-    container.append(row);
-    return row;
-  };
-  const record=index===undefined?null:rowsFor(key,parent)[index];
-  (record?.additionalMeetings||[]).forEach(addMeeting);
-  fields.querySelector('[data-add-meeting]').onclick=()=>{
-    const room=document.querySelector('#edit-form [name="classroom"]')?.value;
-    addMeeting({classroom:room}).querySelector('select').focus();
-  };
-};
 // Imported meetings carry a block count that the solver trusts; recount it after a time edit.
 function freshBlocks(meeting,previous){
   if(!isScheduled(meeting))return previous;
@@ -265,15 +207,14 @@ readForm=function(form,key){
   if(meetings)record.additionalMeetings=[...meetings.children].map(row=>{
     const meeting=Object.fromEntries([...row.querySelectorAll('[data-meeting-field]')].map(input=>[input.dataset.meetingField,input.value]));
     if(row.dataset.fixedTime==='true')meeting.fixedTime=true;
-    const merged={...row.meetingSource,...meeting};
+    // The meeting as it was saved (frontend/src/records/RecordDialog.jsx), so fields the form does
+    // not show are kept.
+    const merged={...JSON.parse(row.dataset.meetingSource||'{}'),...meeting};
     if(merged.blocks!==undefined)merged.blocks=freshBlocks(merged,merged.blocks);
     return merged;
   });
   return record;
 };
-document.addEventListener('change',e=>{
-  if(e.target.name==='faculty'||e.target.name==='campus')syncSelectors(e.target.closest('form'),e.target.name);
-});
 
 // View sorting changes only the visible rows, preserving their edit/delete indices.
 document.addEventListener('click',e=>{
@@ -693,7 +634,6 @@ render=function() {
   if(page==='timetable')timetable();
   if(page==='issues')issuesPage();
   document.title='Defterdar · '+(document.querySelector('nav a.active span')?.textContent||'Workspace');
-  syncSelectors(document.querySelector('#detail-form'));
   document.querySelector('#workspace').classList.toggle('login-workspace',page==='login');
 };
 

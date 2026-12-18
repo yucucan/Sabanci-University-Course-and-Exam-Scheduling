@@ -84,7 +84,8 @@
     <main id="main" tabindex="-1"></main>
     <footer>Defterdar · Sabancı University <span data-i18n="footer.sub">Course, classroom &amp; exam scheduling</span></footer>
   </div>
-  <dialog id="editor" aria-labelledby="dialog-title"><form id="edit-form"><div class="dialog-heading"><h2 id="dialog-title"></h2><button type="button" id="close-dialog" aria-label="Close">×</button></div><div id="fields" class="form-grid"></div><div class="dialog-actions"><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Save changes</button></div></form></dialog>
+  <!-- The record dialog; its form is drawn by React (frontend/src/records/RecordDialog.jsx). -->
+  <dialog id="editor" aria-labelledby="dialog-title"></dialog>
   <dialog id="spreadsheet-dialog" aria-labelledby="spreadsheet-dialog-title"></dialog>
   <div id="toast" role="status"></div>
   <!-- Edit data.js to change the starting examples; app.js handles the interface. -->
@@ -118,6 +119,7 @@
   <script src="general-bridge.js"></script>
   <script src="feedback-bridge.js"></script>
   <script src="records-bridge.js"></script>
+  <script src="dialog-bridge.js"></script>
   <script src="pages-bridge.js"></script>
   <script src="ui-enhancements.js"></script>
   <!-- React pages (frontend/src, built by npm run build into frontend/build). -->

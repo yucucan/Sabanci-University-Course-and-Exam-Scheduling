@@ -1,15 +1,25 @@
 import { useState } from 'react';
+import { flushSync } from 'react-dom';
 import { t } from './i18n.js';
 
 // The fields of a record form (recordFieldsModel in records.js). The fields are uncontrolled: the
 // form is read by name when it is saved (readForm in app.js). Building and Department offer the
-// choices of the chosen campus and faculty.
-export default function RecordFields({ fields }) {
+// choices of the chosen campus and faculty. `custom` draws some fields itself (by key), and
+// `onSelect(key, element)` hears every list's change.
+export default function RecordFields({ fields, custom = {}, onSelect }) {
   const [parents, setParents] = useState(() => Object.fromEntries(fields.filter((f) => fields.some((g) => g.dependsOn === f.key)).map((f) => [f.key, f.value])));
-  return fields.map((field) => <Field field={field} key={field.key} parents={parents} setParent={(value) => setParents((p) => ({ ...p, [field.key]: value }))} />);
+  return fields.map((field) =>
+    custom[field.key] ? (
+      <Custom key={field.key} render={custom[field.key]} field={field} />
+    ) : (
+      <Field field={field} key={field.key} parents={parents} onSelect={onSelect} setParent={(value) => setParents((p) => ({ ...p, [field.key]: value }))} />
+    ),
+  );
 }
 
-function Field({ field, parents, setParent }) {
+const Custom = ({ render, field }) => render(field);
+
+function Field({ field, parents, setParent, onSelect }) {
   const label = t(field.label);
   if (field.type === 'textarea')
     return (
@@ -40,7 +50,11 @@ function Field({ field, parents, setParent }) {
         size={field.multiple ? 5 : undefined}
         aria-describedby={field.multiple ? help : undefined}
         defaultValue={field.value}
-        onChange={isParent ? (e) => setParent(e.target.value) : undefined}
+        onChange={(e) => {
+          // Drawn at once, so the dependent list is ready for whoever reads the form next.
+          if (isParent) flushSync(() => setParent(e.target.value));
+          onSelect?.(field.key, e.target);
+        }}
       >
         {field.empty !== null && !field.dependsOn && <option value="">{t(field.empty)}</option>}
         {choices.map((o) => (

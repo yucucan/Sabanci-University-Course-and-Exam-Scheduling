@@ -17,24 +17,6 @@ const examSeats=room=>Number.isInteger(room.examCapacity)?room.examCapacity:room
 const examOverlap=(a,b)=>a.start<b.end&&b.start<a.end;
 const examDayIndex=date=>(new Date(date+'T00:00:00Z').getUTCDay()+6)%7;
 
-function examCoverageEditor(form,exam){
-  const box=document.createElement('fieldset');box.className='meeting-editor';
-  form.querySelector('#fields').append(box);
-  const values=new Map((exam.roomDetails||[]).map(d=>[d.room,{...d}]));
-  function draw(){
-    for(const row of box.querySelectorAll('[data-coverage-room]'))values.set(row.dataset.coverageRoom,{staff:row.querySelector('select')?.value||'',range:row.querySelector('input').value});
-    const first=form.elements.classroom.value;
-    const rooms=first?[...new Set([first,...Array.from(form.elements.extraRooms.selectedOptions,o=>o.value)])]:[];
-    box.hidden=!rooms.length;
-    box.innerHTML='<legend>Room coverage</legend>'+rooms.map(code=>{
-      const detail=values.get(code)||{};
-      const staff=code===first?'Primary room uses the assigned invigilator.':'<label>Proctor <select><option value="">Unassigned</option>'+data.instructors.map(p=>'<option value="'+esc(p.email)+'" '+(detail.staff===p.email?'selected':'')+'>'+esc(staffName(p))+'</option>').join('')+'</select></label>';
-      return '<div data-coverage-room="'+esc(code)+'"><strong>'+esc(code)+'</strong> '+staff+'<label>Surname range (optional) <input maxlength="100" value="'+esc(detail.range||'')+'"></label></div>';
-    }).join('');
-  }
-  form.elements.classroom.addEventListener('change',draw);
-  form.elements.extraRooms.onchange=draw;draw();
-}
 const examProctors=exam=>[exam.invigilator,...(exam.roomDetails||[]).map(d=>d.staff)].filter(Boolean);
 function teachingActiveOn(session,date){
   if(session.fromDate&&date<session.fromDate||session.toDate&&date>session.toDate)return false;

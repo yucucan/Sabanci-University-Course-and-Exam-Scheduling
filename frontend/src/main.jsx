@@ -18,6 +18,7 @@ import ExamsPage from './exams/ExamsPage.jsx';
 import ExamAllocationPage from './exams/ExamAllocationPage.jsx';
 import OverviewPage from './overview/OverviewPage.jsx';
 import FeedbackPage from './feedback/FeedbackPage.jsx';
+import RecordDialog from './records/RecordDialog.jsx';
 import RecordPage from './records/RecordPage.jsx';
 import GeneralPage from './general/GeneralPage.jsx';
 import GuidePage from './pages/GuidePage.jsx';
@@ -34,6 +35,7 @@ const pages = {
   dashboard: OverviewPage,
   general: GeneralPage,
   record: RecordPage,
+  'record-dialog': RecordDialog,
   feedback: FeedbackPage,
   help: GuidePage,
   login: WelcomePage,

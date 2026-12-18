@@ -5,12 +5,13 @@
 
 // The fields of a record form: each schema field with its current value and choices. Building and
 // Department offer only the buildings of the chosen campus and the departments of the chosen
-// faculty (`choicesBy`, by the value of `dependsOn`), as syncSelectors does for classic forms.
+// faculty (`choicesBy`, by the value of `dependsOn`).
 const RECORD_FIELD_DEPENDENCIES=[['campus','building','buildings','campus','name'],['faculty','department','departments','faculty','abbreviation']];
-function recordFieldsModel(key,record={},parent){
+// In the record dialog (`dialog`), a required number starts at 0.
+function recordFieldsModel(key,record={},parent,{dialog=false}={}){
   const names=new Set(schemas[key].map(spec=>spec.key));
   return schemas[key].map(spec=>{
-    const value=record[spec.key]??spec.default??'';
+    const value=record[spec.key]??spec.default??(dialog&&spec.type==='number'&&!spec.optional?0:'');
     const field={key:spec.key,label:spec.label,type:spec.type,required:!spec.optional};
     if(spec.type==='select'){
       const selected=spec.multiple?(Array.isArray(value)?value:[]):value?[String(value)]:[];
@@ -89,5 +90,31 @@ function recordPageModel(key,index,tables={}){
     model.assignments=allSessions().filter(s=>s.classroom===record.code)
       .map(s=>({name:s.name,instructor:s.instructor||'',classroom:s.classroom,demand:s.demand??''}));
   }
+  return model;
+}
+
+// The Add / Edit dialog of any record (the [data-action] buttons, app.js). Sections and labs also
+// take extra weekly meetings; an exam being edited takes extra rooms with their proctors and surname
+// ranges (a new exam is placed by Allocate rooms and times instead); a constraint links teaching
+// staff through a picker.
+function recordDialogModel(key,index,parent){
+  const adding=index===undefined,record=adding?{}:rowsFor(key,parent)[index]||{};
+  const model={key,index,parent,adding,title:titles[key],hint:null,
+    fields:recordFieldsModel(key,record,parent,{dialog:true})};
+  if(['sections','labs'].includes(key)){
+    model.hint={className:'section-form-hint',text:'You can assign the instructor, room, and time later.'};
+    model.meetings={list:record.additionalMeetings||[],days,rooms:options('classroomCodes')};
+  }
+  if(key==='exams'){
+    if(adding){
+      model.fields=model.fields.filter(field=>!['date','start','end','classroom'].includes(field.key));
+      model.hint={className:'exam-form-hint',text:'After saving, open Allocate rooms and times to place the exam. If the preferred classroom type is unavailable, the allocator can use another suitable room.'};
+    }else{
+      model.hint={className:'exam-form-hint',text:'To return this exam to automatic allocation, clear the assigned date, times, and classroom.'};
+      model.examRooms={rooms:data.classrooms.map(room=>room.code),extra:record.extraRooms||[],details:record.roomDetails||[],
+        staff:data.instructors.map(person=>({email:person.email,name:staffName(person)}))};
+    }
+  }
+  model.staffPicker=['hardConstraints','softConstraints'].includes(key);
   return model;
 }

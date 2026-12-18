@@ -16,9 +16,11 @@ const evaluate = code => vm.runInContext(code, context);
 window.confirm = () => true;
 window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
 window.HTMLDialogElement.prototype.close = function() { this.open = false; };
-for (const file of ['data.js', 'app.js', 'workspace.js', 'occupancy.js', 'staff.js', 'planning.js']) {
+// The record dialog is drawn by React: these tests load its bridge and the React bundle too.
+for (const file of ['data.js', 'app.js', 'workspace.js', 'occupancy.js', 'staff.js', 'planning.js', 'records.js', 'react-bridge.js', 'dialog-bridge.js']) {
   evaluate(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 }
+evaluate(fs.readFileSync(path.join(__dirname, 'build', 'react-app.iife.js'), 'utf8'));
 evaluate("Object.assign(roomView,{day:'MONDAY',start:'09:30',end:'10:30'});Object.assign(staffView,{day:'MONDAY',start:'09:30',end:'10:30'})");
 const route = hash => { window.location.hash = hash; evaluate('render()'); };
 const change = (selector, value) => {
@@ -262,11 +264,9 @@ try {
   evaluate("edit('courses')");
   assert.equal(document.querySelector('#edit-form [name="plannedSections"]').value,'');
   document.querySelector('#cancel').click();
-  // A course's details form (drawn by React in the app; here built from the same field names).
-  const intakeForm=document.createElement('form');
-  intakeForm.id='detail-form';intakeForm.dataset.key='courses';intakeForm.dataset.index='0';
-  intakeForm.innerHTML=evaluate("schemas.courses.map(spec=>inputMarkup(spec,data.courses[0][spec.key])).join('')");
-  document.body.append(intakeForm);
+  // The course's intake fields, edited in the record dialog.
+  evaluate("edit('courses',0)");
+  const intakeForm=document.querySelector('#edit-form');
   intakeForm.elements.credits.value='2.5';
   intakeForm.elements.plannedSections.value='2';
   intakeForm.elements.classRequirements.value='Computer classroom';
@@ -275,7 +275,6 @@ try {
   assert.equal(evaluate('data.courses[0].credits'),2.5);
   assert.equal(evaluate('data.courses[0].capacity'),'');
   assert.equal(evaluate('validateImport(clone(data)).courses[0].credits'),2.5);
-  intakeForm.remove();
   assert.throws(()=>evaluate("const badMetadata=clone(data);badMetadata.courses[0].plannedSections=-1;validateImport(badMetadata)"));
 
   // Old backups gain policy defaults without resetting courses; deliberate empty groups stay empty.

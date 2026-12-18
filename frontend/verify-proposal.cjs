@@ -149,6 +149,32 @@ try{
   assert.equal(examForm.elements.preferredClassroomType.options.length,evaluate('data.classroomTypes.length+1'));
   for(const name of ['date','start','end','classroom'])assert.equal(examForm.elements.namedItem(name),null);
   document.querySelector('#cancel').click();
+  // Editing an exam with rooms shows a coverage row for each extra room.
+  const roomedExam=evaluate("data.exams.findIndex(e=>e.classroom)");
+  if(roomedExam>=0){
+    evaluate(`edit('exams',${roomedExam})`);
+    const coverageForm=document.querySelector('#edit-form');
+    assert.equal(coverageForm,examForm);
+    const extra=coverageForm.elements.extraRooms;
+    const other=[...extra.options].find(o=>o.value!==coverageForm.elements.classroom.value);
+    other.selected=true;extra.dispatchEvent(new window.Event('change',{bubbles:true}));
+    assert.deepEqual([...coverageForm.querySelectorAll('[data-coverage-room]')].map(r=>r.dataset.coverageRoom).slice(-1),[other.value]);
+    assert.ok(coverageForm.querySelector(`[data-coverage-room="${other.value}"] select`));
+    document.querySelector('#cancel').click();
+  }
+  // A rejected save shows its reason inside the dialog.
+  evaluate("edit('instructors',0)");
+  const personForm=document.querySelector('#edit-form');
+  personForm.elements.min.value='9';personForm.elements.max.value='2';
+  personForm.querySelector('[type="submit"]').click();
+  assert.equal(document.querySelector('#editor .dialog-error').textContent,'Minimum working hours must not exceed maximum.');
+  assert.equal(document.querySelector('#editor').open,true);
+  document.querySelector('#cancel').click();
+  evaluate("edit('instructors',0)");
+  assert.equal(document.querySelector('#editor .dialog-error'),null);
+  assert.equal(document.querySelector('#edit-form').elements.min.value,String(evaluate('data.instructors[0].min')));
+  document.querySelector('#close-dialog').click();
+  assert.equal(document.querySelector('#editor').open,false);
   addExamRecord('exams',examInput);
   assert.equal(evaluate('data.exams.filter(examIsAssigned).length'),0);
   document.querySelector('[data-action="edit"][data-key="exams"]').click();
@@ -737,7 +763,12 @@ try{
   route(`courses/edit/${splitIndex}`);
   document.querySelector('.data-table[data-key="sections"] [data-action="edit"]').click();
   const sectionForm=document.querySelector('#edit-form');
+  assert.equal(sectionForm.querySelector('.section-form-hint').textContent,'You can assign the instructor, room, and time later.');
   sectionForm.querySelector('[data-add-meeting]').click();
+  sectionForm.querySelector('[data-add-meeting]').click();
+  assert.equal(sectionForm.querySelectorAll('.meeting-fields').length,2);
+  sectionForm.querySelector('.meeting-fields:last-child button').click();
+  assert.equal(sectionForm.querySelectorAll('.meeting-fields').length,1);
   sectionForm.querySelector('[data-meeting-field="day"]').value='TUESDAY';
   sectionForm.querySelector('[data-meeting-field="end"]').value='09:10';
   sectionForm.dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true}));

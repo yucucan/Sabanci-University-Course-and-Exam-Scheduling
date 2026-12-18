@@ -74,7 +74,8 @@ titles.examWindows='Exam window';
 function notify(message){
  // A modal dialog sits in the browser's top layer, above the toast: show the message inside it.
  const open=document.querySelector('dialog[open]');
- if(open){
+ if(open&&open.id==='editor'&&window.DefterdarDialog)window.DefterdarDialog.showError(message);
+ else if(open){
   let note=open.querySelector('.dialog-error');
   if(!note){note=document.createElement('p');note.className='dialog-error';note.setAttribute('role','alert');const head=open.querySelector('.dialog-heading');if(head)head.after(note);else open.prepend(note);}
   note.textContent=message;note.hidden=false;
@@ -87,20 +88,9 @@ function rowsFor(key,parent){return parent===undefined?data[key]:data.courses[pa
 function table(key,parent){const fields=schemas[key],rows=rowsFor(key,parent),scope=parent===undefined?'':` data-parent="${parent}"`;return `<div class="data-table" data-key="${key}"${scope}><div class="toolbar"><input class="search" aria-label="Search ${esc(titles[key])}" placeholder="Search ${esc(titles[key]).toLowerCase()}…"><button class="primary" data-action="add" data-key="${key}"${scope}>+ Add ${esc(titles[key])}</button></div><div class="table-wrap"><table><thead><tr>${fields.map(f=>`<th scope="col" aria-sort="none"><button class="sort-button" data-sort="${f.key}">${esc(f.label)} <span aria-hidden="true">↕</span></button></th>`).join('')}<th>Actions</th></tr></thead><tbody>${rows.map((r,i)=>`<tr data-row-index="${i}">${fields.map(f=>`<td>${esc(r[f.key])}</td>`).join('')}<td><div class="actions">${['instructors','classrooms','courses'].includes(key)?`<a class="tag" href="#${key}/edit/${i}">Open</a>`:''}<button data-action="edit" data-key="${key}" data-index="${i}"${scope}>Edit</button><button class="danger" data-action="delete" data-key="${key}" data-index="${i}"${scope}>Delete</button></div></td></tr>`).join('')}</tbody></table>${rows.length?'':'<p class="empty">No records yet. Add the first one above.</p>'}</div><small class="row-count">${rows.length} records</small></div>`;}
 function panel(title,content,open=false){return `<details class="panel" ${open?'open':''}><summary>${esc(title)}</summary><div class="panel-content">${content}</div></details>`;}
 function heading(title,description){return `<div class="page-heading"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div></div>`;}
-function inputMarkup(spec,value,parent){
- value=value??spec.default??'';
- let input;
- const required=spec.optional?'':'required';
- if(spec.type==='select'){
-  const selected=spec.multiple?(Array.isArray(value)?value:[]):value?[value]:[];
-  const opts=[...new Set([...options(spec.options,parent),...selected])];
-  const helpId=`${spec.key}-selection-help`;
-  input=`<select name="${spec.key}" ${required} ${spec.multiple?`multiple size="5" aria-describedby="${helpId}"`:''}>${spec.optional&&!spec.multiple?`<option value="">${esc(spec.emptyLabel||'None assigned')}</option>`:''}${opts.map(v=>`<option value="${esc(v)}" ${selected.includes(v)?'selected':''}>${esc(typeof optionLabel==='function'?optionLabel(spec.options,v):v)}</option>`).join('')}</select>${spec.multiple?`<small id="${helpId}">Optional. Use Ctrl or Command to select or clear individual names.</small>`:''}`;
- }else if(spec.type==='textarea')input=`<textarea name="${spec.key}" rows="4" ${required}>${esc(value)}</textarea>`;
- else input=`<input name="${spec.key}" type="${spec.type}" value="${esc(value)}" ${spec.type==='number'?`min="${spec.min??0}" ${spec.max===undefined?'':`max="${spec.max}"`} step="${esc(spec.step||1)}"`:''} ${required}>`;
- return `<label>${esc(spec.label)}${input}</label>`;
-}
-function edit(key,index,parent){const rows=rowsFor(key,parent),record=index===undefined?{}:rows[index];activeEdit={key,index,parent};document.querySelector('#dialog-title').textContent=(index===undefined?'Add · ':'Edit · ')+titles[key];document.querySelector('#fields').innerHTML=schemas[key].map(spec=>inputMarkup(spec,record[spec.key]??spec.default??(spec.type==='number'&&!spec.optional?0:''),parent)).join('');const stale=dialog.querySelector('.dialog-error');if(stale)stale.hidden=true;dialog.showModal();}
+// The record dialog is drawn by React (frontend/src/records/RecordDialog.jsx, via
+// dialog-bridge.js), which replaces this. It is saved by the submit handler below.
+function edit(key,index,parent){activeEdit={key,index,parent};dialog.showModal();}
 // Record pages are drawn by React (frontend/src/records, via records-bridge.js); this shows until the
 // React bundle loads.
 function detail(key,index){const r=data[key][index];main.innerHTML=r?heading(key==='instructors'?r.name+' '+r.surname:r.code+' · '+r.name,'Edit details and scheduling preferences.'):heading('Record not found','Return to the list to select another record.');}
@@ -129,7 +119,6 @@ document.addEventListener('submit',e=>{e.preventDefault();let ctx=e.target.id===
  if(index===undefined){if(key==='courses')Object.assign(record,{sections:[],labs:[],distributions:[]});rows.push(record);}else{const old=rows[index];if(typeof renameReferences==='function')renameReferences(key,old,record,parent);if(key==='instructors'||key==='classrooms'){const from=key==='instructors'?old.name+' '+old.surname:old.code,to=key==='instructors'?record.name+' '+record.surname:record.code,prop=key==='instructors'?'instructor':'classroom';data.courses.forEach(c=>[...c.sections,...c.labs].forEach(s=>{if(s[prop]===from)s[prop]=to;}));}rows[index]={...old,...record};}const saved=persist();dialog.close();render();if(saved)notify('Changes saved');});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const key=b.dataset.key,index=b.dataset.index===undefined?undefined:Number(b.dataset.index),parent=b.dataset.parent===undefined?undefined:Number(b.dataset.parent);if(b.dataset.action==='add'||b.dataset.action==='edit')edit(key,index,parent);if(b.dataset.action==='delete'){if(typeof deletionBlock==='function'){const reason=deletionBlock(key,index,parent);if(reason){notify(reason);return;}}if(!confirm('Delete this record? You can undo this change.'))return;if(typeof checkpoint==='function')checkpoint();rowsFor(key,parent).splice(index,1);const saved=persist();render();if(saved)notify('Record deleted');}});
 document.addEventListener('input',e=>{if(!e.target.matches('.search')||e.target.closest('[data-react-root]'))return;const wrapper=e.target.closest('.data-table'),q=foldSearch(e.target.value);let count=0;wrapper.querySelectorAll('tbody tr').forEach(row=>{row.hidden=!foldSearch(row.textContent).includes(q);if(!row.hidden)count++;});wrapper.querySelector('.row-count').textContent=count+' matching records';});
-document.querySelector('#close-dialog').onclick=document.querySelector('#cancel').onclick=()=>dialog.close();
 document.querySelector('#reset').onclick=()=>{const shared=typeof window.sharedSemesterName==='function'?window.sharedSemesterName():'';if(confirm(shared?`Replace the shared semester "${shared}" with the default data for every planner? Undo change in Shared semesters can restore it.`:'Replace the current workspace with the default data? Use Undo to recover your previous records.')){if(typeof checkpoint==='function')checkpoint();data=clone(window.EXAMPLE_DATA);const saved=persist();render();if(saved)notify('Default data restored');}};
 function downloadJson(filename,value){
  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));
