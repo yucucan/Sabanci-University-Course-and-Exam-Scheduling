@@ -1,13 +1,13 @@
 import { sharedViewer } from '../hooks.ts';
 import { studio } from '../timetable/model.ts';
 import { data, days } from '../core/app.ts';
-import { classroomFinderModel, dayCodes, occupancyModel, percentage, roomTimetableModel, roomTitle, sessionKey, windowValid } from '../core/occupancy.js';
+import { classroomFinderModel, dayCodes, occupancyModel, percentage, roomTimetableModel, roomTitle, sessionKey, windowValid } from '../core/occupancy.ts';
 import type { RoomView } from './view.ts';
-import { calendarModel, currentRoute, sessionCardModel } from '../core/proposal.js';
+import { calendarModel, currentRoute, sessionCardModel } from '../core/proposal.ts';
 
 // Room occupancy (#occupancy), classroom timetables (#occupancy/room/CODE) and the classroom finder
-// (#classrooms). The models are in occupancy.js (occupancyModel, slotInspectorModel,
-// roomTimetableModel, classroomFinderModel) and the calendar in proposal.js (calendarModel); these
+// (#classrooms). The models are in occupancy.ts (occupancyModel, slotInspectorModel,
+// roomTimetableModel, classroomFinderModel) and the calendar in proposal.ts (calendarModel); these
 // shape them for the pages, for the filters and orders in view.ts.
 
 /** A page's view, with its own order as `sort`. */

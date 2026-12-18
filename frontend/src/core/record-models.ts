@@ -2,7 +2,7 @@ import type { ExamRoomDetail, Meeting, RecordKey } from '../../../shared/workspa
 import type { FieldType } from './app.ts';
 import type { RecordTableView } from '../RecordTable.tsx';
 
-// The shapes of the record models in records.js (a JS module, which names them in JSDoc), as the
+// The shapes of the record models in records.ts, as the
 // record pages and the record dialog read them.
 
 export interface Choice {
@@ -40,7 +40,7 @@ export interface RecordDialogModel {
   hint: { className: string; text: string } | null;
   fields: RecordField[];
   /** A section's or lab's extra weekly meetings. */
-  meetings?: { list: Partial<Meeting>[]; days: readonly string[]; rooms: string[] };
+  meetings?: { list: Partial<Meeting>[]; days: readonly string[]; rooms: readonly string[] };
   /** An exam's extra rooms, with a proctor and surname range for each. */
   examRooms?: { rooms: string[]; extra: string[]; details: ExamRoomDetail[]; staff: { email: string; name: string }[] };
   /** Constraints link teaching staff through a picker. */

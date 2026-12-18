@@ -1,18 +1,18 @@
 import { courseIsEnabled, data, days, notify, persist, render } from '../core/app.ts';
-import { allSessions, checkpoint, clock, compareRecords, isScheduled, minutes, sessionLabel, sessionRecord, teachingBlockCount } from '../core/workspace.js';
-import { roomHref, roomWindow, sessionKey } from '../core/occupancy.js';
-import { leadConflictsChecked, occupiedMinutes, sessionStaff, sessionsForStaff, staffHref, staffName, staffRole, staffWindow } from '../core/staff.js';
-import { configuredBlocks, unplacedMeetingDuration } from '../core/schedule-review.js';
+import { allSessions, checkpoint, clock, compareRecords, isScheduled, minutes, sessionLabel, sessionRecord, teachingBlockCount } from '../core/workspace.ts';
+import { roomHref, roomWindow, sessionKey } from '../core/occupancy.ts';
+import { leadConflictsChecked, occupiedMinutes, sessionStaff, sessionsForStaff, staffHref, staffName, staffRole, staffWindow } from '../core/staff.ts';
+import { configuredBlocks, unplacedMeetingDuration } from '../core/schedule-review.ts';
 import type { Classroom, Instructor, Workspace } from '../../../shared/workspace.ts';
 import type { SlotChoice } from '../Calendar.tsx';
-import { calendarModel, sessionCardModel, setTimetableFilters, studioBrowserAutoFocus, studioCommit, timetableFilters, timetableStudio, timetableView } from '../core/proposal.js';
+import { calendarModel, sessionCardModel, setTimetableFilters, studioBrowserAutoFocus, studioCommit, timetableFilters, timetableStudio, timetableView } from '../core/proposal.ts';
 
 // The Weekly timetable (#timetable). The studio's state (timetableStudio, timetableFilters,
-// timetableView), studioCommit and the calendar model stay in proposal.js; this works out the page's
+// timetableView), studioCommit and the calendar model stay in proposal.ts; this works out the page's
 // view and holds its changes (`studio`), which the room and staff pages use too (studio.open).
 // Each change calls render(), so the page works its view out again.
 
-/** A section, lab or additional meeting as allSessions (workspace.js) lists it. */
+/** A section, lab or additional meeting as allSessions (workspace.ts) lists it. */
 export type Session = ReturnType<typeof allSessions>[number];
 /** What the studio can focus on: a classroom, a person or a course. */
 export type FocusKind = 'classroom' | 'instructor' | 'course';

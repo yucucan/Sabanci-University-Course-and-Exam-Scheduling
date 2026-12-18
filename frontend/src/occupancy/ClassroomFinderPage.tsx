@@ -8,8 +8,8 @@ import { finderModel, type FinderView } from './model.ts';
 import { rooms, useRoomView } from './view.ts';
 
 // The classroom finder (#classrooms): rooms in scope that are free, occupied or unavailable for the
-// whole of a time window. Model: classroomFinderModel (occupancy.js). Add, Edit and Delete use the
-// workspace's record dialogs (the [data-action] handler in app.js).
+// whole of a time window. Model: classroomFinderModel (occupancy.ts). Add, Edit and Delete use the
+// workspace's record dialogs (the [data-action] handler in app.ts).
 const STATUSES = [
   ['free', 'Free rooms'],
   ['occupied', 'Occupied rooms'],

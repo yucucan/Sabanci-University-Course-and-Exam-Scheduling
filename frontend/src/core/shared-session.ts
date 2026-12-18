@@ -1,5 +1,5 @@
-// The shared semester session that shared.js keeps (sign-in, the open semester, saving, runs), as the
-// React pages see it. shared.js fills the object in; its JSDoc type points here.
+// The shared semester session that shared.ts keeps (sign-in, the open semester, saving, runs), as the
+// React pages see it. shared.ts fills the object in; its JSDoc type points here.
 import type { HistoricalArchive, Job, ReviewedRun, Revision, TermSummary } from '../semesters/types.ts';
 
 /** The session at one moment (sharedSemester.snapshot()). */

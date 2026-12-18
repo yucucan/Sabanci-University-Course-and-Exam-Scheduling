@@ -9,8 +9,8 @@ import { baseKey, finderBase, finderModel, type FinderView } from './model.ts';
 import { people, useStaffView } from './view.ts';
 
 // The staff finder (#instructors): who is free, teaching or unavailable for the whole of a time
-// window. Model: staffFinderModel (staff.js). Add, Edit and Delete use the workspace's record
-// dialogs (the [data-action] handler in app.js).
+// window. Model: staffFinderModel (staff.ts). Add, Edit and Delete use the workspace's record
+// dialogs (the [data-action] handler in app.ts).
 const STATUSES = [
   ['free', 'Free'],
   ['busy', 'Teaching'],

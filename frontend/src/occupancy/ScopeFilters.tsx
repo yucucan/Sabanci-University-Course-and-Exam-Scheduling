@@ -4,7 +4,7 @@ import { rooms } from './view.ts';
 import type { HeatmapView } from './model.ts';
 
 // Campus, building, minimum seats and classroom types: the room scope of Room occupancy and the
-// classroom finder (roomsInScope in occupancy.js).
+// classroom finder (roomsInScope in occupancy.ts).
 export default function ScopeFilters({ view, scope, onClear }: { view: unknown; scope: HeatmapView['scope']; onClear: () => void }) {
   const campus = useField(view, scope.campus, (el) => rooms.setScope('campus', el.value));
   const building = useField(view, scope.building, (el) => rooms.setScope('building', el.value));

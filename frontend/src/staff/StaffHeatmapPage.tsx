@@ -8,7 +8,7 @@ import { heatmapModel, type HeatmapView } from './model.ts';
 import { people, useStaffView } from './view.ts';
 
 // Weekly staff availability (#instructors/occupancy): the share of staff in scope teaching in each
-// block, and who is free, teaching or unavailable in one block. Model: staffHeatmapModel (staff.js).
+// block, and who is free, teaching or unavailable in one block. Model: staffHeatmapModel (staff.ts).
 export default function StaffHeatmapPage() {
   const view = useStaffView();
   const v = useModel(() => heatmapModel(view), [view]);

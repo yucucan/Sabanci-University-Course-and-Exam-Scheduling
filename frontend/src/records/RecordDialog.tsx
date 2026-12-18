@@ -6,8 +6,8 @@ import { now } from '../hooks.ts';
 import type { Meeting } from '../../../shared/workspace.ts';
 import type { RecordDialogModel, RecordField } from '../core/record-models.ts';
 
-// The Add / Edit dialog of a record (#editor). Model: recordDialogModel (records.js). The fields are
-// uncontrolled and saved by the workspace's submit handler (app.js), which reads them by name,
+// The Add / Edit dialog of a record (#editor). Model: recordDialogModel (records.ts). The fields are
+// uncontrolled and saved by the workspace's submit handler (app.ts), which reads them by name,
 // together with the extra meetings ([data-meetings]) and exam room coverage ([data-coverage-room]).
 // The form element stays between openings; its fields are drawn afresh for each one. Each change
 // in the dialog is drawn at once (`now`), so code that reads the form right after a click or a

@@ -1,11 +1,11 @@
 import { t } from '../i18n.ts';
 import IssueCard from '../IssueCard.tsx';
 import { useModel } from '../hooks.ts';
-import { downloadWorkspaceBackup, overviewModel, restoreLegacyWorkspace } from '../core/proposal.js';
+import { downloadWorkspaceBackup, overviewModel, restoreLegacyWorkspace } from '../core/proposal.ts';
 
 // The Overview (#dashboard): headline numbers and the weekday room load, KPI cards, the first
 // schedule findings, quick actions, the planning cycle, and earlier workspaces kept in this
-// browser. Model: overviewModel (proposal.js).
+// browser. Model: overviewModel (proposal.ts).
 type Overview = ReturnType<typeof overviewModel>;
 
 const ACTIONS = [

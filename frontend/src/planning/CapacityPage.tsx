@@ -5,7 +5,7 @@ import { t } from '../i18n.ts';
 import type { CapacityView } from './model.ts';
 
 // Capacity comparison (#planning/counterfactual). Measures: computeScheduleMetrics and
-// roomTypeCapacity (schedule-review.js); the saved comparison is written by Apply in Schedule review.
+// roomTypeCapacity (schedule-review.ts); the saved comparison is written by Apply in Schedule review.
 export default function CapacityPage() {
   const v = usePlanning((p) => p.capacity());
   const c = v.comparison;

@@ -22,7 +22,7 @@ export function StaffNav({ active, readOnly }: { active: string; readOnly: boole
   );
 }
 
-// Faculty, department and staff roles (staffInScope in staff.js).
+// Faculty, department and staff roles (staffInScope in staff.ts).
 export function StaffFilters({ view, scope }: { view: unknown; scope: HeatmapView['scope'] }) {
   const faculty = useField(view, scope.faculty, (el) => people.setScope('faculty', el.value));
   const department = useField(view, scope.department, (el) => people.setScope('department', el.value));

@@ -7,12 +7,12 @@ import type { RecordTableView } from '../RecordTable.tsx';
 import type { CoursePage, RoomPage, StaffPage } from '../core/record-models.ts';
 import { sharedViewer, useModel, useTables } from '../hooks.ts';
 import { render } from '../core/app.ts';
-import { cycleAvailability, recordPageModel } from '../core/records.js';
-import { currentRoute } from '../core/proposal.js';
+import { cycleAvailability, recordPageModel } from '../core/records.ts';
+import { currentRoute } from '../core/proposal.ts';
 
 // A record page: a course (#courses/edit/N) with its sections, labs and term distributions, or a
 // staff member or classroom (#instructors/edit/N, #classrooms/edit/N) with their weekly
-// availability and assignments. Model: recordPageModel (records.js). The page is drawn afresh for
+// availability and assignments. Model: recordPageModel (records.ts). The page is drawn afresh for
 // each record (App.tsx), so a course's lists start unfiltered.
 
 /** The page's model, with whether it is read-only and the handlers of a course's lists. */
@@ -81,7 +81,7 @@ export default function RecordPage() {
   );
 }
 
-// The record's own fields, saved by the workspace's submit handler (app.js). Saving or Undo changes
+// The record's own fields, saved by the workspace's submit handler (app.ts). Saving or Undo changes
 // `version`, which draws the form again with the saved values.
 function DetailsForm({ v, children }: { v: Page<CoursePage | StaffPage | RoomPage>; children?: ReactNode }) {
   return (

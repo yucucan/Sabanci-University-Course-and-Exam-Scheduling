@@ -5,6 +5,7 @@ import { t } from '../i18n.ts';
 import { Disruption, PlanningNav, Stat } from './common.tsx';
 import type { ReviewView } from './model.ts';
 import type { Issue } from '../IssueCard.tsx';
+import type { RelaxFlag } from '../core/schedule-review.ts';
 
 const STAGES = [
   ['initial', 'Initial placement'],
@@ -14,7 +15,7 @@ const STAGES = [
 ] as const;
 
 // Schedule review (#planning). The candidate search, checks and apply step are the workspace
-// engine in schedule-review.js; ./model.ts reads its state.
+// engine in schedule-review.ts; ./model.ts reads its state.
 export default function ScheduleReviewPage() {
   const v = usePlanning((p) => p.view());
   const shared = v.shared;
@@ -110,7 +111,7 @@ function Settings({ v }: { v: ReviewView }) {
               <label key={key}>
                 <input
                   type="checkbox"
-                  checked={Boolean(settings.relax[key])}
+                  checked={Boolean(settings.relax[key as RelaxFlag])}
                   onChange={(e) => planning().setRelax(key, e.target.checked)}
                 />{' '}
                 {label}

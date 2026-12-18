@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { useViewState, viewState } from '../viewState.ts';
 import { validSlot } from './model.ts';
 import { notify } from '../core/app.ts';
-import { roomViewDefaults } from '../core/occupancy.js';
+import { roomViewDefaults } from '../core/occupancy.ts';
 
-// The room pages' filters (roomsInScope and classroomFinderModel in occupancy.js), the heatmap's
+// The room pages' filters (roomsInScope and classroomFinderModel in occupancy.ts), the heatmap's
 // and the finder's orders, the inspected block and weekends. Room occupancy and the classroom
 // finder share them; clearing keeps the orders and weekends.
 export interface Slot {
@@ -12,7 +12,7 @@ export interface Slot {
   start: string;
   end: string;
 }
-/** roomViewDefaults (occupancy.js), with the heatmap's and the finder's orders apart. */
+/** roomViewDefaults (occupancy.ts), with the heatmap's and the finder's orders apart. */
 export interface RoomView extends Slot {
   types: string[];
   campus: string;

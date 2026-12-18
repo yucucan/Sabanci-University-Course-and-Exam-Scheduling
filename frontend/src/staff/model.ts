@@ -1,15 +1,15 @@
 import { sharedViewer } from '../hooks.ts';
 import { studio } from '../timetable/model.ts';
 import { data, days } from '../core/app.ts';
-import { dayCodes, windowValid } from '../core/occupancy.js';
-import { staffAssignment, staffFinderBase, staffFinderModel, staffHeatmapModel, staffName, staffRole, staffRoles, staffScheduleModel } from '../core/staff.js';
-import { calendarModel, currentRoute, sessionCardModel } from '../core/proposal.js';
+import { dayCodes, windowValid } from '../core/occupancy.ts';
+import { staffAssignment, staffFinderBase, staffFinderModel, staffHeatmapModel, staffName, staffRole, staffRoles, staffScheduleModel } from '../core/staff.ts';
+import { calendarModel, currentRoute, sessionCardModel } from '../core/proposal.ts';
 import type { StaffView } from './view.ts';
 
 // The teaching-staff pages: the finder (#instructors), weekly staff availability
 // (#instructors/occupancy) and a person's schedule (#instructors/schedule/EMAIL). The models are in
-// staff.js (staffInScope, staffFinderModel, staffHeatmapModel, staffScheduleModel) and the calendar
-// in proposal.js (calendarModel); these shape them for the pages, for the filters in view.ts.
+// staff.ts (staffInScope, staffFinderModel, staffHeatmapModel, staffScheduleModel) and the calendar
+// in proposal.ts (calendarModel); these shape them for the pages, for the filters in view.ts.
 
 export type FinderBase = ReturnType<typeof staffFinderBase>;
 export type FinderView = ReturnType<typeof finderModel>;

@@ -1,37 +1,55 @@
 import { STORAGE_KEY, clone, courseIsEnabled, data, days, main, notify, persist, render, setData } from './app.ts';
-import { allSessions, blockPairConflict, checkpoint, isScheduled, minTravelMinutes, minutes, sessionLabel, sessionRecord, sessionType, teachingBlockCount, unavailableHours, usesSabanciBlocks, workbookBlockPolicy } from './workspace.js';
-import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy.js';
-import { scheduleIssues } from './staff.js';
+import { allSessions, blockPairConflict, checkpoint, isScheduled, minTravelMinutes, minutes, sessionLabel, sessionRecord, sessionType, teachingBlockCount, unavailableHours, usesSabanciBlocks, workbookBlockPolicy } from './workspace.ts';
+import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy.ts';
+import { scheduleIssues } from './staff.ts';
+import type { Classroom, Course, Lab, Section, Workspace } from '../../../shared/workspace';
+import type { Issue } from '../IssueCard.tsx';
+import type { FormRecord } from './app.ts';
+import type { Session, Timed } from './workspace.ts';
 import { expose } from './expose.ts';
+import { later } from './late.ts';
 
+/** The measures Schedule review compares before and after (computeScheduleMetrics, proposal.ts). */
+export type ScheduleMetrics = ReturnType<typeof later.computeScheduleMetrics>;
+/** Which rules a candidate schedule may bend (Schedule review's relaxation options). */
+export type RelaxFlag = keyof typeof RELAX_OPTION_LABELS;
+export type Relax = Partial<Record<RelaxFlag, boolean>>;
+/** Where and when a meeting is held. */
+interface Placement { day?: string; start?: string; end?: string; classroom?: string }
+/** One session a candidate moves, places or leaves unplaced. */
+export interface ScheduleChange { name: string; course: string; changeType: string; before: string; after: string; reason: string }
+/** A rule a candidate needed to bend, and where. */
+export interface ConstraintChange { constraint: string; change: string; scope: string }
+export type Disruption = ReturnType<typeof buildScheduleReview>['disruption'];
+/** A candidate schedule; the fit-all search also records how it ranked. */
+export type ScheduleReview = ReturnType<typeof buildScheduleReview> & { _score?: number[]; fitAllMode?: boolean };
+/** The last applied candidate, kept to compare before and after. */
+export interface ScheduleComparison { before: ScheduleMetrics; after: ScheduleMetrics; changes: ScheduleChange[]; disruption: Disruption; appliedAt: string }
 
 const scheduleComparisonKey = STORAGE_KEY + '-schedule-comparison-v1';
-/** @typedef {ReturnType<typeof import('./proposal.js').computeScheduleMetrics>} ScheduleMetrics */
-/** @type {ReturnType<typeof buildScheduleReview> | null} */
-let scheduleReview = null;
-/** @type {{before: ScheduleMetrics, after: ScheduleMetrics, changes: any[], disruption: any, appliedAt: string} | null} */
-let scheduleComparison = null;
-try { scheduleComparison = JSON.parse(localStorage.getItem(scheduleComparisonKey)); } catch (_) {}
+let scheduleReview: ScheduleReview | null = null;
+let scheduleComparison: ScheduleComparison | null = null;
+try { scheduleComparison = JSON.parse(localStorage.getItem(scheduleComparisonKey) as string); } catch (_) {}
 
-/** @template T @param {any} workspace @param {() => T} inspect @returns {T} */
-function inspectWorkspace(workspace, inspect) {
+/** Runs `inspect` with `workspace` as the data, then puts the data back. */
+function inspectWorkspace<T>(workspace: Workspace, inspect: () => T): T {
   const current = data;
   setData(workspace);
   try { return inspect(); } finally { setData(current); }
 }
 
-function placement(session) {
+function placement(session: Placement): Placement {
   const {day, start, end, classroom} = session;
   return {day, start, end, classroom};
 }
 
-function placementText(session) {
+function placementText(session: Placement): string {
   const time = isScheduled(session) ? `${session.day} ${session.start}–${session.end}` : 'Unscheduled';
   return `${time} · ${session.classroom || 'No room'}`;
 }
 
-function configuredBlocks(duration) {
-  const blocks = [];
+function configuredBlocks(duration: number) {
+  const blocks: {day: string, start: string, end: string}[] = [];
   const standard = usesSabanciBlocks();
   for (const day of days) {
     const slots = data.timeStructure.filter(s => s.day === day && (!standard || teachingBlockCount(s.start,s.end)===1)).sort((a, b) => a.start.localeCompare(b.start));
@@ -47,7 +65,9 @@ function configuredBlocks(duration) {
   return blocks;
 }
 
-function unplacedPatternParts(session) {
+/** A session's fields that say how long its meetings are. */
+type PatternFields = Pick<Session, 'kind' | 'pattern' | 'courseIndex' | 'blocks'>;
+function unplacedPatternParts(session: PatternFields): number[] {
   const pattern=session.kind==='Lab'?session.pattern:(session.pattern||data.courses[session.courseIndex]?.patterns);
   for(const alternative of String(pattern||'').split(',')){
     const parts=alternative.trim().split('+');
@@ -59,14 +79,14 @@ function unplacedPatternParts(session) {
   return [110];
 }
 
-function unplacedMeetingDuration(session) {
+function unplacedMeetingDuration(session: PatternFields): number {
   if (session.blocks && Number.isInteger(session.blocks) && session.blocks >= 1 && session.blocks <= 3) {
     return session.blocks * 60 - 10;
   }
   return unplacedPatternParts(session)[0] || 110;
 }
 
-function issueIdentity(issue) {
+function issueIdentity(issue: Issue): string {
   return JSON.stringify([issue.courseIndex, issue.title, issue.description]);
 }
 
@@ -86,37 +106,40 @@ const RELAX_OPTION_LABELS = {
   ignoreUnavailability: 'Allow overriding staff/room unavailable windows'
 };
 
-function isIssueRelaxed(issue, relax = {}) {
+function isIssueRelaxed(issue: Issue, relax: Relax = {}): boolean {
   if (issue.severity !== 'error') return true;
   for (const [flag, prefixes] of Object.entries(RELAXABLE_TITLES)) {
-    if (relax[flag] && prefixes.some(prefix => issue.title.startsWith(prefix))) return true;
+    if (relax[flag as RelaxFlag] && prefixes.some(prefix => issue.title.startsWith(prefix))) return true;
   }
   return false;
 }
 
-function buildFastPlacementIndex(sessions) {
+/** A placed session with its minutes, cohorts and academic blocks worked out once. */
+type IndexedSession = Session & { key: string; startMin: number; endMin: number; cohorts: string[]; blocks: Set<string> };
+function buildFastPlacementIndex(sessions: Session[]) {
   const scheduled = sessions.filter(isScheduled);
-  const byDay = new Map();
+  const byDay = new Map<string, IndexedSession[]>();
   const roomByCode = new Map(data.classrooms.map(r => [r.code, r]));
   const instructorByName = new Map(data.instructors.map(p => [p.name + ' ' + p.surname, p]));
   const cohortsByCourse = data.courses.map(c =>
     (c.distributions || []).filter(d => d.percentage >= 50).map(d => `${d.department}:${d.term}`)
   );
-  const blocksByCourse = new Map();
+  const blocksByCourse = new Map<string, Set<string>>();
   for (const row of data.modelInputs?.course?.tables?.academic_blocks || []) {
-    if (!blocksByCourse.has(row.course)) blocksByCourse.set(row.course, new Set());
-    blocksByCourse.get(row.course).add(row.block);
+    const course = String(row.course);
+    if (!blocksByCourse.has(course)) blocksByCourse.set(course, new Set());
+    blocksByCourse.get(course)!.add(String(row.block));
   }
   for (const s of scheduled) {
     if (!byDay.has(s.day)) byDay.set(s.day, []);
-    byDay.get(s.day).push({
+    byDay.get(s.day)!.push({
       ...s,
       key: sessionKey(s),
       startMin: minutes(s.start),
       endMin: minutes(s.end),
       cohorts: cohortsByCourse[s.courseIndex] || [],
-      blocks: blocksByCourse.get(s.course) || new Set()
-    });
+      blocks: blocksByCourse.get(s.course) || new Set<string>()
+    } as IndexedSession);
   }
   const hardStdRules = (data.standardRules || [])
     .filter(r => r.enforcement !== 'Soft')
@@ -129,10 +152,11 @@ function buildFastPlacementIndex(sessions) {
       afterTokens: r.after.split(',').map(v => v.trim()).filter(Boolean)
     }));
   const dayOrder = new Map(days.map((d, idx) => [d.toUpperCase(), idx]));
-  return {scheduled, byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, hardStdRules, hardOrdRules, dayOrder};
+  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, hardStdRules, hardOrdRules, dayOrder};
 }
 
-function probeSessionSlotFast(s, slot, availRooms, idx) {
+type PlacementIndex = ReturnType<typeof buildFastPlacementIndex>;
+function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end: string}, availRooms: Classroom[], idx: PlacementIndex): {freeRooms: Classroom[], rule: string, detail: string} {
   const selfKey = sessionKey(s);
   const startMin = minutes(slot.start), endMin = minutes(slot.end);
   const sameDay = (idx.byDay.get(slot.day) || []).filter(o => o.key !== selfKey);
@@ -208,7 +232,7 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
     }
   }
 
-  const freeRooms = [];
+  const freeRooms: Classroom[] = [];
   let firstRoomRule = '', firstRoomDetail = '';
   for (const rm of availRooms) {
     let blocked = false;
@@ -227,7 +251,7 @@ function probeSessionSlotFast(s, slot, availRooms, idx) {
         }
       }
       if (s.instructor && o.instructor === s.instructor && !(startMin < o.endMin && o.startMin < endMin)) {
-        const oRoom = idx.roomByCode.get(o.classroom);
+        const oRoom = idx.roomByCode.get(o.classroom || '');
         const travelReq = minTravelMinutes(rm, oRoom);
         const gapMin = endMin <= o.startMin ? o.startMin - endMin : startMin - o.endMin;
         if (travelReq > 0 && gapMin < travelReq) {
@@ -248,24 +272,23 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
     const issues = scheduleIssues();
     const hardIssues = issues.filter(i => i.severity === 'error');
     const unplaced = sessions.filter(s => !isScheduled(s));
-    /** @type {{session: string, course: string, problem: string, wayToFit: string}[]} */
-    const problemRows = [];
-    const byDuration = new Map();
+    const problemRows: {session: string, course: string, problem: string, wayToFit: string}[] = [];
+    const byDuration = new Map<number, ReturnType<typeof configuredBlocks>>();
     const fastIdx = buildFastPlacementIndex(sessions);
     const dayUpperList = days.map(d => d.toUpperCase());
 
-    const issuesByCourse = new Map();
+    const issuesByCourse = new Map<number, Issue[]>();
     for (const i of hardIssues) {
       if (!issuesByCourse.has(i.courseIndex)) issuesByCourse.set(i.courseIndex, []);
-      issuesByCourse.get(i.courseIndex).push(i);
+      issuesByCourse.get(i.courseIndex)!.push(i);
     }
-    const sessionsByCourse = new Map();
+    const sessionsByCourse = new Map<number, Session[]>();
     for (const s of sessions) {
       if (!sessionsByCourse.has(s.courseIndex)) sessionsByCourse.set(s.courseIndex, []);
-      sessionsByCourse.get(s.courseIndex).push(s);
+      sessionsByCourse.get(s.courseIndex)!.push(s);
     }
 
-    const matchedIssues = new Set();
+    const matchedIssues = new Set<string>();
     for (const s of sessions) {
       const sScheduled = isScheduled(s);
       const cIssues = issuesByCourse.get(s.courseIndex) || [];
@@ -281,7 +304,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
         ? `Unplaced (${s.demand} students)`
         : sessionErrors.map(e => e.title).join('; ');
 
-      const instructor = fastIdx.instructorByName.get(s.instructor);
+      const instructor = fastIdx.instructorByName.get(s.instructor || '');
       if (!instructor) {
         problemRows.push({
           session: sessionLabel(s),
@@ -303,7 +326,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
 
       const duration = sScheduled ? minutes(s.end) - minutes(s.start) : unplacedMeetingDuration(s);
       if (!byDuration.has(duration)) byDuration.set(duration, configuredBlocks(duration));
-      const allBlocks = byDuration.get(duration);
+      const allBlocks = byDuration.get(duration)!;
       if (!allBlocks.length) {
         problemRows.push({
           session: sessionLabel(s),
@@ -320,8 +343,8 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
       const strictRooms = data.classrooms.filter(r => r.capacity >= s.demand && (!reqType || r.type === reqType));
       const maxCap = Math.max(0, ...data.classrooms.filter(r => !reqType || r.type === reqType).map(r => r.capacity), ...data.classrooms.map(r => r.capacity));
 
-      const cleanOptions = [];
-      const blockedReasons = new Set();
+      const cleanOptions: string[] = [];
+      const blockedReasons = new Set<string>();
       const candidateSlots = s.fixedTime && sScheduled ? [{day: s.day, start: s.start, end: s.end}] : allBlocks;
 
       if (strictRooms.length && problemRows.length < 40) {
@@ -385,7 +408,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
       });
     }
 
-    const ways = [];
+    const ways: string[] = [];
     if (problemRows.some(r => r.wayToFit.startsWith('Fits without changing rules'))) {
       ways.push('Generate a candidate schedule in Schedule review to assign sessions that already have open time and room slots.');
     }
@@ -415,12 +438,11 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
 }
 
 let inspectedWorkspaceSession = '';
-/** @type {ReturnType<typeof computeFitWaysComparison> | null} */
-let fitWaysComparison = null;
+let fitWaysComparison: ReturnType<typeof computeFitWaysComparison> | null = null;
 
-function computeFitWaysComparison(stage = scheduleSettings.stage, seatWeight = scheduleSettings.seatWeight) {
+function computeFitWaysComparison(stage = later.scheduleSettings.stage, seatWeight = later.scheduleSettings.seatWeight) {
   const inHash = workspaceInputHash(data);
-  const strategies = [
+  const strategies: {id: string, title: string, relax: Relax | null}[] = [
     {id: 'strict', title: 'Reassign open times & rooms only (strict rules)', relax: null},
     {id: 'split', title: 'Split oversized sections into parallel sections (strict rules)', relax: {splitOversizedSections: true}},
     {id: 'unlock_soft', title: 'Unlock fixed times & convert blocking Hard rules to Soft', relax: {unlockFixedTimes: true, softRulesAndCohorts: true}},
@@ -451,9 +473,9 @@ function computeFitWaysComparison(stage = scheduleSettings.stage, seatWeight = s
 // Room type a session needs. A lab keeps the type of its current room; an unplaced lab
 // takes the type used by the other labs of the same course, so it is not moved into a
 // lecture room just because its room was cleared.
-function sessionRoomRequirement(kind, record, course, classrooms = data.classrooms) {
+function sessionRoomRequirement(kind: Session['kind'], record: {classroom?: string} | null | undefined, course: Course | null | undefined, classrooms: Classroom[] = data.classrooms): string | undefined {
   if (kind !== 'Lab') return course?.classRequirements;
-  const typeOf = code => code ? classrooms.find(r => r.code === code)?.type : undefined;
+  const typeOf = (code: string | undefined) => code ? classrooms.find(r => r.code === code)?.type : undefined;
   const own = typeOf(record?.classroom);
   if (own) return own;
   for (const lab of course?.labs || []) {
@@ -463,9 +485,9 @@ function sessionRoomRequirement(kind, record, course, classrooms = data.classroo
   return '';
 }
 
-function workspaceInputHash(targetWorkspace = data) {
-  const clearMeeting = m => m.fixedTime ? m : {...m, day: '', start: '', end: '', classroom: ''};
-  const normalizePlacement = s => {
+function workspaceInputHash(targetWorkspace: Workspace = data) {
+  const clearMeeting = <M extends {fixedTime?: boolean}>(m: M) => m.fixedTime ? m : {...m, day: '', start: '', end: '', classroom: ''};
+  const normalizePlacement = (s: Section | Lab) => {
     const base = clearMeeting(s);
     return s.additionalMeetings ? {...base, additionalMeetings: s.additionalMeetings.map(clearMeeting)} : base;
   };
@@ -496,7 +518,7 @@ function workspaceInputHash(targetWorkspace = data) {
   return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
 }
 
-function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
+function inspectWorkspaceSection(sectionLabelTarget: string, targetWorkspace: Workspace = data) {
   return inspectWorkspace(targetWorkspace, () => {
     const inHash = workspaceInputHash(data);
     const sessions = allSessions();
@@ -515,9 +537,8 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
     const allBlocks = configuredBlocks(duration);
     const dayUpperList = days.map(d => d.toUpperCase());
 
-    /** @type {{window: string, status: string, rule: string, detail: string}[]} */
-    const candidateWindows = [];
-    const byRule = {};
+    const candidateWindows: {window: string, status: string, rule: string, detail: string}[] = [];
+    const byRule: Record<string, number> = {};
     let selfValidWindows = 0;
     let openWindows = 0;
 
@@ -550,12 +571,12 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
           }
         }
       }
-      const lastRule = candidateWindows.at(-1).rule;
+      const lastRule = candidateWindows.at(-1)!.rule;
       byRule[lastRule] = (byRule[lastRule] || 0) + 1;
     }
 
     const selfEmpty = !instructor || !strictRooms.length || !allBlocks.length || selfValidWindows === 0;
-    let tier, tierLabel, sectionInevitable, verdict, proofScope, notEstablished, decisionNeeded;
+    let tier: string, tierLabel: string, sectionInevitable: boolean, verdict: string, proofScope: string, notEstablished: string, decisionNeeded: string;
     if (selfEmpty) {
       tier = 'tier1_individual_impossible';
       tierLabel = 'Tier 1 · Individually impossible under current inputs';
@@ -618,26 +639,26 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
   });
 }
 
-function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
-  const relax = relaxOptions ? {...relaxOptions} : {};
+function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Relax | null | undefined = null) {
+  const relax: Relax = relaxOptions ? {...relaxOptions} : {};
   const anyRelax = Object.values(relax).some(Boolean);
   const baseline = clone(data);
   const candidate = clone(data);
-  const before = computeScheduleMetrics();
-  const constraintChanges = [];
-  const splitAddedRecords = [];
+  const before = later.computeScheduleMetrics();
+  const constraintChanges: ConstraintChange[] = [];
+  const splitAddedRecords: {courseIndex: number, course: string, listKey: 'sections' | 'labs', name: string}[] = [];
 
   if (relax.splitOversizedSections) {
     const validTypes = new Set(candidate.classroomTypes.map(t => t.name));
     candidate.courses.forEach((course, courseIndex) => {
       if (!courseIsEnabled(course)) return;
-      for (const [listKey, kind] of [['sections', 'Section'], ['labs', 'Lab']]) {
-        const list = course[listKey] || [];
-        const additions = [];
+      for (const [listKey, kind] of [['sections', 'Section'], ['labs', 'Lab']] as const) {
+        const list: (Section | Lab)[] = course[listKey] || [];
+        const additions: (Section | Lab)[] = [];
         const existingNames = new Set(list.map(item => item.name));
         for (const rec of list) {
           const req = sessionRoomRequirement(kind, rec, course, candidate.classrooms);
-          const reqType = validTypes.has(req) ? req : '';
+          const reqType = req && validTypes.has(req) ? req : '';
           const typeRooms = candidate.classrooms.filter(r => !reqType || r.type === reqType);
           const maxCap = Math.max(0, ...typeRooms.map(r => r.capacity));
           if (!maxCap || rec.demand <= maxCap) continue;
@@ -653,7 +674,7 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
             while (existingNames.has(newName)) newName += 'B';
             existingNames.add(newName);
             const share = baseShare + (rem > 0 ? (rem--, 1) : 0);
-            const cloneRec = {
+            const cloneRec: Section | Lab = {
               ...clone(rec),
               name: newName,
               demand: share,
@@ -661,11 +682,11 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
               start: '',
               end: '',
               fixedTime: false
-            };
+            } as Section | Lab;
             delete cloneRec._id;
             // Keep the split section's other weekly meetings (2+1 stays 2+1), unplaced.
             cloneRec.additionalMeetings = (rec.additionalMeetings || []).map(m => {
-              const copy = {...clone(m), day: '', start: '', end: '', classroom: '', fixedTime: false};
+              const copy: FormRecord = {...clone(m), day: '', start: '', end: '', classroom: '', fixedTime: false};
               delete copy._id;
               return copy;
             });
@@ -685,16 +706,16 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     });
   }
 
-  const seededMeetings = [];
+  const seededMeetings: (Section | Lab)[] = [];
   if (stage !== 'postreg') {
     candidate.courses.forEach(course => {
       if (!courseIsEnabled(course)) return;
-      for (const [listKey, kind] of [['sections', 'Section'], ['labs', 'Lab']]) {
-        (course[listKey] || []).forEach((rec, sessionIndex) => {
+      for (const [listKey, kind] of [['sections', 'Section'], ['labs', 'Lab']] as const) {
+        (course[listKey] as (Section | Lab)[] || []).forEach((rec, sessionIndex) => {
           if (isScheduled(rec) || rec.additionalMeetings?.length || !rec.instructor) return;
           if (!rec.pattern || !String(rec.pattern).includes('+')) return;
           const partsDurations = inspectWorkspace(candidate, () =>
-            unplacedPatternParts({...rec, kind, course: course.code, courseIndex: candidate.courses.indexOf(course), sessionIndex})
+            unplacedPatternParts({...rec, kind, courseIndex: candidate.courses.indexOf(course)})
           );
           if (partsDurations.length > 1) {
             rec.blocks = Math.round((partsDurations[0] + 10) / 60);
@@ -714,15 +735,15 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
 
   const originalSessions = allSessions();
   const candidateSessionsToPlace = inspectWorkspace(candidate, allSessions);
-  const changes = [];
+  const changes: ScheduleChange[] = [];
   const evaluationLimit = anyRelax ? 9000 : 4500;
   const deadline = performance.now() + (anyRelax ? 4500 : 3000);
   let evaluations = 0;
   const limitReached = () => evaluations >= evaluationLimit || performance.now() >= deadline;
-  const unlockedLocks = [];
+  const unlockedLocks: string[] = [];
 
   let issues = inspectWorkspace(candidate, () => {
-    const byDuration = new Map();
+    const byDuration = new Map<number, ReturnType<typeof configuredBlocks>>();
     const issuesBefore = scheduleIssues();
     const affected = new Set([
       ...issuesBefore.map(issue => issue.courseIndex),
@@ -761,9 +782,9 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
         const timeLocked = lockedByStageOrPin && !relax.unlockFixedTimes;
         const duration = isPlaced ? minutes(record.end) - minutes(record.start) : unplacedMeetingDuration(session);
         if (!timeLocked && !byDuration.has(duration)) byDuration.set(duration, configuredBlocks(duration));
-        const slots = isPlaced ? [{day:previous.day, start:previous.start, end:previous.end}] : [];
+        const slots: Placement[] = isPlaced ? [{day:previous.day, start:previous.start, end:previous.end}] : [];
         if (!timeLocked) {
-          for (const blk of byDuration.get(duration)) {
+          for (const blk of byDuration.get(duration)!) {
             if (!slots.some(s => s.day === blk.day && s.start === blk.start && s.end === blk.end)) slots.push(blk);
           }
         }
@@ -776,7 +797,7 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
         const slotsToTry = (stage === 'repair' && isPlaced && !sessionInHardError)
           ? [{day: previous.day, start: previous.start, end: previous.end}]
           : slots;
-        const score = (candPlacement, selectedRoom, checks) => {
+        const score = (candPlacement: Placement, selectedRoom: Classroom | undefined, checks: Issue[]): number[] => {
           const movedTime = candPlacement.day !== session.day || candPlacement.start !== session.start || candPlacement.end !== session.end;
           const movedDay = Number(Boolean(session.day && candPlacement.day && candPlacement.day !== session.day));
           const sameDayShift = Number(Boolean(session.day && candPlacement.day === session.day && (candPlacement.start !== session.start || candPlacement.end !== session.end)));
@@ -834,8 +855,8 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     for (const [key, prefix, label] of [
       ['standardRules', 'Rule violation: ', 'Standard relationship'],
       ['orderRules', 'Sequence rule violation: ', 'Order relationship']
-    ]) {
-      (candidate[key] || []).forEach(rule => {
+    ] as const) {
+      (candidate[key] as FormRecord[] || []).forEach(rule => {
         if (rule.enforcement === 'Hard' && issues.some(i => i.severity === 'error' && i.title === prefix + rule.name)) {
           rule.enforcement = 'Soft';
           convertedAnyRule = true;
@@ -880,8 +901,8 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
   }
 
   let unchangedCount = 0, roomOnlyCount = 0, sameDayTimeCount = 0, dayChangeCount = 0, newlyPlacedCount = 0, displacedCount = 0;
-  const affectedInstructorsSet = new Set();
-  const affectedDepartmentsSet = new Set();
+  const affectedInstructorsSet = new Set<string>();
+  const affectedDepartmentsSet = new Set<string>();
 
   for (const session of originalSessions) {
     const next = sessionRecord(candidate, session);
@@ -925,7 +946,7 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     changes.push({name:sessionLabel(session), course:session.course, changeType, before:placementText(session), after:placementText(next), reason});
   }
   for (const added of splitAddedRecords) {
-    const rec = (candidate.courses[added.courseIndex]?.[added.listKey] || []).find(r => r.name === added.name);
+    const rec = (candidate.courses[added.courseIndex]?.[added.listKey] as (Section | Lab)[] || []).find(r => r.name === added.name);
     if (rec) {
       newlyPlacedCount++;
       changes.push({
@@ -948,8 +969,8 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
     affectedInstructors: [...affectedInstructorsSet].sort(),
     affectedDepartments: [...affectedDepartmentsSet].sort()
   };
-  const after = inspectWorkspace(candidate, computeScheduleMetrics);
-  const activeRelaxLabels = [];
+  const after = inspectWorkspace(candidate, () => later.computeScheduleMetrics());
+  const activeRelaxLabels: string[] = [];
   if (relax.splitOversizedSections) activeRelaxLabels.push(RELAX_OPTION_LABELS.splitOversizedSections);
   if (relax.unlockFixedTimes) activeRelaxLabels.push('Unlock fixed/frozen times when needed');
   if (relax.softRulesAndCohorts) activeRelaxLabels.push('Relax hard academic-block, cohort & sequence rules to soft');
@@ -971,9 +992,9 @@ function buildScheduleReview(stage, seatWeight, relaxOptions = null) {
   };
 }
 
-function buildFitAllScheduleReview(stage, seatWeight) {
+function buildFitAllScheduleReview(stage: string, seatWeight: number): ScheduleReview {
   const placeableSessions = allSessions().filter(s => s.instructor && data.instructors.some(p => p.name + ' ' + p.surname === s.instructor));
-  const ladder = [
+  const ladder: (Relax | null)[] = [
     null,
     {splitOversizedSections: true},
     {unlockFixedTimes: true, softRulesAndCohorts: true},
@@ -981,9 +1002,9 @@ function buildFitAllScheduleReview(stage, seatWeight) {
     {unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true},
     {splitOversizedSections: true, unlockFixedTimes: true, softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true, ignoreUnavailability: true}
   ];
-  let best = null;
+  let best: ScheduleReview | null = null;
   for (const step of ladder) {
-    const candidateReview = buildScheduleReview(stage === 'postreg' && step ? 'initial' : stage, seatWeight, step);
+    const candidateReview: ScheduleReview = buildScheduleReview(stage === 'postreg' && step ? 'initial' : stage, seatWeight, step);
     const unrelaxedHard = candidateReview.issues.filter(i => i.severity === 'error' && !isIssueRelaxed(i, step || {})).length;
     const unplacedPlaceable = inspectWorkspace(candidateReview.candidate, () =>
       allSessions().filter(s => s.instructor && data.instructors.some(p => p.name + ' ' + p.surname === s.instructor) && !isScheduled(s)).length
@@ -991,13 +1012,14 @@ function buildFitAllScheduleReview(stage, seatWeight) {
     candidateReview._score = [unplacedPlaceable, unrelaxedHard, candidateReview.constraintChanges.length, candidateReview.issues.length];
     if (!best) best = candidateReview;
     else {
-      const diff = candidateReview._score.findIndex((v, idx) => v !== best._score[idx]);
-      if (diff !== -1 && candidateReview._score[diff] < best._score[diff]) best = candidateReview;
+      const bestScore = best._score!, score = candidateReview._score;
+      const diff = score.findIndex((v, idx) => v !== bestScore[idx]);
+      if (diff !== -1 && score[diff] < bestScore[diff]) best = candidateReview;
     }
     if (placeableSessions.length === 0 || (unplacedPlaceable === 0 && unrelaxedHard === 0)) break;
   }
-  best.fitAllMode = true;
-  return best;
+  best!.fitAllMode = true;
+  return best!;
 }
 
 function applyScheduleReview() {
@@ -1020,30 +1042,31 @@ function applyScheduleReview() {
 }
 
 function generateScheduleCandidate() {
-  const relax = scheduleSettings.relax && Object.values(scheduleSettings.relax).some(Boolean)
-    ? {...scheduleSettings.relax}
+  const settings = later.scheduleSettings;
+  const relax = settings.relax && Object.values(settings.relax).some(Boolean)
+    ? {...settings.relax}
     : undefined;
-  scheduleReview = buildScheduleReview(scheduleSettings.stage, scheduleSettings.seatWeight, relax);
-  if (currentRoute() !== 'planning') location.hash = 'planning';
+  scheduleReview = buildScheduleReview(settings.stage, settings.seatWeight, relax);
+  if (later.currentRoute() !== 'planning') location.hash = 'planning';
   render();
-  main.querySelector('#schedule-changes')?.focus();
+  main.querySelector<HTMLElement>('#schedule-changes')?.focus();
 }
 
 function generateFitAllCandidate() {
-  scheduleReview = buildFitAllScheduleReview(scheduleSettings.stage, scheduleSettings.seatWeight);
-  if (currentRoute() !== 'planning') location.hash = 'planning';
+  scheduleReview = buildFitAllScheduleReview(later.scheduleSettings.stage, later.scheduleSettings.seatWeight);
+  if (later.currentRoute() !== 'planning') location.hash = 'planning';
   render();
-  main.querySelector('#schedule-changes')?.focus();
+  main.querySelector<HTMLElement>('#schedule-changes')?.focus();
 }
 
-function roomTypeCapacity(slots) {
+function roomTypeCapacity(slots: {day: string, start: string, end: string}[]) {
   const sessionsInScope = scheduledSessions().filter(session=>slots.some(slot=>
     slot.day.toUpperCase()===session.day && overlaps(minutes(slot.start),minutes(slot.end),minutes(session.start),minutes(session.end))));
   return data.classroomTypes.map(type => {
     const rooms = data.classrooms.filter(room => room.type === type.name);
     let roomMinutes = 0, seatMinutes = 0;
     for (const room of rooms) {
-      const dayEnds = new Map();
+      const dayEnds = new Map<string, number>();
       for (const slot of slots) {
         if (!roomWindow(room, slot.day.toUpperCase(), slot.start, slot.end).free) continue;
         const start = Math.max(minutes(slot.start), dayEnds.get(slot.day) || 0);
@@ -1056,19 +1079,19 @@ function roomTypeCapacity(slots) {
     }
     const sessions = sessionsInScope.filter(session => rooms.some(room => room.code === session.classroom));
     const additionalSeats = sessions.reduce((total,session) => {
-      const room = rooms.find(room => room.code === session.classroom);
-      return total + Math.max(0, Math.ceil(session.demand * (100 + scheduleSettings.surgePercent) / 100) - room.capacity);
+      const room = rooms.find(room => room.code === session.classroom)!;
+      return total + Math.max(0, Math.ceil(session.demand * (100 + later.scheduleSettings.surgePercent) / 100) - room.capacity);
     },0);
     return {type:type.name, rooms:rooms.length, roomHours:Math.round(roomMinutes/6)/10, seatHours:Math.round(seatMinutes/60), additionalSeats};
   });
 }
 
-function setScheduleReview(value) {
+function setScheduleReview(value: ScheduleReview | null) {
   scheduleReview = value;
   return value;
 }
 
-function setInspectedWorkspaceSession(value) {
+function setInspectedWorkspaceSession(value: string) {
   inspectedWorkspaceSession = value;
   return value;
 }

@@ -1,5 +1,5 @@
 import { afterRender, main } from './app.ts';
-import { currentRoute } from './proposal.js';
+import { currentRoute } from './proposal.ts';
 
 // React draws every page in #main: src/App.tsx picks the page from the route, and the pages call
 // the workspace models themselves. The workspace calls render() after each change; after each one

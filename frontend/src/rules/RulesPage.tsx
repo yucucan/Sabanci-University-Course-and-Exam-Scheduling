@@ -7,9 +7,9 @@ import { useMemo } from 'react';
 import { sharedViewer, useModel, useTables } from '../hooks.ts';
 import { rules, type ConstraintKey } from './model.ts';
 import { useViewState, viewState } from '../viewState.ts';
-import { blockPolicyModel, constraintGroupModel, relationshipTableModel } from '../core/planning.js';
+import { blockPolicyModel, constraintGroupModel, relationshipTableModel } from '../core/planning.ts';
 
-// The constraint cards' order (constraintGroupModel in planning.js), kept for the whole visit.
+// The constraint cards' order (constraintGroupModel in planning.ts), kept for the whole visit.
 const SORTS = [
   ['default', 'Priority and name'],
   ['name', 'Constraint name: A–Z'],
@@ -25,8 +25,8 @@ type Relationships = ReturnType<typeof relationshipTableModel> & { key: 'standar
 
 // The Rules page (#rules): hard and soft constraints as cards, academic block and staff policies,
 // and the course relationship tables. Models: constraintGroupModel, blockPolicyModel and
-// relationshipTableModel (planning.js). Add, Edit and Delete use the workspace's record dialogs
-// (the [data-action] handler in app.js).
+// relationshipTableModel (planning.ts). Add, Edit and Delete use the workspace's record dialogs
+// (the [data-action] handler in app.ts).
 export default function RulesPage() {
   const view = useModel(() => ({ ...blockPolicyModel(), readOnly: sharedViewer() }), []);
   const r = rules;

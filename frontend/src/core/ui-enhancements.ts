@@ -1,13 +1,13 @@
 /* Defterdar UI Enhancements: Light/Dark theme toggle, EN/TR localization, and live sidebar badges. */
 import { afterRender, beforeRender, data, render } from './app.ts';
-import { scheduleIssues } from './staff.js';
-import { examIsAssigned } from './exams.js';
+import { scheduleIssues } from './staff.ts';
+import { examIsAssigned } from './exams.ts';
 
 (function () {
   const THEME_KEY = 'defterdar-theme';
   const LANG_KEY = 'defterdar-lang';
 
-  const TR = {
+  const TR: Record<string, string> = {
     skip: 'İçeriğe geç',
     'nav.group.overview': 'Genel Bakış & Veritabanı',
     'nav.group.timetable': 'Ders Programı & Derslikler',
@@ -54,7 +54,7 @@ import { examIsAssigned } from './exams.js';
     'overview.sharedDb': 'HiGHS + PostgreSQL →'
   };
 
-  const EXACT_TR = {
+  const EXACT_TR: Record<string, string> = {
     // Page headings & subtitles
     'General': 'Genel Ayarlar',
     'Weekly timetable': 'Haftalık ders programı',
@@ -157,7 +157,7 @@ import { examIsAssigned } from './exams.js';
     'Time': 'Saat'
   };
 
-  const DAY_TR = {
+  const DAY_TR: Record<string, string> = {
     Monday: 'Pazartesi', Tuesday: 'Salı', Wednesday: 'Çarşamba', Thursday: 'Perşembe',
     Friday: 'Cuma', Saturday: 'Cumartesi', Sunday: 'Pazar',
     Mon: 'Pzt', Tue: 'Sal', Wed: 'Çar', Thu: 'Per', Fri: 'Cum', Sat: 'Cmt', Sun: 'Paz'
@@ -173,12 +173,10 @@ import { examIsAssigned } from './exams.js';
     if (savedLang === 'tr' || savedLang === 'en') currentLang = savedLang;
   } catch (_) {}
 
-  window.getDefterdarLang = () => currentLang;
   // React pages translate their own labels with the same table (frontend/src/i18n.ts).
   window.translateDefterdar = (text) => (currentLang === 'tr' && (EXACT_TR[text] || DAY_TR[text])) || text;
-  window.trText = (en, tr) => (currentLang === 'tr' ? tr : en);
 
-  function applyTheme(theme) {
+  function applyTheme(theme: string) {
     currentTheme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.dataset.theme = currentTheme;
     try { localStorage.setItem(THEME_KEY, currentTheme); } catch (_) {}
@@ -196,39 +194,39 @@ import { examIsAssigned } from './exams.js';
   window.addEventListener('afterprint', () => { document.documentElement.dataset.theme = currentTheme; });
 
   // React pages translate their own text (frontend/src/i18n.ts): changing their DOM would confuse React.
-  function swapText(el, trValue) {
+  function swapText(el: HTMLElement, trValue: string) {
     if (!el || el.closest('[data-react-root]')) return;
     if (el.dataset.enOrig === undefined) el.dataset.enOrig = el.textContent;
-    el.textContent = currentLang === 'tr' ? trValue : el.dataset.enOrig;
+    el.textContent = currentLang === 'tr' ? trValue : el.dataset.enOrig!;
   }
 
   // Translate only an element's own text, keeping child elements such as the status dot.
-  function swapOwnText(el, translate) {
+  function swapOwnText(el: HTMLElement, translate: (english: string) => string | undefined) {
     if (el.closest('[data-react-root]')) return;
-    const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+    const node = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent?.trim());
     if (!node) return;
-    if (el.dataset.enText === undefined) el.dataset.enText = node.textContent;
-    const english = el.dataset.enText.trim();
+    if (el.dataset.enText === undefined) el.dataset.enText = node.textContent || '';
+    const enText = el.dataset.enText!, english = enText.trim();
     const tr = currentLang === 'tr' ? translate(english) : '';
-    node.textContent = tr ? el.dataset.enText.replace(english, tr) : el.dataset.enText;
+    node.textContent = tr ? enText.replace(english, tr) : enText;
   }
 
   function translatePageChrome() {
     document.documentElement.lang = currentLang;
-    document.querySelectorAll('[data-i18n]').forEach((el) => {
-      const key = el.getAttribute('data-i18n');
-      swapText(el, TR[key] || el.dataset.enOrig || el.textContent);
+    document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n') || '';
+      swapText(el, TR[key] || el.dataset.enOrig || el.textContent || '');
     });
-    document.querySelectorAll('#lang-toggle button').forEach((btn) => {
+    document.querySelectorAll<HTMLElement>('#lang-toggle button').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.lang === currentLang);
     });
     applyTheme(currentTheme);
 
     if (currentLang !== 'tr') {
-      document.querySelectorAll('[data-en-orig]').forEach((el) => {
-        el.textContent = el.dataset.enOrig;
+      document.querySelectorAll<HTMLElement>('[data-en-orig]').forEach((el) => {
+        el.textContent = el.dataset.enOrig!;
       });
-      document.querySelectorAll('[data-en-text]').forEach((el) => swapOwnText(el, () => ''));
+      document.querySelectorAll<HTMLElement>('[data-en-text]').forEach((el) => swapOwnText(el, () => ''));
       return;
     }
 
@@ -240,35 +238,35 @@ import { examIsAssigned } from './exams.js';
       '.actions a', '.studio-form-actions button', '.calendar-corner',
       '.db-archive-pill', 'th'
     ];
-    document.querySelectorAll('.db-pill').forEach((el) => swapOwnText(el, (t) => EXACT_TR[t]));
-    document.querySelectorAll(exactSelectors.join(',')).forEach((el) => {
+    document.querySelectorAll<HTMLElement>('.db-pill').forEach((el) => swapOwnText(el, (t) => EXACT_TR[t]));
+    document.querySelectorAll<HTMLElement>(exactSelectors.join(',')).forEach((el) => {
       // React pages translate their own text: changing their DOM here would confuse React.
       if (el.children.length > 0 || el.closest('[data-react-root]')) return;
-      const txt = el.textContent.trim();
+      const txt = (el.textContent || '').trim();
       if (EXACT_TR[txt]) swapText(el, EXACT_TR[txt]);
       else if (DAY_TR[txt]) swapText(el, DAY_TR[txt]);
     });
 
     // Day headings
-    document.querySelectorAll('.mini-day, .room-day-heading').forEach((el) => {
-      const txt = el.textContent.trim();
+    document.querySelectorAll<HTMLElement>('.mini-day, .room-day-heading').forEach((el) => {
+      const txt = (el.textContent || '').trim();
       if (DAY_TR[txt]) swapText(el, DAY_TR[txt]);
     });
 
     // Filter/Sort toggle buttons
-    document.querySelectorAll('[data-toggle-controls="filters"]').forEach((btn) => {
-      swapText(btn, btn.textContent.replace('Filters', 'Filtreler').replace('active', 'etkin'));
+    document.querySelectorAll<HTMLElement>('[data-toggle-controls="filters"]').forEach((btn) => {
+      swapText(btn, (btn.textContent || '').replace('Filters', 'Filtreler').replace('active', 'etkin'));
     });
-    document.querySelectorAll('[data-toggle-controls="sort"]').forEach((btn) => {
-      swapText(btn, btn.textContent.replace('Sort', 'Sırala'));
+    document.querySelectorAll<HTMLElement>('[data-toggle-controls="sort"]').forEach((btn) => {
+      swapText(btn, (btn.textContent || '').replace('Sort', 'Sırala'));
     });
-    document.querySelectorAll('.weekend-switch').forEach((lbl) => swapOwnText(lbl, (t) => EXACT_TR[t]));
+    document.querySelectorAll<HTMLElement>('.weekend-switch').forEach((lbl) => swapOwnText(lbl, (t) => EXACT_TR[t]));
   }
 
-  let issuesTimer = 0;
+  let issuesTimer: ReturnType<typeof setTimeout> | undefined;
   function updateSidebarBadges() {
     if (typeof data === 'undefined') return;
-    const setBadge = (id, text, warn) => {
+    const setBadge = (id: string, text: string, warn: boolean) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.textContent = text;
@@ -310,9 +308,9 @@ import { examIsAssigned } from './exams.js';
   const langToggle = document.getElementById('lang-toggle');
   if (langToggle) {
     langToggle.addEventListener('click', (ev) => {
-      const btn = ev.target.closest('button[data-lang]');
+      const btn = (ev.target as Element | null)?.closest<HTMLElement>('button[data-lang]');
       if (!btn || btn.dataset.lang === currentLang) return;
-      currentLang = btn.dataset.lang;
+      currentLang = btn.dataset.lang!;
       try { localStorage.setItem(LANG_KEY, currentLang); } catch (_) {}
       if (typeof render === 'function') render();
       else translatePageChrome();
@@ -320,11 +318,12 @@ import { examIsAssigned } from './exams.js';
   }
 
   document.addEventListener('click', (ev) => {
-    const menu = document.getElementById('header-data-menu');
-    if (menu && menu.open && !menu.contains(ev.target)) {
+    const menu = document.getElementById('header-data-menu') as HTMLDetailsElement | null;
+    const target = ev.target as Element | null;
+    if (menu && menu.open && !menu.contains(target)) {
       menu.open = false;
     }
-    if (menu && ev.target.closest('#header-data-menu button')) {
+    if (menu && target?.closest?.('#header-data-menu button')) {
       menu.open = false;
     }
   });

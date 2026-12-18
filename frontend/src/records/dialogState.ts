@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { dialog, editHooks } from '../core/app.ts';
-import { recordDialogModel } from '../core/records.js';
+import { recordDialogModel } from '../core/records.ts';
 
 type DialogModel = ReturnType<typeof recordDialogModel>;
 interface DialogState {

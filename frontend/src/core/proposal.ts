@@ -1,26 +1,30 @@
 /* Defterdar proposal experience. UI state is separate from saved academic records. */
 import { STORAGE_KEY, clone, courseIsEnabled, data, days, f, foldSearch, main, notify, persist, render, schemas, setData, validate } from './app.ts';
-import { allSessions, checkpoint, clock, compareRecords, configuredTeachingStarts, isScheduled, minutes, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, validateImport, validateTeachingPlacement } from './workspace.js';
-import { layoutEvents, planningView, roomWindow, scheduledSessions, sessionKey, slotOccupancy, timeBounds } from './occupancy.js';
-import { leadConflictsChecked, scheduleIssues, staffName, staffWindow } from './staff.js';
-import { intakeColumns, intakeRegisterModel, normalizePlanningData, planningStages } from './planning.js';
-import { buildFastPlacementIndex, issueIdentity, probeSessionSlotFast, setScheduleReview, unplacedMeetingDuration } from './schedule-review.js';
-import { exportDepartmentIntakeCsv, exportScheduleCsv, exportUniversitySpreadsheetCsv, openSpreadsheetModal } from './spreadsheet-io.js';
-import { examIsAssigned } from './exams.js';
+import { allSessions, checkpoint, clock, compareRecords, configuredTeachingStarts, isScheduled, minutes, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, validateImport, validateTeachingPlacement } from './workspace.ts';
+import { layoutEvents, planningView, roomWindow, scheduledSessions, sessionKey, slotOccupancy, timeBounds } from './occupancy.ts';
+import { leadConflictsChecked, scheduleIssues, staffName, staffWindow } from './staff.ts';
+import { intakeColumns, intakeRegisterModel, normalizePlanningData, planningStages } from './planning.ts';
+import { buildFastPlacementIndex, issueIdentity, probeSessionSlotFast, setScheduleReview, unplacedMeetingDuration } from './schedule-review.ts';
+import { exportDepartmentIntakeCsv, exportScheduleCsv, exportUniversitySpreadsheetCsv, openSpreadsheetModal } from './spreadsheet-io.ts';
+import { examIsAssigned } from './exams.ts';
+import type { Course, Workspace } from '../../../shared/workspace';
+import type { Issue } from '../IssueCard.tsx';
+import type { FormRecord } from './app.ts';
+import type { Session } from './workspace.ts';
+import type { Relax } from './schedule-review.ts';
 import { expose } from './expose.ts';
 
-
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
-function trimEarlierCatalogue(workspace){
+function trimEarlierCatalogue(workspace: Workspace): Workspace | null{
   if(!Array.isArray(workspace.courses)||workspace.courses.length<=40)return null;
-  const selected=new Set(window.SABANCI_CATALOG.map(course=>course.code));
+  const selected=new Set((window.SABANCI_CATALOG||[]).map(course=>course.code));
   const storedCodes=new Set(workspace.courses.map(course=>course.code));
   if(![...selected].every(code=>storedCodes.has(code))||!['ME480','ME481','CS408','CS301'].every(code=>storedCodes.has(code)))return null;
   if(Array.isArray(workspace.exams)&&workspace.exams.some(exam=>!selected.has(exam?.course)))return null;
   const next=clone(workspace);
   next.courses=next.courses.filter(course=>selected.has(course.code));
   const elements=new Set(next.courses.flatMap(course=>[course.code,...course.sections.map(s=>s.name),...course.labs.map(s=>s.name)]));
-  const retained=values=>typeof values==='string'&&values.split(',').every(value=>elements.has(value.trim()));
+  const retained=(values: unknown)=>typeof values==='string'&&values.split(',').every(value=>elements.has(value.trim()));
   next.standardRules=next.standardRules.filter(rule=>retained(rule.elements));
   next.orderRules=next.orderRules.filter(rule=>retained(rule.before)&&retained(rule.after));
   return next;
@@ -44,23 +48,25 @@ if(introMigrationPending){
   }
 }
 
-schemas.courses.find(s=>s.key==='patterns').optional=true;
+schemas.courses.find(s=>s.key==='patterns')!.optional=true;
 schemas.courses.push({...f('catalogEcts','Catalogue ECTS','number'),optional:true,step:'any'});
 intakeColumns.splice(3,0,['Catalogue ECTS',c=>c.catalogEcts]);
 const timetableView={weekends:false};
 let timetableFilters={course:'',instructor:'',classroom:''};
 
-function resetViewFilters(page){
+function resetViewFilters(page: string){
   if(page==='timetable')timetableFilters={course:'',instructor:'',classroom:''};
   if(page==='planning')planningView.requiredType='';
   // The list pages' filters are React's (frontend/src/viewState.ts).
   window.dispatchEvent(new CustomEvent('defterdar-reset-view',{detail:page}));
 }
-function currentRoute(){return (location.hash.slice(1)||'dashboard');}
+function currentRoute(): string{return (location.hash.slice(1)||'dashboard');}
 
 // The courses that pass the Courses list's filters (frontend/src/courses/view.ts): search, subject,
 // open status, In schedule and the capacity range.
-function filteredCourseIndices(view={}){
+/** The Courses list's filters and order (frontend/src/courses/view.ts). */
+interface CourseFilters { query?: string; department?: string; status?: string; scheduleStatus?: string; min?: string | number; max?: string | number; sort?: string }
+function filteredCourseIndices(view: CourseFilters={}){
   const courseView={query:'',department:'',status:'',scheduleStatus:'',min:'',max:'',...view};
   const query=foldSearch(courseView.query.trim());
   return data.courses.map((c,index)=>({c,index})).filter(({c})=>
@@ -75,13 +81,13 @@ function filteredCourseIndices(view={}){
 // chosen order (`view.sort`), the table's columns, and the faculty intake register for the same
 // courses.
 const courseListColumns=['code','name','scheduleStatus','department','catalogEcts','credits','openStatus','patterns','capacity','plannedSections'];
-function courseListModel(view={}){
+function courseListModel(view: CourseFilters={}){
   const sort=view.sort||'code',matches=filteredCourseIndices(view);
-  const columns=courseListColumns.map(key=>({key,label:key==='scheduleStatus'?'In schedule':schemas.courses.find(spec=>spec.key===key).label}));
+  const columns=courseListColumns.map(key=>({key,label:key==='scheduleStatus'?'In schedule':schemas.courses.find(spec=>spec.key===key)!.label}));
   const rows=matches.map(index=>data.courses[index]).sort((a,b)=>compareRecords(a,b,sort)).map(course=>{
     const index=data.courses.indexOf(course);
     return {index,code:course.code,name:course.name,sections:course.sections.length,enabled:courseIsEnabled(course),
-      cells:Object.fromEntries(courseListColumns.map(key=>[key,course[key]??'']))};
+      cells:Object.fromEntries(courseListColumns.map(key=>[key,(course as FormRecord)[key]??'']))};
   });
   return {
     total:data.courses.length,sort,columns,rows,
@@ -90,8 +96,8 @@ function courseListModel(view={}){
   };
 }
 
-const timetableStudio={mode:/** @type {'classroom' | 'instructor' | 'course'} */ ('classroom'),building:'',department:'',selectedKey:'',paintMode:false,
-  targetSlot:/** @type {{day: string, start: string} | null} */ (null),showAllCampus:false};
+const timetableStudio={mode:'classroom' as 'classroom' | 'instructor' | 'course',building:'',department:'',selectedKey:'',paintMode:false,
+  targetSlot:null as {day: string, start: string} | null,showAllCampus:false};
 
 function studioBrowserAutoFocus(){
   if(timetableStudio.showAllCampus)return;
@@ -115,11 +121,11 @@ function studioBrowserAutoFocus(){
 
 // Apply a Timetable Studio change only when the record stays valid (the server's schema check would
 // otherwise refuse the shared save) and outside closed teaching hours; ask before adding other conflicts.
-function studioCommit(session,mutate){
+function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIndex'>, mutate: (workspace: Workspace) => void): boolean{
   const kind=session.kind==='Lab'?'labs':'sections';
   const hardBefore=new Set(scheduleIssues().filter(i=>i.severity==='error').map(issueIdentity));
   const live=data;
-  let problem='',added=[];
+  let problem='',added: Issue[]=[];
   setData(clone(live));
   try{
     mutate(data);
@@ -137,15 +143,15 @@ function studioCommit(session,mutate){
   mutate(data);
   return true;
 }
-function studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset){
-  const map=new Map();
+function studioSlotDropMap(selectedSession: Session | null, displayedDays: string[], slots: number[], availabilityOffset?: number){
+  const map=new Map<string, string>();
   if(!selectedSession)return map;
   const dur=isScheduled(selectedSession)?(minutes(selectedSession.end)-minutes(selectedSession.start)):unplacedMeetingDuration(selectedSession);
   const selfKey=sessionKey(selectedSession);
   const room=data.classrooms.find(r=>r.code===selectedSession.classroom);
   const inst=data.instructors.find(p=>staffName(p)===selectedSession.instructor);
   const configured=usesSabanciBlocks()?configuredTeachingStarts():null;
-  const index=typeof buildFastPlacementIndex==='function'?buildFastPlacementIndex(allSessions()):null;
+  const index=buildFastPlacementIndex(allSessions());
   for(const day of displayedDays){
     const dayUpper=day.toUpperCase();
     for(const time of slots){
@@ -174,7 +180,7 @@ function studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffse
 }
 
 // A session block on a weekly calendar, as data (React's timetable) and as HTML (room and staff pages).
-function sessionCardModel(s,{hideClassroom=false,hideInstructor=false,roomCapacity=0}={}){
+function sessionCardModel(s: Session,{hideClassroom=false,hideInstructor=false,roomCapacity=0}={}){
   const line1=hideClassroom
     ?`${s.demand}${roomCapacity?'/'+roomCapacity:''} seats${!hideInstructor&&s.instructor?' · '+s.instructor:''}`
     :`${s.classroom||'No room'} · ${s.demand} students`;
@@ -188,15 +194,20 @@ function sessionCardModel(s,{hideClassroom=false,hideInstructor=false,roomCapaci
 
 // The geometry of a weekly calendar: days, :40 teaching slots (closed, preferred, or a drop target
 // for the selected session), unavailable hours of the focused room or person, and laid-out sessions.
-/** @param {any[]} sessions @param {{entity?: {availability?: Record<string, string>} | null, weekends?: boolean, selectedSession?: any, paintMode?: boolean}} [options] */
-function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,paintMode=false}={}){
+interface CalendarOptions {
+  entity?: {availability?: Record<string, string>} | null;
+  weekends?: boolean;
+  selectedSession?: Session | null;
+  paintMode?: boolean;
+}
+function calendarModel(sessions: Session[],{entity=null,weekends=true,selectedSession=null,paintMode=false}: CalendarOptions={}){
   const displayedDays=weekends||sessions.some(s=>['SATURDAY','SUNDAY'].includes(s.day))?days:days.slice(0,5);
-  const bounds=timeBounds(sessions),slots=[],availabilityOffset=usesSabanciBlocks()?40:0;
+  const bounds=timeBounds(sessions),slots: number[]=[],availabilityOffset=usesSabanciBlocks()?40:0;
   for(let time=bounds.start;time<bounds.end;time+=60)slots.push(time);
-  const rowHeight=64,height=(bounds.end-bounds.start)/60*rowHeight,y=time=>(time-bounds.start)/60*rowHeight;
+  const rowHeight=64,height=(bounds.end-bounds.start)/60*rowHeight,y=(time: number)=>(time-bounds.start)/60*rowHeight;
   const configured=availabilityOffset?configuredTeachingStarts():null;
   const dropMap=selectedSession&&!paintMode?studioSlotDropMap(selectedSession,displayedDays,slots,availabilityOffset):null;
-  const order=(a,b)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},'code');
+  const order=(a: Session,b: Session)=>compareRecords({code:a.course,name:data.courses[a.courseIndex].name},{code:b.course,name:data.courses[b.courseIndex].name},'code');
   return {
     rowHeight,height,
     axis:slots.map(time=>({label:clock(time),end:clock(Math.min(time+50,bounds.end)),top:y(time)})),
@@ -224,9 +235,9 @@ function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,
 }
 
 const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',disruptionFilter:'',
-  relax:/** @type {Record<string, boolean>} */ ({splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false})};
+  relax:{splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false} as Required<Relax>};
 
-function computeScheduleMetrics(precomputedIssues=null){
+function computeScheduleMetrics(precomputedIssues: Issue[] | null=null){
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=precomputedIssues||scheduleIssues();
   let bookedSeatHours=0,usedSeatHours=0,overflowStudents=0,overflowSections=0,wastedLargeRooms=0,buildingScoreSum=0,buildingScoreCount=0;
   for(const s of scheduled){
@@ -283,7 +294,7 @@ const WORKSPACE_BACKUPS=[
     title:'The demonstration workspace was replaced by the Fall 2026 data.',button:'Download earlier workspace'}
 ];
 const LEGACY_WORKSPACE_KEY='kitai-static-demo-v1';
-const storedItem=key=>{try{return localStorage.getItem(key);}catch(_){return null;}};
+const storedItem=(key: string)=>{try{return localStorage.getItem(key);}catch(_){return null;}};
 function overviewModel(){
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues(),m=computeScheduleMetrics(issues);
   window.__lastIssuesSummary={len:issues.length,hard:m.hardErrors};
@@ -296,7 +307,7 @@ function overviewModel(){
     return {day,short,occupied:occ.occupied,total:occ.total,percent:occ.percent,collisions:occ.collisions,
       level:occ.collisions?'warn':occ.percent>=65?'l3':occ.percent>=35?'l2':occ.percent>0?'l1':''};
   })}));
-  const pct=(part,whole)=>whole?Math.round(part/whole*100):0;
+  const pct=(part: number,whole: number)=>whole?Math.round(part/whole*100):0;
   return {
     sessions:sessions.length,scheduled:scheduled.length,rooms:data.classrooms.length,seats,
     exams:data.exams.length,allocatedExams:data.exams.filter(examIsAssigned).length,
@@ -317,9 +328,9 @@ function overviewModel(){
 // The workspace an older version of this page kept in this browser, after confirmation (Undo restores).
 function restoreLegacyWorkspace(){
   const legacy=storedItem(LEGACY_WORKSPACE_KEY);if(!legacy)return;
-  try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+error.message);}
+  try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+(error as Error).message);}
 }
-function downloadWorkspaceBackup(suffix){
+function downloadWorkspaceBackup(suffix: string){
   const backup=storedItem(STORAGE_KEY+suffix),entry=WORKSPACE_BACKUPS.find(b=>b.suffix===suffix);if(!backup||!entry)return;
   const url=URL.createObjectURL(new Blob([backup],{type:'application/json'}));
   const link=document.createElement('a');link.href=url;link.download=entry.filename;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -365,20 +376,22 @@ function loadPresentationExample(skipConfirm=false){
 }
 
 document.addEventListener('click',event=>{
-  if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
-  if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
-  if(event.target.closest('[data-export-uni-csv]')){exportUniversitySpreadsheetCsv();return;}
-  if(event.target.closest('[data-export-dept-csv]')){exportDepartmentIntakeCsv();return;}
-  if(event.target.closest('[data-export-schedule-csv]')){exportScheduleCsv();return;}
-  const courseSwitch=event.target.closest('[data-course-schedule]');
+  const target=event.target as Element | null;
+  if(!target?.closest)return;
+  if(target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
+  if(target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
+  if(target.closest('[data-export-uni-csv]')){exportUniversitySpreadsheetCsv();return;}
+  if(target.closest('[data-export-dept-csv]')){exportDepartmentIntakeCsv();return;}
+  if(target.closest('[data-export-schedule-csv]')){exportScheduleCsv();return;}
+  const courseSwitch=target.closest<HTMLElement>('[data-course-schedule]');
   if(courseSwitch){
     const index=Number(courseSwitch.dataset.courseSchedule),course=data.courses[index];if(!course)return;
     checkpoint();course.scheduleStatus=courseIsEnabled(course)?'Off':'On';
     const saved=persist();render();
-    const replacement=main.querySelector(`[data-course-schedule="${index}"]`);if(replacement&&!replacement.closest('tr')?.hidden)replacement.focus({preventScroll:true});
+    const replacement=main.querySelector<HTMLElement>(`[data-course-schedule="${index}"]`);if(replacement&&!replacement.closest('tr')?.hidden)replacement.focus({preventScroll:true});
     notify(saved?`${course.code} is ${course.scheduleStatus} for this semester’s schedule. Assignments are kept.`:'Change is in memory only. Export data to keep it.');
   }
-  const nav=event.target.closest('#sidebar nav a');
+  const nav=target.closest<HTMLAnchorElement>('#sidebar nav a');
   if(nav){
     event.preventDefault();const page=nav.hash.slice(1);resetViewFilters(page);
     if(location.hash!==nav.hash)location.hash=nav.hash;else render();
@@ -388,7 +401,7 @@ document.addEventListener('click',event=>{
 render();
 
 
-function setTimetableFilters(value) {
+function setTimetableFilters(value: typeof timetableFilters) {
   timetableFilters = value;
   return value;
 }

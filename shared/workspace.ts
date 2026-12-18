@@ -86,6 +86,8 @@ export interface Session extends Row, Meeting {
   additionalMeetings?: Meeting[];
   /** Set on sessions created from a workbook (for example 'lecture'). */
   sourceType?: string;
+  /** Weekly hours per meeting, such as "2+1"; a section without one follows its course's patterns. */
+  pattern?: string;
 }
 
 export interface Section extends Session {}
@@ -94,7 +96,6 @@ export interface Lab extends Session {
   activityType?: 'Lab' | 'Recitation';
   linkedSection?: string;
   scheduleType: 'Weekly' | 'Biweekly';
-  pattern?: string;
   weekAnchor?: IsoDate;
 }
 
@@ -170,9 +171,20 @@ export interface Exam extends Row {
   extraRooms?: string[];
   roomDetails?: ExamRoomDetail[];
   confirmedGroups?: string;
+  /** The exam's id in an imported exam workbook, when it came from one. */
+  sourceExam?: string;
 }
 
-export interface ExamWindow extends Row { type: 'Midterm' | 'Final'; date: IsoDate; start: Clock; end: Clock }
+export interface ExamWindow extends Row {
+  type: 'Midterm' | 'Final';
+  date: IsoDate;
+  start: Clock;
+  end: Clock;
+  /** One of the university's fixed final periods, or a period from an exam workbook: exams start
+   * only at its start. */
+  officialPeriod?: boolean;
+  workbookPeriod?: boolean;
+}
 
 export interface Workspace {
   campuses: Campus[];
@@ -196,7 +208,26 @@ export interface Workspace {
   hardConstraints: Constraint[];
   softConstraints: SoftConstraint[];
   /** Workbook inputs kept with an imported workspace. */
-  modelInputs?: Record<string, unknown>;
+  modelInputs?: ModelInputs;
+}
+
+/** A row of an imported workbook table, keyed by its column names. */
+export type WorkbookRow = Record<string, string | number | boolean | null | undefined>;
+
+/** One imported workbook (course or exam): its tables by sheet name. */
+export interface WorkbookInputs {
+  tables?: Record<string, WorkbookRow[]>;
+  /** Academic block id → how its sections are kept apart (set on the Planning page). */
+  blockPolicies?: Record<string, BlockPolicy>;
+  [key: string]: unknown;
+}
+
+export interface ModelInputs {
+  course?: WorkbookInputs;
+  exam?: WorkbookInputs;
+  /** Exam key → the ids of exams a planner confirmed are held together. */
+  confirmedExamGroups?: Record<string, string[]>;
+  [key: string]: unknown;
 }
 
 /** The workspace's tables (WORKSPACE_TABLE_KEYS in frontend/workspace-schema.js). */

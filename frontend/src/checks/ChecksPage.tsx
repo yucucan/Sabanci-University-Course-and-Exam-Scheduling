@@ -4,10 +4,10 @@ import FitDiagnostics from '../planning/FitDiagnostics.tsx';
 import { PageHeading } from '../ui.tsx';
 import { useState } from 'react';
 import { now, useModel } from '../hooks.ts';
-import { scheduleChecksModel } from '../core/workspace.js';
+import { scheduleChecksModel } from '../core/workspace.ts';
 
 // Schedule checks (#issues): counts per category, the "ways to fit everything" panel, and every
-// finding, filtered by severity. Model: scheduleChecksModel (workspace.js, over scheduleIssues).
+// finding, filtered by severity. Model: scheduleChecksModel (workspace.ts, over scheduleIssues).
 const CATEGORIES = [
   ['capacity', 'Capacity & overlaps', 'Room overflows, double-bookings & unavailability'],
   ['travel', 'Travel & turnaround', 'Unreachable back-to-back buildings & room gaps'],

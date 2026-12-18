@@ -3,11 +3,11 @@ import RecordTable, { type RecordTableView } from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import { useMemo } from 'react';
 import { sharedViewer, useModel, useTables } from '../hooks.ts';
-import { generalModel } from '../core/workspace.js';
+import { generalModel } from '../core/workspace.ts';
 
 // General (#general): the university's campuses, buildings, faculties, departments, room and course
 // types, the teaching time structure, and the minimum travel times. Model: generalModel
-// (workspace.js). Each list keeps its search and column order while the page is open.
+// (workspace.ts). Each list keeps its search and column order while the page is open.
 export default function GeneralPage() {
   const [tables, setQuery, sortColumn] = useTables();
   const model = useModel(() => generalModel(tables), [tables]);

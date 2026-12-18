@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { t } from './i18n.ts';
 
-/** A session block (sessionCardModel in src/core/proposal.js, or the page's own). */
+/** A session block (sessionCardModel in src/core/proposal.ts, or the page's own). */
 export interface CalendarCard {
   key: string;
   lab?: boolean;
@@ -56,7 +56,7 @@ export interface SlotChoice {
   closed: boolean;
 }
 
-// The week grid from calendarModel (src/core/proposal.js): days, :40 teaching slots, unavailable hours of
+// The week grid from calendarModel (src/core/proposal.ts): days, :40 teaching slots, unavailable hours of
 // the focused room or person, and the sessions laid out side by side where they overlap.
 // onSelect(key) makes a session block select it instead of opening its course; onSlot(slot) handles
 // clicks on empty slots. Without them (classroom timetables) the calendar only shows the week.

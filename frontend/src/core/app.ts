@@ -1,6 +1,6 @@
 // The workspace store: the data (saved in this browser), the record fields and their checks, and
 // render(), which the rest of the app hooks into. No server is needed; shared semesters
-// (shared.js) save through workspaceHooks instead.
+// (shared.ts) save through workspaceHooks instead.
 import type { CourseTableKey, RecordKey, TableKey, WeekDay, Workspace } from '../../../shared/workspace';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
@@ -62,8 +62,8 @@ const courseIsEnabled = (course: { scheduleStatus?: string }): boolean => course
 const field = (key: string, label: string, type: FieldType = 'text', options: FieldSpec['options'] = null): FieldSpec => ({ key, label, type, options });
 const f = field;
 const sessionDays = days.map((d) => d.toUpperCase());
-// The record dialog's fields per table. planning.js adds the constraint tables, workspace.js and
-// staff.js the staff and assistant fields.
+// The record dialog's fields per table. planning.ts adds the constraint tables, workspace.ts and
+// staff.ts the staff and assistant fields.
 const schemas = {
   campuses: [f('name', 'Campus name')],
   buildings: [f('name', 'Building name'), f('campus', 'Campus', 'select', 'campuses')],
@@ -165,8 +165,8 @@ function notify(message: string): void {
   toastTimer = setTimeout(() => (toast.style.display = 'none'), 3000);
 }
 
-// An open shared semester (shared.js) saves to the server instead: it sets workspaceHooks.persist,
-// and workspaceHooks.checkpoint for Undo (checkpoint, workspace.js).
+// An open shared semester (shared.ts) saves to the server instead: it sets workspaceHooks.persist,
+// and workspaceHooks.checkpoint for Undo (checkpoint, workspace.ts).
 const workspaceHooks: { persist: (() => boolean) | null; checkpoint: (() => void) | null } = { persist: null, checkpoint: null };
 /** Saves the workspace; false when it could not be kept (a message says why). */
 function persist(): boolean {
@@ -210,9 +210,9 @@ function edit(key: RecordKey, index?: number, parent?: number): void {
 }
 
 // The app's frame for the current route: the sidebar and the workspace margin. React draws #main
-// (react-shell.js) and names the tab. The older route #exams/allocate is renamed, and the planning
+// (react-shell.ts) and names the tab. The older route #exams/allocate is renamed, and the planning
 // fields are filled in for workspaces saved, restored or imported before they existed.
-// Shared semesters (shared.js), the React app (react-shell.js) and the sidebar (ui-enhancements.js)
+// Shared semesters (shared.ts), the React app (react-shell.ts) and the sidebar (ui-enhancements.ts)
 // add their own steps around it, in that order.
 const renderHooks: { before: (() => void)[]; after: (() => void)[] } = { before: [], after: [] };
 function beforeRender(hook: () => void): void {
@@ -224,7 +224,7 @@ function afterRender(hook: () => void): void {
 function render(): void {
   for (const hook of renderHooks.before) hook();
   if (location.hash === '#exams/allocate') history.replaceState(null, '', '#exam-allocation');
-  // planning.js loads after this module, which draws once as it loads.
+  // planning.ts loads after this module, which draws once as it loads.
   if (typeof later.normalizePlanningData === 'function') later.normalizePlanningData(data);
   const page = location.hash.slice(1).split('/')[0] || 'dashboard';
   document.querySelectorAll<HTMLAnchorElement>('nav a').forEach((a) => {
@@ -256,7 +256,7 @@ function readFormFields(form: HTMLFormElement, key: RecordKey): FormRecord {
   );
 }
 // A record's problems before a save or JSON import, checked in turn: these basics, its fields and
-// references (workspace.js), staff (staff.js) and planning values (planning.js). '' when none.
+// references (workspace.ts), staff (staff.ts) and planning values (planning.ts). '' when none.
 function validate(record: FormRecord, key: RecordKey, index?: number, parent?: number): string {
   return (
     validateBasics(record, key) ||

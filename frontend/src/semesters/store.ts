@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from 'react';
-import { sharedSemester } from '../core/shared.js';
+import { sharedSemester } from '../core/shared.ts';
 
-// frontend/src/core/shared.js owns the semester session (sign-in, saving, polling) and exposes it here.
+// frontend/src/core/shared.ts owns the semester session (sign-in, saving, polling) and exposes it here.
 export const shared = () => sharedSemester;
 
 export function useShared() {

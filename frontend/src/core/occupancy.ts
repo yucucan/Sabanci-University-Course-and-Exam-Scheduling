@@ -1,29 +1,33 @@
 /* Classroom occupancy and room-fit prototype. No remote data or optimizer is used. */
 import { clone, data, days, esc, foldSearch, main, notify, persist, render, setData } from './app.ts';
-import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.js';
+import type { Classroom, SessionDay } from '../../../shared/workspace';
+import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.ts';
+import type { Session } from './workspace.ts';
 import { expose } from './expose.ts';
+import { later } from './late.ts';
 
 
 // The room pages' filters and order (`view` below). They are React's (frontend/src/occupancy/view.ts);
 // these are their starting values. `sort` orders the rooms in scope.
 function roomViewDefaults() {
-  return {types: /** @type {string[]} */ ([]), campus: '', building: '', minSeats: 0, day: '', start: '08:40', end: '19:30', status: '', query: '',
-    weekends: false, selectedSlot: /** @type {{day: string, start: string, end: string} | null} */ (null), sort: 'code'};
+  return {types: [] as string[], campus: '', building: '', minSeats: 0, day: '', start: '08:40', end: '19:30', status: '', query: '',
+    weekends: false, selectedSlot: null as {day: string, start: string, end: string} | null, sort: 'code'};
 }
+type RoomView = ReturnType<typeof roomViewDefaults>;
 const planningView = {session: '', requiredType: '', spaceWeight: 70};
 const dayCodes = () => days.map(day => day.toUpperCase());
-const roomHref = code => '#occupancy/room/' + encodeURIComponent(code);
-const overlaps = (start, end, otherStart, otherEnd) => start < otherEnd && otherStart < end;
-const percentage = (part, total) => total ? Math.round(part / total * 100) : 0;
-const roomTitle = type => type === 'Amphitheater' ? 'Auditorium / Amphitheater' : type === 'Computer Laboratory' ? 'Computer room / Laboratory' : type;
-const sessionKey = session => `${session.courseIndex}:${session.kind}:${session.sessionIndex}${session.meetingIndex?`:${session.meetingIndex}`:''}`;
+const roomHref = (code: string) => '#occupancy/room/' + encodeURIComponent(code);
+const overlaps = (start: number | string, end: number | string, otherStart: number | string, otherEnd: number | string) => start < otherEnd && otherStart < end;
+const percentage = (part: number, total: number) => total ? Math.round(part / total * 100) : 0;
+const roomTitle = (type: string) => type === 'Amphitheater' ? 'Auditorium / Amphitheater' : type === 'Computer Laboratory' ? 'Computer room / Laboratory' : type;
+const sessionKey = (session: Pick<Session, 'courseIndex' | 'kind' | 'sessionIndex' | 'meetingIndex'>) => `${session.courseIndex}:${session.kind}:${session.sessionIndex}${session.meetingIndex?`:${session.meetingIndex}`:''}`;
 
-function windowValid(start, end) {
-  return /^([01]\d|2[0-3]):[0-5]\d$/.test(start) && /^([01]\d|2[0-3]):[0-5]\d$/.test(end) && start < end;
+function windowValid(start: string | undefined, end: string | undefined): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(start ?? '') && /^([01]\d|2[0-3]):[0-5]\d$/.test(end ?? '') && start! < end!;
 }
 
 // Campus, building, minimum seats and classroom types narrow the rooms, in `view.sort` order.
-function roomsInScope(view = roomViewDefaults()) {
+function roomsInScope(view: Partial<RoomView> = roomViewDefaults()): Classroom[] {
   const roomView = {...roomViewDefaults(), ...view};
   return data.classrooms.filter(room =>
     (!roomView.types.length || roomView.types.includes(room.type)) &&
@@ -37,7 +41,11 @@ function scheduledSessions() { return allSessions().filter(isScheduled); }
 
 // Endpoints are exclusive: a class ending at 10:30 does not occupy 10:30–11:00.
 // A room is free only when the entire requested interval is free.
-function roomWindow(room, day, start, end, excludeKey = '') {
+interface RoomState {
+  sessions: Session[]; unavailable: number[]; occupied: boolean; blocked: boolean; free: boolean;
+  peakDemand: number; seatFill: number; collision: boolean;
+}
+function roomWindow(room: Classroom, day: string, start: string, end: string, excludeKey = ''): RoomState {
   if(!day){
     const states=dayCodes().map(d=>roomWindow(room,d,start,end,excludeKey));
     return {sessions:states.flatMap(s=>s.sessions),unavailable:states.flatMap(s=>s.unavailable),occupied:states.some(s=>s.occupied),blocked:states.some(s=>s.blocked),free:states.every(s=>s.free),peakDemand:Math.max(0,...states.map(s=>s.peakDemand)),seatFill:Math.max(0,...states.map(s=>s.seatFill)),collision:states.some(s=>s.collision)};
@@ -49,7 +57,7 @@ function roomWindow(room, day, start, end, excludeKey = '') {
   const dayIndex = dayCodes().indexOf(day);
   const unavailable = unavailableHours(room,dayIndex,start,end);
   // Compute peak simultaneous demand, not the sum of sequential classes in a slot.
-  const events = sessions.flatMap(session => [
+  const events = sessions.flatMap((session): [number, number][] => [
     [Math.max(from, minutes(session.start)), session.demand],
     [Math.min(to, minutes(session.end)), -session.demand]
   ]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -61,7 +69,7 @@ function roomWindow(room, day, start, end, excludeKey = '') {
     seatFill: percentage(peakDemand, room.capacity), collision};
 }
 
-function slotOccupancy(rooms, day, start, end) {
+function slotOccupancy(rooms: Classroom[], day: string, start: string, end: string) {
   if (!day) {
     const states = rooms.map(room => ({room, ...roomWindow(room, day, start, end)}));
     const occupied = states.filter(state => state.occupied).length;
@@ -71,7 +79,7 @@ function slotOccupancy(rooms, day, start, end) {
       percent: percentage(occupied, rooms.length)};
   }
   const from = minutes(start), to = minutes(end), dayIndex = dayCodes().indexOf(day);
-  const byRoom = new Map();
+  const byRoom = new Map<string, Session[]>();
   for (const s of scheduledSessions()) {
     if (s.day === day && s.classroom && overlaps(from, to, minutes(s.start), minutes(s.end))) {
       let list = byRoom.get(s.classroom);
@@ -86,7 +94,7 @@ function slotOccupancy(rooms, day, start, end) {
     if (sessions.length === 1) {
       peakDemand = sessions[0].demand;
     } else if (sessions.length > 1) {
-      const events = sessions.flatMap(session => [
+      const events = sessions.flatMap((session): [number, number][] => [
         [Math.max(from, minutes(session.start)), session.demand],
         [Math.min(to, minutes(session.end)), -session.demand]
       ]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -105,31 +113,31 @@ function slotOccupancy(rooms, day, start, end) {
     percent: percentage(occupied, rooms.length)};
 }
 
-function selectControl(id, label, values, value, placeholder) {
+function selectControl(id: string, label: string, values: (string | [string, string])[], value: string, placeholder: string) {
   return `<label>${label}<select id="${id}"><option value="">${placeholder}</option>${values.map(item => {
     const [v, text] = Array.isArray(item) ? item : [item, item];
     return `<option value="${esc(v)}" ${value === v ? 'selected' : ''}>${esc(text)}</option>`;
   }).join('')}</select></label>`;
 }
 
-function statCards(items) {
+function statCards(items: [string, string | number, string][]) {
   return `<div class="stats occupancy-stats">${items.map(([label, value, note]) => `<div class="stat"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></div>`).join('')}</div>`;
 }
 
-function timeBounds(sessions = scheduledSessions()) {
+function timeBounds(sessions: Pick<Session, 'start' | 'end'>[] = scheduledSessions()) {
   const values = sessions.flatMap(session => [minutes(session.start), minutes(session.end)]);
   // Keep a recognizable teaching-day grid and extend it for early/late classes.
   return {start: Math.min(520, ...values.map(v => Math.floor((v-40) / 60) * 60+40)), end: Math.max(1170, ...values)};
 }
 
-function teachingHeatmapRows(visibleDays) {
-  const rows = new Map();
+function teachingHeatmapRows(visibleDays: string[]) {
+  const rows = new Map<string, {start: string, end: string, days: Set<string>}>();
   const standard = usesSabanciBlocks();
   for (const {day,start,end} of data.timeStructure) {
     if (!visibleDays.includes(day) || !windowValid(start,end) || (standard && teachingBlockCount(start,end)!==1)) continue;
     const key = `${start}-${end}`;
     if (!rows.has(key)) rows.set(key,{start,end,days:new Set()});
-    rows.get(key).days.add(day.toUpperCase());
+    rows.get(key)!.days.add(day.toUpperCase());
   }
   return [...rows.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
 }
@@ -137,7 +145,7 @@ function teachingHeatmapRows(visibleDays) {
 // The campus heatmap (#occupancy) is drawn by React (frontend/src/occupancy) from these models
 // (via src/occupancy/model.ts), for the page's `view` (src/occupancy/view.ts: weekends and the inspected
 // block too).
-function occupancyModel(view = roomViewDefaults()) {
+function occupancyModel(view: Partial<RoomView> = roomViewDefaults()) {
   const roomView = {...roomViewDefaults(), ...view};
   const rooms = roomsInScope(roomView);
   const visibleDays = roomView.weekends ? days : days.slice(0,5);
@@ -145,7 +153,7 @@ function occupancyModel(view = roomViewDefaults()) {
   let busyRoomSlots = 0, cellCount = 0, peak = 0;
   const rows = teachingHeatmapRows(visibleDays).map(({start, end, days: configured}) => ({start, end, cells: visibleDays.map(label => {
     const day = label.toUpperCase();
-    if (!configured.has(day)) return {day, none: true};
+    if (!configured.has(day)) return {day, none: true as const};
     const cell = slotOccupancy(rooms, day, start, end);
     cellCount++; busyRoomSlots += cell.occupied; peak = Math.max(peak, cell.percent);
     return {day, start, end, percent: cell.percent, occupied: cell.occupied, free: cell.free, blocked: cell.blocked,
@@ -165,7 +173,7 @@ function occupancyModel(view = roomViewDefaults()) {
   };
 }
 
-function statusLabel(state) {
+function statusLabel(state: Pick<RoomState, 'collision' | 'occupied' | 'blocked'>): [string, string] {
   if (state.collision) return ['conflict', 'Room conflict'];
   if (state.occupied && state.blocked) return ['conflict', 'Occupied + unavailable'];
   if (state.occupied) return ['occupied', 'Occupied'];
@@ -173,9 +181,7 @@ function statusLabel(state) {
   return ['free', 'Free'];
 }
 
-/** @returns {null | {day: string, start: string, end: string, free: number, occupied: number, blocked: number,
- *   rooms: {code: string, href: string, name: string, capacity: number, style: string, label: string, detail: string}[]}} */
-function slotInspectorModel(view = roomViewDefaults()) {
+function slotInspectorModel(view: RoomView = roomViewDefaults()) {
   const slot = view.selectedSlot;
   if (!slot) return null;
   const summary = slotOccupancy(roomsInScope(view), slot.day, slot.start, slot.end);
@@ -188,7 +194,7 @@ function slotInspectorModel(view = roomViewDefaults()) {
 
 // The classroom finder (#classrooms) is drawn by React (frontend/src/occupancy) from this model
 // (via src/occupancy/model.ts): rooms in scope that are free, occupied or unavailable during a window.
-function classroomFinderModel(view = roomViewDefaults()) {
+function classroomFinderModel(view: Partial<RoomView> = roomViewDefaults()) {
   const roomView = {...roomViewDefaults(), ...view};
   const valid = (!roomView.day || dayCodes().includes(roomView.day)) && windowValid(roomView.start, roomView.end);
   const scope = roomsInScope(roomView);
@@ -202,7 +208,7 @@ function classroomFinderModel(view = roomViewDefaults()) {
       return {room, index: data.classrooms.indexOf(room), code: room.code, href: roomHref(room.code), name: room.name, type: roomTitle(room.type),
         building: room.building, capacity: room.capacity, style, label, occupied: state.occupied, blocked: state.blocked,
         seatFill: state.seatFill, peakDemand: state.peakDemand, over: state.peakDemand > room.capacity,
-        sessions: /** @type {{key: string, name: string, courseIndex: number, day: string, start: string, end: string}[]} */ (state.sessions.map(s => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end})))};
+        sessions: state.sessions.map(s => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end}))};
     });
   return {
     valid, day: roomView.day, start: roomView.start, end: roomView.end, status: roomView.status, query: roomView.query,
@@ -213,13 +219,13 @@ function classroomFinderModel(view = roomViewDefaults()) {
   };
 }
 
-function layoutEvents(sessions) {
+function layoutEvents<T extends {start: string, end: string}>(sessions: T[]) {
   // Overlapping sessions receive separate columns so conflicts remain visible.
   const sorted = [...sessions].sort((a,b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
-  const result = [];
-  let group = [], groupEnd = -1;
+  const result: {session: T, lane: number, columns: number}[] = [];
+  let group: T[] = [], groupEnd = -1;
   function flush() {
-    const lanes = [];
+    const lanes: number[] = [];
     const placed = group.map(session => {
       let lane = lanes.findIndex(end => end <= minutes(session.start));
       if (lane < 0) lane = lanes.length;
@@ -238,7 +244,7 @@ function layoutEvents(sessions) {
 }
 
 // A classroom's week (#occupancy/room/CODE); null when no room has this code.
-function roomTimetableModel(code) {
+function roomTimetableModel(code: string) {
   const room = data.classrooms.find(r => r.code === code);
   if (!room) return null;
   const sessions = scheduledSessions().filter(s => s.classroom === code).sort((a, b) => dayCodes().indexOf(a.day) - dayCodes().indexOf(b.day) || a.start.localeCompare(b.start));
@@ -263,13 +269,15 @@ function roomTimetableModel(code) {
 }
 
 // Single-session classroom evaluator used in the Session Room Explorer tab.
-function roomCandidatesByRoom(session, requiredType, spaceWeight) {
+/** A room for a session: its score and, when it does not fit, why. */
+export interface RoomCandidate { room: Classroom; reasons: string[]; score: number; seatScore: number; buildingPreference: number }
+function roomCandidatesByRoom(session: Session, requiredType: string, spaceWeight: number): RoomCandidate[] {
   if (!isScheduled(session)) return [];
   const instructor = data.instructors.find(i=>i.name+' '+i.surname===session.instructor);
   const instructorConflicts = scheduledSessions().filter(s=>sessionKey(s)!==sessionKey(session)&&s.instructor===session.instructor&&s.day===session.day&&overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)));
   const instructorBlocked=unavailableHours(instructor,dayCodes().indexOf(session.day),session.start,session.end).length>0;
   return data.classrooms.map(room=>{
-    const state=roomWindow(room,session.day,session.start,session.end,sessionKey(session)), reasons=[];
+    const state=roomWindow(room,session.day,session.start,session.end,sessionKey(session)), reasons: string[]=[];
     if(room.capacity<session.demand)reasons.push(`Needs ${session.demand-room.capacity} more seats`);
     if(requiredType&&room.type!==requiredType)reasons.push('Different room type');
     if(state.occupied)reasons.push('Another class overlaps');
@@ -283,7 +291,7 @@ function roomCandidatesByRoom(session, requiredType, spaceWeight) {
     const travelConflict=scheduledSessions().some(s=>{
       if(s.instructor!==session.instructor||s.day!==session.day||sessionKey(s)===sessionKey(session)||overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)))return false;
       const otherRoom=data.classrooms.find(r=>r.code===s.classroom);
-      const reqTravel=typeof minTravelMinutes==='function'?minTravelMinutes(room,otherRoom):0;
+      const reqTravel=minTravelMinutes(room,otherRoom);
       const gap=Math.min(Math.abs(minutes(s.start)-minutes(session.end)),Math.abs(minutes(session.start)-minutes(s.end)));
       return reqTravel>0&&gap<reqTravel;
     });
@@ -297,9 +305,9 @@ function roomCandidatesByRoom(session, requiredType, spaceWeight) {
 }
 
 // Assigns the room to the session chosen in Room comparison, if the room still passes the checks.
-function applyRoomCandidate(code) {
+function applyRoomCandidate(code: string) {
   const session=allSessions().find(s=>sessionKey(s)===planningView.session);
-  const candidate=session&&roomCandidates(session,planningView.requiredType,planningView.spaceWeight).find(c=>c.room.code===code);
+  const candidate=session&&later.roomCandidates(session,planningView.requiredType,planningView.spaceWeight).find(c=>c.room.code===code);
   if(!candidate||candidate.reasons.length){notify('This room no longer passes the checks. Refresh the comparison.');return false;}
   checkpoint();
   sessionRecord(data,session).classroom=candidate.room.code;
@@ -308,14 +316,14 @@ function applyRoomCandidate(code) {
 }
 
 // A small synthetic room example for the occupancy checks (verify.cjs). The sidebar's practice
-// scenario is loadPresentationExample (proposal.js).
+// scenario is loadPresentationExample (proposal.ts).
 function loadSyntheticRoomExample() {
   if(!confirm('Load synthetic presentation data and replace the current workspace? Export first if you want a backup. Undo can restore this workspace.'))return;
   checkpoint();setData(clone(window.EXAMPLE_DATA));
   const labs=[['WEDNESDAY','13:30','15:20'],['THURSDAY','13:30','15:20'],['FRIDAY','13:30','15:20'],['THURSDAY','09:30','11:20'],['WEDNESDAY','09:30','11:20']];
   let labIndex=0;data.courses.forEach(course=>course.labs.forEach(lab=>{const [day,start,end]=labs[labIndex++%labs.length];Object.assign(lab,{day,start,end});}));
   // Extra, clearly synthetic courses make density and room-fit differences easy to demonstrate.
-  const examples=[
+  const examples: [string, string, string, string, string, string, string, string, number][]=[
     ['CS301','Database Systems','CS','TH-201','Grace Hopper','MONDAY','09:30','11:20',55],
     ['EE201','Signals and Systems','EE','TL-205','Claude Shannon','MONDAY','09:30','11:20',48],
     ['MATH201','Linear Algebra','MATH','NC-101','Ada Lovelace','MONDAY','09:30','11:20',115],
@@ -324,16 +332,16 @@ function loadSyntheticRoomExample() {
     ['EE202','Digital Design','EE','TL-LAB1','Nikola Tesla','TUESDAY','13:30','15:20',30],
     ['MATH202','Probability','MATH','AH-101','Carl Gauss','WEDNESDAY','13:30','15:20',50]
   ];
-  examples.forEach(([code,name,department,classroom,instructor,day,start,end,demand])=>data.courses.push({code,name,department,patterns:'2+0',sections:[{name:code+'.01',classroom,instructor,day,start,end,demand}],labs:[],distributions:[{term:3,department,percentage:100}]}));
+  examples.forEach(([code,name,department,classroom,instructor,day,start,end,demand])=>data.courses.push({code,name,department,patterns:'2+0',sections:[{name:code+'.01',classroom,instructor,day:day as SessionDay,start,end,demand}],labs:[],distributions:[{term:3,department,percentage:100}]}));
   // A capacity exception and a blocked room make both explanations visible.
-  data.courses.find(c=>c.code==='CS301').sections[0].demand=68;
-  data.classrooms.find(r=>r.code==='TH-LAB1').availability={'0-9':'Unavailable','0-10':'Unavailable'};
+  data.courses.find(c=>c.code==='CS301')!.sections[0].demand=68;
+  data.classrooms.find(r=>r.code==='TH-LAB1')!.availability={'0-9':'Unavailable','0-10':'Unavailable'};
   planningView.session='5:Section:0';planningView.requiredType='';
   const saved=persist();location.hash='occupancy';render();if(saved)notify('Synthetic presentation example loaded. Undo restores your previous workspace.');
 }
 
 document.addEventListener('click',event=>{
-  if(event.target.closest('.skip-link')){event.preventDefault();main.focus();return;}
+  if((event.target as Element | null)?.closest?.('.skip-link')){event.preventDefault();main.focus();return;}
 });
 
 

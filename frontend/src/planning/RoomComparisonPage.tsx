@@ -3,10 +3,10 @@ import { planning, usePlanning } from './store.ts';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n.ts';
 import { now } from '../hooks.ts';
-import { compareRecords } from '../core/workspace.js';
+import { compareRecords } from '../core/workspace.ts';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and
-// building preference. Ranking and checks: roomCandidates (occupancy.js), through ./model.ts.
+// building preference. Ranking and checks: roomCandidates (occupancy.ts), through ./model.ts.
 const SORTS = [
   ['score-desc', 'Recommendation score: highest first'],
   ['code', 'Room code: A–Z'],

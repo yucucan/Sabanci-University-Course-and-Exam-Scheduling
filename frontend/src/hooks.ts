@@ -3,7 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { shell } from './core/react-shell.ts';
-import { sharedSemester } from './core/shared.js';
+import { sharedSemester } from './core/shared.ts';
 
 // src/core/react-shell.ts counts the workspace render() calls: after each one the workspace may have
 // changed, so models are worked out again.
@@ -17,7 +17,7 @@ export function useModel<T>(compute: () => T, deps: readonly unknown[]): T {
   return useMemo(compute, [version, ...deps]);
 }
 
-// A viewer of a shared semester cannot change it (src/core/shared.js).
+// A viewer of a shared semester cannot change it (src/core/shared.ts).
 export function sharedViewer(): boolean {
   const s = sharedSemester.snapshot?.();
   return Boolean(s?.term && s.role === 'viewer');

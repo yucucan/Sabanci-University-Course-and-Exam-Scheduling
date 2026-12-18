@@ -8,7 +8,7 @@ import { roomView, rooms } from './view.ts';
 import { useViewState } from '../viewState.ts';
 
 // A classroom's week (#occupancy/room/CODE): capacity, use and seat fill, the calendar and the
-// classes in it. Model: roomTimetableModel (occupancy.js) and calendarModel (proposal.js).
+// classes in it. Model: roomTimetableModel (occupancy.ts) and calendarModel (proposal.ts).
 export default function RoomTimetablePage() {
   const { weekends } = useViewState(roomView);
   const code = routeRoom();

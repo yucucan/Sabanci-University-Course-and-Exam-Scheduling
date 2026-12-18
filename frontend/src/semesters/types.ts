@@ -43,6 +43,8 @@ export interface RunSettings {
   seconds?: number;
   fitAll?: boolean;
   engine?: 'builtin' | 'team';
+  /** Rules the run may bend (the Run form's relaxation options). */
+  relaxations?: Record<string, unknown>;
 }
 
 /** A scheduling run of a semester revision. */

@@ -6,7 +6,7 @@ import Editor from './Editor.tsx';
 import type { FocusKind, TimetableView } from './model.ts';
 
 // Weekly timetable (#timetable): focus on a classroom, a teacher or a course and edit placements on
-// the calendar. State and checks: timetableStudio and studioCommit (proposal.js), called
+// the calendar. State and checks: timetableStudio and studioCommit (proposal.ts), called
 // from ./model.ts.
 const MODES = [
   ['classroom', 'Classroom Timetable'],

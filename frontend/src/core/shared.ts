@@ -1,48 +1,58 @@
 import { afterRender, clone, data, downloadJson, esc, main, notify, persistLocally, render, setData, workspaceHooks } from './app.ts';
-import { checkpointLocally, undoHistory, validateImport } from './workspace.js';
-import { setScheduleReview } from './schedule-review.js';
-import { setExamReview } from './exams.js';
-import { feedbackKey } from './feedback.js';
+import { checkpointLocally, undoHistory, validateImport } from './workspace.ts';
+import { setScheduleReview } from './schedule-review.ts';
+import { setExamReview } from './exams.ts';
+import { feedbackKey } from './feedback.ts';
+import type { Workspace } from '../../../shared/workspace';
+import type { HistoricalArchive, Job, ReviewedRun, Revision, RunSettings, TermSummary } from '../semesters/types.ts';
+import type { SemesterSnapshot, SharedSemester } from './shared-session.ts';
+
+/** A reply of the planner API (server/planner.ts); each action answers with its own fields. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ApiReply = Record<string, any>;
+/** An edit waiting to be saved: the state, the revision it was made on, and its operation id. */
+interface Draft { operation: string; revision: number | null | undefined; state: Workspace }
 
 // The open shared semester, for the React pages (src/semesters, Schedule review, exams): its
 // snapshot, subscribe and actions. The DOM checks reach it as window.DefterdarShared.
-/** @type {import('./shared-session.ts').SharedSemester} */
-const sharedSemester = /** @type {any} */ ({});
+const sharedSemester = {} as SharedSemester;
 window.DefterdarShared = sharedSemester;
 
 (() => {
   const localPersist = persistLocally;
-  const localUndo = document.querySelector('#undo').onclick;
+  const undoButton = document.querySelector<HTMLButtonElement>('#undo')!;
+  const exportButton = document.querySelector<HTMLButtonElement>('#export')!;
+  const localUndo = undoButton.onclick!;
   const localCheckpoint = checkpointLocally;
-  let ownRevisions = [];
+  let ownRevisions: number[] = [];
   workspaceHooks.checkpoint = function () {
     if (!term) localCheckpoint();
   };
   const badge = document.createElement('a');
   badge.href = '#semesters';
   badge.setAttribute('aria-live', 'polite');
-  document.querySelector('header small').after(badge);
-  let user,
-    term,
-    revision,
-    baseline,
-    localState,
-    role,
-    savedName,
-    pending,
+  document.querySelector('header small')!.after(badge);
+  let user: SemesterSnapshot['user'],
+    term: string | null | undefined,
+    revision: number | null | undefined,
+    baseline: Workspace | null | undefined,
+    localState: Workspace | null | undefined,
+    role: SemesterSnapshot['role'],
+    savedName = '',
+    pending: Draft | null | undefined,
     saving = false;
   let initialized = false;
   let choosingAccount = false;
-  let session,
-    terms = [],
-    jobs = [],
-    revisions = [],
-    historicalArchive = null,
-    report,
-    comparison,
+  let session: Promise<void> | undefined,
+    terms: TermSummary[] = [],
+    jobs: Job[] = [],
+    revisions: Revision[] = [],
+    historicalArchive: HistoricalArchive | null = null,
+    report: ReviewedRun | null = null,
+    comparison: ReviewedRun | null = null,
     message = '',
     error = '',
-    refreshTimer;
+    refreshTimer: ReturnType<typeof setTimeout> | undefined;
   let refreshing = false,
     generation = 0,
     loginEmail = '',
@@ -71,8 +81,8 @@ window.DefterdarShared = sharedSemester;
   dbHeaderBar.hidden = true;
   document.querySelector('header > div')?.append(dbHeaderBar);
   const current = () => location.hash.split('/')[0] === '#semesters';
-  const key = () => 'semester-draft:' + user.id + ':' + term;
-  function status(value) {
+  const key = () => 'semester-draft:' + user!.id + ':' + term;
+  function status(value: string) {
     badge.textContent = term ? savedName + ' · ' + value : '';
   }
   function remember() {
@@ -83,7 +93,7 @@ window.DefterdarShared = sharedSemester;
       status('Draft in memory · export before leaving');
     }
   }
-  async function api(action, fields = {}) {
+  async function api(action: string, fields: object = {}): Promise<ApiReply> {
     if (typeof fetch !== 'function' || location.protocol === 'file:')
       throw Error('Run npm start and open the local website to use shared semesters.');
     const res = await fetch('/api/planner', {
@@ -101,13 +111,13 @@ window.DefterdarShared = sharedSemester;
     return value;
   }
   function assignIds() {
-    function identify(rows) {
+    function identify(rows: { _id?: string }[]) {
       for (const row of rows) row._id ||= feedbackKey();
     }
     for (const rows of Object.values(data)) if (Array.isArray(rows)) identify(rows);
     for (const c of data.courses) for (const rows of [c.sections, c.labs, c.distributions]) identify(rows);
   }
-  function sameValue(a, b) {
+  function sameValue(a: any, b: any): boolean {
     if (a === b) return true;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
     const keys = Object.keys(a);
@@ -139,13 +149,13 @@ window.DefterdarShared = sharedSemester;
         remember();
         status('Saving');
       } else {
-        setData(clone(baseline));
+        setData(clone(baseline!));
         pending = null;
         sessionStorage.removeItem(key());
         status('Saved revision ' + revision);
       }
     } catch (e) {
-      error = e.message;
+      error = (e as Error).message;
       status('Unsaved draft · open Shared semesters');
     } finally {
       saving = false;
@@ -163,7 +173,7 @@ window.DefterdarShared = sharedSemester;
       return false;
     }
     if (role === 'viewer' || saving || pending) {
-      setData(clone(pending?.state || baseline));
+      setData(clone((pending?.state || baseline)!));
       notify(
         role === 'viewer'
           ? 'This semester is read-only.'
@@ -183,9 +193,9 @@ window.DefterdarShared = sharedSemester;
     setExamReview(null);
     ownRevisions = [];
     undoHistory.length = 0;
-    document.querySelector('#undo').disabled = true;
+    undoButton.disabled = true;
   }
-  async function open(id) {
+  async function open(id: string) {
     if (saving || pending) throw Error('Resolve the pending save before switching semesters.');
     const snapshot = await api('open', { term: id });
     if (!term) localState = clone(data);
@@ -196,7 +206,7 @@ window.DefterdarShared = sharedSemester;
     role = snapshot.role;
     savedName = snapshot.name;
     baseline = snapshot.state;
-    setData(clone(baseline));
+    setData(clone(snapshot.state as Workspace));
     clearReview();
     ownRevisions = keptRevisions;
     report = comparison = null;
@@ -298,12 +308,12 @@ window.DefterdarShared = sharedSemester;
         ? '<a class="db-archive-pill" href="#semesters">83 BannerWeb terms →</a>'
         : '';
     dbHeaderBar.innerHTML = '<span class="db-pill">' + statusDot + '</span>' + switcher + archiveLink;
-    const sel = dbHeaderBar.querySelector('#header-db-semester');
+    const sel = dbHeaderBar.querySelector<HTMLSelectElement>('#header-db-semester');
     if (sel) {
-      sel.onchange = (ev) => {
-        const nextId = ev.target.value;
+      sel.onchange = () => {
+        const nextId = sel.value;
         if (busy || saving || pending) {
-          ev.target.value = term || '';
+          sel.value = term || '';
           notify(pending ? 'Resolve the pending save in Shared semesters first.' : 'Wait for the current operation to finish.');
           return;
         }
@@ -315,7 +325,7 @@ window.DefterdarShared = sharedSemester;
   function init() {
     if (!session) {
       session = initialize()
-        .catch((e) => {
+        .catch((e: Error) => {
           error = e.message;
         })
         .finally(() => {
@@ -327,9 +337,9 @@ window.DefterdarShared = sharedSemester;
   }
   // The Shared semesters page is drawn by React (frontend/src/semesters). This module keeps the
   // semester session, saving and run polling, and hands React a snapshot of that state.
-  const listeners = new Set();
+  const listeners = new Set<() => void>();
   let pollNote = '';
-  function snapshot() {
+  function snapshot(): SemesterSnapshot {
     return {
       initialized,
       error,
@@ -373,7 +383,7 @@ window.DefterdarShared = sharedSemester;
       const result = await api('runs');
       pollFailures = 0;
       if (current() && stamp === generation) {
-        const finished = result.jobs.some((j) =>
+        const finished = result.jobs.some((j: Job) =>
           jobs.some(
             (old) =>
               old.id === j.id &&
@@ -396,7 +406,7 @@ window.DefterdarShared = sharedSemester;
     } catch (e) {
       // Keep the page as it is and retry with a growing delay.
       pollFailures++;
-      pollNote = 'Could not refresh run status (' + e.message + '). Retrying…';
+      pollNote = 'Could not refresh run status (' + (e as Error).message + '). Retrying…';
       if (current() && stamp === generation) {
         schedulePoll();
         emit();
@@ -405,7 +415,9 @@ window.DefterdarShared = sharedSemester;
       refreshing = false;
     }
   }
-  async function act(action, form, id) {
+  async function act(action: string, formData?: FormData | null, id?: string) {
+    // Actions that read a form are only sent with one (src/semesters).
+    const form = formData!;
     error = '';
     message = '';
     if (action === 'choose-account' || action === 'cancel-login') {
@@ -420,7 +432,7 @@ window.DefterdarShared = sharedSemester;
     }
     if (action === 'login') {
       if (pending) throw Error('Resolve the pending save before switching planners.');
-      const email = form.get('email');
+      const email = form.get('email') as string;
       const result = await api('login', { email, ...(loginEmail ? { code: form.get('code') } : {}) });
       if (result.sent) {
         loginEmail = email;
@@ -438,9 +450,9 @@ window.DefterdarShared = sharedSemester;
     if (action === 'review' || action === 'compare') {
       const run = await api('run', { job: id });
       if (action === 'review') {
-        report = run;
+        report = run as ReviewedRun;
         comparison = null;
-      } else comparison = run;
+      } else comparison = run as ReviewedRun;
       return;
     }
     if (action === 'export') {
@@ -448,7 +460,7 @@ window.DefterdarShared = sharedSemester;
         ...data,
         _semester: {
           name: savedName,
-          revision: pending.revision,
+          revision: pending!.revision,
           draft: true,
           timeZone: 'Europe/Istanbul',
           schemaVersion: 1,
@@ -469,7 +481,7 @@ window.DefterdarShared = sharedSemester;
       const latest = await api('open');
       pending = null;
       sessionStorage.removeItem(key());
-      setData(clone(latest.state));
+      setData(clone(latest.state as Workspace));
       baseline = latest.state;
       revision = latest.revision;
       clearReview();
@@ -491,7 +503,7 @@ window.DefterdarShared = sharedSemester;
       return;
     }
     if (action === 'open' || action === 'reload' || action === 'open-id') {
-      await open(action === 'open' ? form.get('id') : action === 'open-id' ? id : term);
+      await open((action === 'open' ? form.get('id') : action === 'open-id' ? id : term) as string);
       return;
     }
     if (action === 'import-historical') {
@@ -509,7 +521,7 @@ window.DefterdarShared = sharedSemester;
       return;
     }
     if (action === 'create' || action === 'join') {
-      const fields =
+      const fields: Record<string, unknown> =
         action === 'create'
           ? {
               name: form.get('name'),
@@ -519,14 +531,15 @@ window.DefterdarShared = sharedSemester;
                 : Object.fromEntries(
                     (
                       window.WorkspaceSchema?.WORKSPACE_TABLE_KEYS ||
-                      Object.keys(window.EXAMPLE_DATA).filter((k) => Array.isArray(window.EXAMPLE_DATA[k]))
+                      Object.keys(window.EXAMPLE_DATA).filter((k) => Array.isArray(window.EXAMPLE_DATA[k as keyof Workspace]))
                     ).map((k) => [k, []]),
                   ),
             }
-          : { invite: form.get('invite').trim() };
-      if (action === 'create' && form.get('starter')?.size) {
+          : { invite: (form.get('invite') as string).trim() };
+      const starter = form.get('starter') as File | null;
+      if (action === 'create' && starter?.size) {
         if (form.has('copy')) throw Error('Choose either the current workspace or a JSON file.');
-        const file = form.get('starter');
+        const file = starter;
         if (file.size > 4_000_000) throw Error('Workspace JSON exceeds the 4 MB limit.');
         fields.state = validateImport(JSON.parse(await file.text()));
       }
@@ -551,7 +564,7 @@ window.DefterdarShared = sharedSemester;
         return;
       const retained = ownRevisions.filter((n) => n !== Number(id));
       const saved = await api(action, { job: report?.id, target: Number(id), operation: feedbackKey() });
-      await open(term);
+      await open(term!);
       ownRevisions =
         action === 'apply' && saved.operationRevision ? [...retained, saved.operationRevision] : retained;
       return;
@@ -566,8 +579,8 @@ window.DefterdarShared = sharedSemester;
       const [jobId, scope] = String(id || '').split(':');
       const source = jobs.find((j) => j.id === jobId) || report;
       if (!source || source.kind !== 'courses') throw Error('Select a course run first.');
-      const baseSettings = source.settings || {};
-      const nextRelax = { ...(baseSettings.relaxations || {}) };
+      const baseSettings: RunSettings = source.settings || {};
+      const nextRelax: Record<string, unknown> = { ...(baseSettings.relaxations || {}) };
       if (scope === 'coordinator') nextRelax.nonLectureStaff = true;
       if (scope === 'blocks_choice') nextRelax.academicBlocks = 'lectures_single';
       await api('enqueue', {
@@ -590,7 +603,7 @@ window.DefterdarShared = sharedSemester;
       if (!source || !['courses', 'exams'].includes(source.kind))
         throw Error('Select a course or exam run first.');
       // The team model has no relaxation ladder: fit-all always runs the built-in search.
-      const { engine: _engine, ...baseSettings } = source.settings || {};
+      const { engine: _engine, ...baseSettings }: RunSettings = source.settings || {};
       await api('enqueue', {
         operation: feedbackKey(),
         revision,
@@ -606,19 +619,19 @@ window.DefterdarShared = sharedSemester;
       return;
     }
     if (action === 'import' || action === 'run') {
-      let upload,
-        settings = {};
+      let upload: string | undefined,
+        settings: Record<string, unknown> = {};
       if (action === 'import') {
-        const file = form.get('book');
+        const file = form.get('book') as File;
         if (!file.size || file.size > 2_000_000) throw Error('Choose a workbook up to 2 MB.');
-        upload = await new Promise((resolve, reject) => {
+        upload = await new Promise<string>((resolve, reject) => {
           const r = new FileReader();
-          r.onload = () => resolve(r.result.split(',')[1]);
+          r.onload = () => resolve((r.result as string).split(',')[1]);
           r.onerror = () => reject(Error('Could not read the workbook.'));
           r.readAsDataURL(file);
         });
       } else {
-        const relaxations = {};
+        const relaxations: Record<string, unknown> = {};
         const blockMode = form.get('rel_academicBlocks');
         if (blockMode && blockMode !== 'lectures_single') relaxations.academicBlocks = blockMode;
         for (const k of [
@@ -643,7 +656,7 @@ window.DefterdarShared = sharedSemester;
           );
         let weights;
         try {
-          weights = JSON.parse(form.get('weights') || '{}');
+          weights = JSON.parse((form.get('weights') as string | null) || '{}');
         } catch {
           throw Error('Weight overrides must be JSON, for example {"moved": 20}.');
         }
@@ -674,7 +687,7 @@ window.DefterdarShared = sharedSemester;
       return;
     }
   }
-  async function handle(action, form, id) {
+  async function handle(action: string, form?: FormData | null, id?: string) {
     if (busy || saving) return;
     busy = true;
     main.setAttribute('aria-busy', 'true');
@@ -683,7 +696,7 @@ window.DefterdarShared = sharedSemester;
     try {
       await act(action, form, id);
     } catch (e) {
-      error = e.message;
+      error = (e as Error).message;
       if (!current()) notify(error);
     } finally {
       busy = false;
@@ -696,23 +709,23 @@ window.DefterdarShared = sharedSemester;
     // The local server is there (shared semesters can be used), not a file or a test page.
     online: isHttpHost,
     snapshot,
-    subscribe(listener) {
+    subscribe(listener: () => void) {
       listeners.add(listener);
-      return () => listeners.delete(listener);
+      return () => void listeners.delete(listener);
     },
     handle,
-    inspect(section) {
+    inspect(section: string) {
       inspectedSection = section;
       emit();
     },
     rerender: () => render(),
   });
-  document.querySelector('#undo').onclick = function (event) {
+  undoButton.onclick = function (event) {
     if (!term) return localUndo.call(this, event);
-    if (!pending && ownRevisions.length) void handle('undo', null, ownRevisions.at(-1));
+    if (!pending && ownRevisions.length) void handle('undo', null, String(ownRevisions.at(-1)));
   };
-  const exportLocal = document.querySelector('#export').onclick;
-  document.querySelector('#export').onclick = function (event) {
+  const exportLocal = exportButton.onclick!;
+  exportButton.onclick = function (event) {
     if (!term) return exportLocal.call(this, event);
     downloadJson('semester-revision-' + revision + '.json', {
       ...data,
@@ -735,7 +748,7 @@ window.DefterdarShared = sharedSemester;
     }
     if (term && role === 'viewer')
       main
-        .querySelectorAll(
+        .querySelectorAll<HTMLButtonElement>(
           '[data-action="add"],[data-action="edit"],[data-action="delete"],[data-action="availability"],button[type="submit"]',
         )
         // React pages disable their own controls for viewers.
@@ -743,25 +756,26 @@ window.DefterdarShared = sharedSemester;
           if (!b.closest('[data-react-root]')) b.disabled = true;
         });
     for (const id of ['#import', '#reset', '#spreadsheets-btn']) {
-      const control = document.querySelector(id);
+      const control = document.querySelector<HTMLButtonElement>(id);
       if (control) control.disabled = Boolean(term && role === 'viewer');
     }
     if (term)
-      document.querySelector('#undo').disabled =
+      undoButton.disabled =
         Boolean(pending) || role === 'viewer' || !ownRevisions.length;
     if (saving) main.inert = true;
     else if (!busy) main.inert = false;
   });
-  let previous;
+  let previous: string | null = null;
   try {
     previous = sessionStorage.getItem('active-semester');
   } catch {}
   if (previous || (isHttpHost && !localOnly)) {
     // Opening a database semester replaces the workspace: block edits until it has loaded.
-    document.querySelector('#workspace').inert = true;
+    const workspace = document.querySelector<HTMLElement>('#workspace')!;
+    workspace.inert = true;
     init();
-    session.finally(() => {
-      document.querySelector('#workspace').inert = false;
+    session!.finally(() => {
+      workspace.inert = false;
     });
   } else if (isHttpHost) {
     init();

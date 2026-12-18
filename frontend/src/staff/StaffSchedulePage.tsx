@@ -8,7 +8,7 @@ import { editInStudio, routeEmail, scheduleModel, type ScheduleView } from './mo
 import { people, useStaffView } from './view.ts';
 
 // A person's teaching week (#instructors/schedule/EMAIL): every lead, TA and LA assignment, the
-// calendar with their role in each class, and overlaps. Model: staffScheduleModel (staff.js).
+// calendar with their role in each class, and overlaps. Model: staffScheduleModel (staff.ts).
 export default function StaffSchedulePage() {
   const { weekends } = useStaffView();
   const email = routeEmail();

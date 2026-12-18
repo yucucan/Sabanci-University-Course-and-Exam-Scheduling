@@ -10,7 +10,7 @@ export interface RecordTableRow {
   links: string[] | null;
 }
 
-/** A table as recordTableModel (src/core/workspace.js) gives it, with the list's search and order. */
+/** A table as recordTableModel (src/core/workspace.ts) gives it, with the list's search and order. */
 export interface RecordTableView<R extends RecordTableRow = RecordTableRow> {
   key: RecordKey;
   parent?: number;
@@ -36,7 +36,7 @@ interface Props<R extends RecordTableRow> {
   addLabel?: string;
 }
 
-// A list of records (recordTableModel in src/core/workspace.js): search, column sorting, and Add, Edit and
+// A list of records (recordTableModel in src/core/workspace.ts): search, column sorting, and Add, Edit and
 // Delete through the workspace's record dialogs (the [data-action] handler in src/core/app.ts). Same classes
 // as the classic tables. `extra` adds columns before Actions ({label, render(row)}), `actions(row)`
 // adds buttons before Edit, and `tools` goes after the Add button. A table of a course's sections,

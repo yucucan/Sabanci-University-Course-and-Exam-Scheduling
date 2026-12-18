@@ -1,6 +1,6 @@
 import { viewState } from '../viewState.ts';
 
-// The Courses list's filters (courseListModel in proposal.js) and order. Clearing keeps the order.
+// The Courses list's filters (courseListModel in proposal.ts) and order. Clearing keeps the order.
 export const FILTERS = { query: '', department: '', status: '', scheduleStatus: '', min: '', max: '' };
 export type Filter = keyof typeof FILTERS;
 export type CourseView = typeof FILTERS & { sort: string };

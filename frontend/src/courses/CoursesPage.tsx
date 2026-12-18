@@ -7,7 +7,7 @@ import { now, sharedViewer, useModel } from '../hooks.ts';
 import { useViewState } from '../viewState.ts';
 import { courseView, FILTERS, SORTS, type Filter } from './view.ts';
 import { notify } from '../core/app.ts';
-import { courseListModel } from '../core/proposal.js';
+import { courseListModel } from '../core/proposal.ts';
 import type { Choice } from '../core/record-models.ts';
 
 type Page = ReturnType<typeof courseListModel> & {
@@ -20,9 +20,9 @@ type Page = ReturnType<typeof courseListModel> & {
 type Actions = ReturnType<typeof actions>;
 
 // The Courses list (#courses): the catalogue with its filters and sort, each course's In schedule
-// switch, and the faculty intake register. Model: courseListModel (proposal.js). The switches and
+// switch, and the faculty intake register. Model: courseListModel (proposal.ts). The switches and
 // the Add, Edit and Delete buttons use the workspace click handlers ([data-course-schedule] in
-// proposal.js, [data-action] in app.js). The filters and order are the page's (view.ts).
+// proposal.ts, [data-action] in app.ts). The filters and order are the page's (view.ts).
 const OPEN_STATUSES = ['Not specified', 'Planned', 'Open', 'Closed'];
 
 export default function CoursesPage() {

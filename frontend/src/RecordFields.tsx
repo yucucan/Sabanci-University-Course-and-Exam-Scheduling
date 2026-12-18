@@ -10,8 +10,8 @@ interface Props {
   onSelect?: OnSelect;
 }
 
-// The fields of a record form (recordFieldsModel in records.js). The fields are uncontrolled: the
-// form is read by name when it is saved (readForm in app.js). Building and Department offer the
+// The fields of a record form (recordFieldsModel in records.ts). The fields are uncontrolled: the
+// form is read by name when it is saved (readForm in app.ts). Building and Department offer the
 // choices of the chosen campus and faculty. `custom` draws some fields itself (by key), and
 // `onSelect(key, element)` hears every list's change.
 export default function RecordFields({ fields, custom = {}, onSelect }: Props) {

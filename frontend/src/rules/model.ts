@@ -1,11 +1,11 @@
 import { render } from '../core/app.ts';
-import { blockPolicyModel, moveConstraint, setBlockPolicy, setConstraintImportance, setCourseStaffPolicies, toggleRelationshipStrength } from '../core/planning.js';
+import { blockPolicyModel, moveConstraint, setBlockPolicy, setConstraintImportance, setCourseStaffPolicies, toggleRelationshipStrength } from '../core/planning.ts';
 
 const focus = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus();
 
 export type ConstraintKey = 'hardConstraints' | 'softConstraints';
 
-// The Rules page's changes (planning.js). Each change saves and calls render(); a refused change
+// The Rules page's changes (planning.ts). Each change saves and calls render(); a refused change
 // calls render() too, so its field shows the saved value again.
 export const rules = {
   // "Constraint type": the constraint moves to the other group; its select keeps the focus.

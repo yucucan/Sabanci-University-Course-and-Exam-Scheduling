@@ -1,11 +1,13 @@
 /* Faculty intake and constraint catalogue aligned with Sabancı University scheduling workflow and Project #467 MIP model. */
 import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.ts';
-import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes, recordTableModel, workbookBlockPolicy } from './workspace.js';
-import { staffName, staffRole } from './staff.js';
+import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes, recordTableModel, workbookBlockPolicy } from './workspace.ts';
+import { staffName, staffRole } from './staff.ts';
+import type { BlockPolicy, Constraint, Course, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
+import type { FieldSpec, FormRecord } from './app.ts';
+import type { CohortCheck } from './late.ts';
 import { expose } from './expose.ts';
 
-
-const planningRuleExamples = {
+const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: SoftConstraint[] } = {
   hardConstraints: [
     {name:'Academic conflict blocks (Cross-faculty)', scope:'University-wide · related courses & same-term cohorts', requirement:'Prevent faculty-designated academic conflict blocks and same-department/term compulsory courses from overlapping, evaluated across all faculties simultaneously.'},
     {name:'Instructor hard unavailability', scope:'Teaching staff · unavailable calendar periods', requirement:'Never assign a teaching session to a time block marked Unavailable in the instructor, TA, or LA calendar. Record preferred hours separately from unavailability.'},
@@ -26,12 +28,12 @@ const planningRuleExamples = {
     {name:'Preferred classroom requests (Faculty intake)', scope:'Faculty intake · Room request column', requirement:'Honor faculty-requested rooms where possible after capacity, technical attributes, availability, and university-wide conflict blocks are satisfied.', importance:65}
   ]
 };
-const intakeFields = [
-  {...f('credits','SU credit','number'), step:'any'},
+const intakeFields: FieldSpec[] = [
+  {...f('credits','SU credit','number'), step:'any' as const},
   f('openStatus','Open status','select',['Not specified','Planned','Open','Closed']),
   f('doubleCodedCourse','Double coded course'),
   f('specialApproval','Special approval','select',['Not specified','Required','Not required']),
-  {...f('weeklyHours','Total hrs/week','number'), step:'any'},
+  {...f('weeklyHours','Total hrs/week','number'), step:'any' as const},
   f('capacity','Capacity','number'),
   f('plannedSections','Number of sections','number'),
   f('sectionCapacity','Capacity of section','number'),
@@ -42,48 +44,49 @@ const intakeFields = [
   f('classRequirements','Class requirements'),
   f('correctionStatus','Correction status','select',['Not specified','Pending review','Revision requested','Reviewed']),
   f('roomRequest','Room (faculty request)')
-].map(spec=>({...spec, optional:true, emptyLabel:'Not supplied'}));
+].map((spec): FieldSpec=>({...spec, optional:true, emptyLabel:'Not supplied'}));
 schemas.courses[0].label='Course';
 schemas.courses[1].label='Course title';
-schemas.courses.find(spec=>spec.key==='patterns').label='Distribution of hours';
+schemas.courses.find(spec=>spec.key==='patterns')!.label='Distribution of hours';
 schemas.courses.push(...intakeFields);
 schemas.courses.splice(2,0,{...f('scheduleStatus','In this semester’s schedule','select',['On','Off']),default:'On'});
-for (const key of ['hardConstraints','softConstraints']) {
+for (const key of ['hardConstraints','softConstraints'] as const) {
   titles[key]=key==='hardConstraints'?'Hard constraints':'Soft constraints';
   schemas[key]=[f('name','Constraint name'),f('scope','Applies to'),f('requirement','Requirement / preference','textarea')];
   schemas[key].splice(2,0,{...f('staffEmails','Teaching staff','select','staffEmails'),multiple:true,optional:true});
   if(key==='softConstraints')schemas[key].push({...f('importance','Importance (0–100)','number'),max:100,default:50});
 }
-for(const key of ['standardRules','orderRules'])schemas[key].push({...f('enforcement','Constraint strength','select',['Hard','Soft']),default:'Hard'},{...f('importance','Soft importance (0–100)','number'),max:100,default:50});
+for(const key of ['standardRules','orderRules'] as const)schemas[key].push({...f('enforcement','Constraint strength','select',['Hard','Soft']),default:'Hard'},{...f('importance','Soft importance (0–100)','number'),max:100,default:50});
 schemas.standardRules.push({...f('blockPolicy','Block overlap policy','select',['All-Pairs','Multi-Section Choice','Lectures Only']),optional:true,default:'All-Pairs',emptyLabel:'All-Pairs (default)'});
 
-function checkBlockCohortFeasibility(workspace, tokens) {
+interface Interval { day: string; start: number; end: number }
+function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck {
   const tokenSet = new Set((tokens || []).map(t => String(t).trim()).filter(Boolean));
   const matchedCourses = (workspace.courses || []).filter(c =>
     courseIsEnabled(c) && (tokenSet.has(c.code) || c.sections.some(s => tokenSet.has(s.name)) || c.labs.some(l => tokenSet.has(l.name)))
   );
-  const intervalsOf = rec => [rec, ...(rec.additionalMeetings || [])]
+  const intervalsOf = (rec: Section | Lab): Interval[] => [rec, ...(rec.additionalMeetings || [])]
     .filter(isScheduled)
-    .map(m => ({day: m.day, start: minutes(m.start), end: minutes(m.end)}));
-  const intervalsOverlap = (listA, listB) =>
+    .map(m => ({day: m.day!, start: minutes(m.start!), end: minutes(m.end!)}));
+  const intervalsOverlap = (listA: Interval[], listB: Interval[]) =>
     listA.some(a => listB.some(b => a.day === b.day && a.start < b.end && b.start < a.end));
 
-  const courseBundles = [];
+  const courseBundles: {code: string, bundles: {label: string, intervals: Interval[]}[]}[] = [];
   for (const c of matchedCourses) {
     const lecs = c.sections.filter(s => isScheduled(s) || (s.additionalMeetings || []).some(isScheduled));
     const labs = c.labs.filter(l => isScheduled(l) || (l.additionalMeetings || []).some(isScheduled));
     if (!lecs.length && !labs.length) continue;
     // Sections with identical meeting times are interchangeable for a student: keep one of each timing.
-    const timing = ints => ints.map(i => i.day + i.start + '-' + i.end).sort().join('|');
-    const distinct = records => {
-      const seen = new Set();
+    const timing = (ints: Interval[]) => ints.map(i => i.day + i.start + '-' + i.end).sort().join('|');
+    const distinct = <R extends Section | Lab>(records: R[]) => {
+      const seen = new Set<string>();
       return records.filter(r => { const t = timing(intervalsOf(r)); if (seen.has(t)) return false; seen.add(t); return true; });
     };
-    const bundles = [];
+    const bundles: {label: string, intervals: Interval[]}[] = [];
     if (lecs.length && labs.length) {
       // Every lecture timing gets its own share of lab options, so later lectures are never left out.
       const perLecture = Math.max(4, Math.floor(48 / Math.max(1, distinct(lecs).length)));
-      const seen = new Set();
+      const seen = new Set<string>();
       for (const lec of lecs) {
         const lecInts = intervalsOf(lec);
         const compatLabs = distinct(labs.filter(l => (!l.linkedSection || l.linkedSection === lec.name) && !intervalsOverlap(lecInts, intervalsOf(l))));
@@ -114,8 +117,8 @@ function checkBlockCohortFeasibility(workspace, tokens) {
   let deepestReached = 0;
   let steps = 0;
   const maxPaths = 25, maxSteps = 200000;
-  const chosenIntervals = [];
-  function dfs(idx) {
+  const chosenIntervals: Interval[][] = [];
+  function dfs(idx: number) {
     if (idx > deepestReached) deepestReached = idx;
     if (idx === courseBundles.length) {
       validPathsCount++;
@@ -139,7 +142,10 @@ function checkBlockCohortFeasibility(workspace, tokens) {
   return {feasible: validPathsCount > 0, validPathsCount, coursesChecked, bottleneckCourses};
 }
 
-function normalizePlanningData(workspace) {
+// Fills in what older saved workspaces lack (exam tables, constraint groups, rule strengths, intake
+// fields). Imports run it before they are checked, so it only touches what has the expected shape.
+function normalizePlanningData(workspace: Workspace): Workspace {
+  const loose = workspace as Record<string, any>;
   if(workspace.exams===undefined)workspace.exams=[];
   if(workspace.examWindows===undefined)workspace.examWindows=[];
   if(Array.isArray(workspace.exams))workspace.exams.forEach(exam=>{
@@ -147,21 +153,21 @@ function normalizePlanningData(workspace) {
     exam.duration=typeof exam.start==='string'&&typeof exam.end==='string'&&exam.start&&exam.end
       ?minutes(exam.end)-minutes(exam.start):120;
   });
-  for (const key of ['hardConstraints','softConstraints']) {
-    if(workspace[key]===undefined)workspace[key]=clone(planningRuleExamples[key]);
-    if(Array.isArray(workspace[key]))workspace[key].forEach(rule=>{
+  for (const key of ['hardConstraints','softConstraints'] as const) {
+    if(workspace[key]===undefined)loose[key]=clone(planningRuleExamples[key]);
+    if(Array.isArray(workspace[key]))loose[key].forEach((rule: FormRecord)=>{
       if(!rule||typeof rule!=='object')return;
       delete rule.source;
       if(key==='softConstraints'&&rule.importance===undefined)rule.importance=50;
     });
   }
-  for(const key of ['standardRules','orderRules'])if(Array.isArray(workspace[key]))workspace[key].forEach(rule=>{
+  for(const key of ['standardRules','orderRules'] as const)if(Array.isArray(workspace[key]))loose[key].forEach((rule: FormRecord)=>{
     if(!rule||typeof rule!=='object')return;
     if(rule.enforcement===undefined)rule.enforcement='Hard';
     if(rule.importance===undefined)rule.importance=50;
   });
-  const exampleByCode=new Map((window.EXAMPLE_DATA?.courses||[]).map(c=>[c.code,c]));
-  if(Array.isArray(workspace.courses))workspace.courses.forEach(course=>{
+  const exampleByCode=new Map<string, FormRecord>((window.EXAMPLE_DATA?.courses||[]).map(c=>[c.code,c]));
+  if(Array.isArray(workspace.courses))loose.courses.forEach((course: FormRecord)=>{
     if(!course||typeof course!=='object')return;
     if(course.scheduleStatus===undefined)course.scheduleStatus='On';
     const ref=exampleByCode.get(course.code);
@@ -174,13 +180,13 @@ function normalizePlanningData(workspace) {
 normalizePlanningData(data);
 normalizePlanningData(window.EXAMPLE_DATA);
 
-function validatePlanningRecord(record,key){
+function validatePlanningRecord(record: FormRecord, key: string): string {
   if(key==='courses'&&record.plannedSections!==''&&record.plannedSections!==undefined&&record.plannedSections<1)return 'Number of sections must be at least 1, or left blank until confirmed.';
   if(['softConstraints','standardRules','orderRules'].includes(key)&&(!Number.isInteger(record.importance)||record.importance<0||record.importance>100))return 'Importance must be a whole number between 0 and 100.';
   return '';
 }
 
-const planningStages=[
+const planningStages: [string, string, string][]=[
   ['Catalog preparation','Scheduling office + faculties','Share the term course opening, closing, and modification calendar; finalize new catalog entries and course updates.'],
   ['Faculty intake (Spreadsheet #2)','Faculties → internal collection system','Collect course titles, section counts, weekly hour patterns (2+2, 3+1), instructors, double codes, capacities, Class Reqs, and room requests; gather instructor time preferences.'],
   ['Inventory & constraint setup (Spreadsheet #1)','Scheduling office','Load university time structure (08:40–19:30), classroom capacities & attributes, turnaround gaps, inter-building travel matrices, academic conflict blocks, and fixed blocks.'],
@@ -193,7 +199,7 @@ const planningStages=[
 // its models.
 
 // Constraint order: by name or importance (missing last), -desc for descending, then by name.
-function compareConstraints(a,b,sort){
+function compareConstraints(a: { name?: string; importance?: number | '' }, b: { name?: string; importance?: number | '' }, sort: string): number {
   const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
   const byName=String(a.name||'').localeCompare(String(b.name||''),'en',{numeric:true,sensitivity:'base'});
   let result=byName;
@@ -206,64 +212,69 @@ function compareConstraints(a,b,sort){
 }
 // One group of constraints (hardConstraints or softConstraints) as cards, in `sort` order
 // (the Rules page's order: 'default' lists hard ones by name and soft ones by importance, highest first).
-/** @param {'hardConstraints' | 'softConstraints'} key @param {string} [sort] */
-function constraintGroupModel(key,sort='default'){
+function constraintGroupModel(key: 'hardConstraints' | 'softConstraints', sort='default'){
   const groupSort=sort==='default'?(key==='softConstraints'?'importance-desc':'name'):sort;
-  const rules=data[key].map((rule,index)=>({
+  const rules=(data[key] as (Constraint & {importance?: number})[]).map((rule,index)=>({
     index,name:rule.name,scope:rule.scope,requirement:rule.requirement,importance:rule.importance,
-    staff:Array.isArray(rule.staffEmails)?data.instructors.flatMap((person,personIndex)=>rule.staffEmails.includes(person.email)?[{index:personIndex,name:staffName(person),role:staffRole(person)}]:[]):[]
+    staff:Array.isArray(rule.staffEmails)?data.instructors.flatMap((person,personIndex)=>rule.staffEmails!.includes(person.email)?[{index:personIndex,name:staffName(person),role:staffRole(person)}]:[]):[]
   }));
   return {key,title:titles[key],hard:key==='hardConstraints',count:rules.length,rules:rules.sort((a,b)=>compareConstraints(a,b,groupSort))};
 }
 
+/** An academic block on the Rules page: a Different Time rule or a workbook block. */
+export interface BlockRow {
+  kind: 'standardRule' | 'workbookBlock'; index?: number; id: string; courses: string; policy: string;
+  options: {value: string, label: string}[]; status: string;
+}
 // Academic blocks (Different Time standard rules and the workbook's blocks) with their overlap
 // policies and synthetic cohort checks, and the courses whose staff policies can be set in batch.
 function blockPolicyModel(){
   const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only'];
-  const status=check=>check.coursesChecked.length<=1
+  const status=(check: CohortCheck)=>check.coursesChecked.length<=1
     ?`Single scheduled course (${check.coursesChecked[0]||'none scheduled'})`
     :check.feasible
       ?`Feasible (${check.validPathsCount>=25?'25+':check.validPathsCount} conflict-free cohort path${check.validPathsCount===1?'':'s'})`
       :`Infeasible${check.bottleneckCourses.length?' · bottleneck: '+check.bottleneckCourses.join(', '):''}`;
-  /** @type {{kind: 'standardRule' | 'workbookBlock', index?: number, id: string, courses: string, policy: string, options: {value: string, label: string}[], status: string}[]} */
-  const blocks=[];
+  const blocks: BlockRow[]=[];
   (data.standardRules||[]).forEach((rule,index)=>{
     if(rule.type!=='Different Time')return;
     const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
     blocks.push({kind:'standardRule',index,id:rule.name,courses:tokens.join(', '),policy:rule.blockPolicy||'All-Pairs',
       options:policyOpts.map(value=>({value,label:value==='All-Pairs'?'All-Pairs (default)':value})),status:status(checkBlockCohortFeasibility(data,tokens))});
   });
-  if(data.modelInputs?.course?.tables?.academic_blocks?.length){
-    const byBlock=new Map();
-    for(const row of data.modelInputs.course.tables.academic_blocks){
-      if(!byBlock.has(row.block))byBlock.set(row.block,[]);
-      if(!byBlock.get(row.block).includes(row.course))byBlock.get(row.block).push(row.course);
+  const academicBlocks=data.modelInputs?.course?.tables?.academic_blocks;
+  if(academicBlocks?.length){
+    const byBlock=new Map<string, string[]>();
+    for(const row of academicBlocks){
+      const block=String(row.block),course=String(row.course);
+      if(!byBlock.has(block))byBlock.set(block,[]);
+      if(!byBlock.get(block)!.includes(course))byBlock.get(block)!.push(course);
     }
     for(const [blockId,codes] of byBlock.entries())blocks.push({kind:'workbookBlock',id:blockId,courses:codes.join(', '),policy:workbookBlockPolicy(blockId),
       options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?'Team rule (default)':value})),status:status(checkBlockCohortFeasibility(data,codes))});
   }
-  const policies=list=>[...new Set(list.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
+  const policies=(list: (Section | Lab)[])=>[...new Set(list.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
   const courses=data.courses.map((c,index)=>({c,index})).filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0))
     .map(({c,index})=>({index,code:c.code,sections:c.sections.length,sectionPolicies:policies(c.sections),labs:c.labs.length,labPolicies:policies(c.labs)}));
   return {blocks,courses};
 }
-/** @param {{kind: string, index?: number, id: string}} block @param {string} value */
-function setBlockPolicy(block,value){
+function setBlockPolicy(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: string){
   checkpoint();
   if(block.kind==='standardRule'){
-    const rule=data.standardRules[block.index];
-    if(value==='All-Pairs')delete rule.blockPolicy;else rule.blockPolicy=value;
+    const rule=data.standardRules[block.index!];
+    if(value==='All-Pairs')delete rule.blockPolicy;else rule.blockPolicy=value as BlockPolicy;
   }else{
-    data.modelInputs||={};data.modelInputs.course||={};data.modelInputs.course.blockPolicies||={};
+    data.modelInputs||={};data.modelInputs.course||={};
+    const blockPolicies=data.modelInputs.course.blockPolicies||={};
     // Unset means the team rule (the solver's default); every other choice is stored explicitly.
-    if(value===BLOCK_TEAM_RULE)delete data.modelInputs.course.blockPolicies[block.id];
-    else data.modelInputs.course.blockPolicies[block.id]=value;
+    if(value===BLOCK_TEAM_RULE)delete blockPolicies[block.id];
+    else blockPolicies[block.id]=value as BlockPolicy;
   }
   const saved=persist();render();
   if(saved)notify(block.kind==='standardRule'?`Updated block policy for "${block.id}".`:`Updated block policy for ${block.id}.`);
 }
 // Batch staff conflict policies for one course: labs-coordinator, lecs-team or reset.
-function setCourseStaffPolicies(index,mode){
+function setCourseStaffPolicies(index: number, mode: string){
   const course=data.courses[index];if(!course)return;
   checkpoint();
   if(mode==='labs-coordinator')course.labs.forEach(l=>{l.staffPolicy='Coordinator Only';});
@@ -274,25 +285,24 @@ function setCourseStaffPolicies(index,mode){
 }
 
 // A course relationship table (standardRules or orderRules), with each rule's Hard/Soft strength.
-/** @param {'standardRules' | 'orderRules'} key @param {string} [query] @param {string} [sort] */
-function relationshipTableModel(key,query='',sort=''){
+function relationshipTableModel(key: 'standardRules' | 'orderRules', query='', sort=''){
   const table=recordTableModel(key,{query,sort});
   return {...table,rows:table.rows.map(row=>({...row,enforcement:data[key][row.index].enforcement}))};
 }
 
 // Hard ⇄ Soft for a constraint: it moves to the other group (keeping its importance, 50 if none).
 // Refused when the other group has a constraint of the same name. Returns the new index, or -1.
-function moveConstraint(key,index){
-  const record=data[key]?.[index],target=key==='hardConstraints'?'softConstraints':'hardConstraints';
+function moveConstraint(key: 'hardConstraints' | 'softConstraints', index: number){
+  const record: Constraint & {importance?: number}=data[key]?.[index],target=key==='hardConstraints'?'softConstraints':'hardConstraints';
   if(!record)return -1;
-  if(data[target].some(rule=>rule.name===record.name)){notify('A constraint with this name already exists in the other group. Rename it first.');return -1;}
+  if(data[target].some((rule: Constraint)=>rule.name===record.name)){notify('A constraint with this name already exists in the other group. Rename it first.');return -1;}
   checkpoint();data[key].splice(index,1);data[target].push({...record,importance:record.importance??50});
   const saved=persist();render();
   if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
   return data[target].length-1;
 }
 // A soft constraint's importance: a whole number from 0 to 100. Returns false when refused.
-function setConstraintImportance(index,value){
+function setConstraintImportance(index: number, value: string | number){
   const rule=data.softConstraints[index];if(!rule)return false;
   const number=value===''?NaN:Number(value);
   if(!Number.isInteger(number)||number<0||number>100){notify('Importance must be a whole number from 0 to 100.');return false;}
@@ -301,14 +311,13 @@ function setConstraintImportance(index,value){
   return true;
 }
 // A course relationship's Hard/Soft strength.
-function toggleRelationshipStrength(key,index){
+function toggleRelationshipStrength(key: 'standardRules' | 'orderRules', index: number){
   const record=data[key]?.[index];if(!record)return;
   checkpoint();record.enforcement=record.enforcement==='Hard'?'Soft':'Hard';
   const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
 }
 
-/** @type {[string, (course: import('../../../shared/workspace.ts').Course) => unknown][]} */
-const intakeColumns=[
+const intakeColumns: [string, (course: Course) => unknown][]=[
   ['Course',c=>c.code],['Course title',c=>c.name],['SU credit',c=>c.credits],['Open status',c=>c.openStatus],
   ['Double coded course',c=>c.doubleCodedCourse],['Special approval',c=>c.specialApproval],['Total hrs/week',c=>c.weeklyHours],
   ['Dist. of hours',c=>c.patterns],['Capacity',c=>c.capacity],['Number of sections',c=>c.plannedSections],

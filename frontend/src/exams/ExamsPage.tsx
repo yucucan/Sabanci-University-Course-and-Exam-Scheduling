@@ -5,12 +5,12 @@ import { PageHeading } from '../ui.tsx';
 import { exams, listModel, type ListModel } from './model.ts';
 import { useMemo } from 'react';
 import { useModel, useTables } from '../hooks.ts';
-import { recordTableModel } from '../core/workspace.js';
-import { examListModel } from '../core/exams.js';
+import { recordTableModel } from '../core/workspace.ts';
+import { examListModel } from '../core/exams.ts';
 
 // The exam list (#exams): every exam with its checks, the allowed exam windows, and the proctor
-// coverage board. Models: examListModel, recordTableModel and proctorBoardModel (exams.js,
-// workspace.js). Rooms and times are allocated on #exam-allocation.
+// coverage board. Models: examListModel, recordTableModel and proctorBoardModel (exams.ts,
+// workspace.ts). Rooms and times are allocated on #exam-allocation.
 export default function ExamsPage() {
   const list = useModel(listModel, []);
   const e = exams;

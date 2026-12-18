@@ -1,11 +1,12 @@
 import { data, days, notify, persist, render } from '../core/app.ts';
-import { allSessions, checkpoint, isScheduled, sessionLabel, sessionRecord } from '../core/workspace.js';
-import { applyRoomCandidate, planningView, roomHref, roomTitle, sessionKey } from '../core/occupancy.js';
-import { roomCandidates } from '../core/staff.js';
-import { RELAX_OPTION_LABELS, applyScheduleReview, computeFitWaysComparison, diagnoseWorkspaceFit, fitWaysComparison, generateFitAllCandidate, generateScheduleCandidate, inspectWorkspaceSection, inspectedWorkspaceSession, placementText, roomTypeCapacity, scheduleComparison, scheduleReview, setInspectedWorkspaceSession, setScheduleReview, workspaceInputHash } from '../core/schedule-review.js';
-import { exportScheduleCsv, openSpreadsheetModal } from '../core/spreadsheet-io.js';
-import { computeScheduleMetrics, currentRoute, loadPresentationExample, scheduleSettings } from '../core/proposal.js';
-import { sharedSemester } from '../core/shared.js';
+import { allSessions, checkpoint, isScheduled, sessionLabel, sessionRecord } from '../core/workspace.ts';
+import { applyRoomCandidate, planningView, roomHref, roomTitle, sessionKey } from '../core/occupancy.ts';
+import { roomCandidates } from '../core/staff.ts';
+import { RELAX_OPTION_LABELS, applyScheduleReview, computeFitWaysComparison, diagnoseWorkspaceFit, fitWaysComparison, generateFitAllCandidate, generateScheduleCandidate, inspectWorkspaceSection, inspectedWorkspaceSession, placementText, roomTypeCapacity, scheduleComparison, scheduleReview, setInspectedWorkspaceSession, setScheduleReview, workspaceInputHash } from '../core/schedule-review.ts';
+import type { RelaxFlag } from '../core/schedule-review.ts';
+import { exportScheduleCsv, openSpreadsheetModal } from '../core/spreadsheet-io.ts';
+import { computeScheduleMetrics, currentRoute, loadPresentationExample, scheduleSettings } from '../core/proposal.ts';
+import { sharedSemester } from '../core/shared.ts';
 import type { Issue } from '../IssueCard.tsx';
 
 export type ReviewView = ReturnType<typeof reviewView>;
@@ -16,10 +17,10 @@ export type Planning = typeof planning;
 
 // Schedule review (#planning), Capacity comparison (#planning/counterfactual), Room comparison
 // (#planning/session) and the "ways to fit everything" panel (also on Schedule checks). The
-// scheduling engine stays in schedule-review.js; these shape it for the pages, and `planning`
+// scheduling engine stays in schedule-review.ts; these shape it for the pages, and `planning`
 // holds the pages' changes. Each change calls render(), so the pages work their views out again.
 
-// The shared semester open in this browser, when there is one (frontend/src/core/shared.js).
+// The shared semester open in this browser, when there is one (frontend/src/core/shared.ts).
 function sharedTerm() {
   const s = sharedSemester.snapshot?.();
   return s?.term ? s : null;
@@ -162,7 +163,7 @@ function capacityView() {
 }
 
 // Room comparison: rooms for one session, ranked by seat fit and building preference
-// (roomCandidates in occupancy.js, with the staff checks of staff.js), best first; the page can
+// (roomCandidates in occupancy.ts, with the staff checks of staff.ts), best first; the page can
 // order them otherwise.
 function roomsView() {
   const sessions = allSessions();
@@ -249,7 +250,7 @@ export const planning = {
     render();
   },
   setRelax(key: string, on: boolean) {
-    (scheduleSettings.relax ||= {})[key] = on;
+    scheduleSettings.relax[key as RelaxFlag] = on;
     setScheduleReview(null);
     render();
   },
@@ -257,8 +258,7 @@ export const planning = {
   repair,
   fitAll,
   quickRelax(key: string) {
-    scheduleSettings.relax ||= {};
-    for (const k of Object.keys(RELAX_OPTION_LABELS)) scheduleSettings.relax[k] = k === key;
+    for (const k of Object.keys(RELAX_OPTION_LABELS) as RelaxFlag[]) scheduleSettings.relax[k] = k === key;
     generateScheduleCandidate();
     focusChanges();
   },

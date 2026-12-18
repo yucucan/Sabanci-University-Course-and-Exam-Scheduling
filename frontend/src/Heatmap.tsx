@@ -6,6 +6,8 @@ export interface HeatCell {
   day: string;
   none?: boolean;
 }
+/** The cells renderCell draws: those with a block. */
+export type DrawnCell<C extends HeatCell> = Exclude<C, { none: true }>;
 export interface HeatRow<C extends HeatCell> {
   start: string;
   end: string;
@@ -14,7 +16,7 @@ export interface HeatRow<C extends HeatCell> {
 
 // The weekly heatmap of Room occupancy and staff availability: one row per teaching block, one
 // column per day. Cells without a configured block show a dash; renderCell draws the others.
-export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCell }: { caption: string; days: string[]; rows: HeatRow<C>[]; renderCell: (cell: C) => ReactNode }) {
+export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCell }: { caption: string; days: string[]; rows: HeatRow<C>[]; renderCell: (cell: DrawnCell<C>) => ReactNode }) {
   return (
     <div className="occupancy-scroll">
       <table className="heatmap">
@@ -42,7 +44,7 @@ export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCe
                     —
                   </td>
                 ) : (
-                  <td key={c.day}>{renderCell(c)}</td>
+                  <td key={c.day}>{renderCell(c as DrawnCell<C>)}</td>
                 ),
               )}
             </tr>

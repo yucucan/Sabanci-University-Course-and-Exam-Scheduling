@@ -1,32 +1,17 @@
 import { downloadJson } from '../core/app.ts';
-import { clearFeedbackDraft, feedbackArchive, feedbackIsLocal, feedbackKey, publishReport, readFeedbackDraft, readFeedbackFile, readLocalFeedback, saveFeedbackDraft, saveLocalFeedback, stageFeedbackArchive } from '../core/feedback.js';
+import { clearFeedbackDraft, feedbackArchive, feedbackIsLocal, feedbackKey, publishReport, readFeedbackDraft, readFeedbackFile, readLocalFeedback, saveFeedbackDraft, saveLocalFeedback, stageFeedbackArchive } from '../core/feedback.ts';
+import type { FeedbackDraft, FeedbackEntry, StagedReport } from '../core/feedback.ts';
 
-/** A report: an improvement or a bug, with when it was made where the board keeps that. */
-export interface FeedbackEntry {
-  kind: 'improvement' | 'bug';
-  summary: string;
-  details: string;
-  createdAt?: string;
-  originalDate?: string;
-}
-/** What is typed in the form, kept for this tab with the key it is submitted under. */
-export interface FeedbackDraft extends FeedbackEntry {
-  key: string;
-}
-/** A report from a browser's archive, checked and keyed for the shared board. */
-export interface StagedReport {
-  entry: FeedbackEntry;
-  key: string;
-}
+export type { FeedbackDraft, FeedbackEntry, StagedReport };
 
 // Every report: kept in this browser (at once) or the server's whole archive.
 function all(local: true): FeedbackEntry[];
 function all(local: false): Promise<FeedbackEntry[]>;
 function all(local: boolean): FeedbackEntry[] | Promise<FeedbackEntry[]> {
-  return local ? readLocalFeedback() : (feedbackArchive() as Promise<FeedbackEntry[]>);
+  return local ? readLocalFeedback() : feedbackArchive();
 }
 
-// The report board and the reports kept in this browser (feedback.js), for Improvements and bugs.
+// The report board and the reports kept in this browser (core/feedback.ts), for Improvements and bugs.
 export const feedback = {
   // Offline (a file, GitHub Pages or ?storage=local) the reports stay in this browser.
   isLocal: (): boolean => feedbackIsLocal(),

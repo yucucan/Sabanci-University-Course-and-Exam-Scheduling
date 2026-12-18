@@ -1,10 +1,10 @@
 import { sharedViewer } from '../hooks.ts';
-import { addFallFinalPeriods, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, proctorBoardModel, setBookingProctor, setExamSearchOption, setProctorBoard } from '../core/exams.js';
-import { sharedSemester } from '../core/shared.js';
+import { addFallFinalPeriods, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, proctorBoardModel, setBookingProctor, setExamSearchOption, setProctorBoard } from '../core/exams.ts';
+import { sharedSemester } from '../core/shared.ts';
 
-// The exam pages' models and changes (exams.js). Each change saves and calls render().
+// The exam pages' models and changes (exams.ts). Each change saves and calls render().
 
-// The shared semester open in this browser, when there is one (frontend/src/core/shared.js).
+// The shared semester open in this browser, when there is one (frontend/src/core/shared.ts).
 const sharedTerm = () => {
   const s = sharedSemester.snapshot?.();
   return s?.term ? s : null;

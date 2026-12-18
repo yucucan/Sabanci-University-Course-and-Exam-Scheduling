@@ -5,7 +5,7 @@ import { useModel } from '../hooks.ts';
 
 // "Allocate rooms and times" (#exam-allocation): search options, Generate and Fit all, and the
 // preview to apply, or else the exams that cannot fit and ways to fit them. Model:
-// examAllocationModel (exams.js).
+// examAllocationModel (exams.ts).
 export default function ExamAllocationPage() {
   const v = useModel(allocationModel, []);
   const e = exams;

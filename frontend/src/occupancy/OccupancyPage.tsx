@@ -9,7 +9,7 @@ import { heatmapModel, type HeatmapView } from './model.ts';
 import { rooms, useRoomView } from './view.ts';
 
 // Room occupancy (#occupancy): the share of rooms in scope that each teaching block occupies, the
-// rooms of one block, and links to every classroom timetable. Model: occupancyModel (occupancy.js).
+// rooms of one block, and links to every classroom timetable. Model: occupancyModel (occupancy.ts).
 export default function OccupancyPage() {
   const view = useRoomView('heatmap');
   const v = useModel(() => heatmapModel(view), [view]);

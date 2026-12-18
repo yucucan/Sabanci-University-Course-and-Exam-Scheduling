@@ -6,7 +6,7 @@ type Fit = Extract<FitView, { empty: false }>;
 
 // "Errors, unplaced sessions & ways to fit everything": on Schedule review (surface "planning")
 // and on Schedule checks (surface "issues"). Engine: diagnoseWorkspaceFit,
-// inspectWorkspaceSection and computeFitWaysComparison in schedule-review.js.
+// inspectWorkspaceSection and computeFitWaysComparison in schedule-review.ts.
 export default function FitDiagnostics({ surface = 'planning', sharedName }: { surface?: 'planning' | 'issues'; sharedName?: string }) {
   const fit = usePlanning((p) => p.fit());
   if (fit.empty) return <span hidden />;
@@ -74,7 +74,7 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
         <Ways ways={fit.ways} />
         <div className="toolbar">
           {surface === 'issues' ? (
-            // Opens Schedule review; handled with the other "find ways to fit" links (proposal.js).
+            // Opens Schedule review; handled with the other "find ways to fit" links (proposal.ts).
             <button type="button" className="primary" data-open-fit-all>
               Best scenario (preview constraint changes in Schedule review) →
             </button>

@@ -1,12 +1,12 @@
 import { useViewState, viewState } from '../viewState.ts';
 import { validSlot } from './model.ts';
 import { notify } from '../core/app.ts';
-import { staffViewDefaults } from '../core/staff.js';
+import { staffViewDefaults } from '../core/staff.ts';
 
-// The teaching-staff pages' filters (staffInScope and staffFinderModel in staff.js), their order,
+// The teaching-staff pages' filters (staffInScope and staffFinderModel in staff.ts), their order,
 // the inspected block and weekends. The finder and the weekly availability share them; clearing
 // keeps the order and weekends.
-/** staffViewDefaults (staff.js). */
+/** staffViewDefaults (staff.ts). */
 export type StaffView = ReturnType<typeof staffViewDefaults>;
 type Scope = 'roles' | 'faculty' | 'department';
 

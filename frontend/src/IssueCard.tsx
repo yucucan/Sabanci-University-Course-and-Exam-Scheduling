@@ -1,6 +1,6 @@
 import { t } from './i18n.ts';
 
-/** One schedule finding (scheduleIssues in src/core/workspace.js and staff.js). */
+/** One schedule finding (scheduleIssues in src/core/workspace.ts and staff.ts). */
 export interface Issue {
   severity: 'error' | 'warning';
   title: string;

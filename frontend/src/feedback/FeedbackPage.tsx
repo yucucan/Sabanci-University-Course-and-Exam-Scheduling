@@ -20,7 +20,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : ''
 
 // Improvements and bugs (#feedback): a form to suggest a change or report a bug, the recent reports,
 // a JSON download of every report, and an import of reports kept in a browser. Reports go to this
-// installation's shared board or, offline, stay in this browser (feedback.js).
+// installation's shared board or, offline, stay in this browser (feedback.ts).
 //
 // The form fields are uncontrolled: what is typed stays in the form until it is sent. Updates that
 // follow a request are drawn at once (flushSync), so the page is up to date when the request settles.
