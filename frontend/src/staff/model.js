@@ -1,4 +1,5 @@
 import { classic, sharedViewer } from '../classic.js';
+import { studio } from '../timetable/model.js';
 
 // The teaching-staff pages: the finder (#instructors), weekly staff availability
 // (#instructors/occupancy) and a person's schedule (#instructors/schedule/EMAIL). The models are in
@@ -88,5 +89,5 @@ export function routeEmail() {
 export const validSlot = (view) => classic.windowValid(view.start, view.end) && classic.dayCodes().includes(view.day);
 export function editInStudio(email) {
   const person = classic.data.instructors.find((p) => p.email === email);
-  if (person) window.DefterdarTimetable.open('instructor', classic.staffName(person));
+  if (person) studio.open('instructor', classic.staffName(person));
 }

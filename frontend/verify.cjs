@@ -16,8 +16,8 @@ const evaluate = code => vm.runInContext(code, context);
 window.confirm = () => true;
 window.HTMLDialogElement.prototype.showModal = function() { this.open = true; };
 window.HTMLDialogElement.prototype.close = function() { this.open = false; };
-// The record dialog is drawn by React: these tests load its bridge and the React bundle too.
-for (const file of ['data.js', 'app.js', 'workspace.js', 'occupancy.js', 'staff.js', 'planning.js', 'records.js', 'react-bridge.js', 'dialog-bridge.js']) {
+// The record dialog is drawn by React: these tests load the React bundle too.
+for (const file of ['data.js', 'app.js', 'workspace.js', 'occupancy.js', 'staff.js', 'planning.js', 'records.js', 'classic-exports.js']) {
   evaluate(fs.readFileSync(path.join(__dirname, file), 'utf8'));
 }
 evaluate(fs.readFileSync(path.join(__dirname, 'build', 'react-app.iife.js'), 'utf8'));

@@ -1,4 +1,5 @@
 import { classic, sharedViewer } from '../classic.js';
+import { studio } from '../timetable/model.js';
 
 // Room occupancy (#occupancy), classroom timetables (#occupancy/room/CODE) and the classroom finder
 // (#classrooms). The models are in occupancy.js (occupancyModel, slotInspectorModel,
@@ -101,4 +102,4 @@ export function routeRoom() {
 
 // A day and a valid time window, which the heatmap can show.
 export const validSlot = (view) => classic.windowValid(view.start, view.end) && classic.dayCodes().includes(view.day);
-export const editInStudio = (code) => window.DefterdarTimetable.open('classroom', code);
+export const editInStudio = (code) => studio.open('classroom', code);

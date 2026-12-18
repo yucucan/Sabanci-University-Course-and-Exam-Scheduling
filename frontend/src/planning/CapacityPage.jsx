@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Disruption, PageHeading, PlanningNav, useField } from './common.jsx';
-import { planning, useBridge } from './store.js';
+import { planning, usePlanning } from './store.js';
 import { t } from '../i18n.js';
 
 // Capacity comparison (#planning/counterfactual). Measures: computeScheduleMetrics and
 // roomTypeCapacity (schedule-review.js); the saved comparison is written by Apply in Schedule review.
 export default function CapacityPage() {
-  const [v, ref] = useBridge((p) => p.capacity());
+  const v = usePlanning((p) => p.capacity());
   const c = v.comparison;
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Capacity comparison" description="Review saved schedule results and room availability for the current timetable." />
       <PlanningNav active="planning/counterfactual" />
       <section className="panel">

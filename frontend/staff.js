@@ -146,8 +146,8 @@ function staffInScope(view = staffViewDefaults()) {
     .map(person => ({person, record: byEmail ? staffSortRecord(person, byEmail.get(person.email) || [], staffView.day) : {name: staffName(person)}}))
     .sort((a, b) => compareRecords(a.record, b.record, sort)).map(({person}) => person);
 }
-// The three teaching-staff pages are drawn by React (frontend/src/staff) from these models, through
-// staff-bridge.js: the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
+// The three teaching-staff pages are drawn by React (frontend/src/staff) from these models (via
+// src/staff/model.js): the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
 // and a person's schedule (#instructors/schedule/EMAIL). The page functions below only stand in
 // until React is loaded.
 function staffUnscheduledCount(people) {
@@ -157,7 +157,7 @@ function staffUnscheduledCount(people) {
 const staffSessionView = (person, s) => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end,
   classroom: s.classroom, assignment: staffAssignment(person, s)});
 
-// Everything in the finder except the search box: the bridge keeps it while the user types,
+// Everything in the finder except the search box: the page keeps it while the user types,
 // so each keystroke only filters these rows again.
 function staffFinderBase(view = staffViewDefaults()) {
   const staffView = {...staffViewDefaults(), ...view};

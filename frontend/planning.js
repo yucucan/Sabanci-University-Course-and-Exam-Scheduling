@@ -188,7 +188,7 @@ const planningStages=[
   ['Publication & post-registration room fit','Scheduling office + faculties','Publish to students. Freeze meeting times during Registration and Add/Drop; review room assignments if actual enrollments shift capacity needs.']
 ];
 
-// The Rules page (#rules) is drawn by React (frontend/src/rules, via rules-bridge.js). These are
+// The Rules page (#rules) is drawn by React (frontend/src/rules). These are
 // its models.
 
 // Constraint order: by name or importance (missing last), -desc for descending, then by name.

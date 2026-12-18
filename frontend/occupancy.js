@@ -131,8 +131,8 @@ function teachingHeatmapRows(visibleDays) {
   return [...rows.values()].sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
 }
 
-// The campus heatmap (#occupancy) is drawn by React (frontend/src/occupancy) from these models,
-// through occupancy-bridge.js, for the page's `view` (src/occupancy/view.js: weekends and the inspected
+// The campus heatmap (#occupancy) is drawn by React (frontend/src/occupancy) from these models
+// (via src/occupancy/model.js), for the page's `view` (src/occupancy/view.js: weekends and the inspected
 // block too).
 function occupancyModel(view = roomViewDefaults()) {
   const roomView = {...roomViewDefaults(), ...view};
@@ -181,8 +181,8 @@ function slotInspectorModel(view = roomViewDefaults()) {
   })};
 }
 
-// The classroom finder (#classrooms) is drawn by React (frontend/src/occupancy) from this model,
-// through occupancy-bridge.js: rooms in scope that are free, occupied or unavailable during a window.
+// The classroom finder (#classrooms) is drawn by React (frontend/src/occupancy) from this model
+// (via src/occupancy/model.js): rooms in scope that are free, occupied or unavailable during a window.
 function classroomFinderModel(view = roomViewDefaults()) {
   const roomView = {...roomViewDefaults(), ...view};
   const valid = (!roomView.day || dayCodes().includes(roomView.day)) && windowValid(roomView.start, roomView.end);

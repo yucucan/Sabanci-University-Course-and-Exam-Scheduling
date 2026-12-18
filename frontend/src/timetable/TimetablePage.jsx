@@ -5,8 +5,8 @@ import Calendar from '../Calendar.jsx';
 import Editor from './Editor.jsx';
 
 // Weekly timetable (#timetable): focus on a classroom, a teacher or a course and edit placements on
-// the calendar. State and checks: timetableStudio and studioCommit (proposal.js) through
-// timetable-bridge.js.
+// the calendar. State and checks: timetableStudio and studioCommit (proposal.js), called
+// from ./model.js.
 const MODES = [
   ['classroom', 'Classroom Timetable'],
   ['instructor', 'Instructor Timetable'],
@@ -20,9 +20,9 @@ const FOCUS = [
 const STEP_TITLES = { classroom: 'classroom', instructor: 'instructor', course: 'course' };
 
 export default function TimetablePage() {
-  const [v, ref] = useTimetable();
+  const v = useTimetable();
   return (
-    <div ref={ref}>
+    <div>
       <div className="page-heading">
         <div>
           <h1>{t('Weekly timetable')}</h1>
@@ -53,25 +53,25 @@ export default function TimetablePage() {
 }
 
 function StudioBar({ v }) {
-  const bridge = studio();
+  const actions = studio();
   return (
     <section className="panel timetable-studio-bar">
       <div className="panel-content">
         <div className="studio-mode-row">
           <div className="studio-mode-tabs" role="tablist" aria-label={t('Timetable focus mode')}>
             {MODES.map(([mode, label]) => (
-              <button key={mode} type="button" className={v.mode === mode ? 'is-active' : undefined} data-studio-mode={mode} onClick={() => bridge.setMode(mode)}>
+              <button key={mode} type="button" className={v.mode === mode ? 'is-active' : undefined} data-studio-mode={mode} onClick={() => actions.setMode(mode)}>
                 {t(label)}
               </button>
             ))}
             {v.allCampusTab && (
-              <button type="button" className={v.mode === 'all' ? 'is-active' : undefined} data-studio-mode="all" onClick={() => bridge.setMode('all')}>
+              <button type="button" className={v.mode === 'all' ? 'is-active' : undefined} data-studio-mode="all" onClick={() => actions.setMode('all')}>
                 {t('All-Campus')}
               </button>
             )}
           </div>
           {v.canPaint && (
-            <button type="button" id="studio-paint-btn" className={v.paint ? 'primary' : undefined} aria-pressed={v.paint} onClick={() => bridge.togglePaint()}>
+            <button type="button" id="studio-paint-btn" className={v.paint ? 'primary' : undefined} aria-pressed={v.paint} onClick={() => actions.togglePaint()}>
               ✎ {t('Paint Availability')}
               {v.paint ? ' (ON)' : ''}
             </button>
@@ -86,7 +86,7 @@ function StudioBar({ v }) {
                 className={'chip' + (v.building === b.value ? ' is-active' : '')}
                 aria-pressed={v.building === b.value}
                 data-studio-bldg={b.value}
-                onClick={() => bridge.setBuilding(b.value)}
+                onClick={() => actions.setBuilding(b.value)}
               >
                 {b.label}
               </button>

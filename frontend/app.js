@@ -74,7 +74,7 @@ titles.examWindows='Exam window';
 function notify(message){
  // A modal dialog sits in the browser's top layer, above the toast: show the message inside it.
  const open=document.querySelector('dialog[open]');
- if(open&&open.id==='editor'&&window.DefterdarDialog)window.DefterdarDialog.showError(message);
+ if(open&&open.id==='editor'&&open.dataset.reactRoot!==undefined)open.dispatchEvent(new CustomEvent('defterdar-error',{detail:message}));
  else if(open){
   let note=open.querySelector('.dialog-error');
   if(!note){note=document.createElement('p');note.className='dialog-error';note.setAttribute('role','alert');const head=open.querySelector('.dialog-heading');if(head)head.after(note);else open.prepend(note);}
@@ -87,8 +87,8 @@ function options(source,parent){if(Array.isArray(source))return source;if(source
 function rowsFor(key,parent){return parent===undefined?data[key]:data.courses[parent][key];}
 function panel(title,content,open=false){return `<details class="panel" ${open?'open':''}><summary>${esc(title)}</summary><div class="panel-content">${content}</div></details>`;}
 function heading(title,description){return `<div class="page-heading"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div></div>`;}
-// The record dialog is drawn by React (frontend/src/records/RecordDialog.jsx, via
-// dialog-bridge.js), which replaces this. It is saved by the submit handler below.
+// The record dialog is drawn by React (frontend/src/records/RecordDialog.jsx; src/records/dialogState.js
+// replaces this function). It is saved by the submit handler below.
 function edit(key,index,parent){activeEdit={key,index,parent};dialog.showModal();}
 function render(){const [page='dashboard',action,id]=(location.hash.slice(1)||'dashboard').split('/');document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+page));document.querySelector('#sidebar').hidden=page==='login';document.querySelector('#workspace').style.marginLeft=page==='login'?'0':'';
 }

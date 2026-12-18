@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { t } from '../i18n.js';
 import RecordFields from '../RecordFields.jsx';
-import { recordDialog, useRecordDialog } from './dialogStore.js';
+import { closeDialog, useRecordDialog } from './dialogState.js';
 
 // The Add / Edit dialog of a record (#editor). Model: recordDialogModel (records.js). The fields are
 // uncontrolled and saved by the workspace's submit handler (app.js), which reads them by name,
@@ -12,14 +12,13 @@ import { recordDialog, useRecordDialog } from './dialogStore.js';
 // change sees it.
 const now = (update) => flushSync(update);
 export default function RecordDialog() {
-  const [v, ref] = useRecordDialog((d) => d.view());
-  const d = recordDialog();
+  const v = useRecordDialog();
   const m = v.model;
   return (
-    <form id="edit-form" ref={ref}>
+    <form id="edit-form">
       <div className="dialog-heading">
         <h2 id="dialog-title">{m && `${t(m.adding ? 'Add' : 'Edit')} · ${t(m.title)}`}</h2>
-        <button type="button" id="close-dialog" aria-label={t('Close')} onClick={() => d.close()}>
+        <button type="button" id="close-dialog" aria-label={t('Close')} onClick={closeDialog}>
           ×
         </button>
       </div>
@@ -32,7 +31,7 @@ export default function RecordDialog() {
         <Fragment key={v.opening}>{m && <Fields m={m} />}</Fragment>
       </div>
       <div className="dialog-actions">
-        <button type="button" id="cancel" onClick={() => d.close()}>
+        <button type="button" id="cancel" onClick={closeDialog}>
           {t('Cancel')}
         </button>
         <button className="primary" type="submit">

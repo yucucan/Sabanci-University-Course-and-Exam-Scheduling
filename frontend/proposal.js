@@ -259,7 +259,7 @@ function computeScheduleMetrics(precomputedIssues=null){
 }
 
 
-// The Overview (#dashboard) is drawn by React (frontend/src/overview, via overview-bridge.js). This is
+// The Overview (#dashboard) is drawn by React (frontend/src/overview). This is
 // its model: the headline numbers, a weekday room-load grid, the KPI cards, the first schedule
 // findings, the planning cycle, and notices about earlier workspaces kept in this browser.
 const OVERVIEW_DAYS=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];
@@ -355,8 +355,6 @@ loadPresentationExample=function(skipConfirm=false){
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-trigger-demo-scenario]')){loadPresentationExample();return;}
   if(event.target.closest('#spreadsheets-btn,[data-open-spreadsheets]')){openSpreadsheetModal();return;}
-  // Schedule review buttons are React's (frontend/src/planning); these links open it from other pages.
-  if(event.target.closest('[data-open-fit-all]')){window.DefterdarPlanning.openFitAll();return;}
   if(event.target.closest('[data-export-uni-csv]')){exportUniversitySpreadsheetCsv();return;}
   if(event.target.closest('[data-export-dept-csv]')){exportDepartmentIntakeCsv();return;}
   if(event.target.closest('[data-export-schedule-csv]')){exportScheduleCsv();return;}

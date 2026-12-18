@@ -17,7 +17,7 @@ export function useCommit(handler, event = 'change') {
   }, [event]);
 }
 
-// An uncontrolled field that shows the bridge's value whenever the bridge publishes a new view (so a
+// An uncontrolled field that shows the model's value whenever the page draws a new view (so a
 // rejected entry is put back and focus stays where it is), and commits through a native "change"
 // listener (see useCommit). Local re-renders, such as a slider's live readout, leave it alone.
 export function useField(view, value, handler, event = 'change') {

@@ -1,18 +1,18 @@
-import { planning, useBridge } from './store.js';
+import { planning, usePlanning } from './store.js';
 import { t } from '../i18n.js';
 
 // "Errors, unplaced sessions & ways to fit everything": on Schedule review (surface "planning")
 // and on Schedule checks (surface "issues"). Engine: diagnoseWorkspaceFit,
 // inspectWorkspaceSection and computeFitWaysComparison in schedule-review.js.
 export default function FitDiagnostics({ surface = 'planning', sharedName }) {
-  const [fit, ref] = useBridge((p) => p.fit());
-  if (fit.empty) return <span ref={ref} hidden />;
+  const fit = usePlanning((p) => p.fit());
+  if (fit.empty) return <span hidden />;
   const visibleRows = fit.rows.slice(0, 30);
   const inspectable = new Set(fit.inspectable.map((r) => r.session));
   const ev = fit.evidence;
   const ruleTally = ev ? Object.entries(ev.byRule).map(([k, v]) => k + ': ' + v).join(' · ') : '';
   return (
-    <section className="panel" id="fit-diagnostics-panel" ref={ref}>
+    <section className="panel" id="fit-diagnostics-panel">
       <div className="section-heading">
         <h2>{t('Errors, unplaced sessions & ways to fit everything')}</h2>
         <span>

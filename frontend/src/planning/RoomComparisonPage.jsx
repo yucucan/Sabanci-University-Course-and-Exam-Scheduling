@@ -1,11 +1,11 @@
 import { PageHeading, PlanningNav, Stat, useField } from './common.jsx';
-import { planning, useBridge } from './store.js';
+import { planning, usePlanning } from './store.js';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n.js';
 import { classic, now } from '../classic.js';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and
-// building preference. Ranking and checks: roomCandidates (occupancy.js) through the bridge.
+// building preference. Ranking and checks: roomCandidates (occupancy.js), through ./model.js.
 const SORTS = [
   ['score-desc', 'Recommendation score: highest first'],
   ['code', 'Room code: A–Z'],
@@ -13,11 +13,11 @@ const SORTS = [
   ['capacity-desc', 'Capacity: highest first'],
 ];
 
-// Whole percentages only; anything else is refused by the bridge and the field shows the saved value again.
+// Whole percentages only; anything else is refused by the model and the field shows the saved value again.
 const percent = (el) => (el.value.trim() === '' ? NaN : Number(el.value));
 
 export default function RoomComparisonPage() {
-  const [view, ref] = useBridge((p) => p.rooms());
+  const view = usePlanning((p) => p.rooms());
   // The order of the room list, kept while the page is open. Rooms that pass the checks come first.
   const [order, setOrder] = useState('score-desc');
   const rows = useMemo(
@@ -37,7 +37,7 @@ export default function RoomComparisonPage() {
   const seat = useField(v, v.weight, (el) => planning().setRooms('weight', percent(el)));
   const building = useField(v, 100 - v.weight, (el) => planning().setRooms('weight', 100 - percent(el)));
   return (
-    <div ref={ref}>
+    <div>
       <PageHeading title="Room comparison" description="Compare room choices for a teaching session and explain the checks behind each one." />
       <PlanningNav active="planning/session" />
       <div className="notice">

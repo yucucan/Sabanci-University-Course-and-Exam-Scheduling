@@ -302,8 +302,8 @@ function applyExamReview(){
   if(saved)notify(`Allocated ${placements.length} exam(s). Use Undo to restore the previous schedule.`);
 }
 
-// "Allocate rooms and times" (#exam-allocation) is drawn by React (frontend/src/exams, via
-// exams-bridge.js). This is its model: what awaits allocation, the search options, the preview
+// "Allocate rooms and times" (#exam-allocation) is drawn by React (frontend/src/exams), which
+// calls this model directly: what awaits allocation, the search options, the preview
 // (examReview) or else the exams that cannot fit and ways to fit them.
 function examAllocationModel(){
   if(examReview&&examReview.baseline!==JSON.stringify(data))examReview=null;

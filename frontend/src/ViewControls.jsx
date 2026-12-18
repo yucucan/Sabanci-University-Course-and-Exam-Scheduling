@@ -7,7 +7,7 @@ import { t } from './i18n.js';
 // count says how many are narrowing the list. Same structure and ids as the classic pages.
 export default function ViewControls({ view, active, onClear, sorts, sort, onSort, children }) {
   const [open, setOpen] = useState({ filters: false, sort: false });
-  // Drawn at once, like the bridges' actions, so the panel is open as soon as the click returns.
+  // Drawn at once, like the page actions, so the panel is open as soon as the click returns.
   const toggle = (which) => flushSync(() => setOpen((now) => ({ ...now, [which]: !now[which] })));
   const sortField = useField(view, sort, (el) => onSort(el.value));
   return (

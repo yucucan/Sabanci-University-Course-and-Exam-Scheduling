@@ -1,17 +1,14 @@
 // React entry point. React draws every page: App (App.jsx) fills #main, picking the page from the
 // route that frontend/react-shell.js hands over after each render() of the classic scripts. The
-// record dialog has its own root in <dialog id="editor"> (dialog-bridge.js mounts it).
+// record dialog has its own root in <dialog id="editor">, drawn when it first opens.
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import App from './App.jsx';
 import RecordDialog from './records/RecordDialog.jsx';
+import { installRecordDialog } from './records/dialogState.js';
 import './semesters/semesters.css';
 import './planning/planning.css';
 import './occupancy/occupancy.css';
-
-const roots = {
-  'record-dialog': RecordDialog,
-};
 
 function show(element, Component) {
   const root = createRoot(element);
@@ -22,13 +19,13 @@ function show(element, Component) {
 }
 
 window.DefterdarReact = {
-  mount(name, element) {
-    show(element, roots[name]);
-  },
   flush(update) {
     flushSync(update);
   },
 };
+
+// Every Add and Edit button opens the record dialog, which React draws in <dialog id="editor">.
+installRecordDialog((dialog) => show(dialog, RecordDialog));
 
 // Without react-shell.js (a test page that loads only some classic scripts) there is no app to draw.
 const main = document.getElementById('main');

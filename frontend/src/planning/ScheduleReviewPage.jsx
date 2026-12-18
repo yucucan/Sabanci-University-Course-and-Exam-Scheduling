@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import FitDiagnostics from './FitDiagnostics.jsx';
-import { planning, useBridge } from './store.js';
+import { planning, usePlanning } from './store.js';
 import { t } from '../i18n.js';
 import { Disruption, PlanningNav, Stat } from './common.jsx';
 
@@ -12,12 +12,12 @@ const STAGES = [
 ];
 
 // Schedule review (#planning). The candidate search, checks and apply step are the classic
-// engine in schedule-review.js; planning-bridge.js passes its state here.
+// engine in schedule-review.js; ./model.js reads its state.
 export default function ScheduleReviewPage() {
-  const [v, ref] = useBridge((p) => p.view());
+  const v = usePlanning((p) => p.view());
   const shared = v.shared;
   return (
-    <div ref={ref}>
+    <div>
       <div className="page-heading">
         <div>
           <h1>{t("Schedule review")}</h1>

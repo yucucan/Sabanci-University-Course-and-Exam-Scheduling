@@ -66,8 +66,8 @@ const shell = () => window.DefterdarShell;
 const subscribe = (notify) => shell().subscribe(notify);
 const read = () => shell().view();
 
-// Everything in #main. Each page reads its own bridge; drawing the app again after each render()
-// also draws the pages that have none (a language change on the Guide, for one).
+// Everything in #main. Each page reads the classic models through useModel; drawing the app again after
+// each render() also draws the pages that read nothing (a language change on the Guide, for one).
 export default function App() {
   const { route } = useSyncExternalStore(subscribe, read);
   const [Page, key] = pageFor(route);
