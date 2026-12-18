@@ -7,7 +7,7 @@ import { type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import App from './App.tsx';
-import RecordDialog from './records/RecordDialog.jsx';
+import RecordDialog from './records/RecordDialog.tsx';
 import { installRecordDialog } from './records/dialogState.ts';
 import { render } from './core/app.ts';
 import { shellHooks } from './core/react-shell.ts';

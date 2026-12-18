@@ -13,6 +13,8 @@ import { expose } from './expose.ts';
 // faculty (`choicesBy`, by the value of `dependsOn`).
 const RECORD_FIELD_DEPENDENCIES=[['campus','building','buildings','campus','name'],['faculty','department','departments','faculty','abbreviation']];
 // In the record dialog (`dialog`), a required number starts at 0.
+/** @param {import('../../../shared/workspace.ts').RecordKey} key @param {any} [record] @param {number} [parent] @param {{dialog?: boolean}} [options]
+ * @returns {import('./record-models.ts').RecordField[]} */
 function recordFieldsModel(key,record={},parent,{dialog=false}={}){
   const names=new Set(schemas[key].map(spec=>spec.key));
   return schemas[key].map(spec=>{
@@ -41,6 +43,7 @@ function recordFieldsModel(key,record={},parent,{dialog=false}={}){
 }
 
 // The weekly availability grid of a staff member or a classroom: one row per teaching block.
+/** @param {'instructors' | 'classrooms'} key @param {number} index @returns {import('./record-models.ts').AvailabilityRow[]} */
 function availabilityModel(key,index){
   const record=data[key][index],use40=usesSabanciBlocks();
   return Array.from({length:11},(_,i)=>i+8).map(hour=>{
@@ -49,6 +52,7 @@ function availabilityModel(key,index){
   });
 }
 // Available → Preferred → Unavailable → Available.
+/** @param {string} key @param {number} index @param {string} slot */
 function cycleAvailability(key,index,slot){
   const record=data[key]?.[index];if(!record)return;
   checkpoint();
@@ -61,6 +65,7 @@ function cycleAvailability(key,index,slot){
 // A record page; `tables` holds the search and column order of a course's lists. Courses list their sections, labs and term distributions (with links to the
 // teaching staff named in them); staff and classrooms show their availability and assignments, and
 // staff the constraints that name them.
+/** @param {string} key @param {number} index @param {Record<string, any>} [tables] @returns {import('./record-models.ts').RecordPageModel} */
 function recordPageModel(key,index,tables={}){
   const record=data[key]?.[index];
   if(!record)return {key,index,missing:true};
@@ -102,6 +107,8 @@ function recordPageModel(key,index,tables={}){
 // take extra weekly meetings; an exam being edited takes extra rooms with their proctors and surname
 // ranges (a new exam is placed by Allocate rooms and times instead); a constraint links teaching
 // staff through a picker.
+/** @param {import('../../../shared/workspace.ts').RecordKey} key @param {number} [index] @param {number} [parent]
+ * @returns {import('./record-models.ts').RecordDialogModel} */
 function recordDialogModel(key,index,parent){
   const adding=index===undefined,record=adding?{}:rowsFor(key,parent)[index]||{};
   const model={key,index,parent,adding,title:titles[key],hint:null,

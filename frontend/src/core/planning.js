@@ -206,6 +206,7 @@ function compareConstraints(a,b,sort){
 }
 // One group of constraints (hardConstraints or softConstraints) as cards, in `sort` order
 // (the Rules page's order: 'default' lists hard ones by name and soft ones by importance, highest first).
+/** @param {'hardConstraints' | 'softConstraints'} key @param {string} [sort] */
 function constraintGroupModel(key,sort='default'){
   const groupSort=sort==='default'?(key==='softConstraints'?'importance-desc':'name'):sort;
   const rules=data[key].map((rule,index)=>({
@@ -224,6 +225,7 @@ function blockPolicyModel(){
     :check.feasible
       ?`Feasible (${check.validPathsCount>=25?'25+':check.validPathsCount} conflict-free cohort path${check.validPathsCount===1?'':'s'})`
       :`Infeasible${check.bottleneckCourses.length?' · bottleneck: '+check.bottleneckCourses.join(', '):''}`;
+  /** @type {{kind: 'standardRule' | 'workbookBlock', index?: number, id: string, courses: string, policy: string, options: {value: string, label: string}[], status: string}[]} */
   const blocks=[];
   (data.standardRules||[]).forEach((rule,index)=>{
     if(rule.type!=='Different Time')return;
@@ -245,6 +247,7 @@ function blockPolicyModel(){
     .map(({c,index})=>({index,code:c.code,sections:c.sections.length,sectionPolicies:policies(c.sections),labs:c.labs.length,labPolicies:policies(c.labs)}));
   return {blocks,courses};
 }
+/** @param {{kind: string, index?: number, id: string}} block @param {string} value */
 function setBlockPolicy(block,value){
   checkpoint();
   if(block.kind==='standardRule'){
@@ -271,6 +274,7 @@ function setCourseStaffPolicies(index,mode){
 }
 
 // A course relationship table (standardRules or orderRules), with each rule's Hard/Soft strength.
+/** @param {'standardRules' | 'orderRules'} key @param {string} [query] @param {string} [sort] */
 function relationshipTableModel(key,query='',sort=''){
   const table=recordTableModel(key,{query,sort});
   return {...table,rows:table.rows.map(row=>({...row,enforcement:data[key][row.index].enforcement}))};
@@ -303,6 +307,7 @@ function toggleRelationshipStrength(key,index){
   const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
 }
 
+/** @type {[string, (course: import('../../../shared/workspace.ts').Course) => unknown][]} */
 const intakeColumns=[
   ['Course',c=>c.code],['Course title',c=>c.name],['SU credit',c=>c.credits],['Open status',c=>c.openStatus],
   ['Double coded course',c=>c.doubleCodedCourse],['Special approval',c=>c.specialApproval],['Total hrs/week',c=>c.weeklyHours],

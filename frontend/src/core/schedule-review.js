@@ -6,10 +6,14 @@ import { expose } from './expose.ts';
 
 
 const scheduleComparisonKey = STORAGE_KEY + '-schedule-comparison-v1';
+/** @typedef {ReturnType<typeof import('./proposal.js').computeScheduleMetrics>} ScheduleMetrics */
+/** @type {ReturnType<typeof buildScheduleReview> | null} */
 let scheduleReview = null;
+/** @type {{before: ScheduleMetrics, after: ScheduleMetrics, changes: any[], disruption: any, appliedAt: string} | null} */
 let scheduleComparison = null;
 try { scheduleComparison = JSON.parse(localStorage.getItem(scheduleComparisonKey)); } catch (_) {}
 
+/** @template T @param {any} workspace @param {() => T} inspect @returns {T} */
 function inspectWorkspace(workspace, inspect) {
   const current = data;
   setData(workspace);
@@ -244,6 +248,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
     const issues = scheduleIssues();
     const hardIssues = issues.filter(i => i.severity === 'error');
     const unplaced = sessions.filter(s => !isScheduled(s));
+    /** @type {{session: string, course: string, problem: string, wayToFit: string}[]} */
     const problemRows = [];
     const byDuration = new Map();
     const fastIdx = buildFastPlacementIndex(sessions);
@@ -410,6 +415,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
 }
 
 let inspectedWorkspaceSession = '';
+/** @type {ReturnType<typeof computeFitWaysComparison> | null} */
 let fitWaysComparison = null;
 
 function computeFitWaysComparison(stage = scheduleSettings.stage, seatWeight = scheduleSettings.seatWeight) {
@@ -437,8 +443,9 @@ function computeFitWaysComparison(stage = scheduleSettings.stage, seatWeight = s
       ruleChanges: rev.constraintChanges.length
     };
   });
-  fitWaysComparison = {inputHash: inHash, options};
-  return fitWaysComparison;
+  const comparison = {inputHash: inHash, options};
+  fitWaysComparison = comparison;
+  return comparison;
 }
 
 // Room type a session needs. A lab keeps the type of its current room; an unplaced lab
@@ -508,6 +515,7 @@ function inspectWorkspaceSection(sectionLabelTarget, targetWorkspace = data) {
     const allBlocks = configuredBlocks(duration);
     const dayUpperList = days.map(d => d.toUpperCase());
 
+    /** @type {{window: string, status: string, rule: string, detail: string}[]} */
     const candidateWindows = [];
     const byRule = {};
     let selfValidWindows = 0;

@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+import { t } from './i18n.ts';
+
+/** One day of a block; `none` where the day has no teaching block. */
+export interface HeatCell {
+  day: string;
+  none?: boolean;
+}
+export interface HeatRow<C extends HeatCell> {
+  start: string;
+  end: string;
+  cells: C[];
+}
+
+// The weekly heatmap of Room occupancy and staff availability: one row per teaching block, one
+// column per day. Cells without a configured block show a dash; renderCell draws the others.
+export function HeatmapTable<C extends HeatCell>({ caption, days, rows, renderCell }: { caption: string; days: string[]; rows: HeatRow<C>[]; renderCell: (cell: C) => ReactNode }) {
+  return (
+    <div className="occupancy-scroll">
+      <table className="heatmap">
+        <caption className="sr-only">{t(caption)}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t('Time')}</th>
+            {days.map((day) => (
+              <th scope="col" key={day}>
+                {t(day)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.start + row.end}>
+              <th scope="row">
+                {row.start}
+                <small>{row.end}</small>
+              </th>
+              {row.cells.map((c) =>
+                c.none ? (
+                  <td key={c.day} aria-label={t('No teaching block')}>
+                    —
+                  </td>
+                ) : (
+                  <td key={c.day}>{renderCell(c)}</td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function HeatLegend({ less, more, note }: { less: string; more: string; note?: string }) {
+  return (
+    <div className="heat-legend">
+      <span>{t(less)}</span>
+      {[0, 1, 2, 3, 4].map((level) => (
+        <i key={level} className={'heat-' + level} />
+      ))}
+      <span>{t(more)}</span>
+      {note && <span>{t(note)}</span>}
+    </div>
+  );
+}

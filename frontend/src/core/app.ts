@@ -201,7 +201,7 @@ function rowsFor(key: RecordKey, parent?: number): FormRecord[] {
   return (parent === undefined ? data[key as TableKey] : data.courses[parent][key as CourseTableKey]) as FormRecord[];
 }
 
-// Add and Edit open the record dialog. React draws it (src/records/dialogState.js sets editHooks.open).
+// Add and Edit open the record dialog. React draws it (src/records/dialogState.ts sets editHooks.open).
 const editHooks: { open: ((key: RecordKey, index?: number, parent?: number) => void) | null } = { open: null };
 function edit(key: RecordKey, index?: number, parent?: number): void {
   activeEdit = { key, index, parent };

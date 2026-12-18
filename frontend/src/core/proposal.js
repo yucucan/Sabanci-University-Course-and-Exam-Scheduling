@@ -58,7 +58,7 @@ function resetViewFilters(page){
 }
 function currentRoute(){return (location.hash.slice(1)||'dashboard');}
 
-// The courses that pass the Courses list's filters (frontend/src/courses/view.js): search, subject,
+// The courses that pass the Courses list's filters (frontend/src/courses/view.ts): search, subject,
 // open status, In schedule and the capacity range.
 function filteredCourseIndices(view={}){
   const courseView={query:'',department:'',status:'',scheduleStatus:'',min:'',max:'',...view};
@@ -90,7 +90,8 @@ function courseListModel(view={}){
   };
 }
 
-const timetableStudio={mode:'classroom',building:'',department:'',selectedKey:'',paintMode:false,targetSlot:null,showAllCampus:false};
+const timetableStudio={mode:/** @type {'classroom' | 'instructor' | 'course'} */ ('classroom'),building:'',department:'',selectedKey:'',paintMode:false,
+  targetSlot:/** @type {{day: string, start: string} | null} */ (null),showAllCampus:false};
 
 function studioBrowserAutoFocus(){
   if(timetableStudio.showAllCampus)return;
@@ -187,6 +188,7 @@ function sessionCardModel(s,{hideClassroom=false,hideInstructor=false,roomCapaci
 
 // The geometry of a weekly calendar: days, :40 teaching slots (closed, preferred, or a drop target
 // for the selected session), unavailable hours of the focused room or person, and laid-out sessions.
+/** @param {any[]} sessions @param {{entity?: {availability?: Record<string, string>} | null, weekends?: boolean, selectedSession?: any, paintMode?: boolean}} [options] */
 function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,paintMode=false}={}){
   const displayedDays=weekends||sessions.some(s=>['SATURDAY','SUNDAY'].includes(s.day))?days:days.slice(0,5);
   const bounds=timeBounds(sessions),slots=[],availabilityOffset=usesSabanciBlocks()?40:0;
@@ -209,10 +211,10 @@ function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,
           return {start:clock(time),hour,closed,preferred,drop:dropMap&&!closed?(dropMap.get(`${upper}-${time}`)||''):'',
             top:y(time),height:Math.min(60,bounds.end-time)/60*rowHeight,label:`${day} ${clock(time)} ${closed?'Closed to teaching':'Teaching slot'}`};
         }),
-        unavailable:entity?Object.entries(entity.availability||{}).filter(([key,value])=>value==='Unavailable'&&Number(key.split('-')[0])===dayIndex).map(([key])=>{
+        unavailable:entity?Object.entries(entity.availability||{}).filter(([key,value])=>value==='Unavailable'&&Number(key.split('-')[0])===dayIndex).flatMap(([key])=>{
           const start=Number(key.split('-')[1])*60+availabilityOffset,top=Math.max(bounds.start,start),end=Math.min(bounds.end,start+(availabilityOffset?50:60));
-          return end>top?{key,top:y(top),height:(end-top)/60*rowHeight}:null;
-        }).filter(Boolean):[],
+          return end>top?[{key,top:y(top),height:(end-top)/60*rowHeight}]:[];
+        }):[],
         events:layoutEvents(sessions.filter(s=>s.day===upper).sort(order)).map(({session,lane,columns})=>({
           session,lane,columns,top:y(minutes(session.start)),height:(minutes(session.end)-minutes(session.start))/60*rowHeight
         }))
@@ -221,7 +223,8 @@ function calendarModel(sessions,{entity=null,weekends=true,selectedSession=null,
   };
 }
 
-const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',relax:{splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false}};
+const scheduleSettings={stage:'initial',seatWeight:70,surgePercent:0,capacityDay:'',capacitySlot:'',disruptionFilter:'',
+  relax:/** @type {Record<string, boolean>} */ ({splitOversizedSections:false,unlockFixedTimes:false,softRulesAndCohorts:false,relaxTravelAndGap:false,allowRoomOverflow:false,ignoreUnavailability:false})};
 
 function computeScheduleMetrics(precomputedIssues=null){
   const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=precomputedIssues||scheduleIssues();

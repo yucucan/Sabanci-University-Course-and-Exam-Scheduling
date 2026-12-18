@@ -210,7 +210,7 @@ function readForm(form,key){
   if(meetings)record.additionalMeetings=[...meetings.children].map(row=>{
     const meeting=Object.fromEntries([...row.querySelectorAll('[data-meeting-field]')].map(input=>[input.dataset.meetingField,input.value]));
     if(row.dataset.fixedTime==='true')meeting.fixedTime=true;
-    // The meeting as it was saved (frontend/src/records/RecordDialog.jsx), so fields the form does
+    // The meeting as it was saved (frontend/src/records/RecordDialog.tsx), so fields the form does
     // not show are kept.
     const merged={...JSON.parse(row.dataset.meetingSource||'{}'),...meeting};
     if(merged.blocks!==undefined)merged.blocks=freshBlocks(merged,merged.blocks);
@@ -550,6 +550,7 @@ function workspaceIssues() {
 // text includes `query`, in `sort` order (a column key, -desc for descending; otherwise `order`, or
 // the records' own order). `cell(record,key)` can show a column differently; search and sorting use
 // what is shown, and a sort by a number column compares numbers.
+/** @param {any} key @param {{query?: string, sort?: string, order?: any, cell?: any, parent?: any, link?: any}} [options] */
 function recordTableModel(key,{query='',sort='',order=null,cell=null,parent,link=null}={}){
   const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
   // `link(record, column)` may make a cell a link: {href, text}.
@@ -599,6 +600,8 @@ function generalModel(tables={}){
 }
 
 // Schedule checks (#issues) is drawn by React (frontend/src/checks). This is its model: every finding, the counts per category and severity, and the sidebar badge's summary.
+/** @returns {{issues: (import('../IssueCard.tsx').Issue & {key: number})[],
+ *   counts: Record<'capacity' | 'travel' | 'cohort' | 'waste' | 'errors' | 'warnings' | 'total', number>}} */
 function scheduleChecksModel(){
   const issues=scheduleIssues(),errors=issues.filter(i=>i.severity==='error').length;
   window.__lastIssuesSummary={len:issues.length,hard:errors};

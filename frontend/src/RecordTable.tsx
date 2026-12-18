@@ -11,26 +11,26 @@ export interface RecordTableRow {
 }
 
 /** A table as recordTableModel (src/core/workspace.js) gives it, with the list's search and order. */
-export interface RecordTableView {
+export interface RecordTableView<R extends RecordTableRow = RecordTableRow> {
   key: RecordKey;
   parent?: number;
   title: string;
   columns: { key: string; label: string }[];
   total: number;
-  rows: RecordTableRow[];
+  rows: R[];
   query: string;
   sort: string;
 }
 
-interface Props {
+interface Props<R extends RecordTableRow> {
   /** The page's view: the search box shows the table's query again when it changes. */
   view: unknown;
-  table: RecordTableView;
+  table: RecordTableView<R>;
   onQuery: (query: string) => void;
   onSort: (column: string) => void;
   readOnly: boolean;
-  extra?: { label: string; render: (row: RecordTableRow) => ReactNode }[];
-  actions?: (row: RecordTableRow) => ReactNode;
+  extra?: { label: string; render: (row: R) => ReactNode }[];
+  actions?: (row: R) => ReactNode;
   tools?: ReactNode;
   empty?: string;
   addLabel?: string;
@@ -42,7 +42,7 @@ interface Props {
 // adds buttons before Edit, and `tools` goes after the Add button. A table of a course's sections,
 // labs or distributions carries `parent` (the course), which the dialogs need; a cell with a link
 // (`row.links`) is drawn as one.
-export default function RecordTable({ view, table, onQuery, onSort, readOnly, extra = [], actions, tools, empty, addLabel }: Props) {
+export default function RecordTable<R extends RecordTableRow>({ view, table, onQuery, onSort, readOnly, extra = [], actions, tools, empty, addLabel }: Props<R>) {
   const search = useField<HTMLInputElement>(view, table.query, (el) => onQuery(el.value), 'input');
   const order = (key: string): 'ascending' | 'descending' | 'none' => (table.sort === key ? 'ascending' : table.sort === key + '-desc' ? 'descending' : 'none');
   return (

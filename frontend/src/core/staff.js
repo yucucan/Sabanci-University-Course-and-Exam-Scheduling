@@ -21,9 +21,10 @@ if (typeof window !== 'undefined') {
   window.leadPairConflictsChecked = leadPairConflictsChecked;
 }
 // The teaching-staff pages' filters and order (`view` below). They are React's
-// (frontend/src/staff/view.js); these are their starting values. `sort` orders the people in scope.
+// (frontend/src/staff/view.ts); these are their starting values. `sort` orders the people in scope.
 function staffViewDefaults() {
-  return {roles: [], faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '', slot: null, weekends: false, sort: 'name'};
+  return {roles: /** @type {string[]} */ ([]), faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '',
+    slot: /** @type {{day: string, start: string, end: string} | null} */ (null), weekends: false, sort: 'name'};
 }
 const staffName = person => person.name + ' ' + person.surname;
 const staffRole = person => person.role || 'Instructor';
@@ -145,13 +146,17 @@ function staffInScope(view = staffViewDefaults()) {
     .sort((a, b) => compareRecords(a.record, b.record, sort)).map(({person}) => person);
 }
 // The three teaching-staff pages are drawn by React (frontend/src/staff) from these models (via
-// src/staff/model.js): the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
+// src/staff/model.ts): the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
 // and a person's schedule (#instructors/schedule/EMAIL). The page functions below only stand in
 // until React is loaded.
 function staffUnscheduledCount(people) {
   const emails = new Set(people.map(person => person.email));
   return allSessions().filter(s => !isScheduled(s) && sessionStaff(s).some(p => emails.has(p.email))).length;
 }
+/** @typedef {{key: string, name: string, courseIndex: number, day: string, start: string, end: string, classroom: string, assignment: string}} StaffSessionView */
+/** @typedef {{index: number, email: string, href: string, name: string, role: string, department: string, faculty: string, style: string, label: string,
+ *   hours: string, min: number, max: number, aboveMax: boolean, sessions: StaffSessionView[], search: string}} StaffFinderRow */
+/** @returns {StaffSessionView} */
 const staffSessionView = (person, s) => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end,
   classroom: s.classroom, assignment: staffAssignment(person, s)});
 
@@ -162,6 +167,7 @@ function staffFinderBase(view = staffViewDefaults()) {
   const valid = (!staffView.day || dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope(staffView);
   const schedMap = valid ? staffSessionMap(true) : new Map();
   const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end, '', schedMap.get(person.email) || [])})) : [];
+  /** @type {StaffFinderRow[]} */
   const rows = states
     .filter(state => !staffView.status || (staffView.status === 'free' ? state.free : staffView.status === 'busy' ? state.busy : staffView.status === 'conflict' ? state.collision || state.busy && state.blocked : state.blocked))
     .map(state => {
@@ -259,6 +265,7 @@ function roomCandidates(session,...args){
   return roomCandidatesByRoom(session,...args).map(candidate=>({...candidate,reasons:[...new Set([...candidate.reasons,...problems])]}));
 }
 // Every finding: the workspace's (workspaceIssues, workspace.js), then the staff's.
+/** @returns {import('../IssueCard.tsx').Issue[]} */
 function scheduleIssues(){
   const issues=workspaceIssues(),sessions=allSessions();
   const byEmail=new Map(data.instructors.map(p=>[p.email,p]));

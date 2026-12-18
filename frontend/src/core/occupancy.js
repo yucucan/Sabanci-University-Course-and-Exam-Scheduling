@@ -4,11 +4,11 @@ import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, mi
 import { expose } from './expose.ts';
 
 
-// The room pages' filters and order (`view` below). They are React's (frontend/src/occupancy/view.js);
+// The room pages' filters and order (`view` below). They are React's (frontend/src/occupancy/view.ts);
 // these are their starting values. `sort` orders the rooms in scope.
 function roomViewDefaults() {
-  return {types: [], campus: '', building: '', minSeats: 0, day: '', start: '08:40', end: '19:30', status: '', query: '',
-    weekends: false, selectedSlot: null, sort: 'code'};
+  return {types: /** @type {string[]} */ ([]), campus: '', building: '', minSeats: 0, day: '', start: '08:40', end: '19:30', status: '', query: '',
+    weekends: false, selectedSlot: /** @type {{day: string, start: string, end: string} | null} */ (null), sort: 'code'};
 }
 const planningView = {session: '', requiredType: '', spaceWeight: 70};
 const dayCodes = () => days.map(day => day.toUpperCase());
@@ -135,7 +135,7 @@ function teachingHeatmapRows(visibleDays) {
 }
 
 // The campus heatmap (#occupancy) is drawn by React (frontend/src/occupancy) from these models
-// (via src/occupancy/model.js), for the page's `view` (src/occupancy/view.js: weekends and the inspected
+// (via src/occupancy/model.ts), for the page's `view` (src/occupancy/view.ts: weekends and the inspected
 // block too).
 function occupancyModel(view = roomViewDefaults()) {
   const roomView = {...roomViewDefaults(), ...view};
@@ -173,6 +173,8 @@ function statusLabel(state) {
   return ['free', 'Free'];
 }
 
+/** @returns {null | {day: string, start: string, end: string, free: number, occupied: number, blocked: number,
+ *   rooms: {code: string, href: string, name: string, capacity: number, style: string, label: string, detail: string}[]}} */
 function slotInspectorModel(view = roomViewDefaults()) {
   const slot = view.selectedSlot;
   if (!slot) return null;
@@ -185,7 +187,7 @@ function slotInspectorModel(view = roomViewDefaults()) {
 }
 
 // The classroom finder (#classrooms) is drawn by React (frontend/src/occupancy) from this model
-// (via src/occupancy/model.js): rooms in scope that are free, occupied or unavailable during a window.
+// (via src/occupancy/model.ts): rooms in scope that are free, occupied or unavailable during a window.
 function classroomFinderModel(view = roomViewDefaults()) {
   const roomView = {...roomViewDefaults(), ...view};
   const valid = (!roomView.day || dayCodes().includes(roomView.day)) && windowValid(roomView.start, roomView.end);
@@ -200,7 +202,7 @@ function classroomFinderModel(view = roomViewDefaults()) {
       return {room, index: data.classrooms.indexOf(room), code: room.code, href: roomHref(room.code), name: room.name, type: roomTitle(room.type),
         building: room.building, capacity: room.capacity, style, label, occupied: state.occupied, blocked: state.blocked,
         seatFill: state.seatFill, peakDemand: state.peakDemand, over: state.peakDemand > room.capacity,
-        sessions: state.sessions.map(s => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end}))};
+        sessions: /** @type {{key: string, name: string, courseIndex: number, day: string, start: string, end: string}[]} */ (state.sessions.map(s => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end})))};
     });
   return {
     valid, day: roomView.day, start: roomView.start, end: roomView.end, status: roomView.status, query: roomView.query,

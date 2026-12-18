@@ -5,6 +5,7 @@ import { downloadCsvFile } from './spreadsheet-io.js';
 import { expose } from './expose.ts';
 
 
+/** @type {ReturnType<typeof buildExamReview> | null} */
 let examReview=null;
 let avoidExamTeachingConflicts=true;
 const examRelaxSettings={splitAcrossRooms:false,allowSameCourseParallel:false,rescheduleAssigned:false,allowSeatOverflow:false,ignoreUnavailability:false};
@@ -494,6 +495,7 @@ function proctorBoardModel(){
     })
   };
 }
+/** @param {'uncoveredOnly' | 'date' | 'roleFilter'} field @param {any} value */
 function setProctorBoard(field,value){proctorBoardState[field]=value;render();}
 function setBookingProctor(examIndex,roomCode,email){
   checkpoint();
