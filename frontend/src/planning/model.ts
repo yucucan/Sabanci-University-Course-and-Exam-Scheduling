@@ -27,7 +27,7 @@ function sharedTerm() {
 }
 
 function issueView(issue: Issue) {
-  return { severity: issue.severity, title: issue.title, description: issue.description, courseIndex: issue.courseIndex };
+  return { severity: issue.severity, title: issue.title, description: issue.description, text: issue.text, courseIndex: issue.courseIndex };
 }
 
 function fitView() {

@@ -3,7 +3,7 @@ import type { BlockPolicy, Classroom, Course, Lab, RecordKey, Section, TableKey,
 import type { Issue } from '../IssueCard.tsx';
 import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
 import type { FormRecord } from './app.ts';
-import { english } from '../i18n.ts';
+import { english, type MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -406,23 +406,26 @@ function workspaceIssues(): WorkspaceIssue[] {
   const roomByCode=new Map(data.classrooms.map(r=>[r.code,r]));
   const instByName=new Map(data.instructors.map(p=>[p.name+' '+p.surname,p]));
   const dayNamesUpper=days.map(d=>d.toUpperCase());
-  const add=(severity: Issue['severity'],title: string,description: string,s: { courseIndex: number },category='capacity')=>issues.push({severity,title,description,courseIndex:s.courseIndex,category});
+  // A finding's description is written from its key and values: in English here, which later checks match on,
+  // and in the current language by IssueCard.
+  const add=(severity: Issue['severity'],title: string,key: MessageKey,params: Record<string, string | number>,s: { courseIndex: number },category='capacity')=>
+    issues.push({severity,title,description:english(key,params),text:{key,params},courseIndex:s.courseIndex,category});
   for(const s of sessions) {
     const room=s.classroom?roomByCode.get(s.classroom):null,instructor=s.instructor?instByName.get(s.instructor):null,course=data.courses[s.courseIndex];
-    if(!room&&!(s.sourceType&&!s.classroom))add('error','Missing classroom',s.classroom?`${s.name} refers to ${s.classroom}.`:`${s.name} needs a classroom.`,s,'capacity');
-    if(!instructor)add('error','Missing instructor',s.instructor?`${s.name} refers to ${s.instructor}.`:`${s.name} needs an instructor.`,s,'capacity');
-    if(room&&s.demand>room.capacity)add('error','Room capacity overflow',`${s.name}: ${s.demand} students assigned to ${room.capacity} seats in ${room.code} (+${s.demand-room.capacity} overflow).`,s,'capacity');
-    if(room&&room.capacity>=180&&s.demand>0&&s.demand<=50&&s.demand/room.capacity<=0.22)add('warning','Under-utilized large classroom (wasted capacity)',`${s.name} fills only ${s.demand} of ${room.capacity} seats (${Math.round(s.demand/room.capacity*100)}%) in ${room.code}, leaving ${room.capacity-s.demand} seats unused.`,s,'waste');
+    if(!room&&!(s.sourceType&&!s.classroom))add('error','Missing classroom',s.classroom?'checks.descRefersTo':'checks.descNeedsClassroom',{session:s.name,ref:s.classroom||''},s,'capacity');
+    if(!instructor)add('error','Missing instructor',s.instructor?'checks.descRefersTo':'checks.descNeedsInstructor',{session:s.name,ref:s.instructor||''},s,'capacity');
+    if(room&&s.demand>room.capacity)add('error','Room capacity overflow','checks.descOverflow',{session:s.name,demand:s.demand,capacity:room.capacity,room:room.code,over:s.demand-room.capacity},s,'capacity');
+    if(room&&room.capacity>=180&&s.demand>0&&s.demand<=50&&s.demand/room.capacity<=0.22)add('warning','Under-utilized large classroom (wasted capacity)','checks.descUnderused',{session:s.name,demand:s.demand,capacity:room.capacity,percent:Math.round(s.demand/room.capacity*100),room:room.code,unused:room.capacity-s.demand},s,'waste');
     if(room&&course?.classRequirements&&s.kind==='Section'&&['Computer Laboratory','Science Lab'].includes(course.classRequirements)&&room.type!==course.classRequirements){
-      add('warning','Technical room requirement mismatch',`${s.name} requests ${course.classRequirements} (Class Reqs) but is placed in ${room.code} (${room.type}).`,s,'capacity');
+      add('warning','Technical room requirement mismatch','checks.descTechMismatch',{session:s.name,requirement:String(course.classRequirements),room:room.code,type:room.type},s,'capacity');
     }
-    if(!isScheduled(s)){add('warning','Unplaced session (awaiting time block)',`${s.name} (${s.demand} students) needs an assigned day and time block.`,s,'waste');continue;}
+    if(!isScheduled(s)){add('warning','Unplaced session (awaiting time block)','checks.descUnplaced',{session:s.name,demand:s.demand},s,'waste');continue;}
     const blocks=teachingBlockCount(s.start,s.end)||(s.sourceType&&s.blocks===4&&s.start.endsWith(':40')&&minutes(s.end)-minutes(s.start)===230?4:0);
-    if(use40&&!blocks)add('warning','Meeting outside teaching block format',`${sessionLabel(s)} must match its approved teaching blocks.`,s,'capacity');
+    if(use40&&!blocks)add('warning','Meeting outside teaching block format','checks.descOutsideBlocks',{session:sessionLabel(s)},s,'capacity');
     if(use40&&blocks){
       for(let t=minutes(s.start);t<minutes(s.end);t+=60){
         if(teachingSlots.has(s.day+'-'+t))continue;
-        add('error','Meeting outside configured teaching hours',`${sessionLabel(s)} uses a closed block on ${s.day} at ${clock(t)}.`,s,'capacity');
+        add('error','Meeting outside configured teaching hours','checks.descClosedBlock',{session:sessionLabel(s),day:s.day,time:clock(t)},s,'capacity');
         break;
       }
     }
@@ -434,7 +437,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const [hour]=unavailableHours(entity,dayIndex,s.start,s.end);
       if(hour!==undefined){
         const slotLabel=use40?`${String(hour).padStart(2,'0')}:40–${String(hour+1).padStart(2,'0')}:30`:`${String(hour).padStart(2,'0')}:00`;
-        add('error',`${label} unavailable`,`${sessionLabel(s)} overlaps an unavailable window (${slotLabel}).`,s,'capacity');
+        add('error',`${label} unavailable`,'checks.descUnavailableWindow',{session:sessionLabel(s),slot:slotLabel},s,'capacity');
       }
     }
   }
@@ -453,15 +456,15 @@ function workspaceIssues(): WorkspaceIssue[] {
         if(a.courseIndex===b.courseIndex&&(
           a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
           b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
-        ))add('error','Linked lecture overlap',`${a.name} and ${b.name} overlap on ${a.day}.`,a,'cohort');
-        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap',`${a.name} and ${b.name} overlap in ${a.classroom} on ${a.day} (${a.start}–${a.end}).`,a,'capacity');
+        ))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity');
         const pairChecked=later.leadPairConflictsChecked(a,b);
-        if(a.instructor&&a.instructor===b.instructor&&pairChecked)add('error','Instructor overlap',`${a.name} and ${b.name} overlap for ${a.instructor} on ${a.day}.`,a,'capacity');
+        if(a.instructor&&a.instructor===b.instructor&&pairChecked)add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity');
         const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
         if(ca&&cb&&ca!==cb){
           for(const da of ca.distributions||[])for(const db of cb.distributions||[]){
             if(da.department===db.department&&da.term===db.term&&da.percentage>=50&&db.percentage>=50){
-              add('error','Student cohort clash (same department & term)',`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}) for ${da.department} Term ${da.term} students.`,a,'cohort');
+              add('error','Student cohort clash (same department & term)','checks.descCohortClash',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,department:da.department,term:da.term},a,'cohort');
             }
           }
         }
@@ -470,13 +473,13 @@ function workspaceIssues(): WorkspaceIssue[] {
         const gapMin=minutes(second.start)-minutes(first.end);
         const roomA=first.classroom?roomByCode.get(first.classroom):null,roomB=second.classroom?roomByCode.get(second.classroom):null;
         if(first.classroom&&first.classroom===second.classroom&&roomA&&gapMin<roomA.gap){
-          add('error','Classroom turnaround gap violation',`${roomA.code} has ${gapMin} min between ${first.name} (${first.end}) and ${second.name} (${second.start}); requires ${roomA.gap} min turnaround.`,first,'travel');
+          add('error','Classroom turnaround gap violation','checks.descTurnaround',{room:roomA.code,gap:gapMin,a:first.name,end:first.end,b:second.name,start:second.start,required:roomA.gap},first,'travel');
         }
         const skipTravel=!later.leadConflictsChecked(first)||!later.leadConflictsChecked(second);
         if(first.instructor&&first.instructor===second.instructor&&!skipTravel&&roomA&&roomB){
           const travel=minTravelMinutes(roomA,roomB);
           if(travel>0&&gapMin<travel){
-            add('error','Unreachable consecutive buildings (travel time)',`${first.instructor} has ${gapMin} min between ${first.name} (${roomA.code}, ${roomA.building}) and ${second.name} (${roomB.code}, ${roomB.building}); requires ${travel} min travel.`,first,'travel');
+            add('error','Unreachable consecutive buildings (travel time)','checks.descTravel',{person:first.instructor,gap:gapMin,a:first.name,roomA:roomA.code,buildingA:roomA.building,b:second.name,roomB:roomB.code,buildingB:roomB.building,travel},first,'travel');
           }
         }
       }
@@ -491,7 +494,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const cohortCheck=later.checkBlockCohortFeasibility(data,tokens);
       if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
         const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
-        add(sev,`Academic block cohort infeasibility: ${rule.name}`,`No conflict-free section combination exists across ${cohortCheck.coursesChecked.join(', ')}${cohortCheck.bottleneckCourses.length?` (bottleneck: ${cohortCheck.bottleneckCourses.join(', ')})`:''}.`,{courseIndex:firstIdx},'cohort');
+        add(sev,`Academic block cohort infeasibility: ${rule.name}`,cohortCheck.bottleneckCourses.length?'checks.descNoCombinationBottleneck':'checks.descNoCombinationExists',{courses:cohortCheck.coursesChecked.join(', '),bottleneck:cohortCheck.bottleneckCourses.join(', ')},{courseIndex:firstIdx},'cohort');
       }
       continue;
     }
@@ -501,16 +504,16 @@ function workspaceIssues(): WorkspaceIssue[] {
         tokens.some(other=>other!==token&&(other===b.course||other===b.name))))continue;
       if(rule.type==='Different Time'&&bPolicy==='Lectures Only'&&(a.kind!=='Section'||b.kind!=='Section'))continue;
       if(rule.type==='Same Time'&&(a.day!==b.day||a.start!==b.start)){
-        add(sev,`Rule violation: ${rule.name}`,`${a.name} and ${b.name} must start on the same day and at the same time.`,a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort');
       }
       if(rule.type==='Same Day'&&a.day!==b.day){
-        add(sev,`Rule violation: ${rule.name}`,`${a.name} and ${b.name} must be scheduled on the same day.`,a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descSameDay',{a:a.name,b:b.name},a,'cohort');
       }
       if(rule.type==='Different Time'&&a.day===b.day&&a.start<b.end&&b.start<a.end){
-        add(sev,`Academic block violation: ${rule.name}`,`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}), violating "${rule.name}".`,a,'cohort');
+        add(sev,`Academic block violation: ${rule.name}`,'checks.descRuleOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,rule:rule.name},a,'cohort');
       }
       if(rule.type==='Different Day'&&a.day===b.day){
-        add(sev,`Rule violation: ${rule.name}`,`${a.name} and ${b.name} are both scheduled on ${a.day}.`,a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descDifferentDay',{a:a.name,b:b.name,day:a.day},a,'cohort');
       }
     }
   }
@@ -530,14 +533,14 @@ function workspaceIssues(): WorkspaceIssue[] {
         const cohortCheck=later.checkBlockCohortFeasibility(data,codes);
         if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
           const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
-          add('warning',`Academic block cohort infeasibility: ${blockId}`,`No conflict-free section combination was found across ${cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')}.`,{courseIndex:firstIdx},'cohort');
+          add('warning',`Academic block cohort infeasibility: ${blockId}`,'checks.descNoCombination',{courses:cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')},{courseIndex:firstIdx},'cohort');
         }
       }
       const inBlock=scheduled.filter(s=>courseSet.has(s.course));
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
         if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
-          add('error',`Academic block violation: ${blockId}`,`${a.name} and ${b.name} overlap on ${a.day} (${a.start}–${a.end}) in ${blockId}.`,a,'cohort');
+          add('error',`Academic block violation: ${blockId}`,'checks.descBlockOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,block:blockId},a,'cohort');
         }
       }
       if(bPolicy===BLOCK_TEAM_RULE||bPolicy==='Multi-Section Choice'){
@@ -554,7 +557,7 @@ function workspaceIssues(): WorkspaceIssue[] {
           const singleMeetings=[...singleSections.values()][0];
           for(const [multi,multiSections] of lectures)if(count(multi)>1){
             const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end)));
-            if(!clear)add('error',`Academic block violation: ${blockId}`,`Every placed lecture section of ${multi} overlaps ${single}, so ${blockId} students cannot take both.`,singleMeetings[0],'cohort');
+            if(!clear)add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},singleMeetings[0],'cohort');
           }
         }
       }
@@ -567,14 +570,14 @@ function workspaceIssues(): WorkspaceIssue[] {
     const dayIdx=(d: string)=>days.map(x=>x.toUpperCase()).indexOf(d);
     for(const b of bList)for(const a of aList){
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
-        add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,`${a.name} (${a.day} ${a.start}) is scheduled before ${b.name} (${b.day} ${b.start}).`,b,'cohort');
+        add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort');
       }
     }
   }
   for(const c of data.courses) {
     if(!courseIsEnabled(c))continue;
     const sum=c.distributions.reduce((n,r)=>n+r.percentage,0);
-    if(c.distributions.length&&sum!==100)add('warning','Distribution total',`${c.code} distributions total ${sum}%; expected 100%.`,{courseIndex:data.courses.indexOf(c)},'cohort');
+    if(c.distributions.length&&sum!==100)add('warning','Distribution total','checks.descDistribution',{course:c.code,sum},{courseIndex:data.courses.indexOf(c)},'cohort');
   }
   return issues;
 }

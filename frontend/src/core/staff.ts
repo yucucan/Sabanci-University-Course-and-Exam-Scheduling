@@ -6,7 +6,10 @@ import type { Instructor, RecordKey, StaffPolicy, StaffRole, Workspace } from '.
 import type { Issue } from '../IssueCard.tsx';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
-import type { MessageKey } from '../i18n.ts';
+import { english, type MessageKey } from '../i18n.ts';
+
+// A finding's description, in English (which the engines match on) and as a key for IssueCard.
+const described = (key: MessageKey, params: Record<string, string | number>) => ({ description: english(key, params), text: { key, params } });
 import { expose } from './expose.ts';
 
 /** What decides how a session's lead instructor is checked for clashes. */
@@ -283,7 +286,7 @@ function scheduleIssues(): Issue[] {
     for(const [field,role]of assistantFields){
       if(!session[field])continue;
       const person=byEmail.get(session[field]!);
-      if(!person||staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,description:`${session.name} needs an existing staff member with this role.`,courseIndex:session.courseIndex});
+      if(!person||staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex});
     }
     if(isScheduled(session)){
       const lead=byName.get(session.instructor||'');
@@ -300,16 +303,16 @@ function scheduleIssues(): Issue[] {
     if(!assigned.length)continue;
     assigned.forEach((a,i)=>{
       const roleA=staffAssignment(person,a);
-      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',description:`${staffName(person)} is unavailable during ${a.name}.`,courseIndex:a.courseIndex});
+      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name}),courseIndex:a.courseIndex});
       assigned.slice(i+1).forEach(b=>{
         const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
-        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',description:`${staffName(person)} is assigned to ${a.name} and ${b.name} at the same time.`,courseIndex:a.courseIndex});
+        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
       });
     });
     for(const day of dayList){
       const daily=assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s))),hours=occupiedMinutes(daily)/60;
-      if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',description:`${staffName(person)}: ${hours.toFixed(1)} scheduled hours on ${day}; maximum ${person.max}.`,courseIndex:daily[0].courseIndex});
+      if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
     }
   }
   return issues;

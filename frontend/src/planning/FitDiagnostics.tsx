@@ -1,6 +1,6 @@
 import { planning, usePlanning } from './store.ts';
 import { english, num, t, tOption, type MessageKey } from '../i18n.ts';
-import { issueTitle, tierTitle } from '../IssueCard.tsx';
+import { issueDescription, issueTitle, tierTitle } from '../IssueCard.tsx';
 import type { FitView } from './model.ts';
 
 type Fit = Extract<FitView, { empty: false }>;
@@ -62,7 +62,7 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
                   <td>{r.session}</td>
                   <td>{r.course}</td>
                   <td>{problemLabel(r.problem)}</td>
-                  <td>{r.wayToFit}</td>
+                  <td>{r.wayText ? issueDescription({ description: r.wayToFit, text: r.wayText }) : r.wayToFit}</td>
                   <td>
                     {inspectable.has(r.session) ? (
                       <button type="button" data-inspect-session={r.session} onClick={() => planning().inspect(r.session)}>

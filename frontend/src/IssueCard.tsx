@@ -1,4 +1,4 @@
-import { english, t, type MessageKey } from './i18n.ts';
+import { english, getLang, num, t, tOption, type MessageKey } from './i18n.ts';
 
 // A finding's title as the checks write it (in English, which the checks also match on), shown in the
 // current language. Titles that carry a name ("Rule violation: X") keep the name.
@@ -42,6 +42,19 @@ export function tierTitle(label: string): string {
   return key && english(key) === label ? t(key) : label;
 }
 
+/**
+ * A finding's description in the current language. Its values are records' own names and figures:
+ * numbers are written the language's way, fixed values (days, roles) are translated, and `reasons`
+ * (finding titles joined by commas) become the titles' translations.
+ */
+export function issueDescription(issue: Pick<Issue, 'description' | 'text'>): string {
+  if (!issue.text || getLang() === 'en') return issue.description;
+  const params = Object.fromEntries(
+    Object.entries(issue.text.params).map(([name, value]) => [name, typeof value === 'number' ? num(value) : name === 'reasons' ? value.split(', ').map(issueTitle).join(', ') : tOption(value)]),
+  );
+  return t(issue.text.key, params);
+}
+
 export function issueTitle(title: string): string {
   if (TITLES[title]) return t(TITLES[title]);
   for (const [pattern, key] of NAMED) {
@@ -56,7 +69,10 @@ export function issueTitle(title: string): string {
 export interface Issue {
   severity: 'error' | 'warning';
   title: string;
+  /** In English, which the engines match on (a session's name in it, say). */
   description: string;
+  /** The description's key and values, for drawing it in the current language. */
+  text?: { key: MessageKey; params: Record<string, string | number> };
   courseIndex: number;
   category?: string;
 }
@@ -70,7 +86,7 @@ export default function IssueCard({ issue }: { issue: Issue }) {
       </span>
       <div>
         <strong>{issueTitle(issue.title)}</strong>
-        <p>{issue.description}</p>
+        <p>{issueDescription(issue)}</p>
       </div>
       <span aria-hidden="true">↗</span>
     </a>

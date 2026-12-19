@@ -4,6 +4,11 @@ import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy
 import { scheduleIssues } from './staff.ts';
 import type { Classroom, Course, Lab, Section, Workspace } from '../../../shared/workspace';
 import type { Issue } from '../IssueCard.tsx';
+import { english, type MessageKey } from '../i18n.ts';
+
+// A row's way to fit: in English, which the recommendations below match on, and as a key and values
+// for drawing it in the current language.
+const way = (key: MessageKey, params: Record<string, string | number> = {}) => ({ wayToFit: english(key, params), wayText: { key, params } });
 import type { FormRecord } from './app.ts';
 import type { Session, Timed } from './workspace.ts';
 import { expose } from './expose.ts';
@@ -272,7 +277,8 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
     const issues = scheduleIssues();
     const hardIssues = issues.filter(i => i.severity === 'error');
     const unplaced = sessions.filter(s => !isScheduled(s));
-    const problemRows: {session: string, course: string, problem: string, wayToFit: string}[] = [];
+    // wayText: the key and values of wayToFit, for drawing it in the current language.
+    const problemRows: {session: string, course: string, problem: string, wayToFit: string, wayText?: Issue['text']}[] = [];
     const byDuration = new Map<number, ReturnType<typeof configuredBlocks>>();
     const fastIdx = buildFastPlacementIndex(sessions);
     const dayUpperList = days.map(d => d.toUpperCase());
@@ -310,7 +316,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
           session: sessionLabel(s),
           course: s.course,
           problem: problemText,
-          wayToFit: 'Assign a valid instructor on this section under Courses.'
+          ...way('planning.wayAssignInstructor')
         });
         continue;
       }
@@ -319,7 +325,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
           session: sessionLabel(s),
           course: s.course,
           problem: problemText,
-          wayToFit: 'Add at least one classroom under Classrooms or General.'
+          ...way('planning.wayAddClassroom')
         });
         continue;
       }
@@ -332,7 +338,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
           session: sessionLabel(s),
           course: s.course,
           problem: problemText,
-          wayToFit: `Add contiguous teaching slots totaling ${duration} min in General.`
+          ...way('planning.wayAddSlots', {duration})
         });
         continue;
       }
@@ -343,7 +349,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
       const strictRooms = data.classrooms.filter(r => r.capacity >= s.demand && (!reqType || r.type === reqType));
       const maxCap = Math.max(0, ...data.classrooms.filter(r => !reqType || r.type === reqType).map(r => r.capacity), ...data.classrooms.map(r => r.capacity));
 
-      const cleanOptions: string[] = [];
+      const cleanOptions: {day: string, start: string, end: string, room: string, seats: number}[] = [];
       const blockedReasons = new Set<string>();
       const candidateSlots = s.fixedTime && sScheduled ? [{day: s.day, start: s.start, end: s.end}] : allBlocks;
 
@@ -362,7 +368,7 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
           const res = probeSessionSlotFast(s, slot, availRooms, fastIdx);
           if (res.freeRooms.length) {
             const rm = res.freeRooms[0];
-            cleanOptions.push(`${slot.day} ${slot.start}–${slot.end} · ${rm.code} (${rm.capacity} seats)`);
+            cleanOptions.push({day: slot.day, start: slot.start, end: slot.end, room: rm.code, seats: rm.capacity});
             if (cleanOptions.length >= 2) break;
           } else if (res.rule) {
             blockedReasons.add(res.rule);
@@ -370,28 +376,30 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
         }
       }
 
-      let wayToFit = '';
+      let fit: ReturnType<typeof way>;
       if (cleanOptions.length) {
-        wayToFit = 'Fits without changing rules: ' + cleanOptions.join(' or ');
+        const params: Record<string, string | number> = {};
+        cleanOptions.forEach((o, i) => Object.assign(params, {['day' + (i + 1)]: o.day, ['start' + (i + 1)]: o.start, ['end' + (i + 1)]: o.end, ['room' + (i + 1)]: o.room, ['seats' + (i + 1)]: o.seats}));
+        fit = way(cleanOptions.length > 1 ? 'planning.wayFitsTwo' : 'planning.wayFitsOne', params);
       } else if (!strictRooms.length) {
-        wayToFit = `Capacity/type shortfall (needs ${s.demand} seats${reqType ? ', ' + reqType : ''}; largest room has ${maxCap}). Enable "Allow room capacity overflow" or split the section.`;
+        fit = way(reqType ? 'planning.wayShortfallType' : 'planning.wayShortfall', {demand: s.demand, type: reqType || '', max: maxCap});
       } else if (s.fixedTime) {
-        wayToFit = 'Locked by Fixed time. Unlock Fixed time (or use "Fit all sessions") so it can move to an open block.';
+        fit = way('planning.wayLocked');
       } else if ([...blockedReasons].some(t => t.includes('Academic block') || t.includes('Rule violation') || t.includes('Sequence rule') || t.includes('Student cohort'))) {
-        wayToFit = `Blocked by ${[...blockedReasons].slice(0, 2).join(', ')}. Relax hard relationship/cohort rules to Soft or use "Fit all sessions".`;
+        fit = way('planning.wayBlockedRules', {reasons: [...blockedReasons].slice(0, 2).join(', ')});
       } else if ([...blockedReasons].some(t => t.includes('unavailable'))) {
-        wayToFit = 'Blocked by staff or classroom Unavailable windows. Open calendar slots or allow unavailability override.';
+        fit = way('planning.wayBlockedUnavailable');
       } else if ([...blockedReasons].some(t => t.includes('travel') || t.includes('turnaround'))) {
-        wayToFit = 'Blocked by inter-building travel or room turnaround gap. Relax travel/turnaround or adjust rooms.';
+        fit = way('planning.wayBlockedTravel');
       } else {
-        wayToFit = 'Competing sessions occupy eligible slots/rooms. Run "Fit all sessions" to jointly reassign and relax blocking constraints.';
+        fit = way('planning.wayCompeting');
       }
 
       problemRows.push({
         session: sessionLabel(s),
         course: s.course,
         problem: problemText,
-        wayToFit
+        ...fit
       });
     }
 
@@ -402,9 +410,9 @@ function diagnoseWorkspaceFit(targetWorkspace = data) {
         session: courseCode,
         course: courseCode,
         problem: issue.title,
-        wayToFit: isIssueRelaxed(issue, {softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true, ignoreUnavailability: true})
-          ? 'Use "Fit all sessions" or relax the blocking constraint in Schedule review.'
-          : issue.description
+        ...(isIssueRelaxed(issue, {softRulesAndCohorts: true, relaxTravelAndGap: true, allowRoomOverflow: true, ignoreUnavailability: true})
+          ? way('planning.wayUseFitAll')
+          : {wayToFit: issue.description, wayText: issue.text})
       });
     }
 

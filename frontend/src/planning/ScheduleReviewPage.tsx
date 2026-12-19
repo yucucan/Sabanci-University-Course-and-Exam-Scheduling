@@ -20,7 +20,7 @@ const relaxLabel = (english: string, key?: string): string => {
 };
 import { Disruption, PlanningNav, Stat } from './common.tsx';
 import type { ReviewView } from './model.ts';
-import { issueTitle, type Issue } from '../IssueCard.tsx';
+import { issueDescription, issueTitle, type Issue } from '../IssueCard.tsx';
 import type { RelaxFlag } from '../core/schedule-review.ts';
 
 const STAGES = [
@@ -291,7 +291,7 @@ function IssueCards({ issues }: { issues: Issue[] }) {
       </span>
       <div>
         <strong>{issueTitle(issue.title)}</strong>
-        <p>{issue.description}</p>
+        <p>{issueDescription(issue)}</p>
       </div>
       <span aria-hidden="true">↗</span>
     </a>

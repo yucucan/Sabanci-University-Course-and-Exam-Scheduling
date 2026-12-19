@@ -26,9 +26,11 @@ export function setLang(next: Lang) {
 /** The label for key in the current language; {name} in it is replaced by params.name. */
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
   // A key missing from the catalogue (a stale saved value, say) shows as itself rather than blank.
-  const text: string = (lang === 'tr' && tr[key]) || en[key] || key;
-  return params ? text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? String(params[name]) : all)) : text;
+  return fill((lang === 'tr' && tr[key]) || en[key] || key, params);
 }
+
+const fill = (text: string, params?: Record<string, string | number>): string =>
+  params ? text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? String(params[name]) : all)) : text;
 
 /** A count written the way the current language writes numbers (1,006 or 1.006). */
 export const num = (value: number): string => value.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en');
@@ -36,7 +38,7 @@ export const num = (value: number): string => value.toLocaleString(lang === 'tr'
 export const isMessageKey = (value: string): value is MessageKey => Object.hasOwn(en, value);
 
 /** A label's English, whatever the language: for file headers and the workspace's own messages. */
-export const english = (key: MessageKey): string => en[key];
+export const english = (key: MessageKey, params?: Record<string, string | number>): string => fill(en[key], params);
 
 const DAY_KEYS: Record<string, MessageKey> = {
   Monday: 'day.monday', Tuesday: 'day.tuesday', Wednesday: 'day.wednesday', Thursday: 'day.thursday',
