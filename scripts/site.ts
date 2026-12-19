@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Database } from '../server/database';
+import { createAppGate } from '../server/app-gate';
 import { feedbackHandler } from '../server/feedback';
 
 const assets: Record<string, string> = {
@@ -11,32 +12,72 @@ const assets: Record<string, string> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.map': 'application/json',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
 };
 import { plannerHandler } from '../server/planner';
+
+export interface SiteOptions {
+  allowRemoteHost?: boolean;
+  allowedHost?: string;
+  appPassword?: string;
+  appSecret?: string;
+  cookieSecure?: boolean;
+  requireAppPassword?: boolean;
+}
+
+const LOCAL_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$/i;
+
+function isAllowedHost(hostHeader: string, options?: SiteOptions): boolean {
+  if (!hostHeader || /[\s\u0000-\u001f\u007f]/.test(hostHeader)) return false;
+  if (LOCAL_HOST_RE.test(hostHeader)) return true;
+  if (options?.allowedHost) {
+    const hostname = hostHeader.replace(/:\d+$/, '').toLowerCase();
+    return hostname === options.allowedHost.toLowerCase() || hostHeader.toLowerCase() === options.allowedHost.toLowerCase();
+  }
+  return Boolean(options?.allowRemoteHost);
+}
+
 export function site(
   db: Database,
   secret: string,
   deliver?: (email: string, code: string) => void,
   operatorKey?: string,
   requireSignIn = false,
+  options?: SiteOptions,
 ) {
   const planner = plannerHandler(() => db, deliver, operatorKey, requireSignIn);
   const feedback = feedbackHandler(
     () => db,
     () => secret,
   );
+  const appGate = createAppGate({
+    password: options?.appPassword,
+    secret: options?.appSecret,
+    cookieSecure: options?.cookieSecure,
+    required: options?.requireAppPassword,
+  });
   return createServer(async (req, res) => {
-    if (!/^(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$/i.test(req.headers.host || '')) {
+    const [pathname, rawQuery = ''] = (req.url || '/').split('?');
+    if (pathname === '/health' && ['GET', 'HEAD'].includes(req.method || '')) {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ status: 'ok' }));
+      return;
+    }
+    if (!isAllowedHost(req.headers.host || '', options)) {
       res.writeHead(403).end();
       return;
     }
-    const [pathname, rawQuery = ''] = (req.url || '/').split('?');
-    if (pathname === '/api/health') {
-      res
-        .writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-        .end(JSON.stringify({ application: 'Defterdar', mode: 'local' }));
+    if (pathname === '/api/health' && ['GET', 'HEAD'].includes(req.method || '')) {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      res.end(
+        req.method === 'HEAD'
+          ? undefined
+          : JSON.stringify({ application: 'Defterdar', mode: options?.allowRemoteHost ? 'cloud' : 'local' }),
+      );
       return;
     }
+    if (await appGate(req, res, pathname, rawQuery)) return;
     if (pathname === '/api/historical-semesters' && ['GET', 'HEAD'].includes(req.method || '')) {
       const params = new URLSearchParams(rawQuery);
       const termCode = params.get('term');
@@ -72,7 +113,7 @@ export function site(
     if (pathname === '/api/feedback') return feedback(req, res);
     const filename = pathname === '/' ? 'index.html' : pathname.slice(1);
     const type = assets[path.extname(filename)];
-    if (!['GET', 'HEAD'].includes(req.method || '') || !/^(build\/)?[\w.-]+$/.test(filename) || !type) {
+    if (!['GET', 'HEAD'].includes(req.method || '') || !/^(build\/(fonts\/)?)?[\w.-]+$/.test(filename) || !type) {
       res.writeHead(404).end();
       return;
     }

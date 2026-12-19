@@ -20,12 +20,21 @@ function isLocalAddress(address: string) {
   return ['localhost', '127.0.0.1', '[::1]', '::1'].includes(host) || (url.searchParams.has('host') && host.startsWith('/'));
 }
 export function postgres(): Pool {
-  const address=process.env.LOCAL_POSTGRES_URL;
-  if(!address||!isLocalAddress(address))throw new Error('Set LOCAL_POSTGRES_URL to a PostgreSQL server on this computer.');
+  const remoteUrl = process.env.DATABASE_URL;
+  const localUrl = process.env.LOCAL_POSTGRES_URL;
+  const address = remoteUrl || localUrl;
+  if (!address || (!remoteUrl && !isLocalAddress(address))) {
+    throw new Error('Set LOCAL_POSTGRES_URL to a PostgreSQL server on this computer.');
+  }
   if (!pool) {
-    pool = new Pool({ connectionString: address, max: 4,
-      connectionTimeoutMillis: 5000, idleTimeoutMillis: 15000, allowExitOnIdle: true });
-    pool.on('error', error => console.error('Idle database connection failed', error.name));
+    pool = new Pool({
+      connectionString: address,
+      max: 4,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 15000,
+      allowExitOnIdle: true,
+    });
+    pool.on('error', (error) => console.error('Idle database connection failed', error.name));
   }
   return pool;
 }

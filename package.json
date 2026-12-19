@@ -17,7 +17,7 @@
     "db:migrate": "tsx scripts/db.ts migrate",
     "feedback:moderate": "tsx scripts/db.ts moderate",
     "typecheck": "tsc --noEmit && tsc --noEmit -p frontend",
-    "test:api": "tsx --test --test-concurrency=1 tests/feedback.test.ts tests/planner.test.ts tests/local-database.test.ts",
+    "test:api": "tsx --test --test-concurrency=1 tests/feedback.test.ts tests/planner.test.ts tests/local-database.test.ts tests/app-gate.test.ts",
     "test:browser": "tsx --test tests/feedback.browser.ts tests/planner.browser.ts",
     "test": "vitest run",
     "pretest:browser": "vite build",

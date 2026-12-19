@@ -42,7 +42,26 @@ async function main() {
   const port = Number(process.env.PORT ?? 3000);
   const signInSetting = process.env.PLANNER_REQUIRE_SIGN_IN ?? '0';
   if (!['0', '1'].includes(signInSetting)) throw Error('PLANNER_REQUIRE_SIGN_IN must be 0 or 1.');
-  const embedded = process.env.LOCAL_POSTGRES_URL ? undefined : await openLocal();
+  const cloudMode = Boolean(
+    process.env.RAILWAY_ENVIRONMENT ||
+      process.env.RAILWAY_ENVIRONMENT_NAME ||
+      process.env.RAILWAY_PUBLIC_DOMAIN ||
+      process.env.APP_PASSWORD ||
+      process.env.ALLOWED_HOST ||
+      process.env.DATABASE_URL,
+  );
+  if (cloudMode) {
+    if (!process.env.APP_PASSWORD) {
+      console.warn('APP_PASSWORD is not set; cloud requests will return 503 until configured.');
+    }
+    if (!process.env.SECRET_KEY) {
+      console.warn('SECRET_KEY is not set; using an ephemeral random secret (login sessions reset on restart).');
+    }
+    if (!process.env.DATABASE_URL && !process.env.LOCAL_DB_DIR) {
+      console.warn('Neither DATABASE_URL nor LOCAL_DB_DIR is set; data will not persist across container redeploys.');
+    }
+  }
+  const embedded = process.env.DATABASE_URL || process.env.LOCAL_POSTGRES_URL ? undefined : await openLocal();
   const db = embedded?.db ?? postgres();
   if (!embedded) {
     const client = await postgres().connect();
@@ -53,7 +72,7 @@ async function main() {
     }
   }
   if (signInSetting !== '1') await seedDefaultDatabaseSemester(db);
-  const secret = process.env.FEEDBACK_RATE_SECRET || 'local-loopback';
+  const secret = process.env.FEEDBACK_RATE_SECRET || process.env.SECRET_KEY || 'local-loopback';
   const operatorKey = randomBytes(32).toString('hex');
   const server = site(
     db,
@@ -61,10 +80,18 @@ async function main() {
     (email, code) => console.log('Local sign-in code for ' + email + ' — ' + code),
     operatorKey,
     signInSetting === '1',
+    {
+      allowRemoteHost: cloudMode,
+      allowedHost: process.env.ALLOWED_HOST,
+      appPassword: process.env.APP_PASSWORD,
+      appSecret: process.env.SECRET_KEY || undefined,
+      cookieSecure: process.env.SESSION_COOKIE_SECURE !== '0',
+      requireAppPassword: cloudMode,
+    },
   );
   const workerStop = new AbortController();
   let worker: Promise<void> | undefined;
-  const host = '127.0.0.1';
+  const host = process.env.HOST || (cloudMode ? '0.0.0.0' : '127.0.0.1');
   server.once('error', async (error) => {
     console.error('Could not start local server:', error.message);
     workerStop.abort();

@@ -1,0 +1,14 @@
+.git
+node_modules
+.venv
+.review-venv
+.feedback-data*
+tests
+docs
+25 november new models data codes
+local-imports/past-semesters/suchedule
+**/__pycache__
+*.zip
+*.pdf
+*.docx
+.env*
