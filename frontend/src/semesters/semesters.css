@@ -1,0 +1,46 @@
+/* Shared semesters page (React). Colours come from palette.css, so light and dark themes apply. */
+#semesters-root .team-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+#semesters-root .team-figure {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--card-subtle, var(--card));
+  padding: 8px 12px;
+  min-width: 0;
+}
+#semesters-root .team-figure span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+#semesters-root .team-figure strong {
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+#semesters-root .team-figure.is-ok { border-left-color: var(--emerald); }
+#semesters-root .team-figure.is-info { border-left-color: var(--blue); }
+#semesters-root .team-figure.is-warn { border-left-color: var(--amber); background: var(--amber-tint); }
+#semesters-root .team-engine-note {
+  border-left: 3px solid var(--blue);
+  padding: 6px 10px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+#semesters-root .team-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+#semesters-root input:disabled + *,
+#semesters-root label:has(> input:disabled),
+#semesters-root label:has(> select:disabled) {
+  opacity: 0.55;
+}

@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="shared.css">
 </head>
 <body>
-  <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+  <a class="skip-link" href="#main" data-i18n="nav.skip">Skip to content</a>
   <aside id="sidebar">
     <a class="brand" href="#dashboard">
       <img src="defterdar.svg" alt="">
@@ -47,7 +47,7 @@
         <a href="#courses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span data-i18n="nav.courses">Courses</span><small class="nav-badge" id="badge-courses"></small></a>
         <a href="#classrooms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg><span data-i18n="nav.classrooms">Classrooms</span><small class="nav-badge" id="badge-classrooms"></small></a>
         <a href="#instructors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span data-i18n="nav.instructors">Teaching staff</span><small class="nav-badge" id="badge-staff"></small></a>
-        <a href="#rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span data-i18n="nav.rules">Role &amp; Block Rules</span></a>
+        <a href="#rules"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span data-i18n="nav.rules">Scheduling rules</span></a>
       </div>
 
       <div class="nav-group nav-group-support">
@@ -68,7 +68,7 @@
         </div>
         <button type="button" id="theme-toggle" aria-label="Toggle color theme" title="Switch Light / Dark theme">☾ Dark</button>
         <button id="undo" disabled data-i18n="header.undo">Undo</button>
-        <button id="spreadsheets-btn" class="primary" title="Import and export CSV files" data-i18n="header.spreadsheets">Spreadsheets</button>
+        <button id="spreadsheets-btn" class="primary" title="Import and export CSV files" data-i18n-title="header.spreadsheetsTitle" data-i18n="header.spreadsheets">Spreadsheets</button>
         <details class="header-data-menu" id="header-data-menu">
           <summary data-i18n="header.data">Data ▾</summary>
           <div class="header-data-dropdown">
@@ -84,26 +84,20 @@
     <main id="main" tabindex="-1"></main>
     <footer>Defterdar · Sabancı University <span data-i18n="footer.sub">Course, classroom &amp; exam scheduling</span></footer>
   </div>
-  <dialog id="editor" aria-labelledby="dialog-title"><form id="edit-form"><div class="dialog-heading"><h2 id="dialog-title"></h2><button type="button" id="close-dialog" aria-label="Close">×</button></div><div id="fields" class="form-grid"></div><div class="dialog-actions"><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Save changes</button></div></form></dialog>
+  <!-- The record dialog; its form is drawn by React (frontend/src/records/RecordDialog.tsx). -->
+  <dialog id="editor" aria-labelledby="dialog-title"></dialog>
   <dialog id="spreadsheet-dialog" aria-labelledby="spreadsheet-dialog-title"></dialog>
   <div id="toast" role="status"></div>
-  <!-- Edit data.js to change the starting examples; app.js handles the interface. -->
+  <!-- Edit data.js to change the starting examples. The workspace itself (frontend/src/core) and the
+       React pages are one bundle, built by npm run build into frontend/build. -->
   <script src="data.js"></script>
   <script src="catalog.js"></script>
   <script src="sabanci.js"></script>
   <script src="fall2026-data.js"></script>
   <script src="workspace-schema.js"></script>
-  <script src="app.js"></script>
-  <script src="workspace.js"></script>
-  <script src="occupancy.js"></script>
-  <script src="staff.js"></script>
-  <script src="planning.js"></script>
-  <script src="schedule-review.js"></script>
-  <script src="spreadsheet-io.js"></script>
-  <script src="exams.js"></script>
-  <script src="feedback.js"></script>
-  <script src="proposal.js"></script>
-  <script src="shared.js"></script>
-  <script src="ui-enhancements.js"></script>
+  <link rel="stylesheet" href="build/react-app.css">
+  <!-- Not an ES module, so the page also opens straight from disk (file://); defer keeps it after the
+       data scripts, like a module. -->
+  <script defer src="build/react-app.iife.js"></script>
 </body>
 </html>

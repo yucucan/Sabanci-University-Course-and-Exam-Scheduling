@@ -1,8 +1,12 @@
 # Dependencies
 /node_modules
+/frontend/node_modules/
 
 # Testing & coverage
 /coverage
+
+# React build output (npm run build)
+/frontend/build/
 
 # OS & editor files
 .DS_Store

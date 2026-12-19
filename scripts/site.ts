@@ -10,6 +10,7 @@ const assets: Record<string, string> = {
   '.css': 'text/css',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.map': 'application/json',
 };
 import { plannerHandler } from '../server/planner';
 export function site(
@@ -71,7 +72,7 @@ export function site(
     if (pathname === '/api/feedback') return feedback(req, res);
     const filename = pathname === '/' ? 'index.html' : pathname.slice(1);
     const type = assets[path.extname(filename)];
-    if (!['GET', 'HEAD'].includes(req.method || '') || !/^[\w.-]+$/.test(filename) || !type) {
+    if (!['GET', 'HEAD'].includes(req.method || '') || !/^(build\/)?[\w.-]+$/.test(filename) || !type) {
       res.writeHead(404).end();
       return;
     }

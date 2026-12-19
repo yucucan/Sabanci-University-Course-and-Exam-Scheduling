@@ -24,8 +24,8 @@
   --muted: #626773;
   --on-accent: #ffffff;
   --ice: #9fbce8;
-  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'Newsreader', 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Newsreader Variable', 'Newsreader', 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   font-family: var(--font-sans);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
@@ -382,6 +382,7 @@ h3 {
 
 .overview-view-tabs {
   display: inline-flex;
+  flex-direction: row;
   background: var(--border);
   padding: 3px;
   border-radius: 9px;
@@ -453,6 +454,29 @@ button:disabled {
 .danger:hover:not(:disabled) {
   background: rgba(185, 56, 44, 0.18);
   border-color: var(--pink);
+}
+
+/* A Delete on every table row stays quiet until it is pointed at. */
+.actions .danger:not(:hover):not(:focus-visible) {
+  color: var(--muted);
+  background: var(--card);
+  border-color: var(--border);
+}
+
+/* Buttons side by side in a section heading (Show weekends, Print view and the like). */
+.section-heading > .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Search and Add on the left; a table's own tools (downloads and the like) at the right. */
+.data-table > .toolbar {
+  justify-content: flex-start;
+}
+
+.data-table > .toolbar > [data-action="add"] + * {
+  margin-left: auto;
 }
 
 input:not([type=checkbox]):not([type=range]), select, textarea {
@@ -569,7 +593,7 @@ details.panel > summary {
   margin: 6px 0 8px;
 }
 
-.welcome p, .welcome .eyebrow {
+.welcome p {
   color: #dbeafe;
   margin: 0 0 14px;
 }
@@ -666,11 +690,9 @@ a.stat:hover {
 }
 
 .stat span {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.035em;
 }
 
 .stat strong {
@@ -725,15 +747,6 @@ a.stat:hover {
   background: var(--turquoise-tint);
 }
 
-.overview-action-card span {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--blue);
-  letter-spacing: 0.05em;
-  margin-bottom: 4px;
-}
-
 .overview-action-card h3 {
   margin: 0 0 4px;
   font-size: 14px;
@@ -764,10 +777,8 @@ table {
 thead th {
   background: var(--card-subtle);
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.035em;
   padding: 11px 14px;
   border-bottom: 1px solid var(--border);
 }
@@ -842,7 +853,7 @@ tbody tr:hover td {
 }
 
 /* Weekly Timetable, Occupancy Heatmaps & Room Events */
-.session-card, .room-event {
+.session-card {
   background: var(--turquoise-tint);
   border: 1px solid rgba(36, 79, 158, 0.24);
   border-left: 3.5px solid var(--blue);
@@ -850,27 +861,19 @@ tbody tr:hover td {
   color: var(--ink);
 }
 
-.session-card strong, .session-time, .room-event .event-time, .room-event strong {
+.session-card strong, .session-time {
   color: var(--ink);
 }
 
-.session-card small, .room-event small {
+.session-card small {
   color: var(--muted);
 }
 
-.session-card.lab, .room-event.lab-event {
+.session-card.lab {
   background: var(--violet-tint);
   border-color: rgba(94, 67, 150, 0.28);
   border-left: 3.5px solid var(--violet);
   color: var(--ink);
-}
-
-.room-event.lab-event .event-time, .room-event.lab-event small {
-  color: var(--violet);
-}
-
-.legend .lab-dot {
-  background: var(--violet);
 }
 
 .calendar-corner, .room-day-heading, .proposal-calendar .room-day-heading, .heatmap th {
@@ -940,12 +943,6 @@ tbody tr:hover td {
   color: var(--pink);
 }
 
-.constraint-intro {
-  background: linear-gradient(110deg, var(--turquoise-tint), var(--card-subtle));
-  border-radius: 12px;
-  border: 1px solid var(--border);
-}
-
 .hard .constraint-card { border-top: 3px solid var(--pink); background: var(--card); }
 .soft .constraint-card { border-top: 3px solid var(--blue); background: var(--card); }
 .course-schedule-switch.is-on .switch-track { background: var(--blue); }
@@ -960,26 +957,22 @@ tbody tr:hover td {
   color: var(--ink);
 }
 
-:root[data-theme="dark"] .proposal-feature-links > a:hover,
 :root[data-theme="dark"] .slot-room:hover,
 :root[data-theme="dark"] .room-shortcuts > a:hover {
   background: var(--card-subtle);
 }
 
 :root[data-theme="dark"] .text-link,
-:root[data-theme="dark"] .back,
-:root[data-theme="dark"] .quick-actions strong {
+:root[data-theme="dark"] .back {
   color: var(--ice);
 }
 
 :root[data-theme="dark"] footer,
 :root[data-theme="dark"] .login,
-:root[data-theme="dark"] .tabs a,
 :root[data-theme="dark"] .view-switch > a,
 :root[data-theme="dark"] .slot-room,
 :root[data-theme="dark"] .room-shortcuts > a,
-:root[data-theme="dark"] .unscheduled-row,
-:root[data-theme="dark"] .quick-actions button {
+:root[data-theme="dark"] .unscheduled-row {
   background: var(--card);
   border-color: var(--border);
   color: var(--ink);
@@ -1005,37 +998,30 @@ tbody tr:hover td {
 :root[data-theme="dark"] label,
 :root[data-theme="dark"] small,
 :root[data-theme="dark"] .reason,
-:root[data-theme="dark"] .page-heading p,
-:root[data-theme="dark"] .guide-definitions dd {
+:root[data-theme="dark"] .page-heading p {
   color: var(--muted);
 }
 
 :root[data-theme="dark"] .timetable-summary b,
-:root[data-theme="dark"] .guide-definitions dt,
 :root[data-theme="dark"] .issue-card strong,
 :root[data-theme="dark"] .room-name strong,
 :root[data-theme="dark"] .room-shortcuts > a > strong,
 :root[data-theme="dark"] .proposal-time-axis > span,
 :root[data-theme="dark"] .class-link,
-:root[data-theme="dark"] .department-row,
 :root[data-theme="dark"] .course-schedule-switch.is-on,
-:root[data-theme="dark"] .constraint-totals button,
 :root[data-theme="dark"] .skip-link {
   color: var(--ink);
 }
 
-.department-row,
 .class-link,
 .proposal-time-axis > span,
-.room-shortcuts > a > strong,
-.constraint-totals button {
+.room-shortcuts > a > strong {
   color: var(--ink);
 }
 
 .type-filters legend > span,
 .heat-legend,
 .slot-hint,
-.room-time-axis span,
 .proposal-time-axis small,
 .proposal-calendar .room-day-heading small,
 .unavailable-block span,
@@ -1433,7 +1419,21 @@ dialog::backdrop {
   }
   header {
     position: static;
-    padding: 12px 14px;
+    padding: 8px 14px;
+  }
+  /* The sidebar's brand already names the app: the header keeps its controls and the semester status. */
+  header > div:first-child > strong,
+  header > div:first-child > small,
+  header .avatar {
+    display: none;
+  }
+  header > div:first-child:not(:has(> :not(strong, small, [hidden], :empty))) {
+    display: none;
+  }
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   main {
     padding: 16px 14px;

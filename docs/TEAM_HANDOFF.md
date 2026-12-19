@@ -38,12 +38,12 @@ If the handoff branch is available on GitHub, substitute the repository URL for 
 
 | When working on… | Start here | Behavior to preserve |
 | --- | --- | --- |
-| Form fields, relationships and spreadsheet round trips | `frontend/app.js`, `planning.js`, `proposal.js`, `exams.js`, `workspace.js` and `spreadsheet-io.js` under `frontend/` | Validate existing exports and older inputs. Keep course sections, linked activities, room type preferences, and teaching staff associations when updating a record. |
-| A database-backed edit | `frontend/shared.js` → `server/planner.ts` → `server/workspace-state.ts` | Stable IDs, an operation ID and a base revision let retries and independent edits coexist. A conflicting edit keeps a recoverable draft. Review and Undo record revisions. |
+| Form fields, relationships and spreadsheet round trips | `frontend/src/core/app.ts`, `planning.js`, `proposal.js`, `exams.js`, `workspace.js` and `spreadsheet-io.js` under `frontend/src/core/` | Validate existing exports and older inputs. Keep course sections, linked activities, room type preferences, and teaching staff associations when updating a record. |
+| A database-backed edit | `frontend/src/core/shared.js` → `server/planner.ts` → `server/workspace-state.ts` | Stable IDs, an operation ID and a base revision let retries and independent edits coexist. A conflicting edit keeps a recoverable draft. Review and Undo record revisions. |
 | Identity or permissions | `scripts/dev.ts`, `scripts/site.ts`, `server/planner-auth.ts`, `db/migrations/002_planning.sql` | Local planner is a persistent database identity. Named accounts see their own memberships. Check permissions in the API as well as the UI. |
 | Scheduling or workbook interpretation | `scripts/worker.ts` → `prototype/run_job.py` → `workbooks.py`, `semester.py`, `room_stage.py`, `semester_check.py`, `scenario_report.py` under `prototype/` | The worker reads a saved revision, stages a result, checks placements, then waits for explicit Apply. A newer revision requires a fresh preview. Keep provenance and original reference measurements available. |
 | Database changes | `scripts/migrations.ts`, `scripts/local-database.ts`, `db/migrations/`, `scripts/backup.ts` | Embedded PGlite by default, optional loopback PostgreSQL. Applied SQL files have checksums. Add a new numbered migration for schema changes. Restore tests use an empty destination. |
-| User reports | `frontend/feedback.js`, `server/feedback.ts`, `db/migrations/001_feedback.sql` | Shared improvements and bugs, retry-safe submissions and full visible JSON export on the local installation. |
+| User reports | `frontend/src/core/feedback.js`, `server/feedback.ts`, `db/migrations/001_feedback.sql` | Shared improvements and bugs, retry-safe submissions and full visible JSON export on the local installation. |
 
 The static demo can run without the server and keeps its workspace in browser storage. A semester opened in the running app saves into the database. The data folder is `.feedback-data/`. Generated starter JSON, operator credentials, virtual environments and backup archives are machine-local and excluded from version control.
 

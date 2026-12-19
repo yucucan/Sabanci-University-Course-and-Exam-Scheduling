@@ -1,6 +1,6 @@
 # Defterdar · Sabancı University course scheduling
 
-Run `npm run setup:local` once, then `npm start` from the repository root. Open [Shared semesters](http://127.0.0.1:3000/#semesters) to create a semester, import workbooks, and schedule courses and exams. The local planner opens automatically. Choose **Use a planner account** for an existing private semester or individual revision history. [Installation, optional sign-in, recovery and roadmap](./docs/LOCAL_IMPLEMENTATION.md)
+Run `npm run setup:local` once, then `npm start` from the repository root (it builds the React pages in `frontend/src` first). Open [Shared semesters](http://127.0.0.1:3000/#semesters) to create a semester, import workbooks, and schedule courses and exams. The local planner opens automatically. Choose **Use a planner account** for an existing private semester or individual revision history. [Installation, optional sign-in, recovery and roadmap](./docs/LOCAL_IMPLEMENTATION.md)
 
 > **Team documentation**
 > - [Teammate handoff, verification commands, and continuation prompt](./docs/TEAM_HANDOFF.md)
@@ -17,15 +17,17 @@ The files below live in `frontend/`. The November workbooks, model source, noteb
 - `catalog.js`: 40 introductory and foundational courses selected from the supplied catalogue PDF. The selection emphasizes first-/second-year foundations and explicitly introductory discipline courses, including Calculus, Introduction to Computing, Science of Nature, Introduction to Data Science, and Operations Research I. Codes, titles, subjects, and post-2013 ECTS are historical reference data, not a current list of offerings. Upper-level electives and the ambiguous ME480/ME481 entries are excluded.
 - `sabanci.js`: starting workspace using that catalogue. People, rooms, capacities, structures, and assignments are illustrative. DEMO room codes and example.com staff accounts distinguish samples from official university data. ECTS is separate from SU credit; teaching hours are not inferred from ECTS.
 - `index.html`, `defterdar.svg`: shell, branding, navigation, and editor.
-- `app.js`: shared CRUD, fields, availability, and local saving.
-- `workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
-- `occupancy.js`, `staff.js`: resource availability, heatmaps, room comparison, and staff roles.
-- `planning.js`: intake schema, constraints, normalization, and planning workflow.
-- `proposal.js`: Overview and Guide, complete timetables, filters, sorting, and course views.
-- `schedule-review.js`: candidate placements, review and apply, and capacity comparison.
-- `spreadsheet-io.js`: CSV export, import validation, and import review.
+- `src/core/app.ts`: shared CRUD, fields, availability, and local saving.
+- `src/core/workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
+- `src/core/occupancy.js`, `src/core/staff.js`: resource availability, room ranking, staff roles, and the models the React room and staff pages draw.
+- `src/core/planning.js`: intake schema, constraints, normalization, and planning workflow.
+- `src/core/proposal.js`: Overview and Guide, timetable studio state and calendar model, filters, sorting, and the Courses list model.
+- `src/core/schedule-review.js`: candidate placements, review and apply, and capacity measures.
+- `src/core/spreadsheet-io.js`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
+
+These pages are written in React: the **Overview**; **General**; **Improvements and bugs**; the record pages of a course, staff member or classroom, and the Add / Edit dialog; the **Guide**, the welcome page and Page not found; **Shared semesters**; the three **Schedule & Repair** pages (Schedule review, Capacity comparison, Room comparison); the **Weekly timetable**; **Room occupancy** with classroom timetables; the **Classrooms** finder; the **Teaching staff** pages (finder, weekly availability and personal schedules); the **Courses** list; **Rules**; **Schedule checks**; and the two **Exams** pages (exam list with proctor board, and room and time allocation). They live in `frontend/src` and are built with Vite into `frontend/build`. Every page is now drawn by one React root that picks the page from the route, and the pages keep their own search, sorting and filters; the workspace data, the models and the scheduling logic are ES modules in `frontend/src/core`, built into the same bundle. The frontend is moving to TypeScript; the workspace types it shares with the server are in `shared/workspace.ts`. See [the frontend README](./frontend/README.md#react).
 
 ## Finding and ordering records
 
@@ -70,8 +72,5 @@ Export data makes a JSON backup. Undo restores up to 20 changes in the current v
 Run from the repository root:
 
     npm test
-    # or individually:
-    node frontend/verify.cjs
-    node frontend/verify-proposal.cjs
 
-The two DOM suites exercise the static demo and delivered script order. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.
+`npm test` runs the component tests (Vitest and Testing Library, on Node 22.12 or later; see `frontend/README.md`): they start the app as delivered, with its data scripts, drive its pages and check the workspace models. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.

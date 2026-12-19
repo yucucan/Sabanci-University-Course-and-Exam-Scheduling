@@ -1,0 +1,20 @@
+// Runs before every test file (vite.config.mjs): what jsdom lacks and the app uses, as in the browser.
+import { afterEach } from 'vitest';
+import { cleanup } from '@testing-library/react';
+
+window.confirm = () => true;
+window.HTMLElement.prototype.scrollIntoView = function () {};
+window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true; };
+window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.open = false; };
+
+// An error the page does not handle (in an event handler, say) fails the test it happened in, as the
+// browser would show it in the console rather than throw it at the test.
+const pageErrors: unknown[] = [];
+window.addEventListener('error', (event) => pageErrors.push(event.error || event.message));
+
+// Components drawn with render() are removed after each test; a booted app stays for its file.
+afterEach(() => {
+  cleanup();
+  const errors = pageErrors.splice(0);
+  if (errors.length) throw new Error('The page raised an error: ' + errors.map(String).join('; '));
+});
