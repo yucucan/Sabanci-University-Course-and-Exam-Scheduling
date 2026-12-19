@@ -95,7 +95,7 @@ const sharedSemester = {} as SharedSemester;
   }
   async function api(action: string, fields: object = {}): Promise<ApiReply> {
     if (typeof fetch !== 'function' || location.protocol === 'file:')
-      throw Error('Run npm start and open the local website to use shared semesters.');
+      throw Error(t('semesters.runNpmStart'));
     const res = await fetch('/api/planner', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

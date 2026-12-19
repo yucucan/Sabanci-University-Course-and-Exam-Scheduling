@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { t } from './i18n.ts';
+import { t, tOption } from './i18n.ts';
 import type { RecordField } from './core/record-models.ts';
 
 type OnSelect = (key: string, element: HTMLSelectElement) => void;
@@ -74,7 +74,7 @@ function Field({ field, parents, setParent, onSelect }: FieldProps) {
         {field.empty != null && !field.dependsOn && <option value="">{t(field.empty)}</option>}
         {choices.map((o) => (
           <option value={o.value} key={o.value}>
-            {o.label}
+            {tOption(o.label)}
           </option>
         ))}
       </select>

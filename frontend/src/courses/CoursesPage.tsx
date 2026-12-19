@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, type MessageKey } from '../i18n.ts';
+import { t, tOption, type MessageKey } from '../i18n.ts';
 import { PageHeading } from '../ui.tsx';
 import ViewControls, { type SortChoice } from '../ViewControls.tsx';
 import { useMemo, useReducer } from 'react';
@@ -87,7 +87,7 @@ function Select({ id, label, value, options, placeholder, onChange, view }: Sele
         <option value="">{t(placeholder)}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
-            {o.label}
+            {tOption(o.label)}
           </option>
         ))}
       </select>

@@ -1,20 +1,21 @@
 import { useState, type FormEvent } from 'react';
+import { t, type MessageKey } from '../i18n.ts';
 
 // What each engine reads from the run settings (prototype/run_job.py, prototype/team_model.py).
 // The team model has its own academic block rule and no relaxation ladder; of the relaxations it
 // reads only these three.
 const TEAM_RELAXATIONS = new Set(['unlockFixedTimes', 'sameDayParts', 'ignoreUnavailability']);
 
-const RELAXATIONS = [
-  ['nonLectureStaff', 'TA-staffed labs, recitations & discussions', 'courses'],
-  ['teamLectures', 'Allow published team-taught parallel lectures', 'courses'],
-  ['unlockFixedTimes', 'Unlock fixed/frozen times if needed', 'courses'],
-  ['sameDayParts', 'Allow split meetings on same day', 'courses'],
-  ['hardRulesToSoft', 'Treat hard relationship & travel rules as soft', 'courses'],
-  ['allowOverflow', 'Allow room capacity overflow', 'courses'],
-  ['ignoreUnavailability', 'Override unavailable calendar slots as last resort', 'both'],
-  ['examSoftConflicts', 'Exams: allow shared-student or >2/day group exceptions', 'exams'],
-  ['examAllowOverflow', 'Exams: allow exam seat capacity overflow', 'exams'],
+const RELAXATIONS: [string, MessageKey, string][] = [
+  ['nonLectureStaff', 'semesters.relaxNonLectureStaff', 'courses'],
+  ['teamLectures', 'semesters.relaxTeamLectures', 'courses'],
+  ['unlockFixedTimes', 'semesters.relaxUnlockFixedTimes', 'courses'],
+  ['sameDayParts', 'semesters.relaxSameDayParts', 'courses'],
+  ['hardRulesToSoft', 'semesters.relaxHardRulesToSoft', 'courses'],
+  ['allowOverflow', 'semesters.relaxAllowOverflow', 'courses'],
+  ['ignoreUnavailability', 'semesters.relaxIgnoreUnavailability', 'both'],
+  ['examSoftConflicts', 'semesters.relaxExamSoftConflicts', 'exams'],
+  ['examAllowOverflow', 'semesters.relaxExamAllowOverflow', 'exams'],
 ];
 
 export default function RunForm({ onSubmit }: { onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
@@ -40,26 +41,26 @@ export default function RunForm({ onSubmit }: { onSubmit: (event: FormEvent<HTML
   return (
     <form onSubmit={onSubmit}>
       <label>
-        Schedule{' '}
+        {t('semesters.schedule')}{' '}
         <select name="kind" value={kind} onChange={(e) => chooseKind(e.target.value)}>
-          <option value="courses">Courses</option>
-          <option value="exams">Exams</option>
+          <option value="courses">{t('semesters.courses')}</option>
+          <option value="exams">{t('semesters.exams')}</option>
         </select>
       </label>{' '}
       <label>
-        Course scheduler{' '}
+        {t('semesters.courseScheduler')}{' '}
         <select
           name="engine"
           value={engine}
           disabled={kind !== 'courses'}
           onChange={(e) => chooseEngine(e.target.value)}
         >
-          <option value="builtin">Built-in search (fast)</option>
-          <option value="team">Team model · comet_sighted (Gurobi, or HiGHS without a licence)</option>
+          <option value="builtin">{t('semesters.builtinSearch')}</option>
+          <option value="team">{t('semesters.teamModelOption')}</option>
         </select>
       </label>{' '}
       <label>
-        Search seconds{' '}
+        {t('semesters.searchSeconds')}{' '}
         <input
           name="seconds"
           type="number"
@@ -71,68 +72,54 @@ export default function RunForm({ onSubmit }: { onSubmit: (event: FormEvent<HTML
         />
       </label>{' '}
       <label>
-        Course seat margin (%) <input name="capacityMargin" type="number" min="0" max="100" defaultValue="0" />
+        {t('semesters.courseSeatMargin')} <input name="capacityMargin" type="number" min="0" max="100" defaultValue="0" />
       </label>{' '}
       <label>
-        <input name="freezeTimes" type="checkbox" /> Freeze current course times
+        <input name="freezeTimes" type="checkbox" /> {t('semesters.freezeCourseTimes')}
       </label>{' '}
       <label>
-        <input name="repairMode" type="checkbox" disabled={team} /> Repair published schedule (minimal disruption)
+        <input name="repairMode" type="checkbox" disabled={team} /> {t('semesters.repairPublished')}
       </label>{' '}
       <label>
-        <input name="avoidTeaching" type="checkbox" defaultChecked /> Avoid teaching during exams
+        <input name="avoidTeaching" type="checkbox" defaultChecked /> {t('semesters.avoidTeachingDuringExams')}
       </label>{' '}
       <label>
-        <input name="reschedule" type="checkbox" /> Reallocate assigned exams
+        <input name="reschedule" type="checkbox" /> {t('semesters.reallocateExams')}
       </label>{' '}
       <label>
-        <input name="fitAll" type="checkbox" disabled={team} /> Fit all sessions (find minimum constraint relaxations)
+        <input name="fitAll" type="checkbox" disabled={team} /> {t('semesters.fitAllSessions')}
       </label>
       {team && (
-        <p className="team-engine-note">
-          The team model plans Monday to Friday with its own academic block rule and keeps published times
-          (moving one costs the <code>moved</code> weight). Sections it cannot place keep the built-in search's
-          time and room when that adds no clash; the run review lists the rest. It has no relaxation ladder, so
-          Fit all and Repair are off; of the relaxations it reads only unlocking fixed times, split meetings on
-          the same day and overriding unavailable slots. Without a full Gurobi licence it runs on HiGHS and may
-          take up to about 1.6 times the seconds set.
-        </p>
+        <p className="team-engine-note">{t('semesters.teamEngineNote')}</p>
       )}
       <details>
-        <summary>Constraint relaxations (to fit unplaced sessions)</summary>
+        <summary>{t('semesters.constraintRelaxations')}</summary>
         <div className="relax-controls">
           <label>
-            Academic blocks{' '}
+            {t('semesters.academicBlocks')}{' '}
             <select name="rel_academicBlocks" disabled={team}>
-              <option value="lectures_single">
-                Team model rule (sections every block student must attend stay apart; each multi-section course
-                keeps a free section)
-              </option>
-              <option value="strict">Stricter (every section, recitation &amp; lab apart)</option>
-              <option value="soft">Soft (allow overlaps with penalty)</option>
+              <option value="lectures_single">{t('semesters.blocksTeamRule')}</option>
+              <option value="strict">{t('semesters.blocksStrict')}</option>
+              <option value="soft">{t('semesters.blocksSoft')}</option>
             </select>
           </label>{' '}
           {RELAXATIONS.map(([key, label]) => (
             <span key={key}>
               <label>
-                <input name={'rel_' + key} type="checkbox" disabled={teamOff(key)} /> {label}
+                <input name={'rel_' + key} type="checkbox" disabled={teamOff(key)} /> {t(label)}
               </label>{' '}
             </span>
           ))}
         </div>
       </details>
       <details>
-        <summary>Scenario weights</summary>
+        <summary>{t('semesters.scenarioWeights')}</summary>
         <label>
-          Weight overrides (JSON) <textarea name="weights" rows={2} placeholder='{"unplaced":1000}' />
+          {t('semesters.weightOverrides')} <textarea name="weights" rows={2} placeholder='{"unplaced":1000}' />
         </label>
-        <p>
-          Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar,
-          room_request, accessibility and soft_rule. The team model also uses faculty_hour, order, samecode,
-          spread_lec and spread_other. Exams use unplaced, same_day, next_day, grading and room.
-        </p>
+        <p>{t('semesters.weightsHelp')}</p>
       </details>{' '}
-      <button className="primary">Generate preview</button>
+      <button className="primary">{t('semesters.generatePreview')}</button>
     </form>
   );
 }

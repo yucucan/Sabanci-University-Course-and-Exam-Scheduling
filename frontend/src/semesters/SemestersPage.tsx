@@ -26,7 +26,7 @@ export default function SemestersPage() {
     <div className="page-heading">
       <div>
         <h1>{t('semesters.sharedSemesters')}</h1>
-        <p>Invite planners, edit semester records, and review scheduling runs.</p>
+        <p>{t('semesters.invitePlannersText')}</p>
       </div>
     </div>
   );
@@ -34,7 +34,7 @@ export default function SemestersPage() {
     return (
       <>
         {head}
-        <p role="status">Opening the local database…</p>
+        <p role="status">{t('semesters.openingDatabase')}</p>
       </>
     );
   return (
@@ -64,23 +64,23 @@ function SignIn({ s }: S) {
   return (
     <section className="panel">
       <div className="panel-content">
-        <h2>Sign in</h2>
+        <h2>{t('semesters.signIn')}</h2>
         {/* A new key after each step clears the code field and keeps the email. */}
         <form key={s.loginEmail || 'email'} onSubmit={submit('login')}>
           <label>
-            Email <input name="email" type="email" autoComplete="email" required defaultValue={s.loginEmail} />
+            {t('semesters.email')} <input name="email" type="email" autoComplete="email" required defaultValue={s.loginEmail} />
           </label>{' '}
           {s.loginEmail && (
             <>
               <label>
-                Sign-in code <input name="code" autoComplete="one-time-code" inputMode="numeric" required />
+                {t('semesters.signInCode')} <input name="code" autoComplete="one-time-code" inputMode="numeric" required />
               </label>{' '}
             </>
           )}
-          <button className="primary">{s.loginEmail ? 'Sign in' : 'Get sign-in code'}</button>
+          <button className="primary">{s.loginEmail ? t('semesters.signIn') : t('semesters.getSignInCode')}</button>
         </form>
-        {s.loginEmail && <Button action="restart">Use another email</Button>}
-        {s.choosingAccount && <Button action="cancel-login">Continue with local planner</Button>}
+        {s.loginEmail && <Button action="restart">{t('semesters.useAnotherEmail')}</Button>}
+        {s.choosingAccount && <Button action="cancel-login">{t('semesters.continueLocal')}</Button>}
       </div>
     </section>
   );
@@ -94,77 +94,74 @@ function Access({ s, user }: S & { user: NonNullable<SemesterSnapshot['user']> }
       <p>
         {user.email}{' '}
         {user.local ? (
-          <Button action="choose-account">Use a planner account</Button>
+          <Button action="choose-account">{t('semesters.usePlannerAccount')}</Button>
         ) : (
-          <Button action="logout">Sign out</Button>
+          <Button action="logout">{t('semesters.signOut')}</Button>
         )}
       </p>
       <section className="panel">
         <div className="panel-content">
-          <h2>Semester access</h2>
+          <h2>{t('semesters.semesterAccess')}</h2>
           {s.terms.length > 0 && (
             <form onSubmit={submit('open')}>
               <label>
-                Semester{' '}
+                {t('semesters.semester')}{' '}
                 <select name="id" key={s.term || ''} defaultValue={s.term || undefined}>
-                  {s.terms.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name + ' · ' + t.role}
+                  {s.terms.map((term) => (
+                    <option key={term.id} value={term.id}>
+                      {term.name + ' · ' + term.role}
                     </option>
                   ))}
                 </select>
               </label>{' '}
-              <button>Open semester</button>
+              <button>{t('semesters.openSemester')}</button>
             </form>
           )}
           <form key={'create' + s.terms.length} onSubmit={submit('create')}>
             <label>
-              New semester <input name="name" required maxLength={120} />
+              {t('semesters.newSemester')} <input name="name" required maxLength={120} />
             </label>{' '}
             <label>
-              <input type="checkbox" name="copy" /> Copy current workspace
+              <input type="checkbox" name="copy" /> {t('semesters.copyCurrentWorkspace')}
             </label>{' '}
             <label>
-              Or choose workspace JSON <input type="file" name="starter" accept=".json,application/json" />
+              {t('semesters.orChooseWorkspaceJson')} <input type="file" name="starter" accept=".json,application/json" />
             </label>{' '}
-            <button>Create semester</button>
+            <button>{t('semesters.createSemester')}</button>
           </form>
           {(archive?.terms?.length ?? 0) > 0 && archive?.terms && (
             <form className="historical-import-form" onSubmit={submit('import-historical')}>
               <label>
-                Historical BannerWeb archive (1999–2026){' '}
+                {t('semesters.historicalArchive')}{' '}
                 <select name="termCode">
                   {archive.terms.map((ht) => (
                     <option key={ht.term} value={ht.term}>
-                      {ht.term +
-                        ' · ' +
-                        ht.label.replace(' (View only)', '') +
-                        ' (' +
-                        ht.courses +
-                        ' courses, ' +
-                        ht.sections +
-                        ' sections)'}
+                      {t('semesters.archiveTermOption', { term: ht.term, label: ht.label.replace(' (View only)', ''), courses: ht.courses, sections: ht.sections })}
                     </option>
                   ))}
                 </select>
               </label>{' '}
-              <button className="primary">Load historical semester into database</button>
+              <button className="primary">{t('semesters.loadHistorical')}</button>
               {bench && (
                 <small className="muted">
-                  Verified across {bench.filesVerified} historical files · the built-in search placed{' '}
-                  {bench.strictPlacementRatePct}% of past sections ({bench.totalStrictPlaced} of{' '}
-                  {bench.totalSectionsTested}) with {bench.totalHardViolations} conflicts in{' '}
-                  {bench.secondsPerSemester ?? 30} s per term · avg solver time {bench.avgStrictSolveMsPerSemester}{' '}
-                  ms/term. The team model is checked separately (docs/PAST_TERMS_CHECK.md).
+                  {t('semesters.benchmarkNote', {
+                    files: bench.filesVerified,
+                    pct: bench.strictPlacementRatePct,
+                    placed: bench.totalStrictPlaced,
+                    tested: bench.totalSectionsTested,
+                    violations: bench.totalHardViolations,
+                    seconds: bench.secondsPerSemester ?? 30,
+                    ms: bench.avgStrictSolveMsPerSemester,
+                  })}
                 </small>
               )}
             </form>
           )}
           <form onSubmit={submit('join')}>
             <label>
-              Invitation code <input name="invite" required />
+              {t('semesters.invitationCode')} <input name="invite" required />
             </label>{' '}
-            <button>Join semester</button>
+            <button>{t('semesters.joinSemester')}</button>
           </form>
         </div>
       </section>
@@ -179,29 +176,29 @@ function Semester({ s }: S) {
       <section className="panel">
         <div className="panel-content">
           <h2>{s.savedName}</h2>
-          <p>{s.role + ' · revision ' + s.revision}</p>
+          <p>{t('semesters.roleRevision', { role: s.role ?? '', revision: s.revision ?? '' })}</p>
           {s.pending ? (
             <>
-              <Button action="retry">Retry save</Button>
-              <Button action="export">Download draft</Button>
-              <Button action="discard">Discard draft and reload</Button>
+              <Button action="retry">{t('semesters.retrySave')}</Button>
+              <Button action="export">{t('semesters.downloadDraft')}</Button>
+              <Button action="discard">{t('semesters.discardDraft')}</Button>
             </>
           ) : (
             <>
-              <Button action="reload">Refresh semester</Button>
-              <Button action="leave">Return to local workspace</Button>
+              <Button action="reload">{t('semesters.refreshSemester')}</Button>
+              <Button action="leave">{t('semesters.returnToLocal')}</Button>
             </>
           )}
           {s.role === 'owner' && (
             <form onSubmit={submit('invite')}>
               <label>
-                Invite as{' '}
+                {t('semesters.inviteAs')}{' '}
                 <select name="role">
-                  <option>editor</option>
-                  <option>viewer</option>
+                  <option value="editor">{t('semesters.roleEditor')}</option>
+                  <option value="viewer">{t('semesters.roleViewer')}</option>
                 </select>
               </label>{' '}
-              <button>Create invitation code</button>
+              <button>{t('semesters.createInvitationCode')}</button>
             </form>
           )}
         </div>
@@ -209,13 +206,13 @@ function Semester({ s }: S) {
       {editable && !s.pending && (
         <section className="panel">
           <div className="panel-content">
-            <h2>Import or schedule</h2>
+            <h2>{t('semesters.importOrSchedule')}</h2>
             <form onSubmit={submit('import')}>
               <label>
-                Workbook (course, exam, team model or university room list){' '}
+                {t('semesters.workbookLabel')}{' '}
                 <input type="file" name="book" accept=".xlsx" required />
               </label>{' '}
-              <button>Preview workbook</button>
+              <button>{t('semesters.previewWorkbook')}</button>
             </form>
             <RunForm onSubmit={submit('run')} />
           </div>
@@ -223,24 +220,24 @@ function Semester({ s }: S) {
       )}
       <section className="panel">
         <div className="panel-content">
-          <h2>Scheduling runs</h2>
+          <h2>{t('semesters.schedulingRuns')}</h2>
           <Jobs s={s} />
           <ComparisonView s={s} />
         </div>
       </section>
       {s.report && <RunReview s={s} run={s.report} />}
       <details className="panel">
-        <summary>Revision history</summary>
+        <summary>{t('semesters.revisionHistory')}</summary>
         <div className="panel-content">
           {s.revisions.map((r) => (
             <p key={r.revision}>
               {r.revision + ' · ' + r.label + ' · ' + r.email + ' · ' + new Date(r.saved_at).toLocaleString()}{' '}
               <Button action="export-revision" id={String(r.revision)}>
-                Download revision
+                {t('semesters.downloadRevision')}
               </Button>
               {r.revision > 1 && editable && (
                 <Button action="undo" id={String(r.revision)}>
-                  Undo change
+                  {t('semesters.undoChange')}
                 </Button>
               )}
             </p>
@@ -260,35 +257,37 @@ function Jobs({ s }: S) {
           const total = j.metrics?.sections || j.metrics?.exams;
           const text =
             j.kind +
-            ' · revision ' +
+            ' · ' +
+            t('semesters.revision') +
+            ' ' +
             j.revision +
             ' · ' +
             j.status +
-            (j.metrics?.placed !== undefined && total ? ' · ' + j.metrics.placed + '/' + total + ' placed' : '') +
-            (j.settings?.fitAll ? ' · fit-all' : '') +
-            (j.settings?.engine === 'team' ? ' · team model' : '');
+            (j.metrics?.placed !== undefined && total ? ' · ' + t('semesters.placedOf', { placed: j.metrics.placed, total }) : '') +
+            (j.settings?.fitAll ? ' · ' + t('semesters.fitAll') : '') +
+            (j.settings?.engine === 'team' ? ' · ' + t('semesters.teamModel') : '');
           return (
             <p key={j.id}>
               {text}
               {j.error ? ' · ' + j.error : ''}{' '}
               <Button action="review" id={j.id}>
-                Review
+                {t('semesters.review')}
               </Button>
               {report && report.id !== j.id && report.kind === j.kind && report.revision === j.revision && j.metrics && (
                 <Button action="compare" id={j.id}>
-                  Compare
+                  {t('semesters.compare')}
                 </Button>
               )}
               {s.role !== 'viewer' && ['ready', 'queued', 'running'].includes(j.status) && (
                 <Button action="cancel" id={j.id}>
-                  Discard run
+                  {t('semesters.discardRun')}
                 </Button>
               )}
             </p>
           );
         })
       ) : (
-        <p>No runs yet.</p>
+        <p>{t('semesters.noRunsYet')}</p>
       )}
       {s.pollNote && <p className="poll-status muted">{s.pollNote}</p>}
     </div>

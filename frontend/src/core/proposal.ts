@@ -9,6 +9,7 @@ import { exportDepartmentIntakeCsv, exportScheduleCsv, exportUniversitySpreadshe
 import { examIsAssigned } from './exams.ts';
 import type { Course, Workspace } from '../../../shared/workspace';
 import type { Issue } from '../IssueCard.tsx';
+import { num, t, tDay } from '../i18n.ts';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
 import type { Relax } from './schedule-review.ts';
@@ -183,7 +184,7 @@ function studioSlotDropMap(selectedSession: Session | null, displayedDays: strin
 // A session block on a weekly calendar, as data (React's timetable) and as HTML (room and staff pages).
 function sessionCardModel(s: Session,{hideClassroom=false,hideInstructor=false,roomCapacity=0}={}){
   const line1=hideClassroom
-    ?`${s.demand}${roomCapacity?'/'+roomCapacity:''} seats${!hideInstructor&&s.instructor?' · '+s.instructor:''}`
+    ?t('timetable.seatsCount',{n:`${s.demand}${roomCapacity?'/'+roomCapacity:''}`})+(!hideInstructor&&s.instructor?' · '+s.instructor:'')
     :`${s.classroom||'No room'} · ${s.demand} students`;
   return {
     key:sessionKey(s),lab:s.kind==='Lab',selected:timetableStudio.selectedKey===sessionKey(s),
@@ -221,7 +222,7 @@ function calendarModel(sessions: Session[],{entity=null,weekends=true,selectedSe
           const hour=Math.floor((time-availabilityOffset)/60);
           const preferred=entity?.availability?.[`${dayIndex}-${hour}`]==='Preferred';
           return {start:clock(time),hour,closed,preferred,drop:dropMap&&!closed?(dropMap.get(`${upper}-${time}`)||''):'',
-            top:y(time),height:Math.min(60,bounds.end-time)/60*rowHeight,label:`${day} ${clock(time)} ${closed?'Closed to teaching':'Teaching slot'}`};
+            top:y(time),height:Math.min(60,bounds.end-time)/60*rowHeight,label:t(closed?'timetable.closedToTeachingSlot':'timetable.teachingSlot',{day:tDay(day),time:clock(time)})};
         }),
         unavailable:entity?Object.entries(entity.availability||{}).filter(([key,value])=>value==='Unavailable'&&Number(key.split('-')[0])===dayIndex).flatMap(([key])=>{
           const start=Number(key.split('-')[1])*60+availabilityOffset,top=Math.max(bounds.start,start),end=Math.min(bounds.end,start+(availabilityOffset?50:60));
@@ -316,10 +317,10 @@ function overviewModel(){
     exams:data.exams.length,allocatedExams:data.exams.filter(examIsAssigned).length,
     load:{days:OVERVIEW_DAYS.map(([,short])=>short),rows,peak},
     stats:([
-      {label:'overview.activeCourses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:sessions.length.toLocaleString('en')+' teaching sessions',pct:pct(enabledCourses,data.courses.length),tone:''},
-      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:m.wastedSeatHours.toLocaleString('en')+' unused seat-hours',pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
-      {label:'overview.classroomsLabs',value:data.classrooms.length,href:'classrooms',note:seats.toLocaleString('en')+' seats in all',tone:''},
-      {label:'common.scheduleChecks',value:issues.length,href:'issues',note:m.hardErrors?m.hardErrors+(m.hardErrors===1?' hard conflict':' hard conflicts'):'No hard conflicts',
+      {label:'overview.activeCourses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:t('overview.teachingSessionsCount',{n:num(sessions.length)}),pct:pct(enabledCourses,data.courses.length),tone:''},
+      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:t('overview.unusedSeatHoursCount',{n:num(m.wastedSeatHours)}),pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
+      {label:'overview.classroomsLabs',value:data.classrooms.length,href:'classrooms',note:t('overview.seatsInAll',{n:num(seats)}),tone:''},
+      {label:'common.scheduleChecks',value:issues.length,href:'issues',note:m.hardErrors?(m.hardErrors===1?t('overview.oneHardConflict'):t('overview.hardConflictsCount',{n:num(m.hardErrors)})):t('overview.noHardConflicts'),
         tone:m.hardErrors?'is-crimson':'is-emerald'}
     ] satisfies OverviewStat[]) as OverviewStat[],
     checks:{total:issues.length,unplaced:m.unplacedSessions,hardErrors:m.hardErrors,top:issues.slice(0,5).map((issue,key)=>({...issue,key}))},

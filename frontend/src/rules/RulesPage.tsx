@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t, tRole, type MessageKey } from '../i18n.ts';
+import { t, tOption, tRole, type MessageKey } from '../i18n.ts';
 import RecordTable from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
@@ -175,7 +175,7 @@ function BlockPolicySelect({ v, block, position }: { v: Page; block: Page['block
     <select {...attr} aria-label={`${t('rules.blockOverlapPolicyFor')} ${block.id}`} ref={field} disabled={v.readOnly}>
       {block.options.map((o) => (
         <option key={o.value} value={o.value}>
-          {o.label}
+          {tOption(o.label)}
         </option>
       ))}
     </select>
@@ -194,14 +194,14 @@ function BlockPolicyPanel({ v }: { v: Page }) {
       </div>
       <div className="panel-content">
         <p className="muted">
-          {t('rules.configureWhetherEachAcademicConflict')} <strong>All-Pairs</strong> {t('rules.separation')} <strong>Lectures Only</strong>
-          {t('rules.or')} <strong>Multi-Section Choice</strong>{' '}
+          {t('rules.configureWhetherEachAcademicConflict')} <strong>{tOption('All-Pairs')}</strong> {t('rules.separation')} <strong>{tOption('Lectures Only')}</strong>
+          {t('rules.or')} <strong>{tOption('Multi-Section Choice')}</strong>{' '}
           {t('rules.allowingParallelSectionsToOverlap')}{' '}
           <strong>{t('rules.teamRule')}</strong>
           {t(
             'rules.likeTheSolversDefaultRun',
           )}{' '}
-          <strong>Coordinator Only</strong> {t('rules.or2')} <strong>Team-Taught Pool</strong> {t('rules.staffModesBelowOrInside')}
+          <strong>{tOption('Coordinator Only')}</strong> {t('rules.or2')} <strong>{tOption('Team-Taught Pool')}</strong> {t('rules.staffModesBelowOrInside')}
         </p>
         {v.blocks.length ? (
           <div className="table-wrap">

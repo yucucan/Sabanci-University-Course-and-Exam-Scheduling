@@ -2,7 +2,7 @@ import { planning } from './store.ts';
 
 export { useCommit, useField } from '../fields.ts';
 export { PageHeading, Stat } from '../ui.tsx';
-import { t } from '../i18n.ts';
+import { num, t, type MessageKey } from '../i18n.ts';
 
 // Links between the three Schedule & Repair pages.
 const PAGES = [
@@ -12,7 +12,7 @@ const PAGES = [
 ] as const;
 export function PlanningNav({ active }: { active: string }) {
   return (
-    <div className="view-switch" role="navigation" aria-label="Schedule planning">
+    <div className="view-switch" role="navigation" aria-label={t('planning.schedulePlanning')}>
       {PAGES.map(([route, name]) => (
         <a key={route} href={'#' + route} {...(route === active ? { className: 'selected', 'aria-current': 'page' } : {})}>
           {t(name)}
@@ -34,29 +34,29 @@ export interface DisruptionCounts {
   affectedDepartments: string[];
 }
 
-const TIERS: [string, string, (d: DisruptionCounts) => number][] = [
-  ['', 'All moved', (d) => d.roomOnlyCount + d.sameDayTimeCount + d.dayChangeCount + d.newlyPlacedCount + d.displacedCount],
-  ['Room only', 'Room only', (d) => d.roomOnlyCount],
-  ['Same-day shift', 'Same-day shift', (d) => d.sameDayTimeCount],
-  ['Day change', 'Day change', (d) => d.dayChangeCount],
-  ['Newly placed', 'Newly placed', (d) => d.newlyPlacedCount],
+const TIERS: [string, MessageKey, (d: DisruptionCounts) => number][] = [
+  ['', 'planning.tierAllMoved', (d) => d.roomOnlyCount + d.sameDayTimeCount + d.dayChangeCount + d.newlyPlacedCount + d.displacedCount],
+  ['Room only', 'planning.tierRoomOnly', (d) => d.roomOnlyCount],
+  ['Same-day shift', 'planning.tierSameDay', (d) => d.sameDayTimeCount],
+  ['Day change', 'planning.tierDayChange', (d) => d.dayChangeCount],
+  ['Newly placed', 'planning.tierNewlyPlaced', (d) => d.newlyPlacedCount],
 ];
 
 export function Disruption({ d, filter, interactive }: { d: DisruptionCounts; filter?: string; interactive?: boolean }) {
   return (
     <div className="disruption-scorecard" id="disruption-scorecard">
       <p>
-        <strong>Minimal-perturbation disruption scorecard:</strong> <strong>{d.unchangedCount}</strong> unchanged ·{' '}
-        <strong>{d.roomOnlyCount}</strong> room-only · <strong>{d.sameDayTimeCount}</strong> same-day shift ·{' '}
-        <strong>{d.dayChangeCount}</strong> day change · <strong>{d.newlyPlacedCount}</strong> newly placed
-        {d.displacedCount ? (
-          <>
-            {' '}
-            · <strong>{d.displacedCount}</strong> displaced
-          </>
-        ) : null}{' '}
-        · <strong>{d.affectedInstructors.length}</strong> instructor(s) &amp; <strong>{d.affectedDepartments.length}</strong>{' '}
-        dept(s) affected.
+        <strong>{t('planning.disruptionScorecard')}</strong>{' '}
+        {t('planning.disruptionCounts', {
+          unchanged: num(d.unchangedCount),
+          room: num(d.roomOnlyCount),
+          sameDay: num(d.sameDayTimeCount),
+          day: num(d.dayChangeCount),
+          placed: num(d.newlyPlacedCount),
+        })}
+        {d.displacedCount ? ' · ' + t('planning.displacedCount', { n: num(d.displacedCount) }) : ''}
+        {' · '}
+        {t('planning.affectedPeople', { instructors: d.affectedInstructors.length, departments: d.affectedDepartments.length })}
       </p>
       {interactive && (
         <div className="actions">
@@ -68,7 +68,7 @@ export function Disruption({ d, filter, interactive }: { d: DisruptionCounts; fi
               aria-pressed={filter === value}
               onClick={() => planning().filter(value)}
             >
-              {label} ({count(d)})
+              {t(label)} ({count(d)})
             </button>
           ))}
         </div>

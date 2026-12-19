@@ -1,5 +1,5 @@
 import { sharedViewer } from '../hooks.ts';
-import type { MessageKey } from '../i18n.ts';
+import { num, t, type MessageKey } from '../i18n.ts';
 import { studio } from '../timetable/model.ts';
 import { data, days } from '../core/app.ts';
 import { classroomFinderModel, dayCodes, occupancyModel, percentage, roomTimetableModel, roomTitle, sessionKey, windowValid } from '../core/occupancy.ts';
@@ -85,7 +85,7 @@ export function roomModel(roomCode: string, weekends: boolean) {
     weekends,
     choices: data.classrooms.map((x) => ({
       value: x.code,
-      label: x.name && x.name !== x.code ? `${x.code} · ${x.name}` : `${x.code} (${x.capacity} seats · ${x.building})`,
+      label: x.name && x.name !== x.code ? `${x.code} · ${x.name}` : t('timetable.roomOption', { code: x.code, seats: num(x.capacity), building: x.building }),
     })),
     calendar: {
       ...calendar,

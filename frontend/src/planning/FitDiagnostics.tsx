@@ -1,8 +1,23 @@
 import { planning, usePlanning } from './store.ts';
-import { t } from '../i18n.ts';
+import { english, num, t, tOption, type MessageKey } from '../i18n.ts';
+import { issueTitle, tierTitle } from '../IssueCard.tsx';
 import type { FitView } from './model.ts';
 
 type Fit = Extract<FitView, { empty: false }>;
+
+// A row's problem, as schedule-review.ts words it in English: "Unplaced (N students)", or the
+// titles of its findings joined by "; ".
+// The engine's recommended ways to fit everything (schedule-review.ts), by their English.
+const WAYS = new Map(
+  (['planning.wayGenerateCandidate', 'planning.wayUnlockFixed', 'planning.wayRoomOverflow', 'planning.waySoftRules', 'planning.wayFitAll'] as MessageKey[]).map((k) => [english(k), k]),
+);
+const wayLabel = (w: string): string => (WAYS.has(w) ? t(WAYS.get(w)!) : w);
+
+const problemLabel = (p: string): string => {
+  const unplaced = /^Unplaced \((\d+) students\)$/.exec(p);
+  if (unplaced) return t('planning.unplacedStudents', { n: num(Number(unplaced[1])) });
+  return p.split('; ').map(issueTitle).join('; ');
+};
 
 // "Errors, unplaced sessions & ways to fit everything": on Schedule review (surface "planning")
 // and on Schedule checks (surface "issues"). Engine: diagnoseWorkspaceFit,
@@ -13,30 +28,32 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
   const visibleRows = fit.rows.slice(0, 30);
   const inspectable = new Set(fit.inspectable.map((r) => r.session));
   const ev = fit.evidence;
-  const ruleTally = ev ? Object.entries(ev.byRule).map(([k, v]) => k + ': ' + v).join(' · ') : '';
+  const ruleTally = ev ? Object.entries(ev.byRule).map(([k, v]) => (k === 'Open' ? tOption(k) : issueTitle(k)) + ': ' + v).join(' · ') : '';
   return (
     <section className="panel" id="fit-diagnostics-panel">
       <div className="section-heading">
         <h2>{t('planning.errorsUnplacedSessionsWaysTo')}</h2>
         <span>
-          {fit.unplacedCount} unplaced · {fit.errorCount} hard {fit.errorCount === 1 ? 'error' : 'errors'}
+          {t('planning.fitSummaryCounts', { unplaced: num(fit.unplacedCount), errors: num(fit.errorCount) })}
         </span>
       </div>
       <div className="panel-content">
         <p>
-          {fit.summary}
+          {fit.rows.length
+            ? t('planning.fitFoundSummary', { unplaced: num(fit.unplacedCount), errors: num(fit.errorCount) })
+            : t('planning.allPlacedClean')}
           {fit.rows.length > visibleRows.length &&
-            ` Showing first ${visibleRows.length} of ${fit.rows.length} rows (all ${fit.inspectable.length} sessions are selectable in the inspector below).`}
+            ' ' + t('planning.showingFirstRows', { shown: visibleRows.length, total: fit.rows.length, inspectable: fit.inspectable.length })}
         </p>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Session</th>
-                <th>Course</th>
-                <th>Problem</th>
-                <th>Possible way to fit</th>
-                <th>Evidence</th>
+                <th>{t('planning.session')}</th>
+                <th>{t('planning.course')}</th>
+                <th>{t('planning.problem')}</th>
+                <th>{t('planning.possibleWayToFit')}</th>
+                <th>{t('planning.evidence')}</th>
               </tr>
             </thead>
             <tbody>
@@ -44,12 +61,12 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
                 <tr key={r.session + i}>
                   <td>{r.session}</td>
                   <td>{r.course}</td>
-                  <td>{r.problem}</td>
+                  <td>{problemLabel(r.problem)}</td>
                   <td>{r.wayToFit}</td>
                   <td>
                     {inspectable.has(r.session) ? (
                       <button type="button" data-inspect-session={r.session} onClick={() => planning().inspect(r.session)}>
-                        Explain
+                        {t('planning.explain')}
                       </button>
                     ) : (
                       '—'
@@ -63,10 +80,10 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
         {ev && <Evidence ev={ev} inspectable={fit.inspectable} ruleTally={ruleTally} />}
         {fit.waysToFitAll.length > 0 && (
           <>
-            <h3>Recommended ways to fit all sessions</h3>
+            <h3>{t('planning.recommendedWaysToFitAll')}</h3>
             <ul>
               {fit.waysToFitAll.map((w, i) => (
-                <li key={i}>{w}</li>
+                <li key={i}>{wayLabel(w)}</li>
               ))}
             </ul>
           </>
@@ -76,21 +93,21 @@ export default function FitDiagnostics({ surface = 'planning', sharedName }: { s
           {surface === 'issues' ? (
             // Opens Schedule review; handled with the other "find ways to fit" links (proposal.ts).
             <button type="button" className="primary" data-open-fit-all>
-              Best scenario (preview constraint changes in Schedule review) →
+              {t('planning.bestScenarioInReview')}
             </button>
           ) : (
             <button type="button" className="primary" onClick={() => planning().fitAll()}>
-              {sharedName ? 'Fit all shared sessions (relax constraints)' : 'Fit all sessions (preview hypothetical constraint changes)'}
+              {sharedName ? t('planning.fitAllSharedSessions') : t('planning.fitAllSessionsPreview')}
             </button>
           )}
           <button type="button" onClick={() => planning().quickRelax('splitOversizedSections')}>
-            Split oversized
+            {t('planning.splitOversized')}
           </button>
           <button type="button" onClick={() => planning().quickRelax('softRulesAndCohorts')}>
-            Soften blocking rules
+            {t('planning.softenBlockingRules')}
           </button>
           <button type="button" onClick={() => planning().quickRelax('allowRoomOverflow')}>
-            Allow overflow
+            {t('planning.allowOverflow')}
           </button>
         </div>
       </div>
@@ -102,15 +119,15 @@ function Evidence({ ev, inspectable, ruleTally }: { ev: NonNullable<Fit['evidenc
   return (
     <details open className="relax-details evidence-inspector">
       <summary>
-        Why wasn’t this section placed / clean? · {ev.section} (input hash {ev.inputHash})
+        {t('planning.whyNotPlaced', { section: ev.section, hash: ev.inputHash })}
       </summary>
       <div className="evidence-picker">
         <label>
-          Select session to inspect{' '}
+          {t('planning.selectSessionToInspect')}{' '}
           <select id="workspace-inspect-section" value={ev.section} onChange={(e) => planning().inspect(e.target.value)}>
             {inspectable.map((r) => (
               <option key={r.session} value={r.session}>
-                {r.session} · {r.course} ({r.problem})
+                {r.session} · {r.course} ({problemLabel(r.problem)})
               </option>
             ))}
           </select>
@@ -118,50 +135,49 @@ function Evidence({ ev, inspectable, ruleTally }: { ev: NonNullable<Fit['evidenc
       </div>
       <div className="evidence-card">
         <p>
-          <span className="tag">{ev.tierLabel}</span>{' '}
+          <span className="tag">{tierTitle(ev.tierLabel)}</span>{' '}
           <span className="tag">
             {ev.sectionInevitable
-              ? 'Individually impossible under current inputs'
+              ? t('planning.individuallyImpossible')
               : ev.canFitWithoutMovingOthers
-                ? 'Semester can fit +1 section now'
-                : 'Could replace another placed section'}
+                ? t('planning.canFitPlusOne')
+                : t('planning.couldReplaceAnother')}
           </span>
         </p>
         <div className="table-wrap">
           <table>
             <tbody>
               <tr>
-                <th>Session &amp; demand</th>
+                <th>{t('planning.sessionAndDemand')}</th>
                 <td>
-                  {ev.section} · {ev.course} · {ev.activityType} ({ev.demand} students · {ev.linkedActivities})
+                  {ev.section} · {ev.course} · {ev.activityType} ({t('planning.studentsCount', { n: num(ev.demand) })} · {ev.linkedActivities})
                 </td>
               </tr>
               <tr>
-                <th>Instructor &amp; role</th>
+                <th>{t('planning.instructorAndRole')}</th>
                 <td>
                   <strong>{ev.instructor}</strong> — {ev.instructorRoleNote}
                 </td>
               </tr>
               <tr>
-                <th>Eligible rooms</th>
+                <th>{t('planning.eligibleRooms')}</th>
                 <td>
-                  {ev.eligibleRoomsCount} room(s) seat ≥ {ev.demand} (max compatible: {ev.maxRoomCapacity} seats, type:{' '}
-                  {ev.requiredType}
+                  {t('planning.eligibleRoomsDetail', { count: ev.eligibleRoomsCount, demand: ev.demand, max: ev.maxRoomCapacity, type: ev.requiredType })}
                   {ev.sampleRooms.length ? ' · ' + ev.sampleRooms.join(', ') : ''})
                 </td>
               </tr>
               <tr>
-                <th>What this establishes</th>
+                <th>{t('planning.whatThisEstablishes')}</th>
                 <td>
                   {ev.verdict} <em>({ev.proofScope})</em>
                 </td>
               </tr>
               <tr>
-                <th>What this does NOT establish</th>
+                <th>{t('planning.whatThisDoesNotEstablish')}</th>
                 <td>{ev.whatItDoesNotEstablish}</td>
               </tr>
               <tr>
-                <th>Decision needed</th>
+                <th>{t('planning.decisionNeeded')}</th>
                 <td>
                   <strong>{ev.decisionNeeded}</strong>
                 </td>
@@ -170,20 +186,21 @@ function Evidence({ ev, inspectable, ruleTally }: { ev: NonNullable<Fit['evidenc
           </table>
         </div>
         <p>
-          <strong>Candidate windows ({ev.totalGridWindows} total):</strong> {ev.selfValidWindows} self-feasible ·{' '}
-          {ev.openWindows} open right now{ruleTally ? ` (${ruleTally})` : ''}
+          <strong>{t('planning.candidateWindowsCount', { n: ev.totalGridWindows })}</strong>{' '}
+          {t('planning.windowsFeasibleOpen', { feasible: ev.selfValidWindows, open: ev.openWindows })}
+          {ruleTally ? ` (${ruleTally})` : ''}
         </p>
         {ev.candidateWindows.length > 0 && (
           <details>
-            <summary>Inspect all {ev.candidateWindows.length} candidate time windows &amp; eliminating rules</summary>
+            <summary>{t('planning.inspectAllWindows', { n: ev.candidateWindows.length })}</summary>
             <div className="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Window</th>
-                    <th>Status</th>
-                    <th>Rule</th>
-                    <th>Detail</th>
+                    <th>{t('planning.window')}</th>
+                    <th>{t('planning.status')}</th>
+                    <th>{t('planning.rule')}</th>
+                    <th>{t('planning.detail')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -211,24 +228,24 @@ function Ways({ ways }: { ways: Fit['ways'] }) {
       <div className="ways-finder">
         <p>
           <button type="button" data-compare-fit-ways onClick={() => planning().compareWays()}>
-            Compare all ways to fit sessions &amp; relax constraints
+            {t('planning.compareAllWays')}
           </button>
         </p>
       </div>
     );
   return (
     <div className="ways-finder">
-      <h3>Compared ways to fit sessions (input hash {ways.inputHash})</h3>
+      <h3>{t('planning.comparedWays', { hash: ways.inputHash })}</h3>
       <div className="table-wrap">
         <table className="ways-comparison-table">
           <thead>
             <tr>
-              <th>Possible way / constraint change</th>
-              <th>Placed</th>
-              <th>Unplaced</th>
-              <th>Unrelaxed errors</th>
-              <th>Changes</th>
-              <th>Action</th>
+              <th>{t('planning.wayOrConstraintChange')}</th>
+              <th>{t('planning.placed')}</th>
+              <th>{t('planning.unplaced')}</th>
+              <th>{t('planning.unrelaxedErrors')}</th>
+              <th>{t('planning.changes')}</th>
+              <th>{t('planning.action')}</th>
             </tr>
           </thead>
           <tbody>
@@ -242,18 +259,18 @@ function Ways({ ways }: { ways: Fit['ways'] }) {
                   {o.unplaced === 0 && o.unrelaxedHard === 0 && (
                     <>
                       {' '}
-                      <span className="tag">Fits all</span>
+                      <span className="tag">{t('planning.fitsAll')}</span>
                     </>
                   )}
                 </td>
                 <td>{o.unplaced}</td>
                 <td>{o.unrelaxedHard}</td>
                 <td>
-                  {o.moves} move(s) · {o.ruleChanges} rule/split change(s)
+                  {t('planning.movesAndRuleChanges', { moves: o.moves, rules: o.ruleChanges })}
                 </td>
                 <td>
                   <button type="button" onClick={() => planning().previewWay(i)}>
-                    Preview way →
+                    {t('planning.previewWay')}
                   </button>
                 </td>
               </tr>

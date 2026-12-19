@@ -29,12 +29,17 @@ import { getLang, isMessageKey, setLang, t } from '../i18n.ts';
   window.addEventListener('beforeprint', () => { if (currentTheme === 'dark') document.documentElement.dataset.theme = 'light'; });
   window.addEventListener('afterprint', () => { document.documentElement.dataset.theme = currentTheme; });
 
-  // The sidebar and header (index.html) name their labels' keys in data-i18n; React draws the rest.
+  // The sidebar and header (index.html) name their labels' keys in data-i18n (and tooltips' in
+  // data-i18n-title); React draws the rest.
   function translatePageChrome() {
     document.documentElement.lang = getLang();
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
       const key = el.dataset.i18n || '';
       if (isMessageKey(key)) el.textContent = t(key);
+    });
+    document.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((el) => {
+      const key = el.dataset.i18nTitle || '';
+      if (isMessageKey(key)) el.title = t(key);
     });
     document.querySelectorAll<HTMLElement>('#lang-toggle button').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.lang === getLang());

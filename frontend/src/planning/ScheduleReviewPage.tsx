@@ -1,17 +1,33 @@
 import { useState } from 'react';
 import FitDiagnostics from './FitDiagnostics.tsx';
 import { planning, usePlanning } from './store.ts';
-import { t } from '../i18n.ts';
+import { english, num, t, type MessageKey } from '../i18n.ts';
+
+// The relaxation options by their key in RELAX_OPTION_LABELS (schedule-review.ts), and by their English
+// label, as a review lists the ones it used.
+const RELAX_KEYS: Record<string, MessageKey> = {
+  splitOversizedSections: 'planning.relaxSplitOversized',
+  unlockFixedTimes: 'planning.relaxUnlockFixed',
+  softRulesAndCohorts: 'planning.relaxSoftRules',
+  relaxTravelAndGap: 'planning.relaxTravelGap',
+  allowRoomOverflow: 'planning.relaxRoomOverflow',
+  ignoreUnavailability: 'planning.relaxUnavailability',
+};
+const RELAX_BY_ENGLISH = new Map(Object.values(RELAX_KEYS).map((k) => [english(k), k]));
+const relaxLabel = (english: string, key?: string): string => {
+  const found = (key && RELAX_KEYS[key]) || RELAX_BY_ENGLISH.get(english);
+  return found ? t(found) : english;
+};
 import { Disruption, PlanningNav, Stat } from './common.tsx';
 import type { ReviewView } from './model.ts';
-import type { Issue } from '../IssueCard.tsx';
+import { issueTitle, type Issue } from '../IssueCard.tsx';
 import type { RelaxFlag } from '../core/schedule-review.ts';
 
 const STAGES = [
-  ['initial', 'Initial placement'],
-  ['review', 'Faculty review'],
-  ['repair', 'Published schedule repair (minimal disruption)'],
-  ['postreg', 'Room changes after registration'],
+  ['initial', 'planning.stageInitial'],
+  ['review', 'planning.stageReview'],
+  ['repair', 'planning.stageRepair'],
+  ['postreg', 'planning.stagePostreg'],
 ] as const;
 
 // Schedule review (#planning). The candidate search, checks and apply step are the workspace
@@ -30,26 +46,23 @@ export default function ScheduleReviewPage() {
       <PlanningNav active="planning" />
       {v.online && (
         <p className="backend-solver-link">
-          <a href="#semesters">Open PostgreSQL scheduling runs, 83 historical semesters, and workbook imports →</a>
+          <a href="#semesters">{t('exams.openPostgresqlSchedulingRuns83')}</a>
         </p>
       )}
       <div className="stats occupancy-stats">
-        <Stat label="Active sections and labs" value={v.metrics.sessions.toLocaleString('en')} note={`${v.metrics.unplaced.toLocaleString('en')} awaiting a time`} />
-        <Stat label="Schedule errors" value={v.metrics.hardErrors} note="Review the current schedule before changing assignments" />
-        <Stat label={t('overview.bookedSeatFill')} value={`${v.metrics.seatFillPct}%`} note={`${v.metrics.wastedSeatHours.toLocaleString('en')} unused seat-hours`} />
+        <Stat label={t('planning.activeSectionsAndLabs')} value={num(v.metrics.sessions)} note={t('planning.awaitingATimeCount', { n: num(v.metrics.unplaced) })} />
+        <Stat label={t('planning.scheduleErrors')} value={num(v.metrics.hardErrors)} note={t('planning.reviewCurrentBeforeChanging')} />
+        <Stat label={t('overview.bookedSeatFill')} value={`${v.metrics.seatFillPct}%`} note={t('planning.unusedSeatHoursCount', { n: num(v.metrics.wastedSeatHours) })} />
       </div>
       <Settings v={v} />
       {v.review ? <Review review={v.review} filter={v.settings.disruptionFilter} shared={shared} /> : <FitDiagnostics surface="planning" sharedName={shared?.name} />}
       <Placements sessions={v.sessions} />
       <details className="panel">
-        <summary>Practice scenario</summary>
+        <summary>{t('planning.practiceScenario')}</summary>
         <div className="panel-content">
-          <p>
-            Load a separate set of records with capacity, travel, and placement conflicts to practice reviewing changes. Use Undo
-            to recover your current workspace.
-          </p>
+          <p>{t('planning.practiceScenarioText')}</p>
           <button type="button" onClick={() => planning().loadPractice()}>
-            Load conflict scenario
+            {t('planning.loadConflictScenario')}
           </button>
         </div>
       </details>
@@ -74,23 +87,23 @@ function Settings({ v }: { v: ReviewView }) {
       <div className="section-heading">
         <h2>{t('planning.placementSettings')}</h2>
         <button type="button" onClick={() => planning().openSpreadsheets()}>
-          Spreadsheet import and export
+          {t('planning.spreadsheetImportExport')}
         </button>
       </div>
       <div className="panel-content">
         <div className="form-grid">
           <label>
-            Planning stage
+            {t('planning.planningStage')}
             <select id="schedule-stage" value={settings.stage} onChange={(e) => planning().setStage(e.target.value)}>
               {STAGES.map(([value, label]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {t(label)}
                 </option>
               ))}
             </select>
           </label>
           <label>
-            Seat fit weight (%)
+            {t('planning.seatFitWeight')}
             <input
               id="schedule-seat-weight"
               type="number"
@@ -105,7 +118,7 @@ function Settings({ v }: { v: ReviewView }) {
           </label>
         </div>
         <details className="relax-details">
-          <summary>Constraint relaxations (to fit unplaced or conflicting sessions)</summary>
+          <summary>{t('planning.constraintRelaxations')}</summary>
           <div className="relax-controls">
             {Object.entries(v.relaxLabels).map(([key, label]) => (
               <label key={key}>
@@ -114,36 +127,32 @@ function Settings({ v }: { v: ReviewView }) {
                   checked={Boolean(settings.relax[key as RelaxFlag])}
                   onChange={(e) => planning().setRelax(key, e.target.checked)}
                 />{' '}
-                {label}
+                {relaxLabel(label, key)}
               </label>
             ))}
           </div>
         </details>
-        <p>
-          Fixed times stay in place unless unlocked above. Published schedule repair locks conflict-free sessions to their
-          published times and prioritizes room-only swaps before same-day or weekday shifts. Room changes after registration
-          preserve every meeting time.
-        </p>
-        <p>Seat fit and building preference rank suitable rooms. The search evaluates individual session moves within the configured teaching blocks.</p>
+        <p>{t('planning.fixedTimesStayText')}</p>
+        <p>{t('planning.seatFitRankText')}</p>
         {shared && (
           <p className="notice">
-            <strong>Shared semester “{shared.name}” is open.</strong> Generate, Repair and Fit all queue a 30-second run on the
-            server (built-in search); review and apply it under <a href="#semesters">Shared semesters</a>. For the team model,
-            choose it there.
+            <strong>{t('planning.sharedSemesterOpen', { name: shared.name })}</strong> {t('planning.sharedRunsQueue')}{' '}
+            <a href="#semesters">{t('semesters.sharedSemesters')}</a>
+            {t('planning.forTeamModelChooseThere')}
           </p>
         )}
         <div className="toolbar">
           <button className="primary" type="button" data-generate-schedule disabled={sharedOff} onClick={() => planning().generate()}>
-            {shared ? 'Generate shared course schedule (HiGHS)' : 'Generate schedule'}
+            {shared ? t('planning.generateSharedSchedule') : t('planning.generateSchedule')}
           </button>
           <button type="button" data-repair-schedule disabled={sharedOff} onClick={() => planning().repair()}>
-            {shared ? 'Repair shared schedule (minimal disruption)' : 'Minimal-disruption repair'}
+            {shared ? t('planning.repairSharedSchedule') : t('planning.minimalDisruptionRepair')}
           </button>
           <button type="button" disabled={sharedOff} onClick={() => planning().fitAll()}>
-            {shared ? 'Fit all shared sessions (relax constraints)' : 'Fit all sessions'}
+            {shared ? t('planning.fitAllSharedSessions') : t('planning.fitAllSessions')}
           </button>
           <button type="button" onClick={() => planning().exportCsv()}>
-            Export CSV
+            {t('planning.exportCsv')}
           </button>
         </div>
       </div>
@@ -159,46 +168,44 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
       <div className="section-heading">
         <h2>{t('planning.reviewScheduleChanges')}</h2>
         <span>
-          {review.changes.length} changed · {review.after.unplaced} unplaced · {review.issues.length} findings remain
+          {t('planning.reviewSummary', { changed: num(review.changes.length), unplaced: num(review.after.unplaced), findings: num(review.issues.length) })}
         </span>
       </div>
       <div className="panel-content">
         <p>
-          {review.fresh ? 'Review the candidate against your current schedule.' : 'The current schedule has changed. Generate a new candidate to continue.'}{' '}
-          {review.limitReached ? 'The search reached its evaluation limit.' : ''}
+          {review.fresh ? t('planning.reviewCandidateAgainstCurrent') : t('planning.currentScheduleChanged')}{' '}
+          {review.limitReached ? t('planning.searchReachedLimit') : ''}
         </p>
         {review.disruption && <Disruption d={review.disruption} filter={filter} interactive={review.changes.length > 0} />}
         {review.activeRelaxLabels.length > 0 && (
           <div className="notice">
-            <strong>
-              Best scenario found within search budget — hypothetical relaxation preview ({review.activeRelaxLabels.length} rule
-              change(s), not approved university policy):
-            </strong>
+            <strong>{t('planning.bestScenarioPreview', { n: review.activeRelaxLabels.length })}</strong>
             <p>
-              Starting schedule had <strong>{review.before.unplaced}</strong> unplaced {review.before.unplaced === 1 ? 'session' : 'sessions'} and{' '}
-              <strong>{review.before.hardErrors}</strong> hard {review.before.hardErrors === 1 ? 'error' : 'errors'} → Preview places{' '}
-              <strong>
-                {review.after.placed}/{review.after.total}
-              </strong>{' '}
-              session(s) ({review.after.unplaced} unplaced).
+              {t('planning.previewStartingSchedule', {
+                unplaced: num(review.before.unplaced),
+                errors: num(review.before.hardErrors),
+                placed: num(review.after.placed),
+                total: num(review.after.total),
+                after: num(review.after.unplaced),
+              })}
             </p>
             <ul>
               {review.activeRelaxLabels.map((r) => (
-                <li key={r}>{r}</li>
+                <li key={r}>{relaxLabel(r)}</li>
               ))}
             </ul>
             {review.constraintChanges.length ? (
               <>
                 <p>
-                  <strong>Constraint changes &amp; audited exceptions ({review.constraintChanges.length}):</strong>
+                  <strong>{t('planning.constraintChangesExceptions', { n: review.constraintChanges.length })}</strong>
                 </p>
                 <div className="table-wrap">
                   <table className="constraint-changes-table">
                     <thead>
                       <tr>
-                        <th>Constraint</th>
-                        <th>Change</th>
-                        <th>Affected sessions / scope</th>
+                        <th>{t('planning.constraint')}</th>
+                        <th>{t('planning.change')}</th>
+                        <th>{t('planning.affectedSessionsScope')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -214,7 +221,7 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
                 </div>
               </>
             ) : (
-              <p>All sessions fit without needing any rule or lock exceptions.</p>
+              <p>{t('planning.allFitWithoutExceptions')}</p>
             )}
           </div>
         )}
@@ -224,11 +231,11 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
               <table>
                 <thead>
                   <tr>
-                    <th>Section</th>
-                    <th>Disruption tier</th>
-                    <th>Current placement</th>
-                    <th>Candidate placement</th>
-                    <th>Reason</th>
+                    <th>{t('planning.section')}</th>
+                    <th>{t('planning.disruptionTier')}</th>
+                    <th>{t('planning.currentPlacement')}</th>
+                    <th>{t('planning.candidatePlacement')}</th>
+                    <th>{t('planning.reason')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -236,7 +243,7 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
                     <tr key={c.name + i}>
                       <td>{c.name}</td>
                       <td>
-                        <span className="tag">{c.changeType || 'Changed'}</span>
+                        <span className="tag">{c.changeType || t('planning.changed')}</span>
                       </td>
                       <td>{c.before}</td>
                       <td>{c.after}</td>
@@ -247,28 +254,28 @@ function Review({ review, filter, shared }: { review: NonNullable<ReviewView['re
               </table>
             </div>
           ) : (
-            <p>No changes in this disruption tier.</p>
+            <p>{t('planning.noChangesInTier')}</p>
           )
         ) : review.constraintChanges.length ? (
-          <p>Existing session times and rooms stay in place; review the constraint changes above to resolve blocking rules.</p>
+          <p>{t('planning.existingStayInPlace')}</p>
         ) : (
-          <p>No improving placements were found within the current settings.</p>
+          <p>{t('planning.noImprovingPlacements')}</p>
         )}
         {!review.activeRelaxLabels.length && (review.after.unplaced > 0 || hard > 0) && (
           <p>
             <button type="button" disabled={Boolean(shared && !shared.editable)} onClick={() => planning().fitAll()}>
-              Find constraint changes to fit remaining sessions
+              {t('planning.findConstraintChanges')}
             </button>
           </p>
         )}
-        <h3>Remaining findings</h3>
-        {review.issues.length ? <IssueCards issues={review.issues} /> : <p>The candidate passes the schedule checks.</p>}
+        <h3>{t('planning.remainingFindings')}</h3>
+        {review.issues.length ? <IssueCards issues={review.issues} /> : <p>{t('planning.candidatePassesChecks')}</p>}
         <div className="toolbar">
           <button className="primary" type="button" data-apply-schedule-review disabled={!review.canApply} onClick={() => planning().apply()}>
-            Apply reviewed changes
+            {t('planning.applyReviewedChanges')}
           </button>
           <button type="button" onClick={() => planning().discard()}>
-            Discard candidate
+            {t('planning.discardCandidate')}
           </button>
         </div>
       </div>
@@ -283,7 +290,7 @@ function IssueCards({ issues }: { issues: Issue[] }) {
         {issue.severity === 'error' ? '!' : 'i'}
       </span>
       <div>
-        <strong>{issue.title}</strong>
+        <strong>{issueTitle(issue.title)}</strong>
         <p>{issue.description}</p>
       </div>
       <span aria-hidden="true">↗</span>
@@ -297,7 +304,7 @@ function Placements({ sessions }: { sessions: ReviewView['sessions'] }) {
       <div className="section-heading">
         <h2>{t('planning.currentPlacements')}</h2>
         <a className="text-link" href="#timetable">
-          Open timetable →
+          {t('planning.openTimetable')}
         </a>
       </div>
       <div className="panel-content">
@@ -305,10 +312,10 @@ function Placements({ sessions }: { sessions: ReviewView['sessions'] }) {
           <table>
             <thead>
               <tr>
-                <th>Section</th>
-                <th>Placement</th>
-                <th>Demand</th>
-                <th>Time lock</th>
+                <th>{t('planning.section')}</th>
+                <th>{t('planning.placement')}</th>
+                <th>{t('planning.demand')}</th>
+                <th>{t('planning.timeLock')}</th>
               </tr>
             </thead>
             <tbody>
@@ -323,7 +330,7 @@ function Placements({ sessions }: { sessions: ReviewView['sessions'] }) {
                   <td>{s.demand}</td>
                   <td>
                     <button type="button" aria-pressed={s.fixed} onClick={() => planning().togglePin(s.key)}>
-                      {s.fixed ? 'Fixed time' : 'Movable'}
+                      {s.fixed ? t('planning.fixedTime') : t('planning.movable')}
                     </button>
                   </td>
                 </tr>

@@ -30,6 +30,9 @@ export function t(key: MessageKey, params?: Record<string, string | number>): st
   return params ? text.replace(/\{(\w+)\}/g, (all, name) => (name in params ? String(params[name]) : all)) : text;
 }
 
+/** A count written the way the current language writes numbers (1,006 or 1.006). */
+export const num = (value: number): string => value.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en');
+
 export const isMessageKey = (value: string): value is MessageKey => Object.hasOwn(en, value);
 
 /** A label's English, whatever the language: for file headers and the workspace's own messages. */
@@ -64,6 +67,25 @@ const AVAILABILITY_KEYS: Record<string, MessageKey> = {
   Preferred: 'availability.preferred',
   Unavailable: 'availability.unavailable',
 };
+
+const OPTION_KEYS: Record<string, MessageKey> = {
+  'Not specified': 'field.optNotSpecified', Planned: 'field.optPlanned', Open: 'field.optOpen', Closed: 'field.optClosed',
+  Required: 'field.optRequired', 'Not required': 'field.optNotRequired',
+  'Pending review': 'field.optPendingReview', 'Revision requested': 'field.optRevisionRequested', Reviewed: 'field.optReviewed',
+  'All-Pairs': 'field.optAllPairs', 'All-Pairs (default)': 'field.optAllPairsDefault',
+  'Multi-Section Choice': 'field.optMultiSectionChoice', 'Lectures Only': 'field.optLecturesOnly',
+  'Same Time': 'field.optSameTime', 'Different Time': 'field.optDifferentTime', 'Same Day': 'field.optSameDay', 'Different Day': 'field.optDifferentDay',
+  Lab: 'common.lab', Recitation: 'field.optRecitation', Weekly: 'field.optWeekly', Biweekly: 'field.optBiweekly',
+  Midterm: 'field.optMidterm', Final: 'field.optFinal', 'Check Conflicts': 'field.optCheckConflicts', 'Coordinator Only': 'field.optCoordinatorOnly', 'Team-Taught Pool': 'field.optTeamTaughtPool',
+  Hard: 'common.hard', Soft: 'common.soft', On: 'common.on', Off: 'common.off',
+};
+
+/**
+ * A fixed choice the workspace stores in English (an open status, a rule type, an exam type, a staff
+ * role, a day…) in the current language. Anything else, such as a room code or a name, is returned as is.
+ */
+export const tOption = (value: string): string =>
+  OPTION_KEYS[value] ? t(OPTION_KEYS[value]) : ROLE_KEYS[value] ? t(ROLE_KEYS[value]) : DAY_KEYS[value] || /^[A-Z]+DAY$/.test(value) ? tDay(value) : value;
 
 /** A weekly availability value (Available, Preferred or Unavailable) in the current language. */
 export const tAvailability = (state: string): string => (AVAILABILITY_KEYS[state] ? t(AVAILABILITY_KEYS[state]) : state);

@@ -5,6 +5,15 @@ import { leadConflictsChecked, occupiedMinutes, sessionStaff, sessionsForStaff, 
 import { configuredBlocks, unplacedMeetingDuration } from '../core/schedule-review.ts';
 import type { Classroom, Instructor, Workspace } from '../../../shared/workspace.ts';
 import type { SlotChoice } from '../Calendar.tsx';
+import { num, t, tAvailability, tDay, tRole } from '../i18n.ts';
+
+/** A day cut to three capitals as the timetable panels show it (MON), in the current language. */
+const shortDay = (day: string): string => {
+  const short = day.slice(0, 3);
+  const name = short[0] + short.slice(1).toLowerCase();
+  const text = tDay(name);
+  return text === name ? short : text.toLocaleUpperCase('tr');
+};
 import { calendarModel, sessionCardModel, setTimetableFilters, studioBrowserAutoFocus, studioCommit, timetableFilters, timetableStudio, timetableView } from '../core/proposal.ts';
 
 // The Weekly timetable (#timetable). The studio's state (timetableStudio, timetableFilters,
@@ -78,7 +87,7 @@ function editorView(pool: Session[], room: Classroom | null | undefined, person:
     const current = data.classrooms.find((r) => r.code === s.classroom);
     const roomOption = (r: Classroom) => {
       const free = isScheduled(s) ? roomWindow(r, day, start, end, selfKey).free : true;
-      return { value: r.code, label: `${r.code} (${r.capacity} seats · ${r.building})${free ? '' : ' · Busy'}` };
+      return { value: r.code, label: t('timetable.roomOption', { code: r.code, seats: num(r.capacity), building: r.building }) + (free ? '' : ' · ' + t('timetable.busy')) };
     };
     const slots = slotChoices(s, day);
     return {
@@ -116,16 +125,16 @@ function editorView(pool: Session[], room: Classroom | null | undefined, person:
       candidates: (unplaced.length ? unplaced : pool.slice(0, 30)).map((x) => ({ value: sessionKey(x), label: `${sessionLabel(x)} (${x.demand} students)` })),
     };
   }
-  const item = (x: Session, detail: string) => ({ key: sessionKey(x), label: sessionLabel(x), detail: `${x.day.slice(0, 3)} ${x.start}–${x.end} · ${detail}` });
+  const item = (x: Session, detail: string) => ({ key: sessionKey(x), label: sessionLabel(x), detail: `${shortDay(x.day)} ${x.start}–${x.end} · ${detail}` });
   if (room) {
     const list = pool.filter((x) => x.classroom === room.code && isScheduled(x)).sort(byTime);
     return {
       type: 'room' as const,
       title: room.code,
       href: roomHref(room.code),
-      tags: [`${room.capacity} seats`, room.type, room.building],
+      tags: [t('timetable.seatsCount', { n: num(room.capacity) }), room.type, room.building],
       hours: (occupiedMinutes(list) / 60).toFixed(1),
-      sessions: list.map((x) => item(x, `${x.demand} seats`)),
+      sessions: list.map((x) => item(x, t('timetable.seatsCount', { n: num(x.demand) }))),
     };
   }
   if (person) {
@@ -135,9 +144,9 @@ function editorView(pool: Session[], room: Classroom | null | undefined, person:
       type: 'person' as const,
       title: staffName(person),
       href: staffHref(person),
-      tags: [staffRole(person), person.department, `${hours} hrs/wk`],
+      tags: [tRole(staffRole(person)), person.department, t('timetable.hrsPerWeekCount', { n: hours })],
       target: `${person.min}–${person.max}`,
-      sessions: list.map((x) => item(x, x.classroom || 'No room')),
+      sessions: list.map((x) => item(x, x.classroom || t('common.noRoom'))),
     };
   }
   return { type: 'none' as const };
@@ -167,7 +176,7 @@ function view() {
     paint: timetableStudio.paintMode,
     buildings:
       timetableStudio.mode === 'classroom' && data.buildings.length > 1
-        ? [{ value: '', label: `All Buildings (${data.classrooms.length})` }, ...data.buildings.map((b) => ({ value: b.name, label: b.name }))]
+        ? [{ value: '', label: t('timetable.allBuildingsCount', { n: data.classrooms.length }) }, ...data.buildings.map((b) => ({ value: b.name, label: b.name }))]
         : null,
     building: timetableStudio.building,
     departments:
@@ -178,7 +187,7 @@ function view() {
     department: timetableStudio.department,
     filters: { ...timetableFilters },
     choices: {
-      classroom: rooms.map((r) => ({ value: r.code, label: `${r.code} (${r.capacity} seats · ${r.building})` })),
+      classroom: rooms.map((r) => ({ value: r.code, label: t('timetable.roomOption', { code: r.code, seats: num(r.capacity), building: r.building }) })),
       instructor: staff.map((p) => ({ value: staffName(p), label: `${staffName(p)} · ${p.department}` })),
       course: courses.map((c) => ({ value: c.code, label: c.code + ' · ' + c.name })),
     },
@@ -191,12 +200,12 @@ function view() {
     awaiting: sessions.filter((s) => !isScheduled(s)).length,
     weekends: timetableView.weekends,
     title: room
-      ? room.code + ' · classroom schedule'
+      ? t('timetable.classroomScheduleTitle', { name: room.code })
       : person
-        ? staffName(person) + ' · instructor schedule'
+        ? t('timetable.instructorScheduleTitle', { name: staffName(person) })
         : timetableFilters.course
-          ? timetableFilters.course + ' · course schedule'
-          : 'The teaching week',
+          ? t('timetable.courseScheduleTitle', { name: timetableFilters.course })
+          : t('timetable.theTeachingWeek'),
     calendar: {
       ...calendar,
       days: calendar.days.map((d) => ({
@@ -354,7 +363,7 @@ export const studio = {
           if (parent) parent.instructor = instructor;
         }
       },
-      `Saved ${sessionLabel(s)} → ${day.slice(0, 3)} ${start}–${end}${classroom ? ' · ' + classroom : ''}.`,
+      t('timetable.savedPlacement', { session: sessionLabel(s), day: shortDay(day), start, end, room: classroom ? ' · ' + classroom : '' }),
     );
   },
   place(key: string) {
@@ -392,12 +401,12 @@ export const studio = {
       entity.availability[key] = states[(states.indexOf(entity.availability[key] || 'Available') + 1) % 3];
       const saved = persist();
       render();
-      if (saved) notify(`${day.slice(0, 3)} ${start}: ${entity.availability[key]}`);
+      if (saved) notify(`${shortDay(day)} ${start}: ${tAvailability(entity.availability[key])}`);
       return;
     }
     if (s && drop === 'slot-drop-ok') {
       const end = clock(minutes(start) + duration(s));
-      commit(s, (workspace) => Object.assign(sessionRecord(workspace, s), { day, start, end }), `Moved ${sessionLabel(s)} to ${day.slice(0, 3)} ${start}–${end}.`);
+      commit(s, (workspace) => Object.assign(sessionRecord(workspace, s), { day, start, end }), t('timetable.movedPlacement', { session: sessionLabel(s), day: shortDay(day), start, end }));
       return;
     }
     if (!s && !closed) {
