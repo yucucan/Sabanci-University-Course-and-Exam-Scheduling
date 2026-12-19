@@ -8,12 +8,11 @@ import { buildFastPlacementIndex, issueIdentity, probeSessionSlotFast, setSchedu
 import { exportDepartmentIntakeCsv, exportScheduleCsv, exportUniversitySpreadsheetCsv, openSpreadsheetModal } from './spreadsheet-io.ts';
 import { examIsAssigned } from './exams.ts';
 import type { Course, Workspace } from '../../../shared/workspace';
-import type { Issue } from '../IssueCard.tsx';
-import { num, t, tDay } from '../i18n.ts';
+import { issueDescription, issueTitle, type Issue } from '../IssueCard.tsx';
+import { num, t, tDay, tOption, type MessageKey } from '../i18n.ts';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
 import type { Relax } from './schedule-review.ts';
-import type { MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
@@ -43,7 +42,7 @@ if(introMigrationPending){
       if(persist())try{localStorage.setItem(INTRO_CATALOGUE_REVISION,'done');}catch(_){}
     }catch(_){
       // Preserve the earlier saved workspace when a backup cannot be written.
-      notify('The catalogue backup could not be saved. Your existing catalogue is still open.');
+      notify(t('notice.catalogueBackupFailed'));
     }
   }else{
     try{localStorage.setItem(INTRO_CATALOGUE_REVISION,'done');}catch(_){}
@@ -132,15 +131,15 @@ function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIn
   try{
     mutate(data);
     const record=data.courses[session.courseIndex]?.[kind]?.[session.sessionIndex];
-    problem=record?(validate(record,kind,session.sessionIndex,session.courseIndex)||validateTeachingPlacement(record,kind)):'The session no longer exists.';
+    problem=record?(validate(record,kind,session.sessionIndex,session.courseIndex)||validateTeachingPlacement(record,kind)):t('notice.sessionGone');
     if(!problem){
       added=scheduleIssues().filter(i=>i.severity==='error'&&!hardBefore.has(issueIdentity(i)));
       const closed=added.find(i=>i.title==='Meeting outside configured teaching hours');
       if(closed)problem=closed.description;
     }
   }finally{setData(live);}
-  if(problem){notify('Not saved: '+problem);return false;}
-  if(added.length&&!confirm(`This change adds ${added.length} hard conflict${added.length===1?'':'s'}, for example ${added[0].title}: ${added[0].description}\n\nSave it anyway?`))return false;
+  if(problem){notify(t('notice.notSaved', { problem }));return false;}
+  if(added.length&&!confirm(t(added.length===1?'notice.addsConflict':'notice.addsConflicts', { n: num(added.length), title: issueTitle(added[0].title), description: issueDescription(added[0]) })+'\n\n'+t('notice.saveAnyway')))return false;
   checkpoint();
   mutate(data);
   return true;
@@ -185,7 +184,7 @@ function studioSlotDropMap(selectedSession: Session | null, displayedDays: strin
 function sessionCardModel(s: Session,{hideClassroom=false,hideInstructor=false,roomCapacity=0}={}){
   const line1=hideClassroom
     ?t('timetable.seatsCount',{n:`${s.demand}${roomCapacity?'/'+roomCapacity:''}`})+(!hideInstructor&&s.instructor?' · '+s.instructor:'')
-    :`${s.classroom||'No room'} · ${s.demand} students`;
+    :`${s.classroom||t('common.noRoom')} · ${t('planning.studentsCount',{n:num(s.demand)})}`;
   return {
     key:sessionKey(s),lab:s.kind==='Lab',selected:timetableStudio.selectedKey===sessionKey(s),
     time:`${s.start} – ${s.end}${s.kind==='Lab'?' · '+sessionType(s):''}`,
@@ -332,7 +331,7 @@ function overviewModel(){
 // The workspace an older version of this page kept in this browser, after confirmation (Undo restores).
 function restoreLegacyWorkspace(){
   const legacy=storedItem(LEGACY_WORKSPACE_KEY);if(!legacy)return;
-  try{const restored=validateImport(JSON.parse(legacy));if(!confirm('Restore the earlier browser workspace here? Use Undo to recover the current workspace.'))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify('Earlier workspace restored. Undo is available.');}catch(error){notify('Earlier data could not be restored: '+(error as Error).message);}
+  try{const restored=validateImport(JSON.parse(legacy));if(!confirm(t('notice.confirmRestoreEarlier')))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify(t('notice.earlierRestored'));}catch(error){notify(t('notice.earlierRestoreFailed', { reason: (error as Error).message }));}
 }
 function downloadWorkspaceBackup(suffix: string){
   const backup=storedItem(STORAGE_KEY+suffix),entry=WORKSPACE_BACKUPS.find(b=>b.suffix===suffix);if(!backup||!entry)return;
@@ -342,9 +341,9 @@ function downloadWorkspaceBackup(suffix: string){
 
 function loadPresentationExample(skipConfirm=false){
   if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
-    notify('The practice scenario replaces the whole workspace. Switch to the local browser workspace first.');return;
+    notify(t('notice.practiceNeedsLocal'));return;
   }
-  if(!skipConfirm&&!confirm('Load the illustrative manual-scheduling conflict scenario? This populates room overflows, wasted hall capacity, an unreachable building transition, a same-term cohort clash, and an unplaced high-capacity section. Undo restores your current workspace.'))return;
+  if(!skipConfirm&&!confirm(t('notice.confirmPracticeScenario')))return;
   // The scenario is written for the demonstration catalogue (IE311, DEMO-102, …), not the Fall 2026 data.
   checkpoint();setData(clone(window.SABANCI_DEMO_DATA||window.EXAMPLE_DATA));
   normalizePlanningData(data);
@@ -376,7 +375,7 @@ function loadPresentationExample(skipConfirm=false){
   const saved=persist();
   if(!['planning','issues','timetable','occupancy'].includes(currentRoute().split('/')[0]))location.hash='planning';
   render();
-  if(saved)notify('Conflict scenario loaded. Generate candidate placements in Schedule review.');
+  if(saved)notify(t('notice.scenarioLoaded'));
 }
 
 document.addEventListener('click',event=>{
@@ -393,7 +392,7 @@ document.addEventListener('click',event=>{
     checkpoint();course.scheduleStatus=courseIsEnabled(course)?'Off':'On';
     const saved=persist();render();
     const replacement=main.querySelector<HTMLElement>(`[data-course-schedule="${index}"]`);if(replacement&&!replacement.closest('tr')?.hidden)replacement.focus({preventScroll:true});
-    notify(saved?`${course.code} is ${course.scheduleStatus} for this semester’s schedule. Assignments are kept.`:'Change is in memory only. Export data to keep it.');
+    notify(saved?t('notice.courseScheduleStatus', { course: course.code, status: tOption(course.scheduleStatus || 'On') }):t('notice.changeInMemoryOnly'));
   }
   const nav=target.closest<HTMLAnchorElement>('#sidebar nav a');
   if(nav){

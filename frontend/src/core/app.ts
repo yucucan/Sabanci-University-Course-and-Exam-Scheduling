@@ -2,7 +2,7 @@
 // render(), which the rest of the app hooks into. No server is needed; shared semesters
 // (shared.ts) save through workspaceHooks instead.
 import type { CourseTableKey, RecordKey, TableKey, WeekDay, Workspace } from '../../../shared/workspace';
-import type { MessageKey } from '../i18n.ts';
+import { t, type MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -178,7 +178,7 @@ function persistLocally(): boolean {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     return true;
   } catch (_) {
-    notify('Changes are in memory only. Export data to keep them.');
+    notify(t('notice.inMemoryOnly'));
     return false;
   }
 }
@@ -268,11 +268,11 @@ function validate(record: FormRecord, key: RecordKey, index?: number, parent?: n
   );
 }
 function validateBasics(record: FormRecord, key: RecordKey): string {
-  if (key === 'instructors' && record.min > record.max) return 'Minimum working hours must not exceed maximum.';
-  if (key === 'distributions' && record.percentage > 100) return 'Percentage must be between 0 and 100.';
-  if (key === 'timeStructure' && record.start >= record.end) return 'End time must be later than start time.';
+  if (key === 'instructors' && record.min > record.max) return t('notice.minNotAboveMax');
+  if (key === 'distributions' && record.percentage > 100) return t('notice.percentageRange');
+  if (key === 'timeStructure' && record.start >= record.end) return t('notice.endAfterStart');
   if (key === 'classrooms' && !data.buildings.some((b) => b.name === record.building && b.campus === record.campus))
-    return 'Choose a building belonging to the selected campus.';
+    return t('notice.buildingOfCampus');
   return '';
 }
 
@@ -295,7 +295,7 @@ document.addEventListener('submit', (e) => {
   const rows = rowsFor(key, parent);
   const identity = later.recordIdentity(key, record);
   if (identity && rows.some((row, i) => i !== index && later.recordIdentity(key, row) === identity)) {
-    notify('A record with this identifier already exists.');
+    notify(t('notice.identifierExists'));
     return;
   }
   if (typeof later.checkpoint === 'function') later.checkpoint();
@@ -319,7 +319,7 @@ document.addEventListener('submit', (e) => {
   const saved = persist();
   dialog.close();
   render();
-  if (saved) notify('Changes saved');
+  if (saved) notify(t('notice.changesSaved'));
 });
 
 // Add, Edit and Delete buttons anywhere: data-action, data-key, and data-index / data-parent.
@@ -338,12 +338,12 @@ document.addEventListener('click', (e) => {
         return;
       }
     }
-    if (!confirm('Delete this record? You can undo this change.')) return;
+    if (!confirm(t('notice.confirmDelete'))) return;
     if (typeof later.checkpoint === 'function') later.checkpoint();
     rowsFor(key, parent).splice(index!, 1);
     const saved = persist();
     render();
-    if (saved) notify('Record deleted');
+    if (saved) notify(t('notice.recordDeleted'));
   }
 });
 
@@ -364,14 +364,14 @@ document.addEventListener('input', (e) => {
 document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => {
   const shared = typeof window.sharedSemesterName === 'function' ? window.sharedSemesterName() : '';
   const question = shared
-    ? `Replace the shared semester "${shared}" with the default data for every planner? Undo change in Shared semesters can restore it.`
-    : 'Replace the current workspace with the default data? Use Undo to recover your previous records.';
+    ? t('notice.replaceSharedWithDefault', { name: shared })
+    : t('notice.replaceWithDefault');
   if (confirm(question)) {
     if (typeof later.checkpoint === 'function') later.checkpoint();
     data = clone(window.EXAMPLE_DATA);
     const saved = persist();
     render();
-    if (saved) notify('Default data restored');
+    if (saved) notify(t('notice.defaultRestored'));
   }
 };
 

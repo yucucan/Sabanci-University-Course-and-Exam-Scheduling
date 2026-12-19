@@ -90,7 +90,7 @@ const sharedSemester = {} as SharedSemester;
     try {
       sessionStorage.setItem(key(), JSON.stringify(pending));
     } catch {
-      status('Draft in memory · export before leaving');
+      status(t('notice.draftInMemory'));
     }
   }
   async function api(action: string, fields: object = {}): Promise<ApiReply> {
@@ -105,9 +105,9 @@ const sharedSemester = {} as SharedSemester;
     try {
       value = await res.json();
     } catch {
-      throw Error('Shared semesters are unavailable on this host.');
+      throw Error(t('notice.sharedUnavailable'));
     }
-    if (!res.ok) throw Error(value.error || 'The request failed.');
+    if (!res.ok) throw Error(value.error || t('notice.requestFailed'));
     return value;
   }
   function assignIds() {
@@ -130,7 +130,7 @@ const sharedSemester = {} as SharedSemester;
     const draft = pending;
     let again = false;
     try {
-      status('Saving');
+      status(t('notice.saving'));
       const saved = await api('save', draft);
       revision = saved.revision;
       baseline = saved.state;
@@ -147,16 +147,16 @@ const sharedSemester = {} as SharedSemester;
         if (sameValue(saved.state, draft.state)) pending.revision = saved.revision;
         again = true;
         remember();
-        status('Saving');
+        status(t('notice.saving'));
       } else {
         setData(clone(baseline!));
         pending = null;
         sessionStorage.removeItem(key());
-        status('Saved revision ' + revision);
+        status(t('notice.savedRevision', { n: String(revision) }));
       }
     } catch (e) {
       error = (e as Error).message;
-      status('Unsaved draft · open Shared semesters');
+      status(t('notice.unsavedDraftOpen'));
     } finally {
       saving = false;
       if (again) void flush();
@@ -176,8 +176,8 @@ const sharedSemester = {} as SharedSemester;
       setData(clone((pending?.state || baseline)!));
       notify(
         role === 'viewer'
-          ? 'This semester is read-only.'
-          : 'Resolve the pending save in Shared semesters before editing.',
+          ? t('notice.semesterReadOnly')
+          : t('notice.resolveBeforeEditing'),
       );
       queueMicrotask(render);
       return false;
@@ -196,7 +196,7 @@ const sharedSemester = {} as SharedSemester;
     undoButton.disabled = true;
   }
   async function open(id: string) {
-    if (saving || pending) throw Error('Resolve the pending save before switching semesters.');
+    if (saving || pending) throw Error(t('notice.resolveBeforeSwitchingSemesters'));
     const snapshot = await api('open', { term: id });
     if (!term) localState = clone(data);
     const sameTerm = term === id;
@@ -217,12 +217,12 @@ const sharedSemester = {} as SharedSemester;
       pending = null;
     }
     if (pending) setData(clone(pending.state));
-    status(pending ? 'Unsaved draft' : 'Saved revision ' + revision);
+    status(pending ? t('notice.unsavedDraft') : t('notice.savedRevision', { n: String(revision) }));
     generation++;
     await lists();
   }
   function leave() {
-    if (saving || pending) throw Error('Resolve the pending save before leaving.');
+    if (saving || pending) throw Error(t('notice.resolveBeforeLeaving'));
     term = null;
     setData(localState || data);
     localState = null;
@@ -316,7 +316,7 @@ const sharedSemester = {} as SharedSemester;
         const nextId = sel.value;
         if (busy || saving || pending) {
           sel.value = term || '';
-          notify(pending ? 'Resolve the pending save in Shared semesters first.' : 'Wait for the current operation to finish.');
+          notify(pending ? t('notice.resolveInSharedFirst') : t('notice.waitForOperation'));
           return;
         }
         if (nextId && nextId !== term) void handle('open-id', null, nextId);
@@ -399,7 +399,7 @@ const sharedSemester = {} as SharedSemester;
           try {
             revisions = (await api('history')).history;
           } catch {}
-          notify('A scheduling run finished. Review it under Shared semesters.');
+          notify(t('notice.runFinished'));
         }
         pollNote = '';
         syncPoll();
@@ -408,7 +408,7 @@ const sharedSemester = {} as SharedSemester;
     } catch (e) {
       // Keep the page as it is and retry with a growing delay.
       pollFailures++;
-      pollNote = 'Could not refresh run status (' + (e as Error).message + '). Retrying…';
+      pollNote = t('notice.refreshRunFailed', { reason: (e as Error).message });
       if (current() && stamp === generation) {
         schedulePoll();
         emit();
@@ -423,7 +423,7 @@ const sharedSemester = {} as SharedSemester;
     error = '';
     message = '';
     if (action === 'choose-account' || action === 'cancel-login') {
-      if (pending) throw Error('Resolve the pending save before switching planners.');
+      if (pending) throw Error(t('notice.resolveBeforeSwitchingPlanners'));
       choosingAccount = action === 'choose-account';
       loginEmail = '';
       return;
@@ -433,13 +433,13 @@ const sharedSemester = {} as SharedSemester;
       return;
     }
     if (action === 'login') {
-      if (pending) throw Error('Resolve the pending save before switching planners.');
+      if (pending) throw Error(t('notice.resolveBeforeSwitchingPlanners'));
       const email = form.get('email') as string;
       const result = await api('login', { email, ...(loginEmail ? { code: form.get('code') } : {}) });
       if (result.sent) {
         loginEmail = email;
         message =
-          'Read the code in the terminal running the local app. You can also issue a fresh code in another project terminal with npm run local:code -- followed by your email.';
+          t('notice.readCodeInTerminal');
       } else {
         if (term) leave();
         choosingAccount = false;
@@ -479,7 +479,7 @@ const sharedSemester = {} as SharedSemester;
       return;
     }
     if (action === 'discard') {
-      if (!confirm('Discard the unsaved draft and reload the server revision?')) return;
+      if (!confirm(t('notice.confirmDiscardDraft'))) return;
       const latest = await api('open');
       pending = null;
       sessionStorage.removeItem(key());
@@ -487,11 +487,11 @@ const sharedSemester = {} as SharedSemester;
       baseline = latest.state;
       revision = latest.revision;
       clearReview();
-      status('Saved revision ' + revision);
+      status(t('notice.savedRevision', { n: String(revision) }));
       await lists();
       return;
     }
-    if (saving || pending) throw Error('Resolve the pending save first.');
+    if (saving || pending) throw Error(t('notice.resolveFirst'));
     if (action === 'logout') {
       await api('logout');
       leave();
@@ -510,16 +510,16 @@ const sharedSemester = {} as SharedSemester;
     }
     if (action === 'import-historical') {
       const termCode = String(form.get('termCode') || '').trim();
-      if (!/^\d{6}$/.test(termCode)) throw Error('Choose a valid historical BannerWeb semester.');
+      if (!/^\d{6}$/.test(termCode)) throw Error(t('notice.validHistoricalSemester'));
       const res = await fetch('/api/historical-semesters?term=' + encodeURIComponent(termCode));
-      if (!res.ok) throw Error('Could not load historical BannerWeb semester ' + termCode + '.');
+      if (!res.ok) throw Error(t('notice.historicalLoadFailed', { term: termCode }));
       const state = validateImport(await res.json());
       const entry = historicalArchive?.terms?.find((t) => t.term === termCode);
       const name = entry ? `${entry.term} · ${entry.label.replace(' (View only)', '')}` : `BannerWeb ${termCode}`;
       const created = await api('create', { name: name.slice(0, 120), operation: feedbackKey(), state });
       terms = (await api('list')).terms;
       await open(created.term);
-      message = `Loaded ${name} into PostgreSQL with real course-derived classroom capacities.`;
+      message = t('notice.historicalLoaded', { name });
       return;
     }
     if (action === 'create' || action === 'join') {
@@ -540,9 +540,9 @@ const sharedSemester = {} as SharedSemester;
           : { invite: (form.get('invite') as string).trim() };
       const starter = form.get('starter') as File | null;
       if (action === 'create' && starter?.size) {
-        if (form.has('copy')) throw Error('Choose either the current workspace or a JSON file.');
+        if (form.has('copy')) throw Error(t('notice.workspaceOrJson'));
         const file = starter;
-        if (file.size > 4_000_000) throw Error('Workspace JSON exceeds the 4 MB limit.');
+        if (file.size > 4_000_000) throw Error(t('notice.workspaceJsonLimit'));
         fields.state = validateImport(JSON.parse(await file.text()));
       }
       const result = await api(action, fields);
@@ -552,15 +552,15 @@ const sharedSemester = {} as SharedSemester;
     }
     if (action === 'invite') {
       const result = await api('invite', { role: form.get('role') });
-      message = 'Single-use invitation code · ' + result.invite;
+      message = t('notice.inviteCode', { code: String(result.invite) });
       return;
     }
     if (action === 'apply' || action === 'undo') {
       if (
         !confirm(
           action === 'apply'
-            ? 'Apply this reviewed result to the shared semester?'
-            : 'Undo this revision in the shared semester?',
+            ? t('notice.confirmApplyResult')
+            : t('notice.confirmUndoRevision'),
         )
       )
         return;
@@ -580,7 +580,7 @@ const sharedSemester = {} as SharedSemester;
     if (action === 'preview-scope') {
       const [jobId, scope] = String(id || '').split(':');
       const source = jobs.find((j) => j.id === jobId) || report;
-      if (!source || source.kind !== 'courses') throw Error('Select a course run first.');
+      if (!source || source.kind !== 'courses') throw Error(t('notice.selectCourseRun'));
       const baseSettings: RunSettings = source.settings || {};
       const nextRelax: Record<string, unknown> = { ...(baseSettings.relaxations || {}) };
       if (scope === 'coordinator') nextRelax.nonLectureStaff = true;
@@ -597,13 +597,13 @@ const sharedSemester = {} as SharedSemester;
         },
       });
       await lists();
-      message = 'Hypothetical policy preview queued for review.';
+      message = t('notice.previewQueued');
       return;
     }
     if (action === 'fit-all') {
       const source = jobs.find((j) => j.id === id) || report;
       if (!source || !['courses', 'exams'].includes(source.kind))
-        throw Error('Select a course or exam run first.');
+        throw Error(t('notice.selectCourseOrExamRun'));
       // The team model has no relaxation ladder: fit-all always runs the built-in search.
       const { engine: _engine, ...baseSettings }: RunSettings = source.settings || {};
       await api('enqueue', {
@@ -617,7 +617,7 @@ const sharedSemester = {} as SharedSemester;
         },
       });
       await lists();
-      message = 'Run queued for review.';
+      message = t('notice.runQueued');
       return;
     }
     if (action === 'import' || action === 'run') {
@@ -625,11 +625,11 @@ const sharedSemester = {} as SharedSemester;
         settings: Record<string, unknown> = {};
       if (action === 'import') {
         const file = form.get('book') as File;
-        if (!file.size || file.size > 2_000_000) throw Error('Choose a workbook up to 2 MB.');
+        if (!file.size || file.size > 2_000_000) throw Error(t('notice.workbookMax'));
         upload = await new Promise<string>((resolve, reject) => {
           const r = new FileReader();
           r.onload = () => resolve((r.result as string).split(',')[1]);
-          r.onerror = () => reject(Error('Could not read the workbook.'));
+          r.onerror = () => reject(Error(t('notice.workbookReadFailed')));
           r.readAsDataURL(file);
         });
       } else {
@@ -654,16 +654,16 @@ const sharedSemester = {} as SharedSemester;
           maxSeconds = engine ? 900 : 120;
         if (!Number.isInteger(seconds) || seconds < 1 || seconds > maxSeconds)
           throw Error(
-            'Use 1–' + maxSeconds + ' search seconds' + (engine ? ' for the team model.' : ' for the built-in search.'),
+            t(engine ? 'notice.searchSecondsTeam' : 'notice.searchSecondsBuiltin', { max: maxSeconds }),
           );
         let weights;
         try {
           weights = JSON.parse((form.get('weights') as string | null) || '{}');
         } catch {
-          throw Error('Weight overrides must be JSON, for example {"moved": 20}.');
+          throw Error(t('notice.weightsJson'));
         }
         if (!weights || typeof weights !== 'object' || Array.isArray(weights))
-          throw Error('Weight overrides must be a JSON object, for example {"moved": 20}.');
+          throw Error(t('notice.weightsObject'));
         settings = {
           ...(engine ? { engine } : {}),
           seconds,
@@ -685,7 +685,7 @@ const sharedSemester = {} as SharedSemester;
         upload,
       });
       await lists();
-      message = 'Run queued for review.';
+      message = t('notice.runQueued');
       return;
     }
   }
@@ -743,7 +743,7 @@ const sharedSemester = {} as SharedSemester;
   afterRender(function () {
     updateHeaderBar();
     if (current()) {
-      document.title = 'Defterdar · Shared semesters';
+      document.title = 'Defterdar · ' + t('semesters.sharedSemesters');
       init();
       syncPoll();
       emit();

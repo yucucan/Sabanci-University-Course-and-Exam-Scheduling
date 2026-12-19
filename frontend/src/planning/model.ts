@@ -8,6 +8,7 @@ import { exportScheduleCsv, openSpreadsheetModal } from '../core/spreadsheet-io.
 import { computeScheduleMetrics, currentRoute, loadPresentationExample, scheduleSettings } from '../core/proposal.ts';
 import { sharedSemester } from '../core/shared.ts';
 import type { Issue } from '../IssueCard.tsx';
+import { t, tDay } from '../i18n.ts';
 
 export type ReviewView = ReturnType<typeof reviewView>;
 export type FitView = ReturnType<typeof fitView>;
@@ -183,7 +184,7 @@ function roomsView() {
     current: Boolean(session && c.room.code === session.classroom),
   }));
   return {
-    sessions: sessions.map((s) => ({ key: sessionKey(s), label: `${s.name} · ${s.day || 'No day'} ${s.start || ''}` })),
+    sessions: sessions.map((s) => ({ key: sessionKey(s), label: `${s.name} · ${s.day ? tDay(s.day) : t('notice.noDay')} ${s.start || ''}` })),
     types: data.classroomTypes.map((t) => ({ value: t.name, label: roomTitle(t.name) })),
     session: session && {
       key: sessionKey(session),
@@ -241,7 +242,7 @@ export const planning = {
   },
   setSeatWeight(weight: number) {
     if (!Number.isInteger(weight) || weight < 0 || weight > 100) {
-      notify('Enter a whole percentage from 0 to 100.');
+      notify(t('notice.wholePercentFrom'));
       render();
       return;
     }
@@ -280,7 +281,7 @@ export const planning = {
     setScheduleReview(null);
     const saved = persist();
     render();
-    if (saved) notify(record.fixedTime ? 'Meeting time fixed.' : 'Meeting time unlocked.');
+    if (saved) notify(record.fixedTime ? t('notice.meetingFixed') : t('notice.meetingUnlocked'));
   },
   inspect(session: string) {
     setInspectedWorkspaceSession(session);
@@ -317,7 +318,7 @@ export const planning = {
   setRooms(field: 'weight' | 'session' | 'requiredType', value: string | number) {
     if (field === 'weight') {
       if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 100) {
-        notify('Enter a whole percentage between 0 and 100.');
+        notify(t('notice.wholePercentBetween'));
         render();
         return false;
       }

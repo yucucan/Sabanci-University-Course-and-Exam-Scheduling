@@ -217,7 +217,7 @@ function view() {
     unplaced: sessions
       .filter((s) => !isScheduled(s))
       .sort(order)
-      .map((s) => ({ key: sessionKey(s), name: s.name, detail: `${s.instructor} · ${s.classroom || 'No room'} · ${s.demand} students`, courseIndex: s.courseIndex })),
+      .map((s) => ({ key: sessionKey(s), name: s.name, detail: `${s.instructor} · ${s.classroom || t('common.noRoom')} · ${t('planning.studentsCount', { n: num(s.demand) })}`, courseIndex: s.courseIndex })),
   };
 }
 
@@ -339,7 +339,7 @@ export const studio = {
         // An additional meeting is either fully placed or fully empty, room included.
         if (s.meetingIndex) record.classroom = '';
       },
-      `Unplaced ${sessionLabel(s)}. Undo is available.`,
+      t('notice.unplacedSession', { session: sessionLabel(s) }),
       () => (timetableStudio.selectedKey = ''),
     );
   },
@@ -348,7 +348,7 @@ export const studio = {
     if (!s) return false;
     const [start, end] = String(slot || '').split('|');
     if (!start || !end || !day) {
-      notify('Choose a day and a time slot.');
+      notify(t('notice.chooseDayAndSlot'));
       return false;
     }
     return commit(
@@ -380,7 +380,7 @@ export const studio = {
         if (room) record.classroom = room.code;
         if (person && !target.meetingIndex) record.instructor = staffName(person);
       },
-      `Placed ${sessionLabel(target)} on ${day} ${start}–${end}.`,
+      t('notice.placedOn', { session: sessionLabel(target), day: tDay(day), start, end }),
       () => {
         timetableStudio.targetSlot = null;
         timetableStudio.selectedKey = sessionKey(target);

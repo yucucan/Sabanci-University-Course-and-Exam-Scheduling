@@ -6,7 +6,7 @@ import type { Instructor, RecordKey, StaffPolicy, StaffRole, Workspace } from '.
 import type { Issue } from '../IssueCard.tsx';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
-import { english, type MessageKey } from '../i18n.ts';
+import { english, t, tRole, type MessageKey } from '../i18n.ts';
 
 // A finding's description, in English (which the engines match on) and as a key for IssueCard.
 const described = (key: MessageKey, params: Record<string, string | number>) => ({ description: english(key, params), text: { key, params } });
@@ -247,16 +247,16 @@ function staffScheduleModel(email: string) {
 function validateStaffRecord(record: FormRecord, key: RecordKey, index?: number): string {
   if(key==='instructors'){
     const old=index===undefined?data.instructors.find(p=>p===record):data.instructors[index];
-    if(data.instructors.some(p=>p!==old&&staffName(p)===staffName(record as Instructor)))return 'Use a distinct full name for each staff member; lead assignments currently use full names.';
-    if(data.instructors.some(p=>p!==old&&p.email.toLowerCase()===record.email.toLowerCase()))return 'That staff email already exists.';
+    if(data.instructors.some(p=>p!==old&&staffName(p)===staffName(record as Instructor)))return t('notice.distinctStaffName');
+    if(data.instructors.some(p=>p!==old&&p.email.toLowerCase()===record.email.toLowerCase()))return t('notice.staffEmailExists');
     if(old&&staffRole(old)!==record.role){
-      for(const [field,role]of assistantFields)if(record.role!==role&&allSessions({includeDisabled:true}).some(s=>s[field]===old.email))return `Remove this person’s ${role} assignments before changing their role.`;
+      for(const [field,role]of assistantFields)if(record.role!==role&&allSessions({includeDisabled:true}).some(s=>s[field]===old.email))return t('notice.removeRoleAssignments', { role: tRole(role) });
     }
   }
   if(['sections','labs'].includes(key)){
     const team=sessionStaff(record),assigned=assistantFields.map(([field])=>record[field]).filter(Boolean),lead=data.instructors.find(p=>staffName(p)===record.instructor);
-    if(lead&&assigned.includes(lead.email)||new Set(assigned).size!==assigned.length)return 'A person can have only one assignment role in the same class.';
-    if(team.length!==Number(Boolean(record.instructor))+assigned.length)return 'Choose existing staff members for every assignment.';
+    if(lead&&assigned.includes(lead.email)||new Set(assigned).size!==assigned.length)return t('notice.oneRolePerClass');
+    if(team.length!==Number(Boolean(record.instructor))+assigned.length)return t('notice.existingStaffForAll');
   }
   return '';
 }
@@ -320,8 +320,8 @@ function scheduleIssues(): Issue[] {
 
 function addAssistantExamples(){
   const examples=window.EXAMPLE_DATA.instructors.filter(p=>staffRole(p)!=='Instructor'&&!data.instructors.some(existing=>existing.email.toLowerCase()===p.email.toLowerCase()||staffName(existing)===staffName(p))&&data.departments.some(d=>d.abbreviation===p.department&&d.faculty===p.faculty));
-  if(!examples.length){notify('No compatible example assistants to add. Use Add staff member.');return;}
-  checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(`${examples.length} example assistants added. Assign them inside a course’s sections or labs.`);
+  if(!examples.length){notify(t('notice.noExampleAssistants'));return;}
+  checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(t('notice.exampleAssistantsAdded', { n: examples.length }));
 }
 
 

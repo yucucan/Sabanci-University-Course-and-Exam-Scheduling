@@ -3,7 +3,7 @@ import { clone, data, days, esc, foldSearch, main, notify, persist, render, setD
 import type { Classroom, SessionDay } from '../../../shared/workspace';
 import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.ts';
 import type { Session } from './workspace.ts';
-import type { MessageKey } from '../i18n.ts';
+import { t, type MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -280,16 +280,16 @@ function roomCandidatesByRoom(session: Session, requiredType: string, spaceWeigh
   const instructorBlocked=unavailableHours(instructor,dayCodes().indexOf(session.day),session.start,session.end).length>0;
   return data.classrooms.map(room=>{
     const state=roomWindow(room,session.day,session.start,session.end,sessionKey(session)), reasons: string[]=[];
-    if(room.capacity<session.demand)reasons.push(`Needs ${session.demand-room.capacity} more seats`);
-    if(requiredType&&room.type!==requiredType)reasons.push('Different room type');
-    if(state.occupied)reasons.push('Another class overlaps');
-    if(state.blocked)reasons.push('Room unavailable');
-    if(instructorConflicts.length)reasons.push('Instructor has another class');
-    if(instructorBlocked)reasons.push('Instructor unavailable');
-    if(!instructor)reasons.push('Instructor missing');
+    if(room.capacity<session.demand)reasons.push(t('notice.needsMoreSeats', { n: session.demand-room.capacity }));
+    if(requiredType&&room.type!==requiredType)reasons.push(t('notice.differentRoomType'));
+    if(state.occupied)reasons.push(t('notice.anotherClassOverlaps'));
+    if(state.blocked)reasons.push(t('notice.roomUnavailable'));
+    if(instructorConflicts.length)reasons.push(t('notice.instructorHasAnotherClass'));
+    if(instructorBlocked)reasons.push(t('notice.instructorUnavailable'));
+    if(!instructor)reasons.push(t('notice.instructorMissing'));
     const tooClose=scheduledSessions().some(s=>s.classroom===room.code&&s.day===session.day&&sessionKey(s)!==sessionKey(session)&&!overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end))&&
       Math.min(Math.abs(minutes(s.start)-minutes(session.end)),Math.abs(minutes(session.start)-minutes(s.end)))<room.gap);
-    if(tooClose)reasons.push(`Less than ${room.gap} min room turnaround`);
+    if(tooClose)reasons.push(t('notice.lessThanTurnaround', { n: room.gap }));
     const travelConflict=scheduledSessions().some(s=>{
       if(s.instructor!==session.instructor||s.day!==session.day||sessionKey(s)===sessionKey(session)||overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)))return false;
       const otherRoom=data.classrooms.find(r=>r.code===s.classroom);
@@ -297,7 +297,7 @@ function roomCandidatesByRoom(session: Session, requiredType: string, spaceWeigh
       const gap=Math.min(Math.abs(minutes(s.start)-minutes(session.end)),Math.abs(minutes(session.start)-minutes(s.end)));
       return reqTravel>0&&gap<reqTravel;
     });
-    if(travelConflict)reasons.push('Insufficient inter-building travel time');
+    if(travelConflict)reasons.push(t('notice.insufficientTravel'));
     const department=data.courses[session.courseIndex].department;
     const buildingPreference=data.buildingScores.find(score=>score.department===department&&score.building===room.building)?.score||0;
     const seatScore=room.capacity>=session.demand?100*(1-(room.capacity-session.demand)/Math.max(room.capacity,1)):0;
@@ -310,17 +310,17 @@ function roomCandidatesByRoom(session: Session, requiredType: string, spaceWeigh
 function applyRoomCandidate(code: string) {
   const session=allSessions().find(s=>sessionKey(s)===planningView.session);
   const candidate=session&&later.roomCandidates(session,planningView.requiredType,planningView.spaceWeight).find(c=>c.room.code===code);
-  if(!candidate||candidate.reasons.length){notify('This room no longer passes the checks. Refresh the comparison.');return false;}
+  if(!candidate||candidate.reasons.length){notify(t('notice.roomNoLongerPasses'));return false;}
   checkpoint();
   sessionRecord(data,session).classroom=candidate.room.code;
-  const saved=persist();render();if(saved)notify(`${session.name} assigned to ${candidate.room.code}. Undo is available.`);
+  const saved=persist();render();if(saved)notify(t('notice.roomAssigned', { session: session.name, room: candidate.room.code }));
   return true;
 }
 
 // A small synthetic room example for the occupancy tests (occupancy.test.ts). The sidebar's practice
 // scenario is loadPresentationExample (proposal.ts).
 function loadSyntheticRoomExample() {
-  if(!confirm('Load synthetic presentation data and replace the current workspace? Export first if you want a backup. Undo can restore this workspace.'))return;
+  if(!confirm(t('notice.confirmSyntheticData')))return;
   checkpoint();setData(clone(window.EXAMPLE_DATA));
   const labs=[['WEDNESDAY','13:30','15:20'],['THURSDAY','13:30','15:20'],['FRIDAY','13:30','15:20'],['THURSDAY','09:30','11:20'],['WEDNESDAY','09:30','11:20']];
   let labIndex=0;data.courses.forEach(course=>course.labs.forEach(lab=>{const [day,start,end]=labs[labIndex++%labs.length];Object.assign(lab,{day,start,end});}));
@@ -339,7 +339,7 @@ function loadSyntheticRoomExample() {
   data.courses.find(c=>c.code==='CS301')!.sections[0].demand=68;
   data.classrooms.find(r=>r.code==='TH-LAB1')!.availability={'0-9':'Unavailable','0-10':'Unavailable'};
   planningView.session='5:Section:0';planningView.requiredType='';
-  const saved=persist();location.hash='occupancy';render();if(saved)notify('Synthetic presentation example loaded. Undo restores your previous workspace.');
+  const saved=persist();location.hash='occupancy';render();if(saved)notify(t('notice.syntheticLoaded'));
 }
 
 document.addEventListener('click',event=>{

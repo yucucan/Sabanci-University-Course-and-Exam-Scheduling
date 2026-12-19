@@ -5,6 +5,7 @@ import { inspectWorkspace } from './schedule-review.ts';
 import type { TableKey, Workspace } from '../../../shared/workspace';
 import type { FormRecord } from './app.ts';
 import { expose } from './expose.ts';
+import { t } from '../i18n.ts';
 
 type CsvCell = string | number | boolean | null | undefined;
 /** A CSV row by column name. */
@@ -98,11 +99,11 @@ function readCsv(text: string) {
       rowLine = ++line;
     } else if (char === '"' && !value && !closed) quoted = true;
     else {
-      if (closed || char === '"') throw new Error(`Row ${rowLine}: unexpected text after a quoted field or unescaped quote.`);
+      if (closed || char === '"') throw new Error(t('notice.csvUnexpectedText', { line: rowLine }));
       value += char;
     }
   }
-  if (quoted) throw new Error(`Row ${rowLine}: unclosed quoted field.`);
+  if (quoted) throw new Error(t('notice.csvUnclosedQuote', { line: rowLine }));
   pushRow();
   return rows;
 }
@@ -130,11 +131,11 @@ function inventoryCsvRecord(row: CsvValues): StagedRecord {
     case 'Campus_Building_Travel': return ['campusBuildingTravel',['from','to'],travel];
     case 'Time_Structure': {
       const range = /^(\d{2}:\d{2})-(\d{2}:\d{2})$/.exec(name || '');
-      if (!range) throw new Error('Name_Or_To must contain a time range such as 08:40-09:30.');
+      if (!range) throw new Error(t('notice.csvTimeRange'));
       const [,start,end] = range;
       return ['timeStructure',['day','start','end'],{day:code,start,end}];
     }
-    default: throw new Error(`Unknown record type “${row.Record_Type}”.`);
+    default: throw new Error(t('notice.csvUnknownType', { type: String(row.Record_Type) }));
   }
 }
 
@@ -166,21 +167,21 @@ function stageSpreadsheet(kind: string, text: string) {
     const headers = rows.shift()?.cells.map(s=>s.trim()) || [];
     const required = kind==='inventory' ? ['Record_Type','Code_Or_From','Name_Or_To'] : ['Course','Course Title'];
     const missing = required.filter(label=>!headers.includes(label));
-    if (missing.length) throw new Error(`Missing required columns: ${missing.join(', ')}.`);
-    if (new Set(headers).size!==headers.length || headers.includes('')) throw new Error('Column names must be unique and nonblank.');
-    if (!rows.length) throw new Error('Add at least one data row.');
-    if (rows.length>10000) throw new Error('Use at most 10,000 data rows.');
+    if (missing.length) throw new Error(t('notice.csvMissingColumns', { columns: missing.join(', ') }));
+    if (new Set(headers).size!==headers.length || headers.includes('')) throw new Error(t('notice.csvUniqueColumns'));
+    if (!rows.length) throw new Error(t('notice.csvOneRow'));
+    if (rows.length>10000) throw new Error(t('notice.csvMaxRows'));
     const next = clone(data), seen = new Set();
     for (const row of rows) {
       try {
-        if (row.cells.length!==headers.length) throw new Error(`Expected ${headers.length} columns, found ${row.cells.length}.`);
+        if (row.cells.length!==headers.length) throw new Error(t('notice.csvColumnCount', { expected: headers.length, found: row.cells.length }));
         const values: CsvValues = Object.fromEntries(headers.map((key,i)=>{
           const value=row.cells[i];
           return [key,value.startsWith("'")&&(value[1]==="'"||formulaPrefix.test(value.slice(1)))?value.slice(1):value];
         }));
         const [key,identity,record] = kind==='inventory' ? inventoryCsvRecord(values) : courseCsvRecord(values,next);
         const id = JSON.stringify([key,...identity.map(field=>record[field])]);
-        if (seen.has(id)) throw new Error('Duplicate record in this file.');
+        if (seen.has(id)) throw new Error(t('notice.csvDuplicate'));
         seen.add(id);
         const table = next[key] as FormRecord[];
         const index = table.findIndex(existing=>identity.every(field=>existing[field]===record[field]));
@@ -192,20 +193,20 @@ function stageSpreadsheet(kind: string, text: string) {
         const same = (a: unknown,b: unknown) => JSON.stringify(a)===JSON.stringify(b);
         const action = !before ? 'Add' : Object.keys(record).every(field => same(before[field], merged[field])) && Object.keys(before).every(field => field in merged) ? 'Unchanged' : 'Update';
         result.rows.push({line:row.line,key,record:merged,label:identity.map(field=>record[field]).join(' · '),action});
-      } catch (error) { result.errors.push(`Row ${row.line}: ${(error as Error).message}`); }
+      } catch (error) { result.errors.push(t('notice.csvRowProblem', { line: row.line, problem: (error as Error).message })); }
     }
     normalizePlanningData(next);
     inspectWorkspace(next, () => {
       for (const row of result.rows) {
         const message = validate(row.record,row.key) || validateTeachingPlacement(row.record,row.key);
-        if (message) result.errors.push(`Row ${row.line}: ${message}`);
+        if (message) result.errors.push(t('notice.csvRowProblem', { line: row.line, problem: message }));
         if (row.key==='courses' && (!Array.isArray(row.record.distributions) || row.record.distributions.some((r: FormRecord)=>!r || validate(r,'distributions')))) {
-          result.errors.push(`Row ${row.line}: invalid term distributions.`);
+          result.errors.push(t('notice.csvBadDistributions', { line: row.line }));
         }
         const availability = row.record.availability;
         if (availability!==undefined && (!availability || typeof availability!=='object' || Array.isArray(availability) ||
           Object.entries(availability).some(([slot,state])=>!/^[0-6]-([0-9]|1[0-9]|2[0-3])$/.test(slot)||!['Available','Preferred','Unavailable'].includes(state as string)))) {
-          result.errors.push(`Row ${row.line}: invalid room availability.`);
+          result.errors.push(t('notice.csvBadAvailability', { line: row.line }));
         }
       }
     });
@@ -234,7 +235,7 @@ function openSpreadsheetModal() {
     const version = ++latest;
     preview.textContent = 'Reading CSV…';
     try {
-      if (!/\.csv$/i.test(file.name) || file.size>5*1024*1024) throw new Error('Choose a CSV file smaller than 5 MB.');
+      if (!/\.csv$/i.test(file.name) || file.size>5*1024*1024) throw new Error(t('notice.csvTooLarge'));
       const contents = await file.text();
       if (version!==latest || !modal.open || !preview.isConnected) return;
       const staged = stageSpreadsheet(input.dataset.csvKind!, contents);
@@ -246,13 +247,13 @@ function openSpreadsheetModal() {
         ${staged.rows.length>50?'<p>Showing the first 50 rows.</p>':''}<button type="button" class="primary" id="apply-csv" ${staged.candidate&&changed?'':'disabled'}>Apply CSV changes</button>`;
       preview.querySelector<HTMLButtonElement>('#apply-csv')!.onclick = () => {
         if (!staged.candidate || !changed) return;
-        if (staged.baseline !== JSON.stringify(data)) { preview.textContent='The workspace changed. Select the CSV again to review it.'; return; }
+        if (staged.baseline !== JSON.stringify(data)) { preview.textContent=t('notice.csvWorkspaceChanged'); return; }
         checkpoint();
         setData(staged.candidate);
         const saved = persist();
         modal.close();
         render();
-        if(saved)notify('CSV changes applied. Use Undo to recover your previous records.');
+        if(saved)notify(t('notice.csvApplied'));
       };
     } catch (error) {
       if (version===latest && preview.isConnected) preview.textContent = (error as Error).message;

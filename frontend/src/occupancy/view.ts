@@ -3,6 +3,7 @@ import { useViewState, viewState } from '../viewState.ts';
 import { validSlot } from './model.ts';
 import { notify } from '../core/app.ts';
 import { roomViewDefaults } from '../core/occupancy.ts';
+import { t } from '../i18n.ts';
 
 // The room pages' filters (roomsInScope and classroomFinderModel in occupancy.ts), the heatmap's
 // and the finder's orders, the inspected block and weekends. Room occupancy and the classroom
@@ -64,7 +65,7 @@ export const rooms = {
   clearFinder: () => roomView.clear(),
   showInHeatmap() {
     const view = roomView.get();
-    if (!validSlot(view)) return void notify('Choose a valid day and time first.');
+    if (!validSlot(view)) return void notify(t('notice.validDayTimeFirst'));
     set({ weekends: view.weekends || weekend(view.day), selectedSlot: { day: view.day, start: view.start, end: view.end } });
     location.hash = 'occupancy';
   },

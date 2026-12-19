@@ -1,5 +1,6 @@
 import { STORAGE_KEY } from './app.ts';
 import { expose } from './expose.ts';
+import { t } from '../i18n.ts';
 
 /** A report: an improvement or a bug, with when it was made where the board keeps that. */
 export interface FeedbackEntry {
@@ -25,7 +26,7 @@ function readLocalFeedback(): FeedbackEntry[]{
   const entries: unknown=JSON.parse(localStorage.getItem(feedbackStorageKey)??'[]');
   if(!Array.isArray(entries)||!entries.every((entry: FeedbackEntry)=>entry&&
     ['improvement','bug'].includes(entry.kind)&&typeof entry.summary==='string'&&typeof entry.details==='string')){
-    throw new Error('Invalid saved feedback');
+    throw new Error(t('notice.invalidSavedFeedback'));
   }
   return entries;
 }
@@ -44,8 +45,8 @@ async function publishReport(entry: FeedbackEntry, key: string): Promise<void>{
   const response=await fetch('/api/feedback',{
     method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(entry)
   });
-  if(response.status===429)throw new Error('Too many submissions. Try again in ten minutes.');
-  if(!response.ok)throw new Error('The shared board could not save this report.');
+  if(response.status===429)throw new Error(t('notice.tooManySubmissions'));
+  if(!response.ok)throw new Error(t('notice.boardSaveFailed'));
 }
 
 async function feedbackArchive(): Promise<FeedbackEntry[]>{
@@ -86,17 +87,17 @@ function saveLocalFeedback(entry: FeedbackEntry): FeedbackEntry[]{
 // Checks a browser feedback archive before it is added to the shared board. Each report gets a key
 // from its content (and its position among equal reports), so publishing twice adds it once.
 async function stageFeedbackArchive(entries: unknown): Promise<StagedReport[]>{
-  if(!Array.isArray(entries)||entries.length>10000)throw new Error('Choose a browser feedback archive of at most 10,000 entries.');
+  if(!Array.isArray(entries)||entries.length>10000)throw new Error(t('notice.feedbackArchiveMax'));
   const occurrences=new Map<string, number>();
   const pending: StagedReport[]=[];
   for(const record of entries as Record<string, any>[]){
     if(!record||record.id!==undefined||!['improvement','bug'].includes(record.kind)||
       typeof record.summary!=='string'||!record.summary.trim()||record.summary.length>120||
       typeof record.details!=='string'||!record.details.trim()||record.details.length>2000)
-      throw new Error('Choose a JSON export of browser-local feedback.');
+      throw new Error(t('notice.feedbackJsonExport'));
     const entry: FeedbackEntry={kind:record.kind,summary:record.summary.trim(),details:record.details.trim()};
     if(record.createdAt){
-      if(!Number.isFinite(Date.parse(record.createdAt)))throw new Error('Invalid report date.');
+      if(!Number.isFinite(Date.parse(record.createdAt)))throw new Error(t('notice.invalidReportDate'));
       entry.originalDate=new Date(record.createdAt).toISOString();
     }
     const content=JSON.stringify(entry);
@@ -107,7 +108,7 @@ async function stageFeedbackArchive(entries: unknown): Promise<StagedReport[]>{
   return pending;
 }
 async function readFeedbackFile(file: File): Promise<unknown>{
-  if(file.size>5*1024*1024)throw new Error('Choose a file smaller than 5 MB.');
+  if(file.size>5*1024*1024)throw new Error(t('notice.fileTooLarge'));
   return JSON.parse(await file.text());
 }
 

@@ -285,9 +285,9 @@ function actions(refuse: () => void) {
     // Search runs as you type.
     setQuery: (query: string) => courseView.set({ query }),
     setFilter(key: Filter, value: string) {
-      if (['min', 'max'].includes(key) && value !== '' && !/^\d+$/.test(value.trim())) return refuseWith('Enter a nonnegative whole capacity, or leave it blank.');
+      if (['min', 'max'].includes(key) && value !== '' && !/^\d+$/.test(value.trim())) return refuseWith(t('notice.capacityWholeOrBlank'));
       const next = { ...courseView.get(), [key]: value };
-      if (next.min !== '' && next.max !== '' && Number(next.min) > Number(next.max)) return refuseWith('Minimum capacity cannot exceed maximum capacity.');
+      if (next.min !== '' && next.max !== '' && Number(next.min) > Number(next.max)) return refuseWith(t('notice.capacityMinMax'));
       courseView.set({ [key]: value });
     },
     setSort: (sort: string) => courseView.set({ sort }),

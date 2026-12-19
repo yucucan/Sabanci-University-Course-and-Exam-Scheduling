@@ -7,6 +7,23 @@ type Fit = Extract<FitView, { empty: false }>;
 
 // A row's problem, as schedule-review.ts words it in English: "Unplaced (N students)", or the
 // titles of its findings joined by "; ".
+// A candidate window's status and blocking rule, as schedule-review.ts names them; the rule names
+// stay English there because the tally of windows by rule matches on them.
+const WINDOW_STATUS: Record<string, MessageKey> = {
+  open: 'planning.statusOpen',
+  self_eliminated: 'planning.statusSelfEliminated',
+  blocked_by_placed: 'planning.statusBlockedByPlaced',
+};
+const EVIDENCE_RULES: Record<string, MessageKey> = {
+  'No matching room type': 'planning.ruleNoMatchingRoomType',
+  'Room capacity shortfall': 'planning.ruleRoomCapacityShortfall',
+  'Fixed time lock': 'planning.ruleFixedTimeLock',
+  'Classrooms unavailable': 'planning.ruleClassroomsUnavailable',
+  'Competing placement': 'planning.ruleCompetingPlacement',
+};
+const evidenceRule = (rule: string): string =>
+  EVIDENCE_RULES[rule] ? t(EVIDENCE_RULES[rule]) : rule === 'Open' ? tOption(rule) : issueTitle(rule);
+
 // The engine's recommended ways to fit everything (schedule-review.ts), by their English.
 const WAYS = new Map(
   (['planning.wayGenerateCandidate', 'planning.wayUnlockFixed', 'planning.wayRoomOverflow', 'planning.waySoftRules', 'planning.wayFitAll'] as MessageKey[]).map((k) => [english(k), k]),
@@ -150,7 +167,7 @@ function Evidence({ ev, inspectable, ruleTally }: { ev: NonNullable<Fit['evidenc
               <tr>
                 <th>{t('planning.sessionAndDemand')}</th>
                 <td>
-                  {ev.section} · {ev.course} · {ev.activityType} ({t('planning.studentsCount', { n: num(ev.demand) })} · {ev.linkedActivities})
+                  {ev.section} · {ev.course} · {tOption(ev.activityType)} ({t('planning.studentsCount', { n: num(ev.demand) })} · {ev.linkedActivities})
                 </td>
               </tr>
               <tr>
@@ -206,9 +223,9 @@ function Evidence({ ev, inspectable, ruleTally }: { ev: NonNullable<Fit['evidenc
                 <tbody>
                   {ev.candidateWindows.map((w, i) => (
                     <tr key={i}>
-                      <td>{w.window}</td>
-                      <td>{w.status}</td>
-                      <td>{w.rule}</td>
+                      <td>{w.window.replace(/^[A-Z]+DAY\b/, (day) => tOption(day))}</td>
+                      <td>{t(WINDOW_STATUS[w.status] ?? 'planning.statusOpen')}</td>
+                      <td>{evidenceRule(w.rule)}</td>
                       <td>{w.detail}</td>
                     </tr>
                   ))}

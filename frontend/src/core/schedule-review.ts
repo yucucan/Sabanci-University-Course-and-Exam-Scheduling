@@ -3,8 +3,8 @@ import { allSessions, blockPairConflict, checkpoint, isScheduled, minTravelMinut
 import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy.ts';
 import { scheduleIssues } from './staff.ts';
 import type { Classroom, Course, Lab, Section, Workspace } from '../../../shared/workspace';
-import type { Issue } from '../IssueCard.tsx';
-import { english, type MessageKey } from '../i18n.ts';
+import { issueDescription, issueTitle, type Issue } from '../IssueCard.tsx';
+import { english, t, tDay, tOption, type MessageKey } from '../i18n.ts';
 
 // A row's way to fit: in English, which the recommendations below match on, and as a key and values
 // for drawing it in the current language.
@@ -50,7 +50,7 @@ function placement(session: Placement): Placement {
 
 function placementText(session: Placement): string {
   const time = isScheduled(session) ? `${session.day} ${session.start}–${session.end}` : 'Unscheduled';
-  return `${time} · ${session.classroom || 'No room'}`;
+  return `${time} · ${session.classroom || t('common.noRoom')}`;
 }
 
 function configuredBlocks(duration: number) {
@@ -174,23 +174,23 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
       const oPol = o.staffPolicy || 'Check Conflicts';
       const skipLead = sPol === 'Coordinator Only' || oPol === 'Coordinator Only' || (s.course === o.course && sPol === 'Team-Taught Pool' && oPol === 'Team-Taught Pool');
       if (s.instructor && o.instructor === s.instructor && !skipLead) {
-        return {freeRooms: [], rule: 'Instructor overlap', detail: `${s.name} and ${o.name} overlap for ${s.instructor}.`};
+        return {freeRooms: [], rule: 'Instructor overlap', detail: t('notice.evOverlapFor', { a: s.name, b: o.name, person: s.instructor || '' })};
       }
       if (o.courseIndex === s.courseIndex && (
         (s.kind === 'Section' && o.kind === 'Lab' && o.linkedSection === s.name) ||
         (o.kind === 'Section' && s.kind === 'Lab' && s.linkedSection === o.name)
       )) {
-        return {freeRooms: [], rule: 'Linked lecture overlap', detail: `${s.name} and ${o.name} overlap on ${slot.day}.`};
+        return {freeRooms: [], rule: 'Linked lecture overlap', detail: t('notice.evOverlapOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
       }
       if (o.courseIndex !== s.courseIndex) {
         for (const blk of selfBlocks) {
           if (o.blocks.has(blk)) {
             if (!blockPairConflict(workbookBlockPolicy(blk), s, o)) continue;
-            return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: `${s.name} overlaps ${o.name} in ${blk}.`};
+            return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: t('notice.evOverlapsIn', { a: s.name, b: o.name, block: blk })};
           }
         }
         if (selfCohorts.length && selfCohorts.some(ch => o.cohorts.includes(ch))) {
-          return {freeRooms: [], rule: 'Student cohort clash (same department & term)', detail: `${s.name} overlaps ${o.name} on ${slot.day}.`};
+          return {freeRooms: [], rule: 'Student cohort clash (same department & term)', detail: t('notice.evOverlapsOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
         }
       }
     }
@@ -211,7 +211,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
         (rule.type === 'Different Day' && slot.day === o.day) ||
         (rule.type === 'Different Time' && ov)
       ) {
-        return {freeRooms: [], rule: `Rule violation: ${rule.name}`, detail: `${s.name} conflicts with ${o.name} (${rule.type}).`};
+        return {freeRooms: [], rule: `Rule violation: ${rule.name}`, detail: t('notice.evConflictsWith', { a: s.name, b: o.name, type: tOption(rule.type) })};
       }
     }
   }
@@ -226,12 +226,12 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
       const oDayIdx = idx.dayOrder.get(o.day) ?? 0;
       if (isBefore && (rule.afterTokens.includes(o.course) || rule.afterTokens.includes(o.name))) {
         if (slotDayIdx > oDayIdx || (slotDayIdx === oDayIdx && endMin > minutes(o.start))) {
-          return {freeRooms: [], rule: `Sequence rule violation: ${rule.name}`, detail: `${s.name} must finish before ${o.name}.`};
+          return {freeRooms: [], rule: `Sequence rule violation: ${rule.name}`, detail: t('notice.evFinishBefore', { a: s.name, b: o.name })};
         }
       }
       if (isAfter && (rule.beforeTokens.includes(o.course) || rule.beforeTokens.includes(o.name))) {
         if (oDayIdx > slotDayIdx || (oDayIdx === slotDayIdx && minutes(o.end) > startMin)) {
-          return {freeRooms: [], rule: `Sequence rule violation: ${rule.name}`, detail: `${o.name} must finish before ${s.name}.`};
+          return {freeRooms: [], rule: `Sequence rule violation: ${rule.name}`, detail: t('notice.evFinishBefore', { a: o.name, b: s.name })};
         }
       }
     }
@@ -268,7 +268,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
     }
     if (!blocked) freeRooms.push(rm);
   }
-  return {freeRooms, rule: firstRoomRule || 'Competing placement', detail: firstRoomDetail || 'All eligible rooms occupied.'};
+  return {freeRooms, rule: firstRoomRule || 'Competing placement', detail: firstRoomDetail || t('notice.allRoomsOccupied')};
 }
 
 function diagnoseWorkspaceFit(targetWorkspace = data) {
@@ -555,25 +555,25 @@ function inspectWorkspaceSection(sectionLabelTarget: string, targetWorkspace: Wo
       const winLabel = `${slot.day} ${slot.start}–${slot.end}`;
       const dIdx = dayUpperList.indexOf(slot.day);
       if (!instructor) {
-        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Missing instructor', detail: 'Assign a valid instructor under Courses.'});
+        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Missing instructor', detail: t('notice.evAssignInstructor')});
       } else if (!typeRooms.length) {
-        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'No matching room type', detail: `Requires ${reqType}; 0 matching rooms exist.`});
+        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'No matching room type', detail: t('notice.evRequiresType', { type: reqType || '' })});
       } else if (!strictRooms.length) {
-        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Room capacity shortfall', detail: `Needs ${s.demand} seats; largest matching room holds ${maxCap}.`});
+        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Room capacity shortfall', detail: t('notice.evNeedsSeats', { demand: s.demand, max: maxCap })});
       } else if (s.fixedTime && sScheduled && (slot.day !== s.day || slot.start !== s.start || slot.end !== s.end)) {
-        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Fixed time lock', detail: `Locked to ${s.day} ${s.start}–${s.end}.`});
+        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Fixed time lock', detail: t('notice.evLockedTo', { day: tDay(s.day), start: s.start, end: s.end })});
       } else if (unavailableHours(instructor, dIdx, slot.start, slot.end).length) {
-        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Instructor unavailable', detail: `${s.instructor} is marked Unavailable.`});
+        candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Instructor unavailable', detail: t('notice.evMarkedUnavailable', { person: s.instructor || '' })});
       } else {
         const availRooms = strictRooms.filter(rm => !unavailableHours(rm, dIdx, slot.start, slot.end).length);
         if (!availRooms.length) {
-          candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Classrooms unavailable', detail: 'All capacity-eligible rooms are marked Unavailable.'});
+          candidateWindows.push({window: winLabel, status: 'self_eliminated', rule: 'Classrooms unavailable', detail: t('notice.evRoomsUnavailable')});
         } else {
           selfValidWindows++;
           const res = probeSessionSlotFast(s, slot, availRooms, fastIdx);
           if (res.freeRooms.length) {
             openWindows++;
-            candidateWindows.push({window: winLabel, status: 'open', rule: 'Open', detail: `Available in ${res.freeRooms.slice(0, 3).map(rm => `${rm.code} (${rm.capacity})`).join(', ')}.`});
+            candidateWindows.push({window: winLabel, status: 'open', rule: 'Open', detail: t('notice.evAvailableIn', { rooms: res.freeRooms.slice(0, 3).map(rm => `${rm.code} (${rm.capacity})`).join(', ') })});
           } else {
             candidateWindows.push({window: winLabel, status: 'blocked_by_placed', rule: res.rule, detail: res.detail});
           }
@@ -589,28 +589,28 @@ function inspectWorkspaceSection(sectionLabelTarget: string, targetWorkspace: Wo
       tier = 'tier1_individual_impossible';
       tierLabel = 'Tier 1 · Individually impossible under current inputs';
       sectionInevitable = true;
-      verdict = `${sessionLabel(s)} has 0 valid placements even on an empty timetable (checked ${allBlocks.length} grid windows, ${strictRooms.length} capacity-eligible rooms).`;
-      proofScope = `Verified across full domain at input hash ${inHash}.`;
-      notEstablished = 'Whether section demand, room capacity/type, fixed-time lock, or availability calendar should be updated.';
-      decisionNeeded = `Verify demand (${s.demand}), classroom type (${reqType || 'Any'}), fixed-time lock, or ${s.instructor || 'staff'} availability.`;
+      verdict = t('notice.evVerdictTier1', { session: sessionLabel(s), windows: allBlocks.length, rooms: strictRooms.length });
+      proofScope = t('notice.evScopeTier1', { hash: inHash });
+      notEstablished = t('notice.evNotTier1');
+      decisionNeeded = t('notice.evDecideTier1', { demand: s.demand, type: reqType || t('notice.evAny'), person: s.instructor || t('notice.evStaff') });
     } else if (openWindows > 0) {
       tier = 'tier3_search_stopped';
       tierLabel = 'Tier 3 · Open placement exists (semester can fit +1 section)';
       sectionInevitable = false;
-      verdict = `${sessionLabel(s)} has ${openWindows} conflict-free window(s) open right now while keeping all other placed sessions fixed.`;
-      proofScope = `Checked ${allBlocks.length} configured windows at input hash ${inHash}.`;
-      notEstablished = 'Infeasibility is NOT established — generate a candidate schedule to place this section without relaxing rules.';
-      decisionNeeded = `Generate a candidate schedule in Schedule review to assign ${sessionLabel(s)} to an open window.`;
+      verdict = t('notice.evVerdictTier3', { session: sessionLabel(s), n: openWindows });
+      proofScope = t('notice.evScopeTier3', { windows: allBlocks.length, hash: inHash });
+      notEstablished = t('notice.evNotTier3');
+      decisionNeeded = t('notice.evDecideTier3', { session: sessionLabel(s) });
     } else {
       tier = 'tier2_frozen_conflict';
       tierLabel = 'Tier 2 · Blocked while current placements stay fixed (could replace another)';
       sectionInevitable = false;
-      verdict = `${sessionLabel(s)} has ${selfValidWindows} self-feasible window(s), but 0 remain open while current placements are held fixed.`;
-      proofScope = `Exhausted ${allBlocks.length} windows against current frozen placements (input hash ${inHash}).`;
-      notEstablished = `Does NOT prove global impossibility: ${sessionLabel(s)} could replace or rearrange competing placed sessions, or fit under a reviewed constraint change.`;
+      verdict = t('notice.evVerdictTier2', { session: sessionLabel(s), n: selfValidWindows });
+      proofScope = t('notice.evScopeTier2', { windows: allBlocks.length, hash: inHash });
+      notEstablished = t('notice.evNotTier2', { session: sessionLabel(s) });
       decisionNeeded = nonLecCount > 5
-        ? `Verify whether ${s.instructor} (${nonLecCount} non-lecture sections) is a coordinator or attending instructor, or preview constraint changes.`
-        : `Decide whether ${sessionLabel(s)} should displace a competing session or preview constraint changes in Schedule review.`;
+        ? t('notice.evDecideCoordinator', { person: s.instructor || '', n: nonLecCount })
+        : t('notice.evDecideDisplace', { session: sessionLabel(s) });
     }
 
     return {
@@ -618,16 +618,16 @@ function inspectWorkspaceSection(sectionLabelTarget: string, targetWorkspace: Wo
       course: s.course,
       activityType: sessionType(s),
       demand: s.demand,
-      instructor: s.instructor || 'Unassigned',
+      instructor: s.instructor || t('notice.evUnassigned'),
       instructorRoleNote: !instructor
-        ? 'No valid instructor assigned.'
+        ? t('notice.evNoInstructor')
         : (s.kind === 'Lab' && nonLecCount > 5
-          ? `${s.instructor} appears on ${nonLecCount} non-lecture sections — verify coordinator vs. attending teacher.`
-          : 'Assigned teaching staff (physical attendance checked).'),
-      linkedActivities: s.kind === 'Lab' ? (s.linkedSection ? `Parent lecture: ${s.linkedSection}` : 'Entire course') : 'Lecture section',
+          ? t('notice.evManyNonLecture', { person: s.instructor || '', n: nonLecCount })
+          : t('notice.evAssignedStaff')),
+      linkedActivities: s.kind === 'Lab' ? (s.linkedSection ? t('notice.evParentLecture', { section: s.linkedSection }) : t('notice.evEntireCourse')) : t('notice.evLectureSection'),
       eligibleRoomsCount: strictRooms.length,
       maxRoomCapacity: maxCap,
-      requiredType: reqType || 'Any',
+      requiredType: reqType || t('notice.evAny'),
       sampleRooms: strictRooms.slice(0, 5).map(r => `${r.code} (${r.capacity})`),
       tier,
       tierLabel,
@@ -704,8 +704,8 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
             splitAddedRecords.push({courseIndex, course: course.code, listKey, name: newName});
           }
           constraintChanges.push({
-            constraint: 'Classroom capacity limit',
-            change: `Split ${origDemand}-student session into ${partsCount} parallel sections (≤ ${maxCap} seats each)`,
+            constraint: t('notice.classroomCapacityLimit'),
+            change: t('notice.splitIntoParallel', { demand: origDemand, parts: partsCount, max: maxCap }),
             scope: `${createdNames[0]} → ${createdNames.join(', ')}`
           });
         }
@@ -861,16 +861,16 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
   if (relax.softRulesAndCohorts) {
     let convertedAnyRule = false;
     for (const [key, prefix, label] of [
-      ['standardRules', 'Rule violation: ', 'Standard relationship'],
-      ['orderRules', 'Sequence rule violation: ', 'Order relationship']
+      ['standardRules', 'Rule violation: ', 'notice.standardRelationship'],
+      ['orderRules', 'Sequence rule violation: ', 'notice.orderRelationship']
     ] as const) {
       (candidate[key] as FormRecord[] || []).forEach(rule => {
         if (rule.enforcement === 'Hard' && issues.some(i => i.severity === 'error' && i.title === prefix + rule.name)) {
           rule.enforcement = 'Soft';
           convertedAnyRule = true;
           constraintChanges.push({
-            constraint: `${label}: ${rule.name}`,
-            change: 'Converted from Hard to Soft',
+            constraint: `${t(label)}: ${rule.name}`,
+            change: t('notice.convertedHardToSoft'),
             scope: rule.elements || `${rule.before} → ${rule.after}`
           });
         }
@@ -882,17 +882,17 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
   }
   if (unlockedLocks.length) {
     constraintChanges.push({
-      constraint: 'Fixed time lock',
-      change: 'Unlocked fixed time to fit conflicting/unplaced sessions',
+      constraint: t('planning.ruleFixedTimeLock'),
+      change: t('notice.unlockedFixedTime'),
       scope: unlockedLocks.join(', ')
     });
   }
   if (anyRelax) {
     for (const issue of issues.filter(i => i.severity === 'error' && isIssueRelaxed(i, relax))) {
       constraintChanges.push({
-        constraint: issue.title,
-        change: 'Allowed as a reviewed constraint exception',
-        scope: issue.description
+        constraint: issueTitle(issue.title),
+        change: t('notice.allowedAsException'),
+        scope: issueDescription(issue)
       });
     }
   }
@@ -948,9 +948,9 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
     }
     const oldRoom = baseline.classrooms.find(room => room.code === session.classroom);
     const newRoom = candidate.classrooms.find(room => room.code === next.classroom);
-    const reason = !wasPlaced ? (newRoom && newRoom.capacity < session.demand ? 'Fit unplaced session (with capacity exception)' : 'Assign an open time and room') :
-      oldRoom && oldRoom.capacity < session.demand ? 'Meet section capacity' :
-      session.day !== next.day || session.start !== next.start ? 'Reduce schedule conflicts' : 'Improve room fit or resolve a room conflict';
+    const reason = !wasPlaced ? (newRoom && newRoom.capacity < session.demand ? t('notice.reasonFitWithException') : t('notice.reasonAssignOpen')) :
+      oldRoom && oldRoom.capacity < session.demand ? t('notice.reasonMeetCapacity') :
+      session.day !== next.day || session.start !== next.start ? t('notice.reasonReduceConflicts') : t('notice.reasonImproveRoomFit');
     changes.push({name:sessionLabel(session), course:session.course, changeType, before:placementText(session), after:placementText(next), reason});
   }
   for (const added of splitAddedRecords) {
@@ -961,9 +961,9 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
         name: rec.name,
         course: added.course,
         changeType: 'Newly placed',
-        before: `New split section (${rec.demand} students)`,
+        before: t('notice.newSplitSection', { n: rec.demand }),
         after: placementText(rec),
-        reason: 'Parallel split section to fit within classroom seat capacity'
+        reason: t('notice.reasonParallelSplit')
       });
     }
   }
@@ -1035,7 +1035,7 @@ function applyScheduleReview() {
   if (scheduleReview.baseline !== JSON.stringify(data)) {
     scheduleReview = null;
     render();
-    notify('The schedule changed since this review. Generate a new candidate.');
+    notify(t('notice.reviewOutdated'));
     return;
   }
   const {candidate, before, after, changes, disruption} = scheduleReview;
@@ -1046,7 +1046,7 @@ function applyScheduleReview() {
   if (saved) try { localStorage.setItem(scheduleComparisonKey, JSON.stringify(scheduleComparison)); } catch (_) {}
   scheduleReview = null;
   render();
-  notify(saved ? 'Schedule changes applied. Use Undo to restore the previous schedule.' : 'Schedule changes applied for this session. Export data to keep them.');
+  notify(saved ? t('notice.reviewApplied') : t('notice.reviewAppliedSession'));
 }
 
 function generateScheduleCandidate() {

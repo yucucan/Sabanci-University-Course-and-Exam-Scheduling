@@ -5,7 +5,7 @@ import { staffName, staffRole } from './staff.ts';
 import type { BlockPolicy, Constraint, Course, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
 import type { FieldSpec, FormRecord } from './app.ts';
 import type { CohortCheck } from './late.ts';
-import type { MessageKey } from '../i18n.ts';
+import { t, type MessageKey } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: SoftConstraint[] } = {
@@ -182,8 +182,8 @@ normalizePlanningData(data);
 normalizePlanningData(window.EXAMPLE_DATA);
 
 function validatePlanningRecord(record: FormRecord, key: string): string {
-  if(key==='courses'&&record.plannedSections!==''&&record.plannedSections!==undefined&&record.plannedSections<1)return 'Number of sections must be at least 1, or left blank until confirmed.';
-  if(['softConstraints','standardRules','orderRules'].includes(key)&&(!Number.isInteger(record.importance)||record.importance<0||record.importance>100))return 'Importance must be a whole number between 0 and 100.';
+  if(key==='courses'&&record.plannedSections!==''&&record.plannedSections!==undefined&&record.plannedSections<1)return t('notice.sectionsAtLeastOne');
+  if(['softConstraints','standardRules','orderRules'].includes(key)&&(!Number.isInteger(record.importance)||record.importance<0||record.importance>100))return t('notice.importanceBetween');
   return '';
 }
 
@@ -252,7 +252,7 @@ function blockPolicyModel(){
       if(!byBlock.get(block)!.includes(course))byBlock.get(block)!.push(course);
     }
     for(const [blockId,codes] of byBlock.entries())blocks.push({kind:'workbookBlock',id:blockId,courses:codes.join(', '),policy:workbookBlockPolicy(blockId),
-      options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?'Team rule (default)':value})),status:status(checkBlockCohortFeasibility(data,codes))});
+      options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?t('notice.teamRuleDefault'):value})),status:status(checkBlockCohortFeasibility(data,codes))});
   }
   const policies=(list: (Section | Lab)[])=>[...new Set(list.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
   const courses=data.courses.map((c,index)=>({c,index})).filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0))
@@ -272,7 +272,7 @@ function setBlockPolicy(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: s
     else blockPolicies[block.id]=value as BlockPolicy;
   }
   const saved=persist();render();
-  if(saved)notify(block.kind==='standardRule'?`Updated block policy for "${block.id}".`:`Updated block policy for ${block.id}.`);
+  if(saved)notify(block.kind==='standardRule'?t('notice.blockPolicyUpdatedQuoted', { id: block.id }):t('notice.blockPolicyUpdated', { id: block.id }));
 }
 // Batch staff conflict policies for one course: labs-coordinator, lecs-team or reset.
 function setCourseStaffPolicies(index: number, mode: string){
@@ -282,7 +282,7 @@ function setCourseStaffPolicies(index: number, mode: string){
   else if(mode==='lecs-team')course.sections.forEach(s=>{s.staffPolicy='Team-Taught Pool';});
   else{course.sections.forEach(s=>{delete s.staffPolicy;});course.labs.forEach(l=>{delete l.staffPolicy;});}
   const saved=persist();render();
-  if(saved)notify(`Updated staff conflict policies for ${course.code}.`);
+  if(saved)notify(t('notice.staffPoliciesUpdated', { course: course.code }));
 }
 
 // A course relationship table (standardRules or orderRules), with each rule's Hard/Soft strength.
@@ -296,26 +296,26 @@ function relationshipTableModel(key: 'standardRules' | 'orderRules', query='', s
 function moveConstraint(key: 'hardConstraints' | 'softConstraints', index: number){
   const record: Constraint & {importance?: number}=data[key]?.[index],target=key==='hardConstraints'?'softConstraints':'hardConstraints';
   if(!record)return -1;
-  if(data[target].some((rule: Constraint)=>rule.name===record.name)){notify('A constraint with this name already exists in the other group. Rename it first.');return -1;}
+  if(data[target].some((rule: Constraint)=>rule.name===record.name)){notify(t('notice.constraintNameTaken'));return -1;}
   checkpoint();data[key].splice(index,1);data[target].push({...record,importance:record.importance??50});
   const saved=persist();render();
-  if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
+  if(saved)notify(t('notice.strengthChanged'));
   return data[target].length-1;
 }
 // A soft constraint's importance: a whole number from 0 to 100. Returns false when refused.
 function setConstraintImportance(index: number, value: string | number){
   const rule=data.softConstraints[index];if(!rule)return false;
   const number=value===''?NaN:Number(value);
-  if(!Number.isInteger(number)||number<0||number>100){notify('Importance must be a whole number from 0 to 100.');return false;}
+  if(!Number.isInteger(number)||number<0||number>100){notify(t('notice.importanceFrom'));return false;}
   if(number===rule.importance)return true;
-  checkpoint();rule.importance=number;const saved=persist();render();if(saved)notify('Importance saved');
+  checkpoint();rule.importance=number;const saved=persist();render();if(saved)notify(t('notice.importanceSaved'));
   return true;
 }
 // A course relationship's Hard/Soft strength.
 function toggleRelationshipStrength(key: 'standardRules' | 'orderRules', index: number){
   const record=data[key]?.[index];if(!record)return;
   checkpoint();record.enforcement=record.enforcement==='Hard'?'Soft':'Hard';
-  const saved=persist();render();if(saved)notify('Constraint strength changed. Undo restores the previous setting.');
+  const saved=persist();render();if(saved)notify(t('notice.strengthChanged'));
 }
 
 const intakeColumns: [MessageKey, (course: Course) => unknown][]=[

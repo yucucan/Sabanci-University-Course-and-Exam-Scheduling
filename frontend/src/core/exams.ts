@@ -4,7 +4,10 @@ import { sessionStaff, staffName, staffRole } from './staff.ts';
 import { downloadCsvFile } from './spreadsheet-io.ts';
 import type { Classroom, Exam, ExamRoomDetail, ExamWindow } from '../../../shared/workspace';
 import type { Session } from './workspace.ts';
-import type { MessageKey } from '../i18n.ts';
+import { getLang, t, tOption, type MessageKey } from '../i18n.ts';
+
+// An exam type (Midterm, Final) inside a sentence, lowercased the language's way.
+const lowerOption = (value: string): string => tOption(value).toLocaleLowerCase(getLang());
 import { expose } from './expose.ts';
 
 /** The options Allocate rooms and times may bend; the fit-all search can also allow finals in class hours. */
@@ -94,32 +97,32 @@ function examFindings(exam: Exam, index: number, exams: Exam[], teaching: Teachi
   const codes=examRoomList(exam);
   const rooms=data.classrooms.filter(room=>codes.includes(room.code));
   const capacity=rooms.reduce((sum,r)=>sum+examSeats(r),0);
-  if(exam.demand>capacity)findings.push(`Room capacity is ${capacity} for ${exam.demand} students.`);
+  if(exam.demand>capacity)findings.push(t('notice.examRoomCapacity', { capacity, demand: exam.demand }));
   if(!data.examWindows.some(window=>window.type===exam.type&&window.date===exam.date&&
-    window.start<=exam.start&&exam.end<=window.end))findings.push('Outside the allowed exam windows.');
+    window.start<=exam.start&&exam.end<=window.end))findings.push(t('notice.outsideExamWindows'));
   const dayIndex=examDayIndex(exam.date);
   const proctors=examProctors(exam);
-  if(new Set(proctors).size!==proctors.length||(exam.roomDetails||[]).some(d=>d?.staff&&d.room===exam.classroom))findings.push('Choose a different staff member for each exam room.');
-  if(rooms.some(room=>unavailableHours(room,dayIndex,exam.start,exam.end).length))findings.push('Classroom is unavailable.');
-  if(proctors.some(email=>unavailableHours(data.instructors.find(person=>person.email===email),dayIndex,exam.start,exam.end).length))findings.push('Invigilator is unavailable.');
+  if(new Set(proctors).size!==proctors.length||(exam.roomDetails||[]).some(d=>d?.staff&&d.room===exam.classroom))findings.push(t('notice.differentStaffPerRoom'));
+  if(rooms.some(room=>unavailableHours(room,dayIndex,exam.start,exam.end).length))findings.push(t('notice.classroomIsUnavailable'));
+  if(proctors.some(email=>unavailableHours(data.instructors.find(person=>person.email===email),dayIndex,exam.start,exam.end).length))findings.push(t('notice.invigilatorIsUnavailable'));
   for(const session of teaching){
     if(session.day!==days[dayIndex].toUpperCase()||!teachingActiveOn(session,exam.date)||!examOverlap(exam,session))continue;
     if(session.course===exam.course||codes.includes(session.classroom||'')||session.staffEmails.some(email=>proctors.includes(email)))
-      findings.push(`Overlaps weekly class ${sessionLabel(session)}.`);
+      findings.push(t('notice.overlapsWeeklyClass', { session: sessionLabel(session) }));
   }
   for(const [otherIndex,other] of exams.entries()){
     if(otherIndex===index||!examIsAssigned(other)||other.date!==exam.date||!examOverlap(exam,other))continue;
     const shared: string[]=[];
-    if(examRoomList(other).some(code=>codes.includes(code)))shared.push('room');
-    if(examProctors(other).some(email=>proctors.includes(email)))shared.push('invigilator');
-    if(other.course===exam.course)shared.push('course');
-    if(cohorts.shareStudents(exam,other))shared.push('students');
-    if(shared.length)findings.push(`Overlaps ${other.course} ${other.type.toLowerCase()} (${shared.join(', ')}).`);
+    if(examRoomList(other).some(code=>codes.includes(code)))shared.push(t('notice.shareRoom'));
+    if(examProctors(other).some(email=>proctors.includes(email)))shared.push(t('notice.shareInvigilator'));
+    if(other.course===exam.course)shared.push(t('notice.shareCourse'));
+    if(cohorts.shareStudents(exam,other))shared.push(t('notice.shareStudents'));
+    if(shared.length)findings.push(t('notice.overlapsExam', { course: other.course, type: lowerOption(other.type), shared: shared.join(', ') }));
   }
   const sameDay=exams.filter((other,otherIndex)=>otherIndex!==index&&examIsAssigned(other)&&other.date===exam.date);
   for(const group of cohorts.groupsOf(exam)){
     const count=1+sameDay.filter(other=>cohorts.groupsOf(other).has(group)).length;
-    if(count>2)findings.push(`Student group ${group} has ${count} exams on ${exam.date} (limit 2).`);
+    if(count>2)findings.push(t('notice.groupExamLimit', { group, count, date: exam.date }));
   }
   return findings;
 }
@@ -136,14 +139,14 @@ function diagnoseExamFit(){
     if(assigned&&!findings.length)return;
     const windows=data.examWindows.filter(w=>w.type===exam.type&&minutes(w.end)-minutes(w.start)>=exam.duration);
     let way='';
-    if(!windows.length)way=`Add a ${exam.type} window at least ${exam.duration} min long under Exams.`;
-    else if(exam.demand>maxSingleRoom&&exam.demand<=totalCampusSeats)way=`Needs ${exam.demand} seats (largest single room: ${maxSingleRoom}; total rooms: ${totalCampusSeats}). Enable "Split large exams across multiple rooms" or click "Fit all exams".`;
-    else if(exam.demand>totalCampusSeats)way=`Needs ${exam.demand} seats (all classrooms combined hold ${totalCampusSeats}). Enable "Split large exams" + "Allow exam seat capacity overflow" or click "Fit all exams".`;
-    else if(avoidExamTeachingConflicts&&exam.type==='Final')way='Blocked by weekly class overlap or room/proctor contention. Clear "Avoid clashes with weekly classes" for finals or click "Fit all exams".';
-    else way='Use "Generate allocations" or "Fit all exams" to reassign open windows/rooms or relax unavailability.';
+    if(!windows.length)way=t('notice.wayAddExamWindow', { type: tOption(exam.type), duration: exam.duration });
+    else if(exam.demand>maxSingleRoom&&exam.demand<=totalCampusSeats)way=t('notice.wayExamSplit', { demand: exam.demand, largest: maxSingleRoom, total: totalCampusSeats });
+    else if(exam.demand>totalCampusSeats)way=t('notice.wayExamOverflow', { demand: exam.demand, total: totalCampusSeats });
+    else if(avoidExamTeachingConflicts&&exam.type==='Final')way=t('notice.wayExamBlockedFinal');
+    else way=t('notice.wayExamGenerate');
     unallocated.push({
       examLabel:`${exam.course} · ${exam.type} (${exam.demand} students)`,
-      problem:assigned?findings.join('; '):'Awaiting room and time',
+      problem:assigned?findings.join('; '):t('notice.awaitingRoomAndTime'),
       way
     });
   });
@@ -227,7 +230,7 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
             assignment={...slot,classroom:singleRoom.code,extraRooms:[],roomDetails:[]};
             roomType=singleRoom.type;
             if(invigUnavail||unavailableHours(singleRoom,dayIndex,slot.start,slot.end).length){
-              usedException={constraint:'Unavailable slot override',change:`Placed ${exam.course} ${exam.type} during unavailable window`,scope:`${slot.date} ${slot.start}–${slot.end} (${singleRoom.code})`};
+              usedException={constraint:t('notice.unavailableSlotOverride'),change:t('notice.placedDuringUnavailable', { course: exam.course, type: tOption(exam.type) }),scope:`${slot.date} ${slot.start}–${slot.end} (${singleRoom.code})`};
             }else usedException=null;
             if(!preferredRooms.length||singleRoom.type===exam.preferredClassroomType)break search;
           }else if(!assignment&&canTryMultiOrOverflow){
@@ -258,9 +261,9 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
               };
               roomType=picked[0].type;
               if(picked.length>1&&covered>=exam.demand){
-                usedException={constraint:'Multi-room exam split',change:`Split ${exam.demand} students across ${picked.length} rooms (${covered} exam seats)${sameCourseClash?' (parallel sitting)':''}`,scope:`${exam.course} ${exam.type}: ${picked.map(r=>r.code).join(', ')}`};
+                usedException={constraint:t('notice.multiRoomSplit'),change:t('notice.splitAcrossRooms', { demand: exam.demand, rooms: picked.length, seats: covered })+(sameCourseClash?' '+t('notice.parallelSitting'):''),scope:`${exam.course} ${exam.type}: ${picked.map(r=>r.code).join(', ')}`};
               }else if(covered<exam.demand){
-                usedException={constraint:'Exam seat capacity overflow',change:`Seated ${exam.demand} students in ${covered} available exam seats (+${exam.demand-covered} overflow)`,scope:`${exam.course} ${exam.type}: ${picked.map(r=>r.code).join(', ')}`};
+                usedException={constraint:t('notice.examSeatOverflow'),change:t('notice.seatedWithOverflow', { demand: exam.demand, seats: covered, over: exam.demand-covered }),scope:`${exam.course} ${exam.type}: ${picked.map(r=>r.code).join(', ')}`};
               }
               break search;
             }
@@ -273,10 +276,10 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
       if(usedException)constraintChanges.push(usedException);
       reserve({...exam,...assignment});
     }else{
-      const reason=!item.windows.length?`Add a ${exam.type.toLowerCase()} window at least ${exam.duration} minutes long.`:
-        !item.rooms.length&&!canTryMultiOrOverflow?`No classroom seats ${exam.demand} students.`:
-        performance.now()>=deadline?'The search reached its time limit. Narrow the allowed windows or apply the available allocations and try again.':
-        'No available room and time found. Try adding a window, splitting across rooms, or relaxing constraints.';
+      const reason=!item.windows.length?t('notice.reasonAddWindow', { type: lowerOption(exam.type), duration: exam.duration }):
+        !item.rooms.length&&!canTryMultiOrOverflow?t('notice.reasonNoRoomSeats', { demand: exam.demand }):
+        performance.now()>=deadline?t('notice.reasonTimeLimit'):
+        t('notice.reasonNothingFound');
       unallocated.push({exam,reason});
     }
   }
@@ -312,7 +315,7 @@ function applyExamReview(){
   if(examReview.baseline!==JSON.stringify(data)){
     examReview=null;
     render();
-    notify('The workspace changed. Generate allocations again.');
+    notify(t('notice.workspaceChangedRegenerate'));
     return;
   }
   checkpoint();
@@ -321,7 +324,7 @@ function applyExamReview(){
   examReview=null;
   const saved=persist();
   render();
-  if(saved)notify(`Allocated ${placements.length} exam(s). Use Undo to restore the previous schedule.`);
+  if(saved)notify(t('notice.examsAllocated', { n: placements.length }));
 }
 
 // "Allocate rooms and times" (#exam-allocation) is drawn by React (frontend/src/exams), which
@@ -334,7 +337,7 @@ function examAllocationModel(){
     placements:examReview.placements.map(({exam,assignment,roomType})=>({
       label:`${exam.course} · ${exam.type}`,date:assignment.date,start:assignment.start,end:assignment.end,
       rooms:[assignment.classroom,...(assignment.extraRooms||[])].filter(Boolean).join(', '),
-      preference:exam.preferredClassroomType&&exam.preferredClassroomType!==roomType?`Preferred ${exam.preferredClassroomType} · assigned ${roomType}`:''
+      preference:exam.preferredClassroomType&&exam.preferredClassroomType!==roomType?t('notice.preferredAssigned', { preferred: exam.preferredClassroomType, assigned: roomType }):''
     })),
     unallocated:examReview.unallocated.map(({exam,reason})=>({label:`${exam.course} · ${exam.type}`,reason})),
     relaxLabels:examReview.activeRelaxLabels||[],
@@ -436,7 +439,7 @@ function eligibleProctorsForBooking(booking: RoomBooking, teaching: TeachingSess
         duties:w.duties,
         hours:w.minutes/60,
         eligible:!unavail&&!examClash&&!classClash,
-        reason:examClash?'Overlapping exam duty':classClash?'Weekly class overlap':unavail?'Unavailable slot':''
+        reason:examClash?t('notice.overlappingExamDuty'):classClash?t('notice.weeklyClassOverlap'):unavail?t('notice.unavailableSlot'):''
       };
     })
     .sort((a,b)=>Number(b.eligible)-Number(a.eligible)||a.duties-b.duties||a.hours-b.hours||staffName(a.person).localeCompare(staffName(b.person)));
@@ -462,7 +465,7 @@ function assignBookingProctor(examIndex: number, roomCode: string, staffEmail: s
 
 function autoAssignUncoveredProctors(){
   const bookings=collectExamRoomBookings().filter(b=>!b.assignedEmail&&(!proctorBoardState.date||b.exam.date===proctorBoardState.date));
-  if(!bookings.length){notify('No uncovered room bookings match the current filter.');return;}
+  if(!bookings.length){notify(t('notice.noUncoveredBookings'));return;}
   const teaching=avoidExamTeachingConflicts?examTeachingSessions():[];
   const historyBefore=undoHistory.length;
   checkpoint();
@@ -477,12 +480,12 @@ function autoAssignUncoveredProctors(){
   if(!assignedCount){
     // Drop only the snapshot this call added (shared semesters keep no local snapshots).
     if(undoHistory.length>historyBefore){undoHistory.pop();document.querySelector<HTMLButtonElement>('#undo')!.disabled=!undoHistory.length;}
-    notify('No conflict-free staff were available for the uncovered bookings.');
+    notify(t('notice.noConflictFreeStaff'));
     return;
   }
   const saved=persist();
   render();
-  if(saved)notify(`Assigned proctors to ${assignedCount} room booking(s). Use Undo to restore.`);
+  if(saved)notify(t('notice.proctorsAssigned', { n: assignedCount }));
 }
 
 // The proctor coverage board under the exam list: coverage, workload and cohort-data stats, and the
@@ -521,7 +524,7 @@ function setBookingProctor(examIndex: number, roomCode: string, email: string){
   checkpoint();
   assignBookingProctor(examIndex,roomCode,email);
   const saved=persist();render();
-  if(saved)notify(email?`Assigned proctor for ${roomCode}.`:`Cleared proctor for ${roomCode}.`);
+  if(saved)notify(email?t('notice.proctorAssigned', { room: roomCode }):t('notice.proctorCleared', { room: roomCode }));
 }
 
 // The exam list (#exams), drawn by React: in date order unless a column is chosen, with the rooms
@@ -550,8 +553,8 @@ function addFallFinalPeriods(){
     const date='2027-01-'+String(day).padStart(2,'0'),end=clock(minutes(start)+150);
     if(!data.examWindows.some(w=>w.type==='Final'&&w.date===date&&w.start===start&&w.end===end))added.push({type:'Final',date,start,end,officialPeriod:true});
   }
-  if(!added.length){notify('All 40 final periods already exist.');return;}
-  checkpoint();data.examWindows.push(...added);persist();render();notify('Added '+added.length+' final periods.');
+  if(!added.length){notify(t('notice.finalPeriodsExist'));return;}
+  checkpoint();data.examWindows.push(...added);persist();render();notify(t('notice.finalPeriodsAdded', { n: added.length }));
 }
 // One row per exam room: the students it seats (the last room carries any overflow) and its proctor.
 function downloadExamAllocationsCsv(){

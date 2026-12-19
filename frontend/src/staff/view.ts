@@ -2,6 +2,7 @@ import { useViewState, viewState } from '../viewState.ts';
 import { validSlot } from './model.ts';
 import { notify } from '../core/app.ts';
 import { staffViewDefaults } from '../core/staff.ts';
+import { t } from '../i18n.ts';
 
 // The teaching-staff pages' filters (staffInScope and staffFinderModel in staff.ts), their order,
 // the inspected block and weekends. The finder and the weekly availability share them; clearing
@@ -32,7 +33,7 @@ export const people = {
   setQuery: (query: string) => set({ query }),
   showInWeek() {
     const view = staffView.get();
-    if (!validSlot(view)) return void notify('Select a single day to highlight a slot in the weekly view.');
+    if (!validSlot(view)) return void notify(t('notice.singleDayForSlot'));
     set({ slot: { day: view.day, start: view.start, end: view.end } });
     location.hash = 'instructors/occupancy';
   },

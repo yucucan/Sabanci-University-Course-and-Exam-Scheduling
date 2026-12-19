@@ -3,7 +3,10 @@ import type { BlockPolicy, Classroom, Course, Lab, RecordKey, Section, TableKey,
 import type { Issue } from '../IssueCard.tsx';
 import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
 import type { FormRecord } from './app.ts';
-import { english, type MessageKey } from '../i18n.ts';
+import { english, getLang, t, type MessageKey } from '../i18n.ts';
+
+// A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
+const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -44,7 +47,7 @@ undoButton.onclick = () => {
   dialog.close();
   undoButton.disabled = !undoHistory.length;
   render();
-  if(saved)notify('Previous change restored');
+  if(saved)notify(t('notice.previousChangeRestored'));
 };
 
 // Follow text references when their source record is renamed.
@@ -150,7 +153,7 @@ function deletionBlock(key: RecordKey, index: number, parent?: number) {
   const record=rowsFor(key,parent)[index];
   let refs=referenceLinks(key,record,parent).length;
   if(key==='courses') refs += [...record.sections,...record.labs].reduce((sum: number,r: FormRecord)=>sum+referenceLinks('sections',r).length,0);
-  return refs ? `This record is used in ${refs} other place(s). Update those references before deleting it.` : '';
+  return refs ? t('notice.recordInUse', { n: refs }) : '';
 }
 
 // Validate fields as well as references before a save or JSON import.
@@ -161,62 +164,62 @@ function validateRecordFields(record: FormRecord, key: RecordKey, index?: number
       if(spec.optional&&value===undefined)continue;
       const allowed=new Set(options(spec.options));
       if(!Array.isArray(value)||new Set(value).size!==value.length||value.some(item=>!allowed.has(item))){
-        return `Choose existing ${english(spec.label).toLowerCase()} without duplicates.`;
+        return t('notice.chooseExistingNoDuplicates', { field: lowerLabel(spec.label) });
       }
       continue;
     }
     if(spec.optional&&(value===undefined||value===''))continue;
-    if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(value):Number.isInteger(value))||value<0))return `${english(spec.label)} must be a nonnegative ${spec.step==='any'?'number':'whole number'}.`;
-    if(spec.type!=='number'&&(typeof value!=='string'||!value.trim()))return `${english(spec.label)} is required.`;
-    if(spec.type==='select'&&!options(spec.options,parent).includes(value))return `Choose an existing ${english(spec.label).toLowerCase()}.`;
-    if(spec.type==='time'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return `${english(spec.label)} must be a valid time.`;
-    if(spec.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return 'Enter a valid email address.';
+    if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(value):Number.isInteger(value))||value<0))return t(spec.step==='any'?'notice.mustBeNonnegativeNumber':'notice.mustBeNonnegativeWhole', { field: t(spec.label) });
+    if(spec.type!=='number'&&(typeof value!=='string'||!value.trim()))return t('notice.isRequired', { field: t(spec.label) });
+    if(spec.type==='select'&&!options(spec.options,parent).includes(value))return t('notice.chooseAnExisting', { field: lowerLabel(spec.label) });
+    if(spec.type==='time'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return t('notice.mustBeValidTime', { field: t(spec.label) });
+    if(spec.type==='email'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))return t('notice.enterValidEmail');
   }
-  if(key==='instructors'&&!data.departments.some(d=>d.abbreviation===record.department&&d.faculty===record.faculty))return 'Choose a department belonging to the selected faculty.';
-  if(key==='instructors'&&record.max>24)return 'Working hours per day cannot exceed 24.';
-  if(key==='classrooms'&&record.capacity<1)return 'Classroom capacity must be at least 1.';
-  if(key==='distributions'&&record.term<1)return 'Term must be at least 1.';
+  if(key==='instructors'&&!data.departments.some(d=>d.abbreviation===record.department&&d.faculty===record.faculty))return t('notice.departmentOfFaculty');
+  if(key==='instructors'&&record.max>24)return t('notice.hoursPerDayMax');
+  if(key==='classrooms'&&record.capacity<1)return t('notice.capacityAtLeastOne');
+  if(key==='distributions'&&record.term<1)return t('notice.termAtLeastOne');
   if(['sections','labs'].includes(key)){
     for(const key of ['fromDate','toDate','weekAnchor'])if(record[key]){
       const date=new Date(record[key]+'T00:00:00Z');
-      if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==record[key])return 'Enter valid teaching dates.';
+      if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==record[key])return t('notice.validTeachingDates');
     }
-    if(record.fromDate&&record.toDate&&record.fromDate>record.toDate)return 'The first teaching date must precede the last.';
+    if(record.fromDate&&record.toDate&&record.fromDate>record.toDate)return t('notice.firstDateBeforeLast');
     const time=[record.day,record.start,record.end];
-    if(time.some(Boolean)&&!time.every(Boolean))return 'Enter the day, start, and end together, or leave them blank.';
-    if(time.every(Boolean)&&record.start>=record.end)return 'End time must be later than start time.';
-    if((time.every(Boolean)||record.additionalMeetings?.length)&&!record.instructor)return 'Choose an instructor before assigning meeting times.';
-    if(time.every(Boolean)&&!record.classroom&&!record.sourceType)return 'Choose a classroom for the first meeting.';
+    if(time.some(Boolean)&&!time.every(Boolean))return t('notice.dayStartEndTogether');
+    if(time.every(Boolean)&&record.start>=record.end)return t('notice.endAfterStart');
+    if((time.every(Boolean)||record.additionalMeetings?.length)&&!record.instructor)return t('notice.instructorBeforeTimes');
+    if(time.every(Boolean)&&!record.classroom&&!record.sourceType)return t('notice.classroomForFirstMeeting');
   }
   if(key==='exams'||key==='examWindows'){
     if(key==='exams'){
-      if(!Number.isInteger(record.duration)||record.duration<1||record.duration>=1440)return 'Duration must be between 1 and 1,439 minutes.';
-      if(record.demand<1)return 'Expected students must be at least 1.';
-      if(record.extraRooms!==undefined&&(!Array.isArray(record.extraRooms)||new Set(record.extraRooms).size!==record.extraRooms.length||record.extraRooms.some((code: string)=>!record.classroom||code===record.classroom||!data.classrooms.some(room=>room.code===code))))return 'Choose distinct existing rooms for the sitting.';
+      if(!Number.isInteger(record.duration)||record.duration<1||record.duration>=1440)return t('notice.durationRange');
+      if(record.demand<1)return t('notice.expectedStudentsMin');
+      if(record.extraRooms!==undefined&&(!Array.isArray(record.extraRooms)||new Set(record.extraRooms).size!==record.extraRooms.length||record.extraRooms.some((code: string)=>!record.classroom||code===record.classroom||!data.classrooms.some(room=>room.code===code))))return t('notice.distinctRoomsForSitting');
       if(record.roomDetails!==undefined){
-        if(!Array.isArray(record.roomDetails))return 'Room coverage must be a list.';
+        if(!Array.isArray(record.roomDetails))return t('notice.coverageList');
         const seen=new Set(),staff=new Set([record.invigilator]);
         for(const detail of record.roomDetails){
-          if(!detail||![record.classroom,...(record.extraRooms||[])].includes(detail.room)||seen.has(detail.room)||typeof detail.range!=='string'||detail.range.length>100)return 'Enter a single coverage entry for each assigned room.';
-          if(detail.staff&&(detail.room===record.classroom||staff.has(detail.staff)||!data.instructors.some(p=>p.email===detail.staff)))return 'Choose a different staff member for each exam room.';
+          if(!detail||![record.classroom,...(record.extraRooms||[])].includes(detail.room)||seen.has(detail.room)||typeof detail.range!=='string'||detail.range.length>100)return t('notice.coveragePerRoom');
+          if(detail.staff&&(detail.room===record.classroom||staff.has(detail.staff)||!data.instructors.some(p=>p.email===detail.staff)))return t('notice.differentStaffPerRoom');
           seen.add(detail.room);if(detail.staff)staff.add(detail.staff);
         }
       }
       const assignment=[record.date,record.start,record.end,record.classroom];
       if(assignment.every(value=>!value))return '';
-      if(!assignment.every(Boolean))return 'Enter the date, start, end, and classroom together, or leave them all blank for allocation.';
+      if(!assignment.every(Boolean))return t('notice.examAssignmentTogether');
     }
     const date=new Date(record.date+'T00:00:00Z');
     if(!/^\d{4}-\d{2}-\d{2}$/.test(record.date)||!Number.isFinite(date.getTime())||
-      date.toISOString().slice(0,10)!==record.date||record.date.startsWith('0000'))return 'Enter a valid exam date.';
-    if(record.start>=record.end)return 'End time must be later than start time.';
-    if(key==='exams'&&minutes(record.end)-minutes(record.start)!==record.duration)return 'Assigned start and end must match the exam duration.';
+      date.toISOString().slice(0,10)!==record.date||record.date.startsWith('0000'))return t('notice.validExamDate');
+    if(record.start>=record.end)return t('notice.endAfterStart');
+    if(key==='exams'&&minutes(record.end)-minutes(record.start)!==record.duration)return t('notice.matchExamDuration');
   }
   if(['standardRules','orderRules'].includes(key)) {
     const known=data.courses.flatMap(c=>[c.code,...c.sections.map(s=>s.name),...c.labs.map(s=>s.name)]);
     for(const prop of key==='standardRules'?['elements']:['before','after']) {
       const tokens: string[]=record[prop].split(',').map((v: string)=>v.trim());
-      if(tokens.some(v=>!known.includes(v)))return 'Use existing course or section names, separated by commas.';
+      if(tokens.some(v=>!known.includes(v)))return t('notice.existingCourseNames');
     }
   }
   return '';
@@ -309,24 +312,24 @@ function unavailableHours(entity: { availability?: Record<string, string> } | nu
 }
 function validateTeachingPlacement(record: FormRecord, key: RecordKey): string {
   const standard=usesSabanciBlocks();
-  if(key==='timeStructure'&&standard&&teachingBlockCount(record.start,record.end)!==1)return 'Teaching blocks must start at :40 and finish at :30, 50 minutes later.';
+  if(key==='timeStructure'&&standard&&teachingBlockCount(record.start,record.end)!==1)return t('notice.teachingBlockShape');
   return ['sections','labs'].includes(key)?meetingValidation(record,standard):'';
 }
 function meetingValidation(record: FormRecord, enforceBlocks: boolean): string {
   const windowValid=later.windowValid;
-  if(record.additionalMeetings!==undefined&&!Array.isArray(record.additionalMeetings))return 'Additional meetings must be a list.';
+  if(record.additionalMeetings!==undefined&&!Array.isArray(record.additionalMeetings))return t('notice.additionalMeetingsList');
   const meetings: FormRecord[]=record.additionalMeetings||[];
   for(const meeting of meetings){
     if(meeting?.blocks>0&&!meeting.day&&!meeting.start&&!meeting.end&&!meeting.classroom)continue;
-    if(!meeting||!isScheduled(meeting)||!windowValid(meeting.start,meeting.end))return 'Each additional meeting needs a valid day, start time, and end time.';
-    if(!(record.sourceType&&!meeting.classroom)&&!data.classrooms.some(room=>room.code===meeting.classroom))return 'Choose an existing classroom for each additional meeting.';
-    if(meeting.fixedTime!==undefined&&typeof meeting.fixedTime!=='boolean')return 'A meeting time lock must be true or false.';
+    if(!meeting||!isScheduled(meeting)||!windowValid(meeting.start,meeting.end))return t('notice.additionalMeetingTime');
+    if(!(record.sourceType&&!meeting.classroom)&&!data.classrooms.some(room=>room.code===meeting.classroom))return t('notice.additionalMeetingRoom');
+    if(meeting.fixedTime!==undefined&&typeof meeting.fixedTime!=='boolean')return t('notice.meetingLockBoolean');
   }
-  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)&&!(record.sourceType&&meeting.blocks===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230)))return 'Meetings must follow the configured teaching blocks.';
+  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)&&!(record.sourceType&&meeting.blocks===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230)))return t('notice.meetingsFollowBlocks');
   if(enforceBlocks){
     const scheduled=[record,...meetings].filter(isScheduled);
     if(scheduled.some((meeting,index)=>scheduled.slice(index+1).some(other=>
-      meeting.day===other.day&&meeting.start<other.end&&other.start<meeting.end)))return 'Meetings of the same section or lab must have separate times.';
+      meeting.day===other.day&&meeting.start<other.end&&other.start<meeting.end)))return t('notice.meetingsSeparateTimes');
   }
   return '';
 }
@@ -657,15 +660,15 @@ function validateImport(input: unknown): Workspace {
   if(window.WorkspaceSchema?.validateWorkspaceImport){
     return window.WorkspaceSchema.validateWorkspaceImport(input,{exampleCourses:window.EXAMPLE_DATA?.courses||[]});
   }
-  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error('Expected a JSON workspace object.');
+  if(!input||typeof input!=='object'||Array.isArray(input))throw new Error(t('notice.expectedWorkspaceObject'));
   // Checked row by row below; until then it is any object.
   let candidate=input as Record<string, any>;
   candidate=later.normalizeStaffData(clone(candidate as Workspace));
   candidate=later.normalizePlanningData(clone(candidate as Workspace));
   const expected: string[]=Object.keys(window.EXAMPLE_DATA);
   for(const key of expected){
-    if(!Array.isArray(candidate[key]))throw new Error(`Missing ${key} table.`);
-    if(candidate[key].length>10000)throw new Error('A table exceeds the 10,000 record import limit.');
+    if(!Array.isArray(candidate[key]))throw new Error(t('notice.missingTable', { table: key }));
+    if(candidate[key].length>10000)throw new Error(t('notice.tableTooLarge'));
   }
   const saved=data;
   setData(candidate as Workspace);
@@ -673,37 +676,37 @@ function validateImport(input: unknown): Workspace {
     const checkRows=(key: RecordKey,rows: FormRecord[],parent?: number)=>{
       const unique=new Set();
       rows.forEach(r=>{
-        if(!r||typeof r!=='object'||Array.isArray(r))throw new Error(`Invalid ${key} record.`);
-        if(['sections','labs'].includes(key)&&r.fixedTime!==undefined&&typeof r.fixedTime!=='boolean')throw new Error('Fixed time must be true or false.');
+        if(!r||typeof r!=='object'||Array.isArray(r))throw new Error(t('notice.invalidRecord', { table: key }));
+        if(['sections','labs'].includes(key)&&r.fixedTime!==undefined&&typeof r.fixedTime!=='boolean')throw new Error(t('notice.fixedTimeBoolean'));
         if(['sections','labs'].includes(key)){
           const meetingProblem=meetingValidation(r,false);
-          if(meetingProblem)throw new Error(`${english(titles[key])}: ${meetingProblem}`);
+          if(meetingProblem)throw new Error(t('notice.tableProblem', { table: t(titles[key]), problem: meetingProblem }));
         }
         for(const spec of schemas[key]){
           if(spec.multiple)continue; // validate() checks membership and shape against the imported workspace.
           if(spec.optional&&(r[spec.key]===undefined||r[spec.key]===''))continue;
-          if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(r[spec.key]):Number.isInteger(r[spec.key]))||r[spec.key]<0))throw new Error(`Invalid ${key}: ${english(spec.label)}.`);
-          if(spec.type!=='number'&&typeof r[spec.key]!=='string')throw new Error(`Invalid ${key}: ${english(spec.label)}.`);
+          if(spec.type==='number'&&(!(spec.step==='any'?Number.isFinite(r[spec.key]):Number.isInteger(r[spec.key]))||r[spec.key]<0))throw new Error(t('notice.invalidField', { table: key, field: t(spec.label) }));
+          if(spec.type!=='number'&&typeof r[spec.key]!=='string')throw new Error(t('notice.invalidField', { table: key, field: t(spec.label) }));
         }
         const problem=validate(r,key,undefined,parent);
-        if(problem)throw new Error(`${english(titles[key])}: ${problem}`);
+        if(problem)throw new Error(t('notice.tableProblem', { table: t(titles[key]), problem }));
         const identity=recordIdentity(key,r);
-        if(identity){if(unique.has(identity))throw new Error(`Duplicate ${key}: ${identity}`);unique.add(identity);}
+        if(identity){if(unique.has(identity))throw new Error(t('notice.duplicateRecord', { table: key, id: identity }));unique.add(identity);}
         if(r.availability!==undefined){
-          if(!r.availability||typeof r.availability!=='object'||Array.isArray(r.availability))throw new Error('Invalid availability calendar.');
-          for(const [slot,state]of Object.entries(r.availability))if(!/^[0-6]-([0-9]|1[0-9]|2[0-3])$/.test(slot)||!['Available','Preferred','Unavailable'].includes(state as string))throw new Error('Invalid availability cell.');
+          if(!r.availability||typeof r.availability!=='object'||Array.isArray(r.availability))throw new Error(t('notice.invalidCalendar'));
+          for(const [slot,state]of Object.entries(r.availability))if(!/^[0-6]-([0-9]|1[0-9]|2[0-3])$/.test(slot)||!['Available','Preferred','Unavailable'].includes(state as string))throw new Error(t('notice.invalidCell'));
         }
       });
     };
     // First verify nested tables, which other tables may reference.
     candidate.courses.forEach((c: FormRecord)=>{
-      for(const key of ['sections','labs','distributions'])if(!Array.isArray(c[key])||c[key].length>10000)throw new Error(`Invalid course ${key}.`);
+      for(const key of ['sections','labs','distributions'])if(!Array.isArray(c[key])||c[key].length>10000)throw new Error(t('notice.invalidCourseTable', { table: key }));
     });
     for(const key of expected)checkRows(key as TableKey,candidate[key]);
     candidate.courses.forEach((c: FormRecord,parent: number)=>(['sections','labs','distributions'] as const).forEach(key=>checkRows(key,c[key],parent)));
   }finally{setData(saved);}
   if(candidate.modelInputs!==undefined){
-    if(!candidate.modelInputs||typeof candidate.modelInputs!=='object'||Array.isArray(candidate.modelInputs))throw Error('Invalid workbook inputs.');
+    if(!candidate.modelInputs||typeof candidate.modelInputs!=='object'||Array.isArray(candidate.modelInputs))throw Error(t('notice.invalidWorkbookInputs'));
     expected.push('modelInputs');
   }
   return Object.fromEntries(expected.map(key=>[key,candidate[key]])) as Workspace;
@@ -715,11 +718,11 @@ importFile.onchange=async ()=>{
   try{
     const shared=typeof window.sharedSemesterName==='function'?window.sharedSemesterName():'';
     // A shared semester is saved through the planner API, which accepts requests up to 4 MB.
-    if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?'Choose a JSON file smaller than 3.9 MB for a shared semester.':'Choose a JSON file smaller than 5 MB.');
+    if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?t('notice.jsonSharedTooLarge'):t('notice.jsonTooLarge'));
     const next=validateImport(JSON.parse(await file.text()));
-    if(!confirm(shared?`Replace the shared semester "${shared}" with the imported data for every planner? Undo change in Shared semesters can restore it.`:'Replace this workspace with the imported data? You can undo this change.'))return;
-    checkpoint();setData(clone(next));const saved=persist();location.hash='dashboard';render();if(saved)notify('Workspace imported');
-  }catch(error){notify('Import failed: '+(error as Error).message);}finally{importFile.value='';}
+    if(!confirm(shared?t('notice.replaceSharedWithImport', { name: shared }):t('notice.replaceWithImport')))return;
+    checkpoint();setData(clone(next));const saved=persist();location.hash='dashboard';render();if(saved)notify(t('notice.workspaceImported'));
+  }catch(error){notify(t('notice.importFailed', { reason: (error as Error).message }));}finally{importFile.value='';}
 };
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();main.focus({preventScroll:true});});
 render();
