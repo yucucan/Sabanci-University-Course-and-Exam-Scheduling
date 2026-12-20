@@ -386,6 +386,15 @@ function downloadJson(filename: string, value: unknown): void {
 document.querySelector<HTMLButtonElement>('#export')!.onclick = () => downloadJson('defterdar-data.json', data);
 window.addEventListener('hashchange', () => render());
 render();
+if (typeof fetch === 'function' && typeof location !== 'undefined' && location.protocol.startsWith('http')) {
+  fetch('/api/health')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((info) => {
+      const form = document.querySelector<HTMLFormElement>('#cloud-logout-form');
+      if (form && info?.mode === 'cloud') form.hidden = false;
+    })
+    .catch(() => {});
+}
 
 /** Replaces the whole workspace (Undo, imports, examples, shared semesters). */
 function setData(value: Workspace): Workspace {

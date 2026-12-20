@@ -91,6 +91,29 @@ function keptRoomProctor(exam: Exam, roomCode: string, primary: boolean, overlap
   return staff;
 }
 
+function examGradingViolation(exam: Exam, examDate?: string): string | null {
+  if (exam.type !== 'Final' || !examDate) return null;
+  const ta = Number(exam.taCount ?? (exam as { assistantCount?: number }).assistantCount ?? 0);
+  const minDays = Number(exam.minGradingDays ?? 0);
+  const examInputs = data.modelInputs?.exam;
+  const deadline = String(examInputs?.gradingDeadline || '').trim();
+  const maxLoad = Number(examInputs?.maxGradingLoad ?? 0);
+  const availDays = deadline
+    ? Math.round((Date.parse(deadline + 'T00:00:00Z') - Date.parse(examDate + 'T00:00:00Z')) / 86400000)
+    : minDays;
+  if (deadline && minDays > 0 && availDays < minDays) {
+    return t('notice.examMinGradingDays', { days: availDays, required: minDays, deadline });
+  }
+  if (maxLoad > 0 && ta > 0 && exam.demand > 0) {
+    if (availDays <= 0) return t('notice.examNoGradingDays', { deadline });
+    const load = exam.demand / (ta * availDays);
+    if (load > maxLoad + 1e-9) {
+      return t('notice.examGradingLoadExceeded', { load: load.toFixed(1), max: maxLoad });
+    }
+  }
+  return null;
+}
+
 function examFindings(exam: Exam, index: number, exams: Exam[], teaching: TeachingSession[]=[], cohorts=examCohortIndex()): string[]{
   if(!examIsAssigned(exam))return [];
   const findings: string[]=[];
@@ -124,6 +147,8 @@ function examFindings(exam: Exam, index: number, exams: Exam[], teaching: Teachi
     const count=1+sameDay.filter(other=>cohorts.groupsOf(other).has(group)).length;
     if(count>2)findings.push(t('notice.groupExamLimit', { group, count, date: exam.date }));
   }
+  const gradingMsg = examGradingViolation(exam, exam.date);
+  if (gradingMsg) findings.push(gradingMsg);
   return findings;
 }
 
@@ -206,6 +231,7 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
     const canTryMultiOrOverflow=Boolean(relax.splitAcrossRooms||relax.allowSeatOverflow);
     if(item.windows.length&&(item.rooms.length||canTryMultiOrOverflow)){
       search: for(const window of item.windows){
+        if(examGradingViolation(exam,window.date))continue;
         const dayIndex=examDayIndex(window.date);
         const dayTeaching=teaching.filter(session=>session.day===days[dayIndex].toUpperCase()&&teachingActiveOn(session,window.date));
         const sameDate=occupied.get(window.date)||[];
@@ -573,12 +599,54 @@ function downloadExamAllocationsCsv(){
 }
 
 
+function gradingRuleModel() {
+  const examInputs = data.modelInputs?.exam;
+  const deadline = String(examInputs?.gradingDeadline || '');
+  const maxLoad = examInputs?.maxGradingLoad ?? '';
+  const violations = data.exams
+    .filter((e) => e.type === 'Final' && examIsAssigned(e))
+    .map((e) => ({ label: e.sourceExam || e.course, message: examGradingViolation(e, e.date) }))
+    .filter((x): x is { label: string; message: string } => Boolean(x.message));
+  return { deadline, maxLoad, violations };
+}
+
+function setGradingRule(field: 'gradingDeadline' | 'maxGradingLoad', value: string): boolean {
+  const trimmed = String(value ?? '').trim();
+  if (field === 'gradingDeadline' && trimmed && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    notify(t('notice.invalidGradingDeadline'));
+    return false;
+  }
+  let parsedLoad: number | undefined;
+  if (field === 'maxGradingLoad' && trimmed !== '') {
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || n <= 0) {
+      notify(t('notice.invalidMaxGradingLoad'));
+      return false;
+    }
+    parsedLoad = n;
+  }
+  checkpoint();
+  data.modelInputs ??= {};
+  data.modelInputs.exam ??= {};
+  if (field === 'gradingDeadline') {
+    if (trimmed) data.modelInputs.exam.gradingDeadline = trimmed;
+    else delete data.modelInputs.exam.gradingDeadline;
+  } else {
+    if (parsedLoad !== undefined) data.modelInputs.exam.maxGradingLoad = parsedLoad;
+    else delete data.modelInputs.exam.maxGradingLoad;
+  }
+  const saved = persist();
+  render();
+  if (saved) notify(t('notice.gradingRuleSaved'));
+  return true;
+}
+
 function setExamReview(value: ExamReview | null) {
   examReview = value;
   return value;
 }
 
-export { examReview, avoidExamTeachingConflicts, examRelaxSettings, EXAM_RELAX_LABELS, examStartStep, examIsAssigned, examRoomList, examSeats, examOverlap, examDayIndex, examProctors, teachingActiveOn, examTeachingSessions, examCohortLabel, examCohortIndex, keptRoomProctor, examFindings, diagnoseExamFit, splitSurnameRanges, buildExamReview, buildFitAllExamReview, applyExamReview, examAllocationModel, setExamSearchOption, generateExamReview, fitAllExams, proctorBoardState, collectExamRoomBookings, computeProctorWorkloadMap, eligibleProctorsForBooking, assignBookingProctor, autoAssignUncoveredProctors, proctorBoardModel, setProctorBoard, setBookingProctor, examListModel, addFallFinalPeriods, downloadExamAllocationsCsv, setExamReview };
+export { examReview, avoidExamTeachingConflicts, examRelaxSettings, EXAM_RELAX_LABELS, examStartStep, examIsAssigned, examRoomList, examSeats, examOverlap, examDayIndex, examProctors, teachingActiveOn, examTeachingSessions, examCohortLabel, examCohortIndex, keptRoomProctor, examGradingViolation, examFindings, diagnoseExamFit, splitSurnameRanges, buildExamReview, buildFitAllExamReview, applyExamReview, examAllocationModel, setExamSearchOption, generateExamReview, fitAllExams, proctorBoardState, collectExamRoomBookings, computeProctorWorkloadMap, eligibleProctorsForBooking, assignBookingProctor, autoAssignUncoveredProctors, proctorBoardModel, setProctorBoard, setBookingProctor, examListModel, addFallFinalPeriods, downloadExamAllocationsCsv, gradingRuleModel, setGradingRule, setExamReview };
 // For the scripts and checks that still read these as globals.
 expose({ examRelaxSettings, EXAM_RELAX_LABELS, examStartStep, examIsAssigned, examRoomList, examSeats, examOverlap, examDayIndex, examProctors, teachingActiveOn, examTeachingSessions, examCohortLabel, examCohortIndex, keptRoomProctor, examFindings, diagnoseExamFit, splitSurnameRanges, buildExamReview, buildFitAllExamReview, applyExamReview, examAllocationModel, setExamSearchOption, generateExamReview, fitAllExams, proctorBoardState, collectExamRoomBookings, computeProctorWorkloadMap, eligibleProctorsForBooking, assignBookingProctor, autoAssignUncoveredProctors, proctorBoardModel, setProctorBoard, setBookingProctor, examListModel, addFallFinalPeriods, downloadExamAllocationsCsv, setExamReview }, {
   examReview: [() => examReview, (value) => { examReview = value; }],

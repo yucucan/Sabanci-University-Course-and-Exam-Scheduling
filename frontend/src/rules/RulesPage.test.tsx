@@ -185,3 +185,37 @@ test('the page has the staff-role and academic-block policy panels', () => {
   expect(document.querySelector('#role-block-policy-panel')).not.toBeNull();
   expect(document.querySelector('#block-policy-table')).not.toBeNull();
 });
+
+test('academic blocks can be overridden to Soft (Weighted) or Off, and course-pair clash weights pre-fill, edit, remove and undo', () => {
+  const saved = core.clone(core.data);
+  try {
+    app.route('rules');
+    const firstBlockSelect = document.querySelector<HTMLSelectElement>('[data-std-block-policy="0"]')!;
+    expect(firstBlockSelect).not.toBeNull();
+    change('[data-std-block-policy="0"]', 'Soft (Weighted)');
+    expect(core.data.standardRules[0].blockPolicy).toBe('Soft (Weighted)');
+    change('[data-block-weight="0"]', '75');
+    expect(core.data.standardRules[0].importance).toBe(75);
+    change('[data-std-block-policy="0"]', 'Off');
+    expect(core.data.standardRules[0].blockPolicy).toBe('Off');
+
+    expect(document.querySelector('#clash-weights-panel')).not.toBeNull();
+    click('#prefill-clash-weights');
+    expect((core.data.modelInputs?.course?.clashWeights || []).length).toBeGreaterThan(0);
+
+    const firstA = one<HTMLSelectElement>('#clash-course-a').options[0].value;
+    const secondB = one<HTMLSelectElement>('#clash-course-b').options[1].value;
+    change('#clash-course-a', firstA);
+    change('#clash-course-b', secondB);
+    one<HTMLInputElement>('#clash-new-weight').value = '88';
+    click('#add-clash-weight');
+    const entry = (core.data.modelInputs?.course?.clashWeights || []).find(
+      (r) => (r.courseA === firstA && r.courseB === secondB) || (r.courseA === secondB && r.courseB === firstA),
+    );
+    expect(entry?.weight).toBe(88);
+    click('#undo');
+  } finally {
+    core.setData(saved);
+    core.render();
+  }
+});

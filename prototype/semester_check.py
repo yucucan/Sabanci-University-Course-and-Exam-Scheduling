@@ -14,6 +14,7 @@ from semester import (
     confirmed_groups,
     context,
     dates_overlap,
+    exam_grading_violation,
     exam_rooms,
     grid_options,
     minutes,
@@ -241,6 +242,8 @@ def verify_courses(state, settings=None):
                     elif r_left & ev_names and r_left & others and len(r_left & (ev_names | others)) > 1:
                         bpol = next(iter(r_right), "All-Pairs") if r_right else "All-Pairs"
                         if rule == "Different Time":
+                            if bpol in ("Off", "Soft (Weighted)"):
+                                continue
                             if bpol == "Lectures Only" and (event["kind"] != "sections" or other["kind"] != "sections"):
                                 continue
                             if bpol == "Multi-Section Choice":
@@ -298,6 +301,8 @@ def verify_courses(state, settings=None):
             for g in block_map[c_code]:
                 by_block[g].add(c_code)
         for g, c_codes in by_block.items():
+            if block_policy(g, rel["academicBlocks"], block_policies) in ("Off", "Soft (Weighted)"):
+                continue
             singles = [c_code for c_code in c_codes if lec_counts.get(c_code, 0) == 1 and lec_events[c_code]]
             multis = [c_code for c_code in c_codes if lec_counts.get(c_code, 0) > 1 and lec_events[c_code]]
             for sa_code in singles:
@@ -329,6 +334,13 @@ def verify_courses(state, settings=None):
 
 def verify_exams(state, settings):
     rel = normalize_relaxations(settings)
+    exam_inputs = state.get("modelInputs", {}).get("exam") or {}
+    grading_deadline = (settings or {}).get("gradingDeadline") or exam_inputs.get("gradingDeadline")
+    max_grading_load = (
+        (settings or {}).get("maxGradingLoad")
+        if (settings or {}).get("maxGradingLoad") not in (None, "")
+        else exam_inputs.get("maxGradingLoad")
+    )
     rooms = {r["code"]: r for r in state["classrooms"]}
 
     def label(e):
@@ -380,6 +392,9 @@ def verify_exams(state, settings):
             for w in state["examWindows"]
         ):
             errors.append(label(e) + " is outside its allowed period")
+        grading_msg = exam_grading_violation(e, d, grading_deadline, max_grading_load)
+        if grading_msg and not rel["examSoftConflicts"]:
+            errors.append(f"{label(e)}: {grading_msg}")
         room_details = e.get("roomDetails") or []
         detail_rooms = [d.get("room") for d in room_details if isinstance(d, dict)]
         duty_staff = [

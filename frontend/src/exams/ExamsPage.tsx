@@ -81,12 +81,55 @@ export default function ExamsPage() {
         </div>
       </section>
       <ProctorBoard v={v} board={v.board} />
+      <GradingWorkloadPanel v={v} />
     </div>
   );
 }
 
 type Page = ListModel & { readOnly: boolean };
 type Board = ListModel['board'];
+
+function GradingWorkloadPanel({ v }: { v: Page }) {
+  const e = exams;
+  const deadline = useField(v, v.grading.deadline, (el) => {
+    if (!e.setGradingRule('gradingDeadline', el.value)) el.value = v.grading.deadline;
+  });
+  const maxLoad = useField(v, v.grading.maxLoad, (el) => {
+    if (!e.setGradingRule('maxGradingLoad', el.value)) el.value = String(v.grading.maxLoad);
+  });
+  return (
+    <section className="panel" id="exam-grading-rule-panel">
+      <div className="section-heading">
+        <h2>{t('exams.gradingWorkloadRule')}</h2>
+        <span className="tag" id="grading-violations-badge">
+          {v.grading.violations.length} {t('exams.gradingViolations')}
+        </span>
+      </div>
+      <div className="panel-content">
+        <p className="muted">{t('exams.gradingWorkloadFormula')}</p>
+        <div className="toolbar">
+          <label>
+            {t('exams.gradingDeadline')}{' '}
+            <input type="date" id="exam-grading-deadline" ref={deadline} disabled={v.readOnly} />
+          </label>
+          <label>
+            {t('exams.maxGradingLoad')}{' '}
+            <input type="number" min="1" step="any" id="exam-max-grading-load" ref={maxLoad} disabled={v.readOnly} />
+          </label>
+        </div>
+        {v.grading.violations.length > 0 && (
+          <ul className="exam-findings" id="grading-violations-list">
+            {v.grading.violations.map((item) => (
+              <li key={item.label}>
+                <strong>{item.label}</strong> — {item.message}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function ProctorBoard({ v, board }: { v: Page; board: Board }) {
   const e = exams;

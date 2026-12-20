@@ -298,6 +298,8 @@ def rule_broken(a, b, rule):
         return False
     bpol = next(iter(y), "All-Pairs") if y else "All-Pairs"
     if name == "Different Time":
+        if bpol in ("Off", "Soft (Weighted)"):
+            return False
         if bpol == "Lectures Only" and (a["kind"] != "sections" or b["kind"] != "sections"):
             return False
         if bpol == "Multi-Section Choice" and not (a.get("single") and b.get("single")):
@@ -316,7 +318,7 @@ def rule_broken(a, b, rule):
     )
 
 
-BLOCK_POLICIES = ("All-Pairs", "Multi-Section Choice", "Lectures Only")
+BLOCK_POLICIES = ("All-Pairs", "Multi-Section Choice", "Lectures Only", "Soft (Weighted)", "Off")
 
 
 def block_policy(group, block_mode, block_policies=None):
@@ -330,6 +332,8 @@ def block_policy(group, block_mode, block_policies=None):
 
 
 def block_pair_conflict(pol, a, b):
+    if pol in ("Off", "Soft (Weighted)"):
+        return False
     if pol == "All-Pairs":
         return True
     if pol == "Lectures Only":
@@ -505,7 +509,22 @@ def course_run(state, settings, deadline):
     }
     margin = max(0, min(100, float(settings.get("capacityMargin", 0)))) / 100
     rel = normalize_relaxations(settings)
-    block_policies = state.get("modelInputs", {}).get("course", {}).get("blockPolicies") or {}
+    course_inputs = state.get("modelInputs", {}).get("course") or {}
+    block_policies = course_inputs.get("blockPolicies") or {}
+    block_weights = course_inputs.get("blockWeights") or {}
+    clash_pair_weights = {}
+    for row in course_inputs.get("clashWeights") or []:
+        if not isinstance(row, dict):
+            continue
+        ca, cb = str(row.get("courseA") or "").strip(), str(row.get("courseB") or "").strip()
+        if ca and cb and ca != cb:
+            try:
+                cw = max(0.0, min(100.0, float(row.get("weight", 0))))
+            except (TypeError, ValueError):
+                cw = 0.0
+            if cw > 0:
+                key = frozenset((ca, cb))
+                clash_pair_weights[key] = max(clash_pair_weights.get(key, 0.0), cw)
     repair_mode = bool(settings.get("repairMode"))
     team_caps = settings.get("_teamCap") if rel["teamLectures"] else None
     if rel["teamLectures"] and team_caps is None:
@@ -930,6 +949,23 @@ def course_run(state, settings, deadline):
                         for other in (*book, *pending)
                         if dates_overlap(event, other)
                     )
+                if block_policies or clash_pair_weights:
+                    for other in (*book, *pending):
+                        if (
+                            other["day"] != day
+                            or other["start"] >= end
+                            or start >= other["end"]
+                            or other["course"] == event["course"]
+                            or not dates_overlap(event, other)
+                        ):
+                            continue
+                        for g in base["groups"] & other["groups"]:
+                            if block_policy(g, rel["academicBlocks"], block_policies) == "Soft (Weighted)":
+                                bw = block_weights.get(g, 50)
+                                soft_cost += max(0.0, min(100.0, float(bw))) / 100.0
+                        cw = clash_pair_weights.get(frozenset((event["course"], other["course"])))
+                        if cw:
+                            soft_cost += cw / 100.0
                 extra_guide = 0.0
                 if rel["sameDayParts"] and any(b["day"] == day for b in pending):
                     extra_guide += 90.0
@@ -1151,6 +1187,35 @@ def active_on(info, day):
     return True
 
 
+def exam_grading_violation(exam, exam_date, grading_deadline, max_grading_load):
+    if exam.get("type") != "Final" or not exam_date:
+        return None
+    ta_raw = exam.get("taCount")
+    if ta_raw in (None, ""):
+        ta_raw = exam.get("assistantCount")
+    ta = int(ta_raw) if ta_raw not in (None, "") else 0
+    min_days_raw = exam.get("minGradingDays")
+    min_days = int(min_days_raw) if min_days_raw not in (None, "") else 0
+    if grading_deadline:
+        avail_days = (date.fromisoformat(str(grading_deadline)[:10]) - date.fromisoformat(str(exam_date)[:10])).days
+        if min_days > 0 and avail_days < min_days:
+            return f"only {avail_days} grading days before {grading_deadline} (requires {min_days})"
+    else:
+        avail_days = min_days
+    try:
+        max_load = float(max_grading_load) if max_grading_load not in (None, "") else 0.0
+    except (TypeError, ValueError):
+        max_load = 0.0
+    demand = float(exam.get("demand") or 0)
+    if max_load > 0 and ta > 0 and demand > 0:
+        if avail_days <= 0:
+            return f"no grading days available before deadline {grading_deadline}"
+        load = demand / (ta * avail_days)
+        if load > max_load + 1e-9:
+            return f"grading load {load:.1f} exceeds limit {max_load:g} students/TA/day"
+    return None
+
+
 def exam_run(state, settings, deadline):
     rel = normalize_relaxations(settings)
     rooms = {r["code"]: r for r in state["classrooms"]}
@@ -1204,6 +1269,13 @@ def exam_run(state, settings, deadline):
                             info,
                         )
                     )
+    exam_inputs = state.get("modelInputs", {}).get("exam") or {}
+    grading_deadline = settings.get("gradingDeadline") or exam_inputs.get("gradingDeadline")
+    max_grading_load = (
+        settings.get("maxGradingLoad")
+        if settings.get("maxGradingLoad") not in (None, "")
+        else exam_inputs.get("maxGradingLoad")
+    )
     findings = []
     changes = []
     for e in queue:
@@ -1213,6 +1285,8 @@ def exam_run(state, settings, deadline):
             if win["type"] != e["type"] or time.monotonic() >= deadline:
                 continue
             d = win["date"]
+            if not rel["examSoftConflicts"] and exam_grading_violation(e, d, grading_deadline, max_grading_load):
+                continue
             ordinal = date.fromisoformat(d).toordinal()
             day = DAY[date.fromisoformat(d).weekday()]
             over_daily = sum(cohort_counts[d, m] >= 2 for m in groups.get(label(e), []))

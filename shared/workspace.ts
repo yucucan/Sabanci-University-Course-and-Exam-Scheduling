@@ -33,7 +33,7 @@ export interface Travel extends Row { from: string; to: string; minutes: number 
 
 export type StaffRole = 'Instructor' | 'Teaching Assistant' | 'Learning Assistant';
 export type StaffPolicy = 'Check Conflicts' | 'Coordinator Only' | 'Team-Taught Pool';
-export type BlockPolicy = 'All-Pairs' | 'Multi-Section Choice' | 'Lectures Only';
+export type BlockPolicy = 'All-Pairs' | 'Multi-Section Choice' | 'Lectures Only' | 'Soft (Weighted)' | 'Off';
 export type Enforcement = 'Hard' | 'Soft';
 
 export interface Instructor extends Row {
@@ -171,6 +171,8 @@ export interface Exam extends Row {
   extraRooms?: string[];
   roomDetails?: ExamRoomDetail[];
   confirmedGroups?: string;
+  taCount?: OptionalNumber;
+  minGradingDays?: OptionalNumber;
   /** The exam's id in an imported exam workbook, when it came from one. */
   sourceExam?: string;
 }
@@ -214,11 +216,27 @@ export interface Workspace {
 /** A row of an imported workbook table, keyed by its column names. */
 export type WorkbookRow = Record<string, string | number | boolean | null | undefined>;
 
+export interface CourseClashWeight {
+  courseA: string;
+  courseB: string;
+  weight: number;
+  source?: 'historical' | 'manual';
+  historicalCount?: number;
+}
+
 /** One imported workbook (course or exam): its tables by sheet name. */
 export interface WorkbookInputs {
   tables?: Record<string, WorkbookRow[]>;
   /** Academic block id → how its sections are kept apart (set on the Planning page). */
   blockPolicies?: Record<string, BlockPolicy>;
+  /** Academic block id → soft overlap weight (0–100) when policy is 'Soft (Weighted)'. */
+  blockWeights?: Record<string, number>;
+  /** Course-pair clash weights (0–100), pre-filled from historical/cohort data or edited manually. */
+  clashWeights?: CourseClashWeight[];
+  /** Final exam grading deadline (YYYY-MM-DD) for students / (taCount * gradingDays) <= maxGradingLoad. */
+  gradingDeadline?: IsoDate;
+  /** Maximum students per TA per grading day (L_max). */
+  maxGradingLoad?: number;
   [key: string]: unknown;
 }
 

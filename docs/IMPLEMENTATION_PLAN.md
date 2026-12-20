@@ -1,12 +1,12 @@
 # Defterdar backend and scheduling implementation plan
 
-**Local delivery update, November 29, 2026.** The project now targets a local installation. The hosted architecture and deployment phase below record the original plan. The current implementation, outstanding work, and recovery procedure are maintained in [Local implementation](./LOCAL_IMPLEMENTATION.md).
+**Railway & React update.** Defterdar runs both locally (embedded PGlite on `127.0.0.1`) and in the cloud as a single-container Railway deployment (`Dockerfile`, PostgreSQL via `DATABASE_URL`, and `APP_PASSWORD` gate). See [Local implementation](./LOCAL_IMPLEMENTATION.md) for local setup, recovery, and benchmarks.
 
 The first release should let two friends open the same website, submit feedback from different devices, and download one complete feedback archive. The second should let invited planners edit the same semester safely. Course and exam optimization should follow once the database can reproduce exactly which inputs a planner used for a run.
 
 ## 1. Starting point and evidence
 
-The repository contains two working paths. The website in `frontend/` uses browser storage, offers JSON and CSV interchange, and already has separate views for exam intake and allocation. Its feedback page already calls `/api/feedback`. The Python prototype builds a course-placement model using PuLP and HiGHS. The browser currently generates its own scheduling candidates. A browser preview and a Python model result can therefore differ. The Vercel configuration identifies the static output directory. The production domain and its current deployment still need verification.
+The repository contains the React 19 + TypeScript + Vite web application in `frontend/src/` (bundled into `frontend/build/react-app.iife.js`), the Node.js `node:http` server (`scripts/site.ts`, `scripts/dev.ts`, `server/`), and the Python scheduling solvers and checkers (`prototype/`). Offline runs use embedded PostgreSQL (`@electric-sql/pglite`); cloud runs on Railway use `DATABASE_URL` (PostgreSQL) and the `APP_PASSWORD` login gate.
 
 | Source supplied for the review | How it affects implementation |
 | --- | --- |
@@ -23,14 +23,12 @@ The code review already produced local changes to scheduling checks, data preser
 
 | Component | Choice | Responsibility |
 | --- | --- | --- |
-| Website | Existing HTML, CSS and JavaScript on the current Vercel project | Retain navigation, dialogs, timetables and saved-file compatibility. Introduce a data-access module first. Convert individual screens to modules as their writes move to the API. |
-| Public API | TypeScript using native Node.js Vercel Functions under `/api` | Authenticate requests, validate fields, enforce permissions, perform transactional edits, expose job status and deliver exports. Relative API URLs keep the browser on the same production address. |
-| Persistent storage | Supabase-hosted PostgreSQL with versioned SQL migrations | Store records, relationships, memberships, changes, job leases and schedule revisions. Use ordinary relational columns for editable records and JSONB for versioned inputs, weight settings and reproducibility metadata. |
-| Identity | Supabase Auth with email sign-in and workspace invitations | Separate a visitor with the website link from a planner with access to a semester. An instructor in an imported timetable is a scheduling resource and need not have an account. |
-| Solver | Python worker reusing the existing model and independent validator | Run time-consuming course and exam jobs outside the browser request. Use the same worker entry point locally and in a container. Render Background Worker is the proposed production target; confirm the resource size and price with a benchmark before provisioning. |
-| File storage | Private object storage for large imports or exports | Upload directly using short-lived scoped URLs when needed. Keep ownership, checksum, validation status and retention information in PostgreSQL. Small JSON and CSV operations can use the API directly. |
-
-Vercel supports Node.js functions and imposes request-duration and payload limits. Render background workers can consume jobs without a public endpoint. Supabase provides authenticated database policies. PostgreSQL supports skipping already-locked rows when workers claim jobs. [Vercel Node.js runtime](https://vercel.com/docs/functions/runtimes/node-js) · [Vercel limits](https://vercel.com/docs/functions/limitations) · [Render workers](https://render.com/docs/background-workers) · [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security) · [PostgreSQL locking](https://www.postgresql.org/docs/current/sql-select.html)
+| Website | React 19 + TypeScript + Vite (`frontend/src/`) bundled to `frontend/build/` | Retain navigation, dialogs, timetables, rules, exam allocation, and saved-file compatibility. Built once with `npm run build` and served by `scripts/site.ts`. |
+| HTTP Server & API | Native Node.js `node:http` (`scripts/site.ts`, `server/`) | Authenticate requests (`/login`, `/logout`, `APP_PASSWORD` gate), validate fields, enforce permissions, perform transactional edits, expose `/health`, `/api/health`, `/api/planner`, `/api/feedback`, and deliver exports. |
+| Persistent storage | Embedded PGlite (local) or Railway PostgreSQL (`DATABASE_URL`) with versioned SQL migrations (`db/migrations/`) | Store records, relationships, memberships, changes, job leases and schedule revisions. Use ordinary relational columns for editable records and JSONB for versioned inputs, weight settings and reproducibility metadata. |
+| Identity | Cloud `APP_PASSWORD` gate (`server/app-gate.ts`) + optional planner accounts (`server/planner-auth.ts`) | Protect cloud deployments with an HTTP-only HMAC-signed session cookie (`SECRET_KEY`), per-IP rate limiting, and fail-closed `503` when `APP_PASSWORD` is unset in cloud mode. |
+| Solver | Python worker (`scripts/worker.ts` → `prototype/run_job.py`) | Run course and exam jobs outside the browser request using `prototype/semester.py`, `prototype/team_model.py` (Gurobi/HiGHS), and `prototype/semester_check.py`. |
+| Hosting | Single-container Railway Docker (`Dockerfile`) | Runs `scripts/dev.ts` with Node 22 + Python `.venv`, exposing `/health` before host allowlist checks (`ALLOWED_HOST`). |
 
 ## 3. Data model and invariants
 
@@ -112,15 +110,15 @@ Present input revision, settings, progress, findings, proposed changes and unpla
 
 **Done when** a planner can change a weight, compare its effect, apply one result and recover the prior schedule while retaining later unrelated edits.
 
-### Phase 7 — Deploy on the existing link
+### Phase 7 — Deploy on Railway
 
-1. Identify the Vercel project and production domain currently in use. Keep the static frontend and relative API routes in that project. Connect preview builds to a separate database and private storage.
-2. Run migrations and compatibility checks locally and in preview. Deploy shared feedback first. Verify the public URL from two separate browser sessions. Later attach authenticated workspaces, imports and worker-backed scheduling to the same project.
-3. Give the worker a restricted database role, bounded concurrency, lease renewal, logs keyed by run ID and controlled retries. Keep database administrator credentials and source data out of logs and client bundles.
-4. Rehearse backup and restore. Release database changes additively so the prior website version remains usable during rollout. Test a previous frontend deployment against the migrated schema, a worker restart halfway through a run, and a database restore into an isolated environment.
-5. Document local startup, invitation management, exports, recoverable failures and the exact production verification performed. Verify hosting costs and account ownership before activating a paid worker.
-
-**Done when** the existing public address serves the website and API, authorized users on separate devices see the same data, and a new deployment preserves reports, semester records and validated schedule revisions.
+1. Build and deploy from `Dockerfile` (Node 22 + Python `.venv` with `prototype/requirements.txt`). Health checks hit `GET /health` before the `ALLOWED_HOST` check.
+2. Configure required Railway environment variables:
+   - `APP_PASSWORD` (required in cloud mode; server returns `503` if missing)
+   - `SECRET_KEY` (long random string for `defterdar_gate` session cookies)
+   - `DATABASE_URL` (Railway PostgreSQL) or `LOCAL_DB_DIR` pointing to a mounted persistent volume
+   - Optional: `ALLOWED_HOST`, `SESSION_COOKIE_SECURE` (`1` by default)
+3. Verify login (`/login`), logout (`/logout`), saving a semester, persistence across redeploys, and a solver run on the live Railway URL.
 
 ## 5. API contracts to establish before migrating screens
 

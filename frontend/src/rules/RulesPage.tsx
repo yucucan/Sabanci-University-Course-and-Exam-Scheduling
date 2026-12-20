@@ -3,11 +3,11 @@ import { t, tOption, tRole, type MessageKey } from '../i18n.ts';
 import RecordTable from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import ViewControls from '../ViewControls.tsx';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { sharedViewer, useModel, useTables } from '../hooks.ts';
 import { rules, type ConstraintKey } from './model.ts';
 import { useViewState, viewState } from '../viewState.ts';
-import { blockPolicyModel, constraintGroupModel, relationshipTableModel } from '../core/planning.ts';
+import { blockPolicyModel, clashWeightsModel, constraintGroupModel, relationshipTableModel } from '../core/planning.ts';
 
 // The constraint cards' order (constraintGroupModel in planning.ts), kept for the whole visit.
 const SORTS = ([
@@ -20,7 +20,7 @@ const SORTS = ([
 const ruleOrder = viewState([], () => ({ sort: 'default' }));
 
 type Group = ReturnType<typeof constraintGroupModel>;
-type Page = ReturnType<typeof blockPolicyModel> & { readOnly: boolean; hard: Group; soft: Group; sort: string; sorts: { value: string; label: MessageKey }[] };
+type Page = ReturnType<typeof blockPolicyModel> & { readOnly: boolean; hard: Group; soft: Group; sort: string; sorts: { value: string; label: MessageKey }[]; clash: ReturnType<typeof clashWeightsModel> };
 type Relationships = ReturnType<typeof relationshipTableModel> & { key: 'standardRules' | 'orderRules'; query: string; sort: string };
 
 // The Rules page (#rules): hard and soft constraints as cards, academic block and staff policies,
@@ -28,7 +28,7 @@ type Relationships = ReturnType<typeof relationshipTableModel> & { key: 'standar
 // relationshipTableModel (planning.ts). Add, Edit and Delete use the workspace's record dialogs
 // (the [data-action] handler in app.ts).
 export default function RulesPage() {
-  const view = useModel(() => ({ ...blockPolicyModel(), readOnly: sharedViewer() }), []);
+  const view = useModel(() => ({ ...blockPolicyModel(), clash: clashWeightsModel(), readOnly: sharedViewer() }), []);
   const { sort } = useViewState(ruleOrder);
   const groups = useModel(() => ({ hard: constraintGroupModel('hardConstraints', sort), soft: constraintGroupModel('softConstraints', sort) }), [sort]);
   const v = useMemo(() => ({ ...view, ...groups, sort, sorts: SORTS }), [view, groups, sort]);
@@ -56,6 +56,7 @@ export default function RulesPage() {
         description='rules.useThesePrioritiesDuringFaculty'
       />
       <BlockPolicyPanel v={v} />
+      <ClashWeightsPanel v={v} />
       <details className="panel">
         <summary>{t('rules.courseAcademicBlockRelationships')}</summary>
         <div className="panel-content">
@@ -170,15 +171,30 @@ function ConstraintCard({ v, group, rule }: { v: Page; group: Group; rule: Group
 
 function BlockPolicySelect({ v, block, position }: { v: Page; block: Page['blocks'][number]; position: number }) {
   const field = useField(v, block.policy, (el) => rules.setBlockPolicy(position, el.value));
+  const weight = useField(v, block.weight, (el) => rules.setBlockWeight(position, el.value));
   const attr = block.kind === 'standardRule' ? { 'data-std-block-policy': block.index } : { 'data-wb-block-policy': block.id };
   return (
-    <select {...attr} aria-label={`${t('rules.blockOverlapPolicyFor')} ${block.id}`} ref={field} disabled={v.readOnly}>
-      {block.options.map((o) => (
-        <option key={o.value} value={o.value}>
-          {tOption(o.label)}
-        </option>
-      ))}
-    </select>
+    <div className="actions">
+      <select {...attr} aria-label={`${t('rules.blockOverlapPolicyFor')} ${block.id}`} ref={field} disabled={v.readOnly}>
+        {block.options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {tOption(o.label)}
+          </option>
+        ))}
+      </select>
+      {block.policy === 'Soft (Weighted)' && (
+        <input
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+          data-block-weight={position}
+          aria-label={`${t('rules.importanceOf')} ${block.id}`}
+          ref={weight}
+          disabled={v.readOnly}
+        />
+      )}
+    </div>
   );
 }
 
@@ -287,6 +303,108 @@ function BlockPolicyPanel({ v }: { v: Page }) {
               </table>
             </div>
           </details>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function ClashWeightInput({ v, row }: { v: Page; row: Page['clash']['rows'][number] }) {
+  const field = useField(v, row.weight, (el) => rules.setClashWeight(row.courseA, row.courseB, el.value));
+  return (
+    <input
+      type="number"
+      min="0"
+      max="100"
+      step="1"
+      data-clash-weight={`${row.courseA}|${row.courseB}`}
+      aria-label={`${t('rules.clashWeightFor')} ${row.courseA} / ${row.courseB}`}
+      ref={field}
+      disabled={v.readOnly}
+    />
+  );
+}
+
+function ClashWeightsPanel({ v }: { v: Page }) {
+  const r = rules;
+  const courseARef = useRef<HTMLSelectElement>(null);
+  const courseBRef = useRef<HTMLSelectElement>(null);
+  const weightRef = useRef<HTMLInputElement>(null);
+  const addPair = () => {
+    const a = courseARef.current?.value || '';
+    const b = courseBRef.current?.value || '';
+    const w = weightRef.current?.value || '50';
+    r.setClashWeight(a, b, w);
+  };
+  return (
+    <section className="panel" id="clash-weights-panel">
+      <div className="section-heading">
+        <h2>{t('rules.coursePairClashWeights')}</h2>
+        <span className="tag" id="clash-weights-count">
+          {v.clash.rows.length} {t('rules.pairs')}
+        </span>
+      </div>
+      <div className="panel-content">
+        <p className="muted">{t('rules.coursePairClashWeightsHelp')}</p>
+        <div className="toolbar">
+          <button type="button" id="prefill-clash-weights" disabled={v.readOnly} onClick={() => r.prefillClashWeights()}>
+            {t('rules.prefillHistoricalWeights')}
+          </button>
+          <select id="clash-course-a" ref={courseARef} aria-label={t('rules.courseA')} disabled={v.readOnly} defaultValue={v.clash.activeCourses[0] || ''}>
+            {v.clash.activeCourses.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+          <select id="clash-course-b" ref={courseBRef} aria-label={t('rules.courseB')} disabled={v.readOnly} defaultValue={v.clash.activeCourses[1] || v.clash.activeCourses[0] || ''}>
+            {v.clash.activeCourses.map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </select>
+          <input type="number" id="clash-new-weight" min="0" max="100" step="1" defaultValue="50" ref={weightRef} aria-label={t('rules.weight0100')} disabled={v.readOnly} />
+          <button type="button" id="add-clash-weight" disabled={v.readOnly || v.clash.activeCourses.length < 2} onClick={addPair}>
+            {t('rules.addPairWeight')}
+          </button>
+        </div>
+        {v.clash.rows.length ? (
+          <div className="table-wrap">
+            <table id="clash-weights-table">
+              <thead>
+                <tr>
+                  <th>{t('rules.courseA')}</th>
+                  <th>{t('rules.courseB')}</th>
+                  <th>{t('rules.weight0100')}</th>
+                  <th>{t('rules.source')}</th>
+                  <th>{t('common.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {v.clash.rows.map((row) => (
+                  <tr key={`${row.courseA}|${row.courseB}`}>
+                    <td>{row.courseA}</td>
+                    <td>{row.courseB}</td>
+                    <td>
+                      <ClashWeightInput v={v} row={row} />
+                    </td>
+                    <td>
+                      {row.source === 'historical' ? t('rules.historical') : t('rules.manual')}
+                      {row.historicalCount ? ` (${row.historicalCount})` : ''}
+                    </td>
+                    <td>
+                      <button type="button" className="danger" data-remove-clash={`${row.courseA}|${row.courseB}`} disabled={v.readOnly} onClick={() => r.removeClashWeight(row.courseA, row.courseB)}>
+                        {t('common.delete')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="empty">{t('rules.noClashWeightsConfigured')}</p>
         )}
       </div>
     </section>

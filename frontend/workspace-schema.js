@@ -6,7 +6,7 @@
   const DAY_UPPER = DAYS.map(d => d.toUpperCase());
   const STAFF_ROLES = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];
   const STAFF_POLICIES = ['Check Conflicts', 'Coordinator Only', 'Team-Taught Pool'];
-  const BLOCK_POLICIES = ['All-Pairs', 'Multi-Section Choice', 'Lectures Only'];
+  const BLOCK_POLICIES = ['All-Pairs', 'Multi-Section Choice', 'Lectures Only', 'Soft (Weighted)', 'Off'];
 
   const WORKSPACE_TABLE_KEYS = [
     'campuses',
@@ -202,7 +202,9 @@
       {...f('start', 'Assigned start', 'time'), optional: true},
       {...f('end', 'Assigned end', 'time'), optional: true},
       {...f('classroom', 'Assigned classroom', 'select', 'classroomCodes'), optional: true},
-      {...f('confirmedGroups', 'Confirmed student or cohort IDs (comma separated)'), optional: true}
+      {...f('confirmedGroups', 'Confirmed student or cohort IDs (comma separated)'), optional: true},
+      {...f('taCount', 'Teaching assistants (TAs)', 'number'), min: 0, optional: true},
+      {...f('minGradingDays', 'Min grading days', 'number'), min: 0, optional: true}
     ],
     examWindows: [
       f('type', 'Exam type', 'select', ['Midterm', 'Final']),

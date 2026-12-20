@@ -1,23 +1,10 @@
-# Defterdar engineering handoff · November 30, 2026
+# Defterdar engineering handoff
 
-Defterdar plans Sabancı University course meetings, midterms and finals on one computer. Start here when taking over development. The [operator guide](./LOCAL_IMPLEMENTATION.md) covers installation, rule coverage, recovery and the November 29 benchmarks. The [feedback guide](./SHARED_FEEDBACK.md) covers the improvements and bugs board. The Next.js/MySQL document is historical.
+Defterdar plans Sabancı University course meetings, midterms and finals both locally (embedded PGlite on `127.0.0.1`) and in the cloud (Railway Docker container with PostgreSQL and `APP_PASSWORD` gate). Start here when taking over development. The [operator guide](./LOCAL_IMPLEMENTATION.md) covers installation, rule coverage, recovery and benchmarks. The [feedback guide](./SHARED_FEEDBACK.md) covers the improvements and bugs board. The [implementation plan](./IMPLEMENTATION_PLAN.md) covers architecture and Railway deployment.
 
 ## Starting revision and source of truth
 
-The handoff branch is `codex/local-planner-handoff`. It descends from GitHub `main` at `4cf64b6b56aa934015de7e6b1d8f4b3b1409771c`. Three upstream commits arrived after `f5d6e26`. Their final tree added 78 files under `25 november new models data codes/`. The pending local implementation occupied different paths, so Git integrated the upstream history by fast-forward. The reference folder retains the uploaded Markdown, Python, inputs, outputs, notebooks and archives. All four top-level Word documents and both workbooks matched the previously used files by SHA-256.
-
-In a checkout containing the handoff, run `git status --short --branch`, `git log -3 --oneline --decorate` and `git merge-base --is-ancestor 4cf64b6 HEAD`. A successful ancestry check exits with status 0. A checkout containing only the upstream upload will lack this guide and the local application backend. Create a working branch from the handoff commit before making the next change.
-
-**Receiving a Git bundle.** Save the supplied bundle as `defterdar.bundle` in a folder you can write to, then run the following commands there. The clone option enables long filenames for this checkout on Windows. A deep Windows temporary folder exceeded Git's default path limit in handoff testing; a short destination such as `C:\src\defterdar` is convenient. The bundle contains the branch's complete Git history.
-
-```powershell
-git clone -c core.longpaths=true --branch codex/local-planner-handoff ./defterdar.bundle defterdar
-cd defterdar
-git remote set-url origin https://github.com/yucucan/Sabanci-University-Course-and-Exam-Scheduling.git
-git switch -c course-placement-investigation
-```
-
-If the handoff branch is available on GitHub, substitute the repository URL for `./defterdar.bundle` in the clone command and skip the remote URL change.
+Develop on `main` in `yucucan/Sabanci-University-Course-and-Exam-Scheduling`. Production Railway deployments build from `DatartApps/Course-Scheduling`, updated via pull requests from `main`.
 
 ## First hour on a new computer
 
@@ -38,12 +25,12 @@ If the handoff branch is available on GitHub, substitute the repository URL for 
 
 | When working on… | Start here | Behavior to preserve |
 | --- | --- | --- |
-| Form fields, relationships and spreadsheet round trips | `frontend/src/core/app.ts`, `planning.js`, `proposal.js`, `exams.js`, `workspace.js` and `spreadsheet-io.js` under `frontend/src/core/` | Validate existing exports and older inputs. Keep course sections, linked activities, room type preferences, and teaching staff associations when updating a record. |
-| A database-backed edit | `frontend/src/core/shared.js` → `server/planner.ts` → `server/workspace-state.ts` | Stable IDs, an operation ID and a base revision let retries and independent edits coexist. A conflicting edit keeps a recoverable draft. Review and Undo record revisions. |
-| Identity or permissions | `scripts/dev.ts`, `scripts/site.ts`, `server/planner-auth.ts`, `db/migrations/002_planning.sql` | Local planner is a persistent database identity. Named accounts see their own memberships. Check permissions in the API as well as the UI. |
-| Scheduling or workbook interpretation | `scripts/worker.ts` → `prototype/run_job.py` → `workbooks.py`, `semester.py`, `room_stage.py`, `semester_check.py`, `scenario_report.py` under `prototype/` | The worker reads a saved revision, stages a result, checks placements, then waits for explicit Apply. A newer revision requires a fresh preview. Keep provenance and original reference measurements available. |
-| Database changes | `scripts/migrations.ts`, `scripts/local-database.ts`, `db/migrations/`, `scripts/backup.ts` | Embedded PGlite by default, optional loopback PostgreSQL. Applied SQL files have checksums. Add a new numbered migration for schema changes. Restore tests use an empty destination. |
-| User reports | `frontend/src/core/feedback.js`, `server/feedback.ts`, `db/migrations/001_feedback.sql` | Shared improvements and bugs, retry-safe submissions and full visible JSON export on the local installation. |
+| React UI pages & state | `frontend/src/App.tsx`, page modules (`planning/`, `rules/`, `exams/`, `courses/`, `semesters/`, `timetable/`), and `frontend/src/core/` (`app.ts`, `planning.ts`, `exams.ts`, `workspace.ts`, `spreadsheet-io.ts`) | Validate existing exports and older inputs. Keep course sections, linked activities, room type preferences, and teaching staff associations when updating a record. |
+| A database-backed edit | `frontend/src/core/shared.ts` → `server/planner.ts` → `server/workspace-state.ts` | Stable IDs, an operation ID and a base revision let retries and independent edits coexist. A conflicting edit keeps a recoverable draft. Review and Undo record revisions. |
+| Identity, cloud gate & permissions | `scripts/dev.ts`, `scripts/site.ts`, `server/app-gate.ts`, `server/planner-auth.ts`, `db/migrations/002_planning.sql` | Local planner is a persistent database identity offline. In cloud mode (`RAILWAY_ENVIRONMENT`, `APP_PASSWORD`, `ALLOWED_HOST`, or `DATABASE_URL`), `server/app-gate.ts` enforces `/login` and fails closed (`503`) if `APP_PASSWORD` is missing. |
+| Scheduling or workbook interpretation | `scripts/worker.ts` → `prototype/run_job.py` → `workbooks.py`, `semester.py`, `team_model.py`, `room_stage.py`, `semester_check.py`, `scenario_report.py` under `prototype/` | The worker reads a saved revision, stages a result, checks placements, then waits for explicit Apply. A newer revision requires a fresh preview. Keep provenance and original reference measurements available. |
+| Database changes | `scripts/migrations.ts`, `scripts/local-database.ts`, `server/database.ts`, `db/migrations/`, `scripts/backup.ts` | Embedded PGlite offline by default; native PostgreSQL when `DATABASE_URL` (cloud) or `LOCAL_POSTGRES_URL` is set. Applied SQL files have checksums. Add a new numbered migration for schema changes. |
+| User reports | `frontend/src/core/feedback.ts`, `server/feedback.ts`, `db/migrations/001_feedback.sql` | Shared improvements and bugs, retry-safe submissions and full visible JSON export. |
 
 The static demo can run without the server and keeps its workspace in browser storage. A semester opened in the running app saves into the database. The data folder is `.feedback-data/`. Generated starter JSON, operator credentials, virtual environments and backup archives are machine-local and excluded from version control.
 

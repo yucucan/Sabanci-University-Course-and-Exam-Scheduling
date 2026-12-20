@@ -388,7 +388,7 @@ const BLOCK_TEAM_RULE='Team rule' as const;
 type WorkbookBlockPolicy = BlockPolicy | typeof BLOCK_TEAM_RULE;
 function workbookBlockPolicy(blockId: string): WorkbookBlockPolicy {
   const policy=data.modelInputs?.course?.blockPolicies?.[blockId];
-  return policy&&['All-Pairs','Multi-Section Choice','Lectures Only'].includes(policy)?policy:BLOCK_TEAM_RULE;
+  return policy&&['All-Pairs','Multi-Section Choice','Lectures Only','Soft (Weighted)','Off'].includes(policy)?policy:BLOCK_TEAM_RULE;
 }
 // Every block student must attend this session: the course's only lecture, or its only lab/recitation of that type.
 function sessionIsSingle(s: Pick<Session, 'courseIndex' | 'kind' | 'activityType' | 'sourceType'>): boolean {
@@ -399,6 +399,7 @@ function sessionIsSingle(s: Pick<Session, 'courseIndex' | 'kind' | 'activityType
   return course.labs.filter(l=>type(l)===type(s)).length===1;
 }
 function blockPairConflict(policy: WorkbookBlockPolicy, a: Session, b: Session): boolean {
+  if(policy==='Off'||policy==='Soft (Weighted)')return false;
   if(policy==='All-Pairs')return true;
   if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
   return sessionIsSingle(a)&&sessionIsSingle(b);
@@ -492,7 +493,8 @@ function workspaceIssues(): WorkspaceIssue[] {
     const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
     const matched=scheduled.filter(s=>tokens.includes(s.course)||tokens.includes(s.name));
     const bPolicy=rule.blockPolicy||'All-Pairs';
-    const sev=rule.enforcement==='Soft'?'warning':'error';
+    if(rule.type==='Different Time'&&bPolicy==='Off')continue;
+    const sev=rule.enforcement==='Soft'||(rule.type==='Different Time'&&bPolicy==='Soft (Weighted)')?'warning':'error';
     if(rule.type==='Different Time'&&bPolicy==='Multi-Section Choice'){
       const cohortCheck=later.checkBlockCohortFeasibility(data,tokens);
       if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){

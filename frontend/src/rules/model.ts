@@ -1,5 +1,5 @@
 import { render } from '../core/app.ts';
-import { blockPolicyModel, moveConstraint, setBlockPolicy, setConstraintImportance, setCourseStaffPolicies, toggleRelationshipStrength } from '../core/planning.ts';
+import { blockPolicyModel, clashWeightsModel, moveConstraint, prefillClashWeights, removeClashWeight, setBlockPolicy, setBlockWeight, setClashWeight, setConstraintImportance, setCourseStaffPolicies, toggleRelationshipStrength } from '../core/planning.ts';
 
 const focus = (selector: string) => document.querySelector<HTMLElement>(selector)?.focus();
 
@@ -24,6 +24,17 @@ export const rules = {
     const block = blockPolicyModel().blocks[position];
     if (block && block.policy !== value) setBlockPolicy(block, value);
   },
+  setBlockWeight(position: number, value: string) {
+    const block = blockPolicyModel().blocks[position];
+    if (!block) return;
+    if (!setBlockWeight(block, value)) render();
+    else focus(`[data-block-weight="${position}"]`);
+  },
+  prefillClashWeights: () => prefillClashWeights(),
+  setClashWeight(courseA: string, courseB: string, value: string) {
+    if (!setClashWeight(courseA, courseB, value)) render();
+  },
+  removeClashWeight: (courseA: string, courseB: string) => removeClashWeight(courseA, courseB),
   setStaffPolicies: (index: number, mode: 'labs-coordinator' | 'lecs-team' | 'reset') => setCourseStaffPolicies(index, mode),
   toggleStrength: (key: 'standardRules' | 'orderRules', index: number) => toggleRelationshipStrength(key, index),
 };

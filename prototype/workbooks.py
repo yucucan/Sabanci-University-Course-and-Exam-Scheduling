@@ -313,6 +313,9 @@ def exam_tables(state, t):
             raise ValueError(f"exams row {i}: invalid or duplicate exam")
         seen.add(label)
         c = course(state, label.split("/")[0].strip())
+        ta_raw = r.get("ta_count", r.get("taCount", r.get("teaching_assistants")))
+        ta_val = int(ta_raw) if ta_raw not in (None, "") else 0
+        min_days_raw = r.get("grading_days", r.get("min_grading_days", r.get("gradingDays")))
         record = dict(
             course=c["code"],
             type="Final",
@@ -320,8 +323,11 @@ def exam_tables(state, t):
             duration=round(r["hours"] * 60),
             demand=r["students"],
             gradingLoad=r["grading_load"],
-            assistantCount=r["teaching_assistants"],
+            assistantCount=ta_val,
+            taCount=ta_val,
         )
+        if min_days_raw not in (None, ""):
+            record["minGradingDays"] = int(min_days_raw)
         existing = next((e for e in state["exams"] if e.get("sourceExam") == label), None)
         if existing:
             existing.update(record)

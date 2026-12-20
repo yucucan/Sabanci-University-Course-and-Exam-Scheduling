@@ -1,5 +1,5 @@
 import { sharedViewer } from '../hooks.ts';
-import { addFallFinalPeriods, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, proctorBoardModel, setBookingProctor, setExamSearchOption, setProctorBoard } from '../core/exams.ts';
+import { addFallFinalPeriods, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, gradingRuleModel, proctorBoardModel, setBookingProctor, setExamSearchOption, setGradingRule, setProctorBoard } from '../core/exams.ts';
 import { sharedSemester } from '../core/shared.ts';
 
 // The exam pages' models and changes (exams.ts). Each change saves and calls render().
@@ -23,7 +23,7 @@ function sharedRun(fields: Record<string, string>) {
 }
 
 // #exams, apart from the two tables the page works out for its search and order.
-export const listModel = () => ({ board: proctorBoardModel(), readOnly: sharedViewer() });
+export const listModel = () => ({ board: proctorBoardModel(), grading: gradingRuleModel(), readOnly: sharedViewer() });
 
 // #exam-allocation.
 export function allocationModel() {
@@ -42,6 +42,7 @@ export type AllocationModel = ReturnType<typeof allocationModel>;
 
 export const exams = {
   addFallFinalPeriods: () => addFallFinalPeriods(),
+  setGradingRule: (field: 'gradingDeadline' | 'maxGradingLoad', value: string) => setGradingRule(field, value),
   downloadCsv: () => downloadExamAllocationsCsv(),
   // Proctor board: uncoveredOnly, date and roleFilter.
   setBoard: (field: 'uncoveredOnly' | 'date' | 'roleFilter', value: string | boolean) => setProctorBoard(field, value),

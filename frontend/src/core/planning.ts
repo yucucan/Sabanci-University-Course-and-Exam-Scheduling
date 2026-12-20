@@ -2,7 +2,7 @@
 import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.ts';
 import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes, recordTableModel, workbookBlockPolicy } from './workspace.ts';
 import { staffName, staffRole } from './staff.ts';
-import type { BlockPolicy, Constraint, Course, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
+import type { BlockPolicy, Constraint, Course, CourseClashWeight, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
 import type { FieldSpec, FormRecord } from './app.ts';
 import type { CohortCheck } from './late.ts';
 import { t, type MessageKey } from '../i18n.ts';
@@ -225,23 +225,29 @@ function constraintGroupModel(key: 'hardConstraints' | 'softConstraints', sort='
 /** An academic block on the Rules page: a Different Time rule or a workbook block. */
 export interface BlockRow {
   kind: 'standardRule' | 'workbookBlock'; index?: number; id: string; courses: string; policy: string;
-  options: {value: string, label: string}[]; status: string;
+  weight: number; options: {value: string, label: string}[]; status: string;
 }
 // Academic blocks (Different Time standard rules and the workbook's blocks) with their overlap
 // policies and synthetic cohort checks, and the courses whose staff policies can be set in batch.
 function blockPolicyModel(){
-  const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only'];
-  const status=(check: CohortCheck)=>check.coursesChecked.length<=1
-    ?`Single scheduled course (${check.coursesChecked[0]||'none scheduled'})`
-    :check.feasible
-      ?`Feasible (${check.validPathsCount>=25?'25+':check.validPathsCount} conflict-free cohort path${check.validPathsCount===1?'':'s'})`
-      :`Infeasible${check.bottleneckCourses.length?' · bottleneck: '+check.bottleneckCourses.join(', '):''}`;
+  const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only','Soft (Weighted)','Off'];
+  const blockWeights=data.modelInputs?.course?.blockWeights||{};
+  const status=(check: CohortCheck, policy: string, blockId: string)=>
+    policy==='Off'?'Off (ignored this term)'
+    :policy==='Soft (Weighted)'?`Soft (weight ${blockWeights[blockId]??50}/100)`
+    :check.coursesChecked.length<=1
+      ?`Single scheduled course (${check.coursesChecked[0]||'none scheduled'})`
+      :check.feasible
+        ?`Feasible (${check.validPathsCount>=25?'25+':check.validPathsCount} conflict-free cohort path${check.validPathsCount===1?'':'s'})`
+        :`Infeasible${check.bottleneckCourses.length?' · bottleneck: '+check.bottleneckCourses.join(', '):''}`;
   const blocks: BlockRow[]=[];
   (data.standardRules||[]).forEach((rule,index)=>{
     if(rule.type!=='Different Time')return;
     const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
-    blocks.push({kind:'standardRule',index,id:rule.name,courses:tokens.join(', '),policy:rule.blockPolicy||'All-Pairs',
-      options:policyOpts.map(value=>({value,label:value==='All-Pairs'?'All-Pairs (default)':value})),status:status(checkBlockCohortFeasibility(data,tokens))});
+    const pol=rule.blockPolicy||'All-Pairs';
+    blocks.push({kind:'standardRule',index,id:rule.name,courses:tokens.join(', '),policy:pol,
+      weight:rule.importance??50,
+      options:policyOpts.map(value=>({value,label:value==='All-Pairs'?'All-Pairs (default)':value})),status:status(checkBlockCohortFeasibility(data,tokens),pol,rule.name)});
   });
   const academicBlocks=data.modelInputs?.course?.tables?.academic_blocks;
   if(academicBlocks?.length){
@@ -251,8 +257,12 @@ function blockPolicyModel(){
       if(!byBlock.has(block))byBlock.set(block,[]);
       if(!byBlock.get(block)!.includes(course))byBlock.get(block)!.push(course);
     }
-    for(const [blockId,codes] of byBlock.entries())blocks.push({kind:'workbookBlock',id:blockId,courses:codes.join(', '),policy:workbookBlockPolicy(blockId),
-      options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?t('notice.teamRuleDefault'):value})),status:status(checkBlockCohortFeasibility(data,codes))});
+    for(const [blockId,codes] of byBlock.entries()){
+      const pol=workbookBlockPolicy(blockId);
+      blocks.push({kind:'workbookBlock',id:blockId,courses:codes.join(', '),policy:pol,
+        weight:blockWeights[blockId]??50,
+        options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?t('notice.teamRuleDefault'):value})),status:status(checkBlockCohortFeasibility(data,codes),pol,blockId)});
+    }
   }
   const policies=(list: (Section | Lab)[])=>[...new Set(list.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
   const courses=data.courses.map((c,index)=>({c,index})).filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0))
@@ -264,6 +274,7 @@ function setBlockPolicy(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: s
   if(block.kind==='standardRule'){
     const rule=data.standardRules[block.index!];
     if(value==='All-Pairs')delete rule.blockPolicy;else rule.blockPolicy=value as BlockPolicy;
+    if(value==='Soft (Weighted)')rule.enforcement='Soft';
   }else{
     data.modelInputs||={};data.modelInputs.course||={};
     const blockPolicies=data.modelInputs.course.blockPolicies||={};
@@ -273,6 +284,120 @@ function setBlockPolicy(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: s
   }
   const saved=persist();render();
   if(saved)notify(block.kind==='standardRule'?t('notice.blockPolicyUpdatedQuoted', { id: block.id }):t('notice.blockPolicyUpdated', { id: block.id }));
+}
+function setBlockWeight(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: string | number): boolean {
+  const num=value===''?NaN:Number(value);
+  if(!Number.isInteger(num)||num<0||num>100){notify(t('notice.importanceFrom'));return false;}
+  checkpoint();
+  if(block.kind==='standardRule'){
+    const rule=data.standardRules[block.index!];
+    if(rule)rule.importance=num;
+  }else{
+    data.modelInputs||={};data.modelInputs.course||={};
+    const blockWeights=data.modelInputs.course.blockWeights||={};
+    blockWeights[block.id]=num;
+  }
+  const saved=persist();render();
+  if(saved)notify(t('notice.importanceSaved'));
+  return true;
+}
+
+const canonicalPair=(a: string, b: string): [string, string] =>
+  a.localeCompare(b)<=0?[a,b]:[b,a];
+
+function clashWeightsModel(){
+  const activeCourses=data.courses.filter(courseIsEnabled).map(c=>c.code).sort((a,b)=>a.localeCompare(b));
+  const rows: CourseClashWeight[]=[...(data.modelInputs?.course?.clashWeights||[])].sort((a,b)=>
+    b.weight-a.weight||a.courseA.localeCompare(b.courseA)||a.courseB.localeCompare(b.courseB));
+  return {activeCourses,rows};
+}
+
+function prefillClashWeights(): number {
+  const enabled=data.courses.filter(courseIsEnabled);
+  const enabledSet=new Set(enabled.map(c=>c.code));
+  const scores=new Map<string, { courseA: string; courseB: string; weight: number; historicalCount?: number }>();
+  const bump=(rawA: string, rawB: string, weight: number, historicalCount?: number)=>{
+    if(!rawA||!rawB||rawA===rawB||!enabledSet.has(rawA)||!enabledSet.has(rawB))return;
+    const [courseA,courseB]=canonicalPair(rawA,rawB);
+    const key=`${courseA}\n${courseB}`;
+    const prev=scores.get(key);
+    const clamped=Math.max(0,Math.min(100,Math.round(weight)));
+    if(!prev||clamped>prev.weight){
+      scores.set(key,{courseA,courseB,weight:clamped,historicalCount:historicalCount??prev?.historicalCount});
+    }
+  };
+  for(const row of data.modelInputs?.exam?.tables?.shared_students||[]){
+    const n=Number(row.shared_students||0);
+    if(n<=0)continue;
+    const cA=String(row.exam_a||'').split('/')[0].trim();
+    const cB=String(row.exam_b||'').split('/')[0].trim();
+    // Scale shared student counts into 0–100 clash weights (100+ shared students => 100).
+    bump(cA,cB,Math.min(100,Math.max(10,Math.round(n))),n);
+  }
+  const byBlock=new Map<string, string[]>();
+  for(const row of data.modelInputs?.course?.tables?.academic_blocks||[]){
+    const blk=String(row.block||''),crs=String(row.course||'');
+    if(!byBlock.has(blk))byBlock.set(blk,[]);
+    if(!byBlock.get(blk)!.includes(crs))byBlock.get(blk)!.push(crs);
+  }
+  for(const codes of byBlock.values()){
+    for(let i=0;i<codes.length;i++)for(let j=i+1;j<codes.length;j++)bump(codes[i],codes[j],100);
+  }
+  for(let i=0;i<enabled.length;i++)for(let j=i+1;j<enabled.length;j++){
+    const a=enabled[i],b=enabled[j];
+    let overlap=0;
+    for(const da of a.distributions||[])for(const db of b.distributions||[]){
+      if(da.term===db.term&&da.department===db.department){
+        overlap+=Math.min(Number(da.percentage||0),Number(db.percentage||0));
+      }
+    }
+    if(overlap>0)bump(a.code,b.code,Math.min(100,Math.round(overlap)));
+  }
+  checkpoint();
+  data.modelInputs||={};data.modelInputs.course||={};
+  const existing=data.modelInputs.course.clashWeights||[];
+  const merged=new Map<string, CourseClashWeight>();
+  for(const item of existing)merged.set(`${item.courseA}\n${item.courseB}`,item);
+  let added=0;
+  for(const [key,item] of scores.entries()){
+    if(!merged.has(key)){
+      merged.set(key,{...item,source:'historical'});
+      added++;
+    }
+  }
+  data.modelInputs.course.clashWeights=[...merged.values()];
+  const saved=persist();render();
+  if(saved)notify(t('notice.clashWeightsPrefilled', { n: added }));
+  return added;
+}
+
+function setClashWeight(rawA: string, rawB: string, value: string | number): boolean {
+  const a=rawA.trim(),b=rawB.trim();
+  if(!a||!b||a===b){notify(t('notice.invalidCoursePair'));return false;}
+  const num=value===''?NaN:Number(value);
+  if(!Number.isInteger(num)||num<0||num>100){notify(t('notice.importanceFrom'));return false;}
+  const [courseA,courseB]=canonicalPair(a,b);
+  checkpoint();
+  data.modelInputs||={};data.modelInputs.course||={};
+  const list=data.modelInputs.course.clashWeights||=[];
+  const idx=list.findIndex(r=>r.courseA===courseA&&r.courseB===courseB);
+  const entry: CourseClashWeight={courseA,courseB,weight:num,source:'manual',historicalCount:idx>=0?list[idx].historicalCount:undefined};
+  if(idx>=0)list[idx]=entry;else list.push(entry);
+  const saved=persist();render();
+  if(saved)notify(t('notice.clashWeightSaved'));
+  return true;
+}
+
+function removeClashWeight(rawA: string, rawB: string){
+  const [courseA,courseB]=canonicalPair(rawA.trim(),rawB.trim());
+  const list=data.modelInputs?.course?.clashWeights;
+  if(!list?.length)return;
+  const next=list.filter(r=>!(r.courseA===courseA&&r.courseB===courseB));
+  if(next.length===list.length)return;
+  checkpoint();
+  data.modelInputs!.course!.clashWeights=next;
+  const saved=persist();render();
+  if(saved)notify(t('notice.clashWeightRemoved'));
 }
 // Batch staff conflict policies for one course: labs-coordinator, lecs-team or reset.
 function setCourseStaffPolicies(index: number, mode: string){
@@ -334,6 +459,6 @@ function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){
 
 
 
-export { planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel };
+export { planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setBlockWeight, clashWeightsModel, prefillClashWeights, setClashWeight, removeClashWeight, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel };
 // For the scripts and checks that still read these as globals.
-expose({ planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel });
+expose({ planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setBlockWeight, clashWeightsModel, prefillClashWeights, setClashWeight, removeClashWeight, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel });

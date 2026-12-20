@@ -289,3 +289,26 @@ test('the proctor board shows coverage, and auto-assign gives each room its own 
     core.render();
   }
 });
+
+test('grading workload rule checks students / (taCount * gradingDays) <= maxGradingLoad and supports Undo', () => {
+  const saved = core.clone(core.data);
+  try {
+    core.data.examWindows.push({ type: 'Final', date: '2027-01-12', start: '09:00', end: '12:00' });
+    core.data.exams.push({
+      course: 'CS201', type: 'Final', duration: 120, demand: 200, taCount: 2,
+      date: '2027-01-12', start: '09:00', end: '11:00', classroom: 'DEMO-201',
+    });
+    app.route('exams');
+    change('#exam-grading-deadline', '2027-01-15');
+    change('#exam-max-grading-load', '20');
+    expect(core.data.modelInputs?.exam?.gradingDeadline).toBe('2027-01-15');
+    expect(core.data.modelInputs?.exam?.maxGradingLoad).toBe(20);
+    expect(one('#grading-violations-badge').textContent).toContain('1');
+    expect(one('#grading-violations-list').textContent).toContain('CS201');
+    click('#undo');
+    expect(core.data.modelInputs?.exam?.maxGradingLoad).toBeUndefined();
+  } finally {
+    core.setData(saved);
+    core.render();
+  }
+});

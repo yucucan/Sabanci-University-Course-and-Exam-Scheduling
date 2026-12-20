@@ -75,7 +75,7 @@ const OPTION_KEYS: Record<string, MessageKey> = {
   Required: 'field.optRequired', 'Not required': 'field.optNotRequired',
   'Pending review': 'field.optPendingReview', 'Revision requested': 'field.optRevisionRequested', Reviewed: 'field.optReviewed',
   'All-Pairs': 'field.optAllPairs', 'All-Pairs (default)': 'field.optAllPairsDefault',
-  'Multi-Section Choice': 'field.optMultiSectionChoice', 'Lectures Only': 'field.optLecturesOnly',
+  'Multi-Section Choice': 'field.optMultiSectionChoice', 'Lectures Only': 'field.optLecturesOnly', 'Soft (Weighted)': 'field.optSoftWeighted',
   'Same Time': 'field.optSameTime', 'Different Time': 'field.optDifferentTime', 'Same Day': 'field.optSameDay', 'Different Day': 'field.optDifferentDay',
   Lab: 'common.lab', Section: 'field.optSection', Recitation: 'field.optRecitation', Weekly: 'field.optWeekly', Biweekly: 'field.optBiweekly',
   Midterm: 'field.optMidterm', Final: 'field.optFinal', 'Check Conflicts': 'field.optCheckConflicts', 'Coordinator Only': 'field.optCoordinatorOnly', 'Team-Taught Pool': 'field.optTeamTaughtPool',
