@@ -7,6 +7,7 @@ import type { Workspace } from '../../../shared/workspace';
 import type { HistoricalArchive, Job, ReviewedRun, Revision, RunSettings, TermSummary } from '../semesters/types.ts';
 import type { SemesterSnapshot, SharedSemester } from './shared-session.ts';
 import { t } from '../i18n.ts';
+import { tServer } from '../serverText.ts';
 
 /** A reply of the planner API (server/planner.ts); each action answers with its own fields. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -408,7 +409,7 @@ const sharedSemester = {} as SharedSemester;
     } catch (e) {
       // Keep the page as it is and retry with a growing delay.
       pollFailures++;
-      pollNote = t('notice.refreshRunFailed', { reason: (e as Error).message });
+      pollNote = t('notice.refreshRunFailed', { reason: tServer((e as Error).message) });
       if (current() && stamp === generation) {
         schedulePoll();
         emit();
@@ -700,7 +701,7 @@ const sharedSemester = {} as SharedSemester;
       await act(action, form, id);
     } catch (e) {
       error = (e as Error).message;
-      if (!current()) notify(error);
+      if (!current()) notify(tServer(error));
     } finally {
       busy = false;
       main.inert = false;
