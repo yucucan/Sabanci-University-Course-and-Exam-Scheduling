@@ -1,7 +1,7 @@
 import Rows, { cell, measures } from './Rows.tsx';
 import { Button } from './SemestersPage.tsx';
 import { shared } from './store.ts';
-import { t } from '../i18n.ts';
+import { num, t } from '../i18n.ts';
 import { tLabel, tServer, tWeight } from '../serverText.ts';
 import type { SemesterSnapshot } from '../core/shared-session.ts';
 import type { ReviewedRun, RunDisruption, RunReport, TeamReport } from './types.ts';
@@ -10,6 +10,13 @@ interface Props {
   s: SemesterSnapshot;
   run: ReviewedRun;
 }
+
+/** A solver's measure name (gradingDelayUnits, empty_seats) as words. */
+const words = (name: string) => name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => a + ' ' + b.toLowerCase());
+
+// What was placed comes first; PostgreSQL keeps no key order.
+const LEAD = ['sections', 'exams', 'placed', 'unplaced'];
+const rank = (metric: string) => (LEAD.indexOf(metric) + LEAD.length + 1) % (LEAD.length + 1);
 
 export default function RunReview({ s, run }: Props) {
   const r: RunReport = run.report || {};
@@ -24,10 +31,31 @@ export default function RunReview({ s, run }: Props) {
   return (
     <section className="panel">
       <div className="panel-content">
-        <h2>{t('semesters.runReview')}</h2>
-        <p>{tLabel(run.kind) + ' · ' + t('semesters.revision') + ' ' + run.revision + ' · ' + tLabel(run.status)}</p>
-        <Rows items={Object.entries(r.metrics || {}).map(([metric, value]) => ({ [t('semesters.colMetric')]: tLabel(metric), [t('semesters.colValue')]: value }))} />
-        <p>{facts.join(' · ')}</p>
+        <div className="run-head">
+          <div>
+            <h2 id="run-review" tabIndex={-1}>
+              {t('semesters.runReview')}
+            </h2>
+            <p>{tLabel(run.kind) + ' · ' + t('semesters.revision') + ' ' + run.revision + ' · ' + tLabel(run.status)}</p>
+          </div>
+          {run.status === 'ready' && s.role !== 'viewer' && s.revision === run.revision && (
+            <Button action="apply" className="primary">
+              {t('semesters.applyReviewedResult')}
+            </Button>
+          )}
+        </div>
+        {run.status === 'ready' && s.role !== 'viewer' && s.revision !== run.revision && <p className="notice">{t('semesters.olderRevision')}</p>}
+        {r.metrics && (
+          <dl className="run-metrics">
+            {Object.entries(r.metrics).sort(([a], [b]) => rank(a) - rank(b)).map(([metric, value]) => (
+              <div key={metric}>
+                <dt>{words(tLabel(metric))}</dt>
+                <dd>{value !== null && typeof value === 'object' ? JSON.stringify(value) : typeof value === 'number' ? num(value) : value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <p className="muted">{facts.join(' · ')}</p>
         {r.teamModel && <TeamModel team={r.teamModel} metrics={r.metrics} />}
         {r.disruption && <Disruption d={r.disruption} />}
         <Diagnostics s={s} run={run} />
@@ -82,13 +110,6 @@ export default function RunReview({ s, run }: Props) {
             </ul>
           </details>
         )}
-        {run.status === 'ready' &&
-          s.role !== 'viewer' &&
-          (s.revision === run.revision ? (
-            <Button action="apply">{t('semesters.applyReviewedResult')}</Button>
-          ) : (
-            <p>{t('semesters.olderRevision')}</p>
-          ))}
       </div>
     </section>
   );

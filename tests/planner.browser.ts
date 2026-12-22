@@ -93,12 +93,13 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
     await owner.getByRole('button', { name: 'Generate preview' }).click();
     await owner.getByText('Run queued for review.').waitFor();
     await owner
-      .locator('#semester-jobs')
-      .getByText(/exams · revision 2 · ready/)
+      .locator('#semester-jobs tbody tr')
+      .filter({ hasText: /exams.*ready/ })
       .waitFor();
     await editor.locator('nav a[href="#semesters"]').click();
     await editor.getByRole('button', { name: 'Refresh semester' }).click();
     await editor.getByRole('button', { name: 'Review', exact: true }).click();
+    await editor.locator('#run-review').waitFor();
     await editor.getByRole('button', { name: 'Apply reviewed result' }).click();
     await editor.locator('#confirm-yes').click();
     await editor.getByText('editor · revision 3', { exact: true }).waitFor();
@@ -136,6 +137,7 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
     assert.equal(await editor.getByText('Recovered local draft', { exact: true }).count(), 0);
     if (process.env.WORKBOOK_DIR) {
       await owner.locator('nav a[href="#semesters"]').click();
+      await owner.getByText('Open, create or join another semester').click();
       await owner.getByLabel('New semester').fill('Workbook acceptance');
       await owner.getByRole('button', { name: 'Create semester', exact: true }).click();
       await owner.getByText('owner · revision 1', { exact: true }).waitFor();
@@ -144,8 +146,9 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
         await owner.locator('input[name="book"]').setInputFiles(path.join(process.env.WORKBOOK_DIR, file));
         await owner.getByRole('button', { name: 'Preview workbook' }).click();
         const row = owner
-          .locator('#semester-jobs p')
-          .filter({ hasText: 'import · revision ' + revision + ' · ready' });
+          .locator('#semester-jobs tbody tr')
+          .filter({ hasText: /import.*ready/ })
+          .first();
         await row.getByRole('button', { name: 'Review', exact: true }).click();
         await owner.getByRole('button', { name: 'Apply reviewed result' }).click();
         await owner.locator('#confirm-yes').click();
@@ -159,6 +162,7 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
     }
     if (process.env.WORKSPACE_JSON) {
       await owner.locator('nav a[href="#semesters"]').click();
+      await owner.getByText('Open, create or join another semester').click();
       await owner.getByLabel('New semester').fill('Prepared Fall 2026');
       await owner.getByLabel('Or choose workspace JSON').setInputFiles(process.env.WORKSPACE_JSON);
       await owner.getByRole('button', { name: 'Create semester', exact: true }).click();

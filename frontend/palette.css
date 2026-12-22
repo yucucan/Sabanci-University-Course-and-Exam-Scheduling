@@ -912,22 +912,13 @@ details.panel > summary {
 }
 
 .panel details:not(.panel) > summary,
-.relax-details > summary,
-[data-sem-form] details > summary {
+.relax-details > summary {
   background: transparent;
   color: var(--ink);
   padding: 4px 2px;
   font-size: 13px;
   font-weight: 600;
   border: 0;
-}
-
-[data-sem-form] details {
-  background: var(--card-subtle);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 10px 14px;
-  color: var(--ink);
 }
 
 .welcome, .proposal-welcome {
