@@ -502,6 +502,23 @@ def warn_published_conflicts(D):
 
 
 _ENV = None
+LICENCE_PROBLEM = None   # lisans açılamayınca hata metni; model sınırlı pip lisansıyla kurulur
+
+
+def _bundled_licence():
+    """gurobipy paketiyle gelen sınırlı (pip) lisans dosyası; yoksa None."""
+    path = os.path.join(os.path.dirname(gp.__file__), ".libs", "gurobi.lic")
+    return path if os.path.exists(path) else None
+
+
+def _start_env(params):
+    env = gp.Env(empty=True)
+    if not VERBOSE:
+        env.setParam("OutputFlag", 0)
+    for k, v in params.items():
+        env.setParam(k, v)
+    env.start()
+    return env
 
 
 def gurobi_env():
@@ -525,12 +542,27 @@ def gurobi_env():
             if not os.path.exists(GUROBI_LICENSE_FILE):
                 raise FileNotFoundError(f"Lisans dosyası bulunamadı: {GUROBI_LICENSE_FILE}")
             os.environ["GRB_LICENSE_FILE"] = GUROBI_LICENSE_FILE
-        env = gp.Env(empty=True)
-        if not VERBOSE:
-            env.setParam("OutputFlag", 0)
-        for k, v in params.items():
-            env.setParam(k, v)
-        env.start()
+        try:
+            env = _start_env(params)
+        except gp.GurobiError as err:
+            # Süresi dolmuş ya da bozuk bir lisans (ör. ev klasöründeki eski gurobi.lic)
+            # Gurobi'yi hiç açtırmaz. SOLVER="auto" iken model sınırlı pip lisansıyla
+            # kurulur ve HiGHS ile çözülür; lisans sorunu raporda gösterilir.
+            bundled = _bundled_licence()
+            if SOLVER != "auto" or bundled is None:
+                raise
+            global LICENCE_PROBLEM
+            LICENCE_PROBLEM = str(err)
+            print(f"Gurobi lisansı kullanılamadı ({err}); model HiGHS ile çözülecek.")
+            before = os.environ.get("GRB_LICENSE_FILE")
+            os.environ["GRB_LICENSE_FILE"] = bundled
+            try:
+                env = _start_env({})
+            finally:
+                if before is None:
+                    os.environ.pop("GRB_LICENSE_FILE", None)
+                else:
+                    os.environ["GRB_LICENSE_FILE"] = before
         _ENV = env
     return _ENV
 

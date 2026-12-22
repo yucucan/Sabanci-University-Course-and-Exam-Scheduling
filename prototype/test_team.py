@@ -119,16 +119,7 @@ class TeamModelTests(unittest.TestCase):
         again = process(dict(kind="import", state=result["candidate"], settings={}, upload=rooms))
         self.assertEqual(again["metrics"]["changed"], 0)
 
-    def _require_gurobi_env(self):
-        import gurobipy as gp
-
-        try:
-            M.gurobi_env()
-        except gp.GurobiError as err:
-            self.skipTest(f"Gurobi environment unavailable on host: {err}")
-
     def test_team_engine_places_everything_and_passes_the_website_checker(self):
-        self._require_gurobi_env()
         state = imported(team_sheets())
         result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
         self.assertEqual(result["metrics"]["unplaced"], 0)
@@ -213,7 +204,6 @@ class TeamModelTests(unittest.TestCase):
         self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
 
     def test_team_engine_keeps_builtin_weekend_placement_it_cannot_plan(self):
-        self._require_gurobi_env()
         # One person teaches six 3-hour sections; a 4-slot day holds one, so Monday to
         # Friday holds five. The built-in search may also use Saturday; the team model plans
         # weekdays only, and the sixth section keeps the built-in search's Saturday time.
@@ -233,7 +223,6 @@ class TeamModelTests(unittest.TestCase):
         self.assertEqual(result["teamModel"]["leftOut"], [])
 
     def test_neighbourhood_search_keeps_a_valid_timetable(self):
-        self._require_gurobi_env()
         # Big terms are improved with short HiGHS neighbourhood solves instead of one full
         # solve; force it on the small fixture and check the result as usual.
         old, M.LNS_MIN_NONZEROS = M.LNS_MIN_NONZEROS, 0
@@ -265,6 +254,29 @@ class TeamModelTests(unittest.TestCase):
             ).to_excel(path, index=False)
             with self.assertRaisesRegex(ValueError, "kapasite"):
                 real_rooms(path)
+
+    def test_unusable_gurobi_licence_falls_back_to_highs(self):
+        # An expired or broken gurobi.lic stops Gurobi from starting at all. The model is
+        # then built with the bundled size-limited licence and solved with HiGHS.
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "gurobi.lic")
+            with open(bad, "w") as f:
+                f.write("TYPE=EXPIRED\n")
+            before_env, before_file = M._ENV, os.environ.get("GRB_LICENSE_FILE")
+            os.environ["GRB_LICENSE_FILE"] = bad
+            M._ENV, M.LICENCE_PROBLEM = None, None
+            try:
+                state = imported(team_sheets())
+                result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+            finally:
+                M._ENV, M.LICENCE_PROBLEM = before_env, None
+                if before_file is None:
+                    os.environ.pop("GRB_LICENSE_FILE", None)
+                else:
+                    os.environ["GRB_LICENSE_FILE"] = before_file
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertEqual(result["teamModel"]["solver"], "highs")
+        self.assertTrue(any("Gurobi licence could not be used" in f for f in result["findings"]))
 
     def test_build_tables_excludes_off_and_soft_weighted_block_policies(self):
         from team_model import build_tables

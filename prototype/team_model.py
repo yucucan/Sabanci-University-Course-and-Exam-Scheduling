@@ -574,6 +574,11 @@ def course_run_team(state, settings, deadline):
         findings = [f for f in findings if not f.startswith("The team model plans Monday–Friday")]
     total = placed + len(unplaced)
     findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
+    if M.LICENCE_PROBLEM:
+        findings.append(
+            "The Gurobi licence could not be used (" + M.LICENCE_PROBLEM + "); the model was solved with HiGHS."
+            " Renew the licence or remove the old gurobi.lic to use Gurobi."
+        )
     if out is not None:
         findings += [f"Team model check: {e}" for e in out["errors"]]
         if not out["blocks_ok"]:
