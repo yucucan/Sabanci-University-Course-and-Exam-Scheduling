@@ -34,7 +34,6 @@ export function calculate(input: unknown, signal: AbortSignal): Promise<Record<s
       'GRB_WLSACCESSID',
       'GRB_WLSSECRET',
       'GRB_LICENSEID',
-      'TEAM_MODEL_SOLVER',
       'TEAM_MODEL_ROOM_CLASSES',
     ])
       if (process.env[k]) env[k] = process.env[k];

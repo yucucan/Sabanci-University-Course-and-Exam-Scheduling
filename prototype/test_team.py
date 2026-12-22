@@ -222,22 +222,6 @@ class TeamModelTests(unittest.TestCase):
         self.assertEqual(result["teamModel"]["keptFromBuiltin"], [m[0] for m in weekend])
         self.assertEqual(result["teamModel"]["leftOut"], [])
 
-    def test_neighbourhood_search_keeps_a_valid_timetable(self):
-        # Big terms are improved with short HiGHS neighbourhood solves instead of one full
-        # solve; force it on the small fixture and check the result as usual.
-        old, M.LNS_MIN_NONZEROS = M.LNS_MIN_NONZEROS, 0
-        try:
-            state = imported(team_sheets())
-            log = io.StringIO()
-            with contextlib.redirect_stdout(log):
-                result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 30}))
-        finally:
-            M.LNS_MIN_NONZEROS = old
-        self.assertEqual(result["metrics"]["unplaced"], 0)
-        self.assertEqual(result["metrics"]["hardViolations"], 0)
-        self.assertEqual(result["teamModel"]["modelErrors"], [])
-        self.assertEqual(verify_courses(result["candidate"]), [])
-
     def test_real_room_list_conversion(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "rooms.xlsx")
@@ -255,28 +239,24 @@ class TeamModelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "kapasite"):
                 real_rooms(path)
 
-    def test_unusable_gurobi_licence_falls_back_to_highs(self):
-        # An expired or broken gurobi.lic stops Gurobi from starting at all. The model is
-        # then built with the bundled size-limited licence and solved with HiGHS.
+    def test_unusable_gurobi_licence_stops_with_a_clear_error(self):
+        # Gurobi is the only solver: an expired or broken gurobi.lic stops the run and says so.
         with tempfile.TemporaryDirectory() as tmp:
             bad = os.path.join(tmp, "gurobi.lic")
             with open(bad, "w") as f:
                 f.write("TYPE=EXPIRED\n")
             before_env, before_file = M._ENV, os.environ.get("GRB_LICENSE_FILE")
             os.environ["GRB_LICENSE_FILE"] = bad
-            M._ENV, M.LICENCE_PROBLEM = None, None
+            M._ENV = None
             try:
-                state = imported(team_sheets())
-                result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+                with self.assertRaisesRegex(RuntimeError, "Gurobi lisansı kullanılamadı"):
+                    M.gurobi_env()
             finally:
-                M._ENV, M.LICENCE_PROBLEM = before_env, None
+                M._ENV = before_env
                 if before_file is None:
                     os.environ.pop("GRB_LICENSE_FILE", None)
                 else:
                     os.environ["GRB_LICENSE_FILE"] = before_file
-        self.assertEqual(result["metrics"]["unplaced"], 0)
-        self.assertEqual(result["teamModel"]["solver"], "highs")
-        self.assertTrue(any("Gurobi licence could not be used" in f for f in result["findings"]))
 
     def test_build_tables_leaves_out_off_blocks_and_sends_soft_blocks_with_weights(self):
         from team_model import build_tables
@@ -313,9 +293,11 @@ class TeamModelTests(unittest.TestCase):
         self.assertGreaterEqual(result["teamModel"]["soft"]["soft_block_slots"], 1)
         self.assertEqual(verify_courses(result["candidate"], {}), [])
 
+        # As a hard block the model must place every section, so it reports that no timetable
+        # exists and names the conflicting rules (IIS) instead of leaving a section out.
         hard = imported(sheets)
-        result = process(dict(kind="courses", state=hard, settings={"engine": "team", "seconds": 60}))
-        self.assertGreater(result["metrics"]["unplaced"], 0)
+        with self.assertRaisesRegex(ValueError, r"çözümsüz.*block\[B1"):
+            process(dict(kind="courses", state=hard, settings={"engine": "team", "seconds": 60}))
 
 if __name__ == "__main__":
     unittest.main()

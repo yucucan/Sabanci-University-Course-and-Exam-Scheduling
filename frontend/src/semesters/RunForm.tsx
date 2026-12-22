@@ -27,7 +27,7 @@ export default function RunForm({ onSubmit }: { onSubmit: (event: FormEvent<HTML
 
   function chooseEngine(value: string) {
     setEngine(value);
-    // The team model solves a MIP: suggest a budget long enough for HiGHS to find a timetable.
+    // The team model solves a MIP: suggest a budget long enough for Gurobi to find a timetable.
     if (value === 'team' && Number(seconds) < 300) setSeconds('300');
     if (value !== 'team' && Number(seconds) > 120) setSeconds('30');
   }

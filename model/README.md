@@ -15,7 +15,7 @@ is authoritative: the PDF describes an older version.
 ## Run it
 
 ```bash
-pip install gurobipy pandas openpyxl highspy
+pip install gurobipy pandas openpyxl
 python comet_sighted.py                      # DATA_FILE in the settings block; None = small example
 python real_rooms.py "sınıf kapasiteleri.xlsx" veri_s1.0.xlsx veri_s1.0_real_rooms.xlsx
 ```
@@ -23,10 +23,9 @@ python real_rooms.py "sınıf kapasiteleri.xlsx" veri_s1.0.xlsx veri_s1.0_real_r
 The licence is never written in the code. The model looks in this order for a licence: a
 `gp.Env` opened in the notebook, the `GUROBI_WLS` / `GUROBI_LICENSE_FILE` settings, the
 `GRB_WLSACCESSID` + `GRB_WLSSECRET` + `GRB_LICENSEID` environment variables, and then
-Gurobi's own `gurobi.lic` search. Without a full licence, the size-limited pip licence can
-still build the model. With `SOLVER = "auto"`, the model is then written out and solved
-with the free HiGHS solver. HiGHS is slower and gives no IIS report when the model is
-infeasible.
+Gurobi's own `gurobi.lic` search. Gurobi is the only solver. Without a usable full licence
+(an expired `gurobi.lic`, or the size-limited pip licence, which cannot solve models of
+this size), the run stops with a message that says so.
 
 ## Changes from the version the team shared
 
@@ -56,10 +55,6 @@ infeasible.
   the same slot costs `weight / 100 × soft_block` in the objective instead. The website
   writes this sheet for blocks set to **Soft (Weighted)**, with the block weight (default 50);
   blocks set to **Off** are left out of `academic_blocks`.
-* An expired or broken licence (for example an old `gurobi.lic` in the home folder) stops
-  Gurobi from starting. With `SOLVER = "auto"` the model is then built with the size-limited
-  licence that comes with `gurobipy` and solved with HiGHS; `LICENCE_PROBLEM` holds the
-  error and the website shows it in the run findings.
 * `MAX_ROOM_CLASSES` (optional) lets each section try only its N smallest fitting room
   classes. The real room list has about 40 classes, so this shrinks the model. The
   Stage 2 guarantee still holds.
@@ -68,26 +63,15 @@ infeasible.
   is used. Start meetings that break a hard rule (same instructor, block, lecture and its
   own recitation or lab, same section twice a day, hard order rule, room-class capacity) are
   dropped, and the solver fills in the rest. Published timetables do contain such clashes.
-  The website passes the result of its fast built-in search here. Without a start, HiGHS
-  found no timetable for `veri_s1.0` (632 sections, real rooms) within 20 minutes.
+  The website passes the result of its fast built-in search here.
 * If the start has no place for some meetings, a small repair model first frees only those
   sections, then their courses, then the sections that share their staff or blocks (and,
   for small cases, room classes). It completes the start before the main solve. If the
   main solve runs out of time, the completed start is returned as the solution.
-* `DROP_UNSTARTED` (website, HiGHS only): when the first repair fails, the model raises
-  `UnstartedSections` with the sections that had no place. The website leaves them unplaced
-  and rebuilds the model, so a run without a Gurobi licence always ends with a timetable.
-  `highs_needed()` tells whether the models will be solved with HiGHS.
-  The website then gives those sections the built-in search's time and room (often a
-  weekend block, which this model does not plan) when its checker finds no new clash.
-* Neighbourhood search (HiGHS with a time limit only, `LNS_MIN_NONZEROS`, `LNS_ROUND`,
-  `LNS_FREE`): on a full term the Stage 1 model has about 13 million nonzeros, and HiGHS
-  spent up to 280 seconds in presolve of the whole model without checking its time limit,
-  then returned the start unchanged. When the start covers every meeting, the model is
-  instead loaded into HiGHS once; each round frees the sections of a few subjects (about
-  4% of sections), fixes the rest to the current timetable and keeps any better result.
-  Rounds stop at the time limit or after one pass over all subjects without a gain.
-  Gurobi with a full licence still solves the whole model.
+* The HiGHS fallback is removed (team decision: Gurobi is the only solver), together with
+  the parts that only ran with HiGHS: `SOLVER`, `highs_needed()`, the bundled-licence
+  fallback (`LICENCE_PROBLEM`), `DROP_UNSTARTED` / `UnstartedSections` and the
+  neighbourhood search (`LNS_*`).
 * `precheck` also compares room hours. The sections that fit only in a set of rooms must
   fit into that set's weekly slots. This proves at once that `veri_s1.0` cannot be
   scheduled with the real classrooms: 70 lab sections with more than 24 students need 140
@@ -105,5 +89,6 @@ back. The website's own independent checker then verifies the result before **Ap
 The website can import the team's workbook format (`veri_s*.xlsx`) and the university
 classroom list directly.
 
-Environment variables: `TEAM_MODEL_SOLVER` (`auto`, `gurobi` or `highs`),
-`TEAM_MODEL_ROOM_CLASSES` (default 8), and the Gurobi licence variables above.
+Environment variables: `TEAM_MODEL_ROOM_CLASSES` (default 8) and the Gurobi licence
+variables above. The team model needs a full Gurobi licence on the computer or server that
+runs the website.

@@ -116,12 +116,9 @@ export default function RunReview({ s, run }: Props) {
 }
 
 function solverText(team: TeamReport) {
-  const solver =
-    team.solver === 'highs'
-      ? t('semesters.solvedHighs')
-      : team.solver
-        ? t('semesters.solvedWith', { solver: team.solver === 'gurobi' ? 'Gurobi' : team.solver })
-        : t('semesters.noTimetableFromModel');
+  const solver = team.solver
+    ? t('semesters.solvedWith', { solver: team.solver === 'gurobi' ? 'Gurobi' : team.solver })
+    : t('semesters.noTimetableFromModel');
   const gap =
     typeof team.gap === 'number'
       ? ' · ' + t('semesters.stageGap', { pct: (100 * team.gap).toFixed(2) })

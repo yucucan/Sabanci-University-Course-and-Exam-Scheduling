@@ -1,7 +1,7 @@
 """Run the team's Gurobi course model (model/comet_sighted.py) on a shared semester.
 
 The workspace is translated into the model's sheets (time_grid, rooms, sections, ...),
-the model's two stages are solved (Gurobi with a full licence, otherwise HiGHS), and the
+the model's two stages are solved with Gurobi (a full licence is required), and the
 resulting meetings are written back into the workspace so that the website's independent
 checker, report and Apply/Undo flow work exactly as for the built-in scheduler.
 """
@@ -49,12 +49,6 @@ WEIGHT_MAP = {  # website weight name -> model weight name
 }
 TEAM_WEIGHTS = set(M.DEFAULT_WEIGHTS)
 EXTRA_TABLES = ("prerequisites", "order_exceptions", "order_required", "block_enrollment", "faculty_hours")
-
-
-NO_START = (
-    "No time found next to the rest of the timetable within Monday to Friday; without a full "
-    "Gurobi licence the team model leaves it out (try the built-in engine or a Gurobi licence)"
-)
 
 
 def without(sheets, unplaced):
@@ -274,8 +268,6 @@ def configure(settings, rel, sheets, seconds):
     M.KEEP_PUBLISHED = not sheets["published_meetings"].empty
     M.TIME_LIMIT = max(5, int(seconds))
     M.DEADLINE = time.monotonic() + seconds
-    M.SOLVER = os.environ.get("TEAM_MODEL_SOLVER", "auto")
-    M._USE_HIGHS = None
     for flag in ("COREQ", "INSTR_ALL_TYPES", "PREREQ", "ORDER", "SAME_CODE", "SPREAD_SECTIONS", "BLOCK_PRACTICE"):
         setattr(M, flag, True)
     M.MAX_GAP = None
@@ -376,7 +368,7 @@ def pack(D, A, s, busy, pub):
 def warm_start(state, settings, starts, budget):
     """A quick built-in search gives the solver a starting timetable. The built-in rules are
     close to the team model's, so most of it is usually feasible; the solver repairs the
-    rest. Without a start, HiGHS can spend minutes before it finds any feasible timetable.
+    rest. Without a start, the solver can spend minutes before it finds any feasible timetable.
     Returns the hint and the built-in timetable itself (None, None when there is none)."""
     if budget < 2:
         return None, None
@@ -489,27 +481,12 @@ def course_run_team(state, settings, deadline):
         M.WEIGHT_OVERRIDES = weights
         D = M.prepare_data(sheets)
         drop_impossible(D, unplaced, hint)
-        # The model must place every section it is given. Without a full Gurobi licence,
-        # HiGHS often cannot find any timetable when a few sections have no place next to the
-        # quick search's timetable; the model then names them and is rebuilt without them,
-        # so the rest is always scheduled. With a full licence Gurobi searches on its own.
-        M.DROP_UNSTARTED = M.highs_needed()
-        out, tries = None, 0
+        # The model must place every section it is given (solved with Gurobi only).
+        out = None
         try:
-            while True:
-                if unplaced:
-                    sheets, D = without(sheets, unplaced)
-                try:
-                    out = M.run_model(D) if D["S"] else None
-                    break
-                except M.UnstartedSections as left:
-                    # First leave out only the sections that even a greedy guess could not
-                    # place; if the model still cannot start, leave out all of them.
-                    tries += 1
-                    drop = left.hopeless if tries == 1 and 0 < len(left.hopeless) < len(left.sections) else left.sections
-                    M.DROP_UNSTARTED = tries < 2
-                    for s in drop:
-                        unplaced.setdefault(s, NO_START)
+            if unplaced:
+                sheets, D = without(sheets, unplaced)
+            out = M.run_model(D) if D["S"] else None
         except (ValueError, RuntimeError) as exc:
             notes = [
                 line.strip(" -")
@@ -590,11 +567,6 @@ def course_run_team(state, settings, deadline):
         findings = [f for f in findings if not f.startswith("The team model plans Monday–Friday")]
     total = placed + len(unplaced)
     findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
-    if M.LICENCE_PROBLEM:
-        findings.append(
-            "The Gurobi licence could not be used (" + M.LICENCE_PROBLEM + "); the model was solved with HiGHS."
-            " Renew the licence or remove the old gurobi.lic to use Gurobi."
-        )
     if out is not None:
         findings += [f"Team model check: {e}" for e in out["errors"]]
         if not out["blocks_ok"]:
