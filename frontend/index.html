@@ -1,11 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Defterdar · Sabancı University Course Scheduling</title>
   <meta name="description" content="Manage teaching schedules, midterms, finals, and classrooms for Sabancı University.">
   <link rel="icon" href="defterdar.svg" type="image/svg+xml">
+  <!-- Before the first paint, so a saved theme does not flash the default one. src/core/ui-enhancements.ts
+       reads the same key and runs the theme menu. -->
+  <script>
+    try {
+      var theme = localStorage.getItem('defterdar-theme') || 'light';
+      if (theme === 'auto') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+    } catch (_) {}
+  </script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="occupancy.css">
   <link rel="stylesheet" href="planning.css">
@@ -66,7 +75,12 @@
           <button type="button" data-lang="en" class="is-active">EN</button>
           <button type="button" data-lang="tr">TR</button>
         </div>
-        <button type="button" id="theme-toggle" aria-label="Toggle color theme" title="Switch Light / Dark theme">☾ Dark</button>
+        <details id="theme-menu">
+          <summary id="theme-toggle" data-i18n="header.theme">Theme ▾</summary>
+          <div class="theme-dropdown">
+            <fieldset id="theme-choices"></fieldset>
+          </div>
+        </details>
         <button id="undo" disabled data-i18n="header.undo">Undo</button>
         <button id="spreadsheets-btn" class="primary" title="Import and export CSV files" data-i18n-title="header.spreadsheetsTitle" data-i18n="header.spreadsheets">Spreadsheets</button>
         <details class="header-data-menu" id="header-data-menu">

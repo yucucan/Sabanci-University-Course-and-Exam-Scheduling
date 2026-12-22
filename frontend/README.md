@@ -60,7 +60,11 @@ Every page and the record dialog are drawn by React. They live in `frontend/src`
 
 ### Look
 
-The colours, type and spacing are tokens in `palette.css` (`:root`, and `:root[data-theme="dark"]` for the dark theme); `styles.css`, `occupancy.css`, `planning.css`, `proposal.css` and `shared.css` draw the parts with them. Headings use Newsreader and the rest Plus Jakarta Sans, both bundled from Fontsource (`src/main.tsx`), so they load offline and when `index.html` is opened from disk: the build puts them under `build/fonts`, with relative paths (`base: './'` in `vite.config.mjs`). Labels and table headers are in sentence case, counts carry thousands separators, and a figure on the Overview has a bar only when it is a share of a whole.
+The colours, type and spacing are tokens in `palette.css`; `styles.css`, `occupancy.css`, `planning.css`, `proposal.css` and `shared.css` draw the parts with them. A theme is one block of colour tokens there, `[data-theme="…"]`, applied to `<html>`: Ledger (`light`, the default), İznik, Erguvan, High contrast, Night (`dark`), Bosphorus and Turkish coffee. The Theme menu in the header lists them, with Match device, which follows the computer between Ledger and Night. The browser remembers the choice (`defterdar-theme`), a line in `index.html` applies it before the first paint, and printing always uses Ledger.
+
+To add a theme, copy a block in `palette.css`, add its id to `src/core/themes.ts`, and add its `theme.<id>` name to `src/i18n/en.ts` and `tr.ts`. `src/core/themes.test.ts` fails if a token is missing or text falls below 4.5:1 contrast. New styles should use the tokens, never a fixed colour, or they will look wrong in some themes.
+
+Headings use Newsreader and the rest Plus Jakarta Sans, both bundled from Fontsource (`src/main.tsx`), so they load offline and when `index.html` is opened from disk: the build puts them under `build/fonts`, with relative paths (`base: './'` in `vite.config.mjs`). Labels and table headers are in sentence case, counts carry thousands separators, and a figure on the Overview has a bar only when it is a share of a whole.
 
 ### Translation
 

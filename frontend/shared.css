@@ -6,9 +6,9 @@ header a[href='#semesters'] {
   align-items: center;
   font-size: 12px;
   font-weight: 600;
-  color: #1d4ed8;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  color: var(--blue);
+  background: var(--turquoise-tint);
+  border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent);
   border-radius: 999px;
   padding: 3px 10px;
 }
@@ -24,9 +24,9 @@ header a[href='#semesters'] {
   gap: 6px;
   font-size: 11.5px;
   font-weight: 600;
-  color: #065f46;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  color: var(--emerald);
+  background: var(--emerald-tint);
+  border: 1px solid color-mix(in srgb, var(--emerald) 35%, transparent);
   border-radius: 999px;
   padding: 3px 10px;
 }
@@ -34,10 +34,10 @@ header a[href='#semesters'] {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #10b981;
+  background: var(--emerald);
 }
 .db-dot.is-live {
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--emerald) 22%, transparent);
 }
 #header-db-semester {
   padding: 4px 10px;
@@ -49,38 +49,27 @@ header a[href='#semesters'] {
 .db-archive-pill {
   font-size: 11.5px;
   font-weight: 600;
-  color: #1e40af;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
+  color: var(--blue);
+  background: var(--card-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   padding: 3px 10px;
 }
 .db-archive-pill:hover {
-  background: #eff6ff;
-  border-color: #93c5fd;
-}
-:root[data-theme="dark"] .db-pill {
-  color: #6ee7b7;
-  background: rgba(16, 185, 129, 0.16);
-  border-color: rgba(110, 231, 183, 0.35);
-}
-:root[data-theme="dark"] .db-archive-pill,
-:root[data-theme="dark"] header a[href='#semesters'] {
-  color: #93c5fd;
-  background: rgba(95, 143, 232, 0.16);
-  border-color: rgba(147, 197, 253, 0.35);
+  background: var(--turquoise-tint);
+  border-color: var(--blue);
 }
 .backend-solver-link {
   margin: -8px 0 16px;
   font-size: 13px;
 }
 .backend-solver-link a {
-  color: var(--blue, #244f9e);
+  color: var(--blue);
   font-weight: 600;
 }
 .historical-import-form {
   padding-top: 12px;
-  border-top: 1px solid var(--border, #e3e0d6);
+  border-top: 1px solid var(--border);
 }
 #main:has([data-sem-form]) .notice {
   overflow-wrap: anywhere;
@@ -131,20 +120,20 @@ header a[href='#semesters'] {
   max-width: 100%;
   padding: 7px 10px;
   border-radius: 7px;
-  background: var(--card, #ffffff);
-  border: 1px solid var(--border, #e3e0d6);
-  color: var(--ink, #171c26);
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--ink);
   font-size: 12.5px;
   line-height: 1.35;
 }
 .relax-details {
   margin-block: 0.85rem;
   padding: 10px 14px;
-  background: var(--card-subtle, #faf9f5);
-  border: 1px solid var(--border, #e3e0d6);
+  background: var(--card-subtle);
+  border: 1px solid var(--border);
   border-radius: 9px;
   overflow-wrap: anywhere;
-  color: var(--ink, #171c26);
+  color: var(--ink);
 }
 .relax-details summary {
   cursor: pointer;
@@ -152,7 +141,7 @@ header a[href='#semesters'] {
   font-size: 13px;
   padding: 4px 2px;
   background: transparent;
-  color: var(--ink, #171c26);
+  color: var(--ink);
 }
 .evidence-picker {
   margin: 0.75rem 0;
@@ -187,7 +176,7 @@ header a[href='#semesters'] {
   .studio-mode-row,
   .studio-selectors,
   .poll-status,
-  #theme-toggle {
+  #theme-menu {
     display:none!important;
   }
   .timetable-studio-grid {
