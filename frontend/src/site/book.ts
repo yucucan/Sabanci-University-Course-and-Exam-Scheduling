@@ -5,6 +5,7 @@ import { staffName } from '../core/staff.ts';
 import type { Exam, Meeting, Session as Section, WorkbookRow } from '../../../shared/workspace.ts';
 import { personName, who } from './model.ts';
 import { download, workbook, type Cell, type Sheet } from './xlsx.ts';
+import { getLang } from '../i18n.ts';
 import { N, T } from './text.ts';
 
 // The Excel files the site hands out. The whole semester goes back into the sheets and columns of the
@@ -138,9 +139,9 @@ export function examBook(): Sheet[] {
 
 const fileName = (title: string, part: string) => `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim()} - ${part}.xlsx`;
 export async function exportSemester(title: string) {
-  download(fileName(title, T('courses')), await workbook(courseBook()));
+  download(fileName(title, T('Courses').toLocaleLowerCase(getLang())), await workbook(courseBook()));
   if (data.exams.length) {
-    download(fileName(title, T('exams')), await workbook(examBook()));
+    download(fileName(title, T('Exams').toLocaleLowerCase(getLang())), await workbook(examBook()));
     const midterms = data.exams.filter((e) => e.type !== 'Final').length;
     notify(T('Two files were downloaded: courses and exams.') + (midterms ? ' ' + N(midterms, '{n} midterm exam is only in the exam list and the backup.', '{n} midterm exams are only in the exam list and the backup.') : ''));
   } else notify(T('The Excel file was downloaded.'));

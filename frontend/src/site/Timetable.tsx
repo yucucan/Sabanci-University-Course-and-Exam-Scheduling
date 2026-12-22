@@ -6,13 +6,14 @@ import type { ReviewedRun, RunMode } from '../core/semester-types.ts';
 import { useModel } from '../hooks.ts';
 import { current, choices, selectedSession, sessionsOf, timetable, type SessionEdit, type View } from '../timetable/model.ts';
 import {
-  allSessions, classTitle, dayText, findings, fittingRooms, freeStarts, isScheduled, kindOf, minutes, num, personName, roomsAt, seatsText, sessionKey, studentsText, who, type Session,
+  allSessions, classTitle, dayText, findings, fittingRooms, freeStarts, isScheduled, kindOf, kindTitle, minutes, num, personName, roomsAt, seatsText, sessionKey, studentsText, who, type Session,
 } from './model.ts';
 import { assistantsTeach, checkSolver, courseRun, setAssistantsTeach, useSolver } from './run.ts';
 import { useSemesters } from './App.tsx';
 import { Combo, Icon, Modal, Segments, Side, Switch, type Choice } from './ui.tsx';
 import { Key, Week } from './week.tsx';
-import { N, T } from './text.ts';
+import { tServer } from '../serverText.ts';
+import { capital, N, percent, T } from './text.ts';
 
 /** The choices of the picker: rooms with their seats, people, and courses. */
 export function viewChoices(view: View): Choice[] {
@@ -125,7 +126,7 @@ function EditPanel({ session: s, free: canMove, here }: { session: Session; free
   const better = free.filter((r) => r.code !== edit.classroom && (!own || r.capacity < own.capacity || own.capacity < s.demand)).slice(0, 4);
   const changed = edit.day !== (s.day || '') || edit.start !== (s.start || '') || edit.classroom !== (s.classroom || '') || edit.instructor !== (s.instructor || '') || edit.fixedTime !== Boolean(s.fixedTime);
   return (
-    <Side title={s.course} sub={<>{classTitle(s).slice(s.course.length + 1).replace(/^./, (c) => c.toUpperCase())}, {studentsText(s.demand)}. <a className="link" href={`#courses/${s.courseIndex}`}>{T('Open course')}</a></>} onClose={() => timetable.select('')}>
+    <Side title={s.course} sub={<>{kindTitle(s)}, {studentsText(s.demand)}. <a className="link" href={`#courses/${s.courseIndex}`}>{T('Open course')}</a></>} onClose={() => timetable.select('')}>
       <label className="f">{T('Instructor')}<Combo label={T('Instructor')} value={edit.instructor} placeholder={T('Choose an instructor')} choices={lists.people} onChange={(instructor) => set({ instructor })} /></label>
       <label className="f">{T('Day and time')}<Combo label={T('Day and time')} value={edit.day ? `${edit.day} ${edit.start} ${edit.end}` : ''} placeholder={T('Choose a day and time')} choices={lists.times} onChange={(v) => { const [day, start, end] = v.split(' '); set({ day, start, end }); }} /></label>
       <label className="f">{T('Classroom')}<Combo label={T('Classroom')} value={edit.classroom} placeholder={T('Choose a classroom')} choices={rooms} onChange={(classroom) => set({ classroom })} />{own && <small>{seatsText(own.capacity)}</small>}</label>
@@ -177,7 +178,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         </fieldset>
         <div className="li"><span>{T('Assistants teach the labs and recitations')}</span><Switch label={T('Assistants teach the labs and recitations')} on={teach} onChange={setTeach} /></div>
         <div className="li"><label htmlFor="most-time">{T('Longest time')}</label><select id="most-time" style={{ width: 150 }} value={minutesMax} onChange={(e) => setMinutes(e.target.value)}>{['2', '5', '10', '15'].map((n) => <option key={n} value={n}>{T('{n} minutes', { n })}</option>)}</select></div>
-        {more ? <div className="li"><label htmlFor="spare">{T('Spare seats in each classroom')}<small>{T('Room for students who register late.')}</small></label><select id="spare" style={{ width: 150 }} value={margin} onChange={(e) => setMargin(e.target.value)}>{['0', '5', '10', '20'].map((n) => <option key={n} value={n}>{n === '0' ? T('None') : n + '%'}</option>)}</select></div>
+        {more ? <div className="li"><label htmlFor="spare">{T('Spare seats in each classroom')}<small>{T('Room for students who register late.')}</small></label><select id="spare" style={{ width: 150 }} value={margin} onChange={(e) => setMargin(e.target.value)}>{['0', '5', '10', '20'].map((n) => <option key={n} value={n}>{n === '0' ? T('None') : percent(n)}</option>)}</select></div>
           : <div className="li"><button type="button" className="link" onClick={() => setMore(true)}>{T('Other options')}</button></div>}
         {solver && !solver.ready && <p className="notice" style={{ marginTop: 14 }}><span>{T('Gurobi is not ready on this computer, so the built-in search is used. It can leave more classes without a place.')}</span></p>}
         <p className="muted" style={{ marginTop: 10 }}>{T('You can keep working meanwhile. Nothing changes until you accept the result.')}</p>
@@ -200,7 +201,7 @@ function Result({ run, onLook, onRetry }: { run: ReviewedRun; onLook: () => void
     return (
       <div className="result">
         <h1>{T('The timetable could not be created')}</h1>
-        <p className="lead" style={{ margin: '14px 0 26px' }}>{run.error}</p>
+        <p className="lead" style={{ margin: '14px 0 26px' }}>{tServer(run.error || '')}</p>
         <div className="acts" style={{ margin: 0 }}><button type="button" className="primary big" onClick={onRetry}>{T('Try again')}</button><button type="button" className="big" onClick={() => void semesters.drop('courses')}>{T('Close')}</button></div>
       </div>
     );
@@ -213,7 +214,7 @@ function Result({ run, onLook, onRetry }: { run: ReviewedRun; onLook: () => void
     less > 0 ? N(less, 'The new timetable resolves {n} conflict', 'The new timetable resolves {n} conflicts') : less < 0 ? N(-less, 'The new timetable adds {n} conflict', 'The new timetable adds {n} conflicts') : '',
     more > 0 ? N(more, '{n} class would lose its place', '{n} classes would lose their place') : more < 0 ? N(-more, '{n} more class gets a place', '{n} more classes get a place') : '',
   ].filter(Boolean);
-  const sentence = reasons.length === 2 ? T(better ? '{a}, and {b}.' : '{a}, but {b}.', { a: reasons[0], b: reasons[1] }) : reasons.length ? reasons[0].replace(/^./, (c) => c.toUpperCase()) + '.' : T('Both have the same number of placed classes and conflicts.');
+  const sentence = reasons.length === 2 ? T(better ? '{a}, and {b}.' : '{a}, but {b}.', { a: reasons[0], b: reasons[1] }) : reasons.length ? capital(reasons[0]) + '.' : T('Both have the same number of placed classes and conflicts.');
   const left = report.teamModel?.leftOut || (report.diagnostics?.sectionEvidence || []).map((e) => ({ section: e.section, reason: e.decisionNeeded || '' }));
   const row = (label: string, a: number | '', b: number, bad?: boolean) => <tr><td>{label}</td><td className="r">{a === '' ? '' : num(a)}</td><td className={'r' + (bad ? ' no' : '')}>{num(b)}</td></tr>;
   const use = <button type="button" key="use" className={'big' + (better ? ' primary' : '')} disabled={fresh.problems > 0} onClick={() => void semesters.applyRun('courses')}>{T('Use the new timetable')}</button>;

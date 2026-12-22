@@ -10,7 +10,7 @@ import { Availability, markSlots } from './Staff.tsx';
 import { Bar, Empty, Found, Head, Icon, Pick, Search, Segments, sorted, usePages } from './ui.tsx';
 import { Heat, Key, Mini, Week } from './week.tsx';
 import { blockText } from './Timetable.tsx';
-import { T } from './text.ts';
+import { percent, T } from './text.ts';
 
 let chosen = '';
 /** The hour that the "How full" page opens with. */
@@ -90,7 +90,7 @@ function HowFull() {
     <>
       <div className="head"><h1>{T('Classrooms')}</h1><Tabs use /></div>
       <div className="split" style={{ '--aside': '340px' } as CSSProperties}>
-        <Heat tall label={T('Share of the classrooms in use')} picked={at} cell={(d, h) => { const n = m.use(d, h); return { share: n / most, text: Math.round((100 * n) / m.rooms) + '%' }; }} onPick={(d, h) => setAt(d + '-' + minutes(h))} />
+        <Heat tall label={T('Share of the classrooms in use')} picked={at} cell={(d, h) => { const n = m.use(d, h); return { share: n / most, text: percent(Math.round((100 * n) / m.rooms)) }; }} onPick={(d, h) => setAt(d + '-' + minutes(h))} />
         <div>
           <h2>{dayText(day)} {clock(start)} – {clock(start + 50)}</h2>
           <p className="muted" style={{ margin: '4px 0 10px' }}>{T('{busy} classrooms in use, {free} free', { busy, free: free.length })}{shut > 0 && T(', {n} closed', { n: shut })}</p>

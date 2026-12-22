@@ -77,6 +77,18 @@ function readTheme(): { css: string; script: string } {
 }
 let theme: ReturnType<typeof readTheme> | undefined;
 
+// The sign-in page is in Turkish unless English was chosen, here or on the site. Both keep the choice as
+// src/i18n.ts does: a cookie for this page, localStorage for the site.
+const TURKISH: Record<string, string> = {
+  'Sign in': 'Giriş yap', 'Courses and exams': 'Ders ve sınav programı', Password: 'Şifre', Language: 'Dil',
+  Show: 'Göster', Hide: 'Gizle', 'Show the password': 'Şifreyi göster', 'Hide the password': 'Şifreyi gizle',
+  'No password has been set for this site yet.': 'Bu site için henüz bir şifre belirlenmedi.',
+  'Too many attempts. Try again in a few minutes.': 'Çok fazla deneme yapıldı. Birkaç dakika sonra yeniden deneyin.',
+  'That did not work. Try again.': 'İşlem tamamlanamadı. Yeniden deneyin.',
+  'That password is not right.': 'Şifre doğru değil.',
+};
+const inEnglish = (req: IncomingMessage) => readCookie(req, 'defterdar-lang') === 'en';
+
 const SIGN_IN_FILES: Record<string, [file: string, type: string]> = {
   '/login/cover.webp': [path.join(__dirname, 'sign-in-cover.webp'), 'image/webp'],
   '/login/mona-sans.woff2': [path.join(FRONTEND, 'build/fonts/mona-sans-latin-wght-normal.woff2'), 'font/woff2'],
@@ -91,16 +103,17 @@ function signInFile(pathname: string): { body: Buffer; type: string } | null {
   }
 }
 
-function loginHtml(nextPath: string, errorMessage: string | null, unconfigured = false): string {
+function loginHtml(nextPath: string, errorMessage: string | null, unconfigured = false, english = false): string {
+  const t = (text: string) => (english ? text : TURKISH[text] ?? text);
   const action = nextPath && nextPath !== '/' ? `/login?next=${encodeURIComponent(nextPath)}` : '/login';
   theme ??= readTheme();
   const message = unconfigured ? 'No password has been set for this site yet.' : errorMessage;
   return `<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="${english ? 'en' : 'tr'}" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Sign in – Defterdar</title>
+  <title>${t('Sign in')} – Defterdar</title>
   ${theme.script}
   <style>
     @font-face { font-family: 'Mona Sans Variable'; src: url(/login/mona-sans.woff2) format('woff2'); font-weight: 200 900; font-display: swap; }
@@ -119,20 +132,33 @@ function loginHtml(nextPath: string, errorMessage: string | null, unconfigured =
     button { min-height: 47px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--green); color: var(--on-green); font: inherit; font-weight: 650; cursor: pointer; }
     button:hover { filter: brightness(1.12); }
     .show { position: absolute; right: 4px; top: 4px; min-height: 38px; padding: 0 12px; background: none; color: var(--link); font-size: 15px; }
+    .lang { position: absolute; right: 48px; top: 36px; display: flex; padding: 3px; border-radius: 9px; background: var(--mist); }
+    .lang button { min-height: 32px; padding: 0 15px; border-radius: 6px; background: none; color: var(--ink); font-size: 14px; font-weight: 500; }
+    .lang button[aria-pressed=true] { background: var(--ink); color: var(--paper); font-weight: 650; }
     :focus-visible { outline: 3px solid var(--saf); outline-offset: 2px; }
     .error { max-width: 400px; background: var(--red-bg); color: var(--red); font-weight: 600; border-radius: 8px; padding: 11px 14px; margin-bottom: 20px; }
-    @media (max-width: 1080px) { body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 240px 1fr; } .plate { top: 50%; min-height: 130px; } main { align-self: start; } }
+    @media (max-width: 1080px) { body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 240px 1fr; } .plate { top: 50%; min-height: 130px; } main { align-self: start; padding-top: 88px; } .lang { right: 24px; top: 264px; } }
   </style>
 </head>
 <body>
-  <div class="art"><div class="plate"><b>Defterdar</b><span>Courses and exams</span></div></div>
+  <div class="art"><div class="plate"><b>Defterdar</b><span>${t('Courses and exams')}</span></div></div>
+  <div class="lang" role="group" aria-label="${t('Language')}"><button type="button" lang="tr" aria-pressed="${!english}">Türkçe</button><button type="button" lang="en" aria-pressed="${english}">English</button></div>
+  <script>
+    document.querySelectorAll('.lang button').forEach(function (button) {
+      button.onclick = function () {
+        try { localStorage.setItem('defterdar-lang', button.lang); } catch (_) {}
+        document.cookie = 'defterdar-lang=' + button.lang + '; path=/; max-age=31536000; samesite=lax';
+        location.replace(location.href);
+      };
+    });
+  </script>
   <main>
-    <h1>Sign in</h1>
-    ${message ? `<div class="error" role="alert">${esc(message)}</div>` : ''}
+    <h1>${english ? 'Sign in' : 'Giriş'}</h1>
+    ${message ? `<div class="error" role="alert">${esc(t(message))}</div>` : ''}
     ${unconfigured ? '' : `<form method="post" action="${esc(action)}">
-      <label for="password">Password</label>
-      <div class="field"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus><button type="button" class="show" aria-label="Show the password" hidden>Show</button></div>
-      <button type="submit">Sign in</button>
+      <label for="password">${t('Password')}</label>
+      <div class="field"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus><button type="button" class="show" data-hide="${t('Hide')}|${t('Hide the password')}" data-show="${t('Show')}|${t('Show the password')}" aria-label="${t('Show the password')}" hidden>${t('Show')}</button></div>
+      <button type="submit">${t('Sign in')}</button>
     </form>
     <script>
       (function () {
@@ -141,8 +167,9 @@ function loginHtml(nextPath: string, errorMessage: string | null, unconfigured =
         show.onclick = function () {
           var hidden = input.type === 'password';
           input.type = hidden ? 'text' : 'password';
-          show.textContent = hidden ? 'Hide' : 'Show';
-          show.setAttribute('aria-label', hidden ? 'Hide the password' : 'Show the password');
+          var text = (hidden ? show.dataset.hide : show.dataset.show).split('|');
+          show.textContent = text[0];
+          show.setAttribute('aria-label', text[1]);
           input.focus();
         };
         input.form.onsubmit = function () { input.type = 'password'; };
@@ -200,7 +227,7 @@ export function createAppGate(options: AppGateOptions = {}) {
       if (sendSignInFile(res, method, pathname)) return true;
       if (pathname === '/login') {
         res.writeHead(503, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
-        res.end(method === 'HEAD' ? undefined : loginHtml('/', null, true));
+        res.end(method === 'HEAD' ? undefined : loginHtml('/', null, true, inEnglish(req)));
         return true;
       }
       if (pathname.startsWith('/api/')) {
@@ -289,7 +316,7 @@ export function createAppGate(options: AppGateOptions = {}) {
           res.writeHead(302, gateHeaders({ location: nextPath })).end();
           return true;
         }
-        const html = loginHtml(nextPath, null);
+        const html = loginHtml(nextPath, null, false, inEnglish(req));
         res.writeHead(200, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
         res.end(method === 'HEAD' ? undefined : html);
         return true;
@@ -298,7 +325,7 @@ export function createAppGate(options: AppGateOptions = {}) {
         const ip = clientIp(req);
         const tooMany = () => {
           res.writeHead(429, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
-          res.end(loginHtml(nextPath, 'Too many attempts. Try again in a few minutes.'));
+          res.end(loginHtml(nextPath, 'Too many attempts. Try again in a few minutes.', false, inEnglish(req)));
           return true;
         };
         if (isThrottled(ip)) return tooMany();
@@ -308,7 +335,7 @@ export function createAppGate(options: AppGateOptions = {}) {
           submitted = form.get('password') || '';
         } catch {
           res.writeHead(400, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
-          res.end(loginHtml(nextPath, 'That did not work. Try again.'));
+          res.end(loginHtml(nextPath, 'That did not work. Try again.', false, inEnglish(req)));
           return true;
         }
         // Again: other attempts may have failed while this body was arriving.
@@ -329,7 +356,7 @@ export function createAppGate(options: AppGateOptions = {}) {
         }
         recordFailure(ip);
         res.writeHead(401, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
-        res.end(loginHtml(nextPath, 'That password is not right.'));
+        res.end(loginHtml(nextPath, 'That password is not right.', false, inEnglish(req)));
         return true;
       }
       res.writeHead(405, gateHeaders({ allow: 'GET, HEAD, POST' })).end();

@@ -135,7 +135,30 @@ describe('moving a class', () => {
   });
 });
 
+describe('the language', () => {
+  test('is chosen in Settings, for the pages, their findings and the address of the sign-in page', async () => {
+    const { chooseLang } = await import('../i18n.ts');
+    app.route('settings/look');
+    button('Türkçe').click();
+    expect([heading(), document.documentElement.lang, localStorage.getItem('defterdar-lang')]).toEqual(['Ayarlar', 'tr', 'tr']);
+    expect(document.cookie).toContain('defterdar-lang=tr');
+    app.route('staff');
+    expect(heading()).toBe('Öğretim Görevlileri');
+    const s = ws.allSessions().find((x) => x.kind === 'Section')!;
+    expect(site.shortTitle(s, ' A1')).toBe(s.course + ' A1 dersi');
+    chooseLang('en');
+    app.route('overview');
+    expect(one('.over h1').textContent).toMatch(/Every class|classes/);
+  });
+});
+
 describe('exams', () => {
+  test('are checked against the weekly classes only when classes continue during the exams', async () => {
+    const { examTeachingSessions } = await import('../core/exams.ts');
+    expect(examTeachingSessions()).toEqual([]);
+    core.data.modelInputs = { ...core.data.modelInputs, rules: { classesDuringExams: true } } as never;
+    expect(examTeachingSessions().length).toBeGreaterThan(0);
+  });
   const final = { type: 'Final', course: 'CS201', demand: 40, duration: 90, taCount: 0, date: '2028-01-10', start: '09:00', end: '10:30', classroom: '' };
   const input = (label: string) => all('.side label.f').find((l) => l.textContent!.startsWith(label))!.querySelector('input')!;
 

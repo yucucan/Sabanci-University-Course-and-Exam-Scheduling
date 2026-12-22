@@ -6,6 +6,7 @@ import { downloadSample } from './book.ts';
 import { useSemesters } from './App.tsx';
 import { Cover, Icon, Modal } from './ui.tsx';
 import { num } from './model.ts';
+import { tServer } from '../serverText.ts';
 import { N, T } from './text.ts';
 
 /** "Fall 2026" from a file called Course_Data_Fall2026.xlsx. */
@@ -41,7 +42,7 @@ export function NewSemester({ first }: { first: boolean }) {
   const back = !first && <a className="back" href="#overview" onClick={() => semesters.stopReading()}>{Icon.left} {T('Back to your semesters')}</a>;
   if (reading?.status === 'ready' && reading.state) {
     const value = name ?? guessName(reading.files);
-    return <Layout title={value || T('New semester')} sub={T('Timetable')} id={'new' + value}>{back}<Ready reading={reading} value={value} onName={setName} busy={s.busy} taken={s.terms.some((t) => t.name === value.trim())} /></Layout>;
+    return <Layout title={value || T('New semester')} sub={T('Course timetable')} id={'new' + value}>{back}<Ready reading={reading} value={value} onName={setName} busy={s.busy} taken={s.terms.some((t) => t.name === value.trim())} /></Layout>;
   }
   return (
     <Layout title="Defterdar" sub={T('Courses and exams')} id="defterdar">
@@ -67,7 +68,7 @@ function Ready({ reading, value, onName, busy, taken }: { reading: Reading; valu
   const w = reading.state!;
   const all = w.courses.flatMap((c) => [...c.sections, ...c.labs]);
   const noRoom = all.flatMap((s) => [s, ...(s.additionalMeetings || [])].filter((m) => m.day && !m.classroom).map(() => s.name)), noTime = all.filter((s) => !s.day).map((s) => s.name);
-  const notes = (reading.report.findings || []).filter((f) => !/^Matching records are updated/.test(f));
+  const notes = (reading.report.findings || []).filter((f) => !/^Matching records are updated/.test(f)).map(tServer);
   const counts: [number, string, string][] = [[w.courses.length, T('course'), T('courses')], [all.length, T('section'), T('sections')], [w.classrooms.length, T('classroom'), T('classrooms')], [w.instructors.length, T('teacher'), T('teachers')], ...(w.exams.length ? [[w.exams.length, T('exam'), T('exams')] as [number, string, string]] : [])];
   return (
     <div>
@@ -80,7 +81,7 @@ function Ready({ reading, value, onName, busy, taken }: { reading: Reading; valu
       )}
       {show && <div className="muted" style={{ maxHeight: 180, overflow: 'auto' }}>{[...new Set([...noRoom, ...noTime])].slice(0, 200).join(', ')}{notes.map((n) => <p key={n} style={{ marginTop: 8 }}>{n}</p>)}</div>}
       <form onSubmit={(e) => { e.preventDefault(); if (value.trim()) void semesters.finishNew(value.trim()); }}>
-        <label className="f">{T('Semester name')}<input value={value} maxLength={120} required placeholder="Fall 2027" onChange={(e) => onName(e.target.value)} />{taken && <small>{T('You already have a semester with this name.')}</small>}</label>
+        <label className="f">{T('Semester name')}<input value={value} maxLength={120} required placeholder={T('Fall') + ' 2027'} onChange={(e) => onName(e.target.value)} />{taken && <small>{T('You already have a semester with this name.')}</small>}</label>
         <div className="acts" style={{ margin: '30px 0 0' }}><button className="primary big" disabled={busy}>{T('Create semester')}</button><button type="button" className="big" onClick={() => semesters.stopReading()}>{T('Choose another file')}</button></div>
       </form>
     </div>

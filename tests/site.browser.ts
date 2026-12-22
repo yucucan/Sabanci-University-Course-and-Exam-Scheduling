@@ -28,6 +28,8 @@ test('from the Excel file to the finished semester and back', async () => {
     const url = 'http://127.0.0.1:' + (server.address() as { port: number }).port;
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     context.setDefaultTimeout(20_000);
+    // The site opens in Turkish; this journey reads the English.
+    await context.addInitScript(() => { if (!localStorage.getItem('defterdar-lang')) localStorage.setItem('defterdar-lang', 'en'); });
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });

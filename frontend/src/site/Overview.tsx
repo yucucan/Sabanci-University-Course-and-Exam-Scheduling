@@ -39,7 +39,7 @@ export function Overview() {
   return (
     <div className="over">
       <div>
-        <h1>{first} {second}</h1>
+        <h1><span>{first}</span> <span>{second}</span></h1>
         <div className="acts">
           {problems ? <a className="btn primary big" href="#problems">{problems === 1 ? T('Fix the conflict') : T('Fix the conflicts')}</a>
             : unplaced ? <a className="btn primary big" href="#timetable/create">{T('Create timetable')}</a>

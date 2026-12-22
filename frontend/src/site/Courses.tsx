@@ -5,10 +5,10 @@ import { checkpoint, workbookBlockPolicy } from '../core/workspace.ts';
 import { useModel } from '../hooks.ts';
 import type { Course } from '../../../shared/workspace.ts';
 import { timetable } from '../timetable/model.ts';
-import { allSessions, classTitle, facultyNames, facultyOf, findings, groupName, grouped, isScheduled, kindOf, num, sessionKey, timeText, who, type Session } from './model.ts';
+import { allSessions, facultyNames, facultyOf, findings, groupName, grouped, isScheduled, kindOf, kindTitle, num, sessionKey, timeText, who, type Session } from './model.ts';
 import { Empty, Found, Head, Icon, listed, Pick, Search, sorted, Switch, usePages } from './ui.tsx';
 import { Mini } from './week.tsx';
-import { N, T } from './text.ts';
+import { N, nameText, T } from './text.ts';
 
 /** Students of a course: those of its lectures, or of its other sections when it has none. */
 export const studentsOf = (c: Course) => (c.sections.length ? c.sections : c.labs).reduce((n, s) => n + (Number(s.demand) || 0), 0);
@@ -94,7 +94,7 @@ export function CoursePage({ index }: { index: number }) {
   const rows = [...course.sections.map((s, i) => ({ s: { ...s, kind: 'Section' }, key: 'sections' as const, i })), ...course.labs.map((s, i) => ({ s: { ...s, kind: 'Lab' }, key: 'labs' as const, i }))];
   const hours = Math.max(0, ...rows.filter((r) => r.key === 'sections').map((r) => String(r.s.pattern || course.patterns || '').split(',')[0].split('+').reduce((n, v) => n + (Number(v) || 0), 0)));
   const facts: [string, string][] = [
-    [T('Department'), m.department?.name || course.department], [T('Faculty'), facultyOf(course) || T('Not set')], [T('Expected students'), num(studentsOf(course))],
+    [T('Department'), nameText(m.department?.name || course.department)], [T('Faculty'), nameText(facultyOf(course)) || T('Not set')], [T('Expected students'), num(studentsOf(course))],
     ...(hours ? [[T('Lecture hours a week'), num(hours)] as [string, string]] : []), ...(course.credits ? [[T('Credits'), String(course.credits)] as [string, string]] : []),
     [T('Level'), Number(/\d+/.exec(course.code)?.[0]?.slice(0, 1) || 0) >= 5 ? T('Graduate') : T('Undergraduate')],
   ];
@@ -120,7 +120,7 @@ export function CoursePage({ index }: { index: number }) {
                 const meetings = sessionsOf(key, i) as Session[];
                 return (
                   <tr key={key + i}>
-                    <td className="name">{meetings[0] ? classTitle(meetings[0]).slice(course.code.length + 1).replace(/^./, (c) => c.toUpperCase()) : kindOf(s)}</td>
+                    <td className="name">{meetings[0] ? kindTitle(meetings[0]) : kindOf(s)}</td>
                     <td className="nw">{meetings.map((x) => <div key={sessionKey(x)}><button type="button" className="link" onClick={() => timetable.open(x)}>{timeText(x)}</button></div>)}{!meetings.length && <span className="muted">{T('Not in the timetable')}</span>}</td>
                     <td>{meetings.map((x) => <div key={sessionKey(x)}>{x.classroom || <span className="muted">{T('No classroom')}</span>}</div>)}</td>
                     <td>{who(s.instructor) || <span className="muted">{T('No instructor')}</span>}</td><td className="r">{num(s.demand)}</td>

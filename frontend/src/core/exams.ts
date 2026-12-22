@@ -1,5 +1,5 @@
 import { data, days, notify, persist, render } from './app.ts';
-import { allSessions, checkpoint, isScheduled, minutes, sessionLabel, unavailableHours } from './workspace.ts';
+import { allSessions, checkpoint, isScheduled, minutes, unavailableHours } from './workspace.ts';
 import { sessionStaff, staffName, staffRole } from './staff.ts';
 import type { Classroom, Exam } from '../../../shared/workspace';
 import type { Session } from './workspace.ts';
@@ -29,7 +29,10 @@ function teachingActiveOn(session: Pick<Session, 'fromDate' | 'toDate' | 'schedu
   const monday=(day: string)=>Date.parse(day+'T00:00:00Z')/86400000-examDayIndex(day);
   return (monday(date)-monday(session.weekAnchor))%14===0;
 }
+// The weekly classes an exam must stay clear of: none, unless the planner said that classes continue
+// during the exams (Place exams keeps the answer in modelInputs.rules).
 function examTeachingSessions(): TeachingSession[]{
+  if(!(data.modelInputs?.rules as {classesDuringExams?: boolean}|undefined)?.classesDuringExams)return [];
   return allSessions().filter(isScheduled).map(session=>({
     ...session,staffEmails:sessionStaff(session).map(person=>person.email)
   }));
@@ -107,7 +110,7 @@ function examFindings(exam: Exam, index: number, exams: Exam[], teaching: Teachi
   for(const session of teaching){
     if(session.day!==days[dayIndex].toUpperCase()||!teachingActiveOn(session,exam.date)||!examOverlap(exam,session))continue;
     if(session.course===exam.course||codes.includes(session.classroom||'')||session.staffEmails.some(email=>proctors.includes(email)))
-      findings.push(t('notice.overlapsWeeklyClass', { session: sessionLabel(session) }));
+      findings.push(t('notice.overlapsWeeklyClass', { session: session.name }));
   }
   for(const [otherIndex,other] of exams.entries()){
     if(otherIndex===index||!examIsAssigned(other)||other.date!==exam.date||!examOverlap(exam,other))continue;

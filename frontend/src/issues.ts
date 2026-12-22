@@ -42,7 +42,7 @@ const NAMED: [RegExp, MessageKey][] = [
 export function issueDescription(issue: Pick<Issue, 'description' | 'text'>): string {
   if (!issue.text || getLang() === 'en') return issue.description;
   const params = Object.fromEntries(
-    Object.entries(issue.text.params).map(([name, value]) => [name, typeof value === 'number' ? num(value) : name === 'reasons' ? value.split(', ').map(issueTitle).join(', ') : tOption(value)]),
+    Object.entries(issue.text.params).map(([name, value]) => [name, typeof value === 'number' ? num(value) : name === 'reasons' ? value.split(', ').map(issueTitle).join(', ') : tOption(value).replace(/ · Meeting (\d+)$/, ' ($1. ders saati)')]),
   );
   return t(issue.text.key, params);
 }

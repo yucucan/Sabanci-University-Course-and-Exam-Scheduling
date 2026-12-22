@@ -7,16 +7,17 @@ import { setTheme, theme, type Theme } from '../core/themes.ts';
 import type { TableKey, WeekDay, Workspace } from '../../../shared/workspace.ts';
 import { useModel } from '../hooks.ts';
 import { useSemesters } from './App.tsx';
-import { dayText } from './model.ts';
+import { dayText, shortDay } from './model.ts';
 import { checkSolver, useSolver } from './run.ts';
 import { Segments } from './ui.tsx';
-import { N, T } from './text.ts';
+import { chooseLang, getLang, type Lang } from '../i18n.ts';
+import { N, nameText, T } from './text.ts';
 
 const PAGES: () => [string, string, () => ReactNode][] = () => [
-  ['look', T('Appearance'), () => <Look />],
+  ['look', T('Language and colours'), () => <Look />],
   ['hours', T('Teaching hours'), () => <Hours />],
   ['buildings', T('Buildings and campus'), () => <><Records table="buildings" title={T('Buildings')} add={T('Add building')} text={(r) => [r.name, N(data.classrooms.filter((c) => c.building === r.name).length, '{n} classroom', '{n} classrooms')]} /><Records gap table="campuses" title={T('Campuses')} add={T('Add campus')} text={(r) => [r.name, '']} /></>],
-  ['departments', T('Departments and faculties'), () => <><Records table="departments" title={T('Departments')} add={T('Add department')} text={(r) => [r.name === r.abbreviation ? r.name : `${r.abbreviation}, ${r.name}`, r.faculty]} /><Records gap table="faculties" title={T('Faculties')} add={T('Add faculty')} text={(r) => [r.name, '']} /></>],
+  ['departments', T('Departments and faculties'), () => <><Records table="departments" title={T('Departments')} add={T('Add department')} text={(r) => [r.name === r.abbreviation ? r.name : `${r.abbreviation}, ${nameText(r.name)}`, nameText(r.faculty)]} /><Records gap table="faculties" title={T('Faculties')} add={T('Add faculty')} text={(r) => [nameText(r.name), '']} /></>],
   ['rooms', T('Classroom types'), () => <Records table="classroomTypes" title={T('Classroom types')} add={T('Add type')} text={(r) => [r.name, N(data.classrooms.filter((c) => c.type === r.name).length, '{n} classroom', '{n} classrooms')]} />],
   ['travel', T('Travel time'), () => <><p className="muted" style={{ marginBottom: 14 }}>{T('No one gets two classes in a row in places that are further apart than the break.')}</p><Records table="buildingTravel" title={T('Between buildings')} add={T('Add time')} text={(r) => [T('{from} to {to}', { from: r.from, to: r.to }), N(Number(r.minutes), '{n} minute', '{n} minutes')]} /><Records gap table="campusTravel" title={T('Between campuses')} add={T('Add time')} text={(r) => [T('{from} to {to}', { from: r.from, to: r.to }), N(Number(r.minutes), '{n} minute', '{n} minutes')]} /></>],
   ['solver', T('Timetable maker'), () => <Maker />],
@@ -39,7 +40,7 @@ const Row = ({ text, note, children }: { text: ReactNode; note?: ReactNode; chil
 
 function Look() {
   const [value, setValue] = useState<Theme>(theme());
-  return <><h2>{T('Appearance')}</h2><Row text={T('Colours')}><Segments<Theme> label={T('Colours')} value={value} choices={[['light', T('Light')], ['dark', T('Dark')], ['auto', T('Same as computer')]]} onChange={(v) => { setTheme(v); setValue(v); }} /></Row></>;
+  return <><h2>{T('Language and colours')}</h2><Row text={T('Language')}><Segments<Lang> label={T('Language')} value={getLang()} choices={[['tr', 'Türkçe'], ['en', 'English']]} onChange={(v) => { chooseLang(v); render(); }} /></Row><Row text={T('Colours')}><Segments<Theme> label={T('Colours')} value={value} choices={[['light', T('Light')], ['dark', T('Dark')], ['auto', T('Same as computer')]]} onChange={(v) => { setTheme(v); setValue(v); }} /></Row></>;
 }
 
 function Hours() {
@@ -61,7 +62,7 @@ function Hours() {
       <h2>{T('Teaching hours')}</h2>
       <p className="muted">{T('Classes can be placed in the green hours. Choose an hour to open or close it.')}</p>
       <div className="hours">
-        <span />{days.map((d) => <b key={d} style={{ fontSize: 13, textAlign: 'center' }}>{dayText(d).slice(0, 3)}</b>)}
+        <span />{days.map((d) => <b key={d} style={{ fontSize: 13, textAlign: 'center' }}>{shortDay(d)}</b>)}
         {m.starts.map((at) => [<span key={at} className="muted" style={{ fontSize: 13, alignSelf: 'center' }}>{clock(at)}</span>, ...days.map((d) => <button type="button" key={d + at} aria-pressed={m.open.has(d + clock(at))} aria-label={`${dayText(d)} ${clock(at)}`} onClick={() => toggle(d, clock(at))}>{m.open.has(d + clock(at)) ? T('Open') : ''}</button>)])}
       </div>
     </>

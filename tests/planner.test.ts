@@ -143,7 +143,7 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     assert.equal((await rpc('run', { job: bad })).value.status, 'failed');
     assert.equal((await rpc('open')).value.revision, before.revision);
     const stale = randomUUID();
-    await rpc('enqueue', { kind: 'exams', revision: before.revision, operation: stale, settings: {} });
+    await rpc('enqueue', { kind: 'exams', revision: before.revision, operation: stale, settings: { avoidTeaching: true } });
     await db.query(
       "UPDATE defterdar.jobs SET status='running',lease=$2,deadline=now()-interval '1 minute',attempts=1 WHERE id=$1",
       [stale, randomUUID()],
@@ -157,6 +157,9 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     const merged = await rpc('apply', { job: stale, operation: randomUUID() });
     assert.equal(merged.code, 200, JSON.stringify(merged.value));
     assert.equal(merged.value.revision, before.revision + 2);
+    // Whether classes continue during the exams is kept with the accepted plan, not before it.
+    assert.equal(edited.state.modelInputs?.rules?.classesDuringExams, undefined);
+    assert.equal(merged.value.state.modelInputs.rules.classesDuringExams, true);
     // A result is used once.
     assert.equal((await rpc('apply', { job: stale, operation: randomUUID() })).code, 409);
     const discard = randomUUID();

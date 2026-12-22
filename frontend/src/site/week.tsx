@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { data, days } from '../core/app.ts';
 import { layoutEvents } from '../core/occupancy.ts';
-import { classTitle, clock, dayText, facultyKey, hoursText, weekHours, isScheduled, minutes, openStarts, sessionKey, timeText, weekDays, weekSlots, type FacultyKey, type Session } from './model.ts';
+import { classTitle, clock, dayText, facultyKey, hoursText, weekHours, isScheduled, minutes, openStarts, sessionKey, shortDay, timeText, weekDays, weekSlots, type FacultyKey, type Session } from './model.ts';
 import { T } from './text.ts';
 
 const TOP = 30;
@@ -113,7 +113,7 @@ export function Heat({ cell, onPick, picked, tall, label }: { cell: (day: string
   return (
     <div className={'heat' + (tall ? ' tall' : '')} style={{ '--days': shown.length } as CSSProperties} role="group" aria-label={label}>
       <div />
-      {shown.map((day) => <div className="d" key={day} data-short={dayText(day).slice(0, 3)}>{dayText(day)}</div>)}
+      {shown.map((day) => <div className="d" key={day} data-short={shortDay(day)}>{dayText(day)}</div>)}
       {hours.map((at) => [
         <div className="h" key={at}>{clock(at)}</div>,
         ...shown.map((day) => {

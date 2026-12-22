@@ -1,16 +1,27 @@
 // The app's language and its labels. Every label has a key in the English catalogue
-// (src/i18n/en.ts), and the Turkish catalogue (src/i18n/tr.ts) gives the text it has; anything it
-// lacks is shown in English. Pages call t('key') while they draw.
+// (src/i18n/en.ts) and in the Turkish one (src/i18n/tr.ts). The workspace and the record dialog call
+// t('key'); the pages' own texts are in src/site/text.ts.
 import { en, type MessageKey } from './i18n/en.ts';
 import { tr } from './i18n/tr.ts';
 
 export type { MessageKey };
 export type Lang = 'en' | 'tr';
 
-// The Turkish version is not ready yet, so the site opens in English whatever was chosen before.
-let lang: Lang = 'en';
-/** The tests use it now, and the Turkish version will. */
+// The site opens in Turkish until English is chosen in Settings. index.html reads the same key before
+// the first paint, and the sign-in page (server/app-gate.ts) the cookie of the same name.
+const KEY = 'defterdar-lang';
+function saved(): Lang {
+  try { return localStorage.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch (_) { return 'tr'; }
+}
+let lang: Lang = saved();
 export const setLang = (next: Lang): void => { lang = next; };
+/** Settings: changes the language and keeps the choice. */
+export function chooseLang(next: Lang): void {
+  setLang(next);
+  document.documentElement.lang = next;
+  try { localStorage.setItem(KEY, next); } catch (_) {}
+  document.cookie = `${KEY}=${next}; path=/; max-age=31536000; samesite=lax`;
+}
 export const getLang = (): Lang => lang;
 
 /** The label for key in the current language; {name} in it is replaced by params.name. */

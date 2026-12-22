@@ -1,23 +1,24 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="tr" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Defterdar</title>
-  <meta name="description" content="Course and exam timetables.">
+  <meta name="description" content="Ders ve sınav programı.">
   <link rel="icon" href="defterdar.svg" type="image/svg+xml">
-  <!-- Before the first paint, so a dark page does not flash white. src/core/themes.ts reads the same key. -->
+  <!-- Before the first paint, so a dark page does not flash white. src/core/themes.ts and src/i18n.ts read the same keys. -->
   <script>
     try {
       var theme = localStorage.getItem('defterdar-theme');
       if (theme === 'auto') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+      if (localStorage.getItem('defterdar-lang') === 'en') document.documentElement.lang = 'en';
     } catch (_) {}
   </script>
   <link rel="stylesheet" href="build/react-app.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip-link" href="#main">İçeriğe geç</a>
   <!-- React (src/site/App.tsx) draws the marbled spine, the top bar and the pages into these. -->
   <div id="spine" aria-hidden="true"></div>
   <header id="top"></header>

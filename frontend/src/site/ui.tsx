@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 import { foldSearch } from '../core/app.ts';
 import { coverOf, ebru, type Marbling } from './ebru.ts';
 import { N, T } from './text.ts';
+import type { SiteText } from '../i18n/site.tr.ts';
 
 // The small parts every page is made of.
 const Line = ({ size, d }: { size: number; d: string }) => (
@@ -48,9 +49,20 @@ export function Switch({ on, onChange, label, children, disabled }: { on: boolea
   );
 }
 
+/** Scrolls a sideways row so that one of its parts is in the middle. */
+export function centre(row: HTMLElement, part: HTMLElement) {
+  const a = row.getBoundingClientRect(), b = part.getBoundingClientRect();
+  row.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
+}
 export function Segments<V extends string>({ value, onChange, choices, label }: { value: V | ''; onChange: (v: V) => void; choices: readonly (readonly [V, string])[]; label: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  // On a narrow screen the row scrolls: the chosen one is brought into it.
+  useEffect(() => {
+    const el = box.current!, on = el.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (on) centre(el, on);
+  }, [value]);
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div ref={box} className="seg" role="group" aria-label={label}>
       {choices.map(([v, text]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{text}</button>)}
     </div>
   );
@@ -246,6 +258,6 @@ export const Empty = ({ title, children, action }: { title: string; children?: R
 );
 export const listed = (items: string[], show = 2): string =>
   items.length > show ? T('{list} and {n} more', { list: items.slice(0, show).join(', '), n: items.length - show }) : items.join(', ');
-export const Found = ({ found, total, one, many }: { found: number; total: number; one: string; many: string }) => (
+export const Found = ({ found, total, one, many }: { found: number; total: number; one: string; many: SiteText }) => (
   <span className="end">{found === total ? N(total, one, many) : T('{found} of {total}', { found, total })}</span>
 );

@@ -449,6 +449,12 @@ export function plannerHandler(
             if (job.kind !== 'import' && newConflicts && (await newConflicts({ kind: job.kind, state, current, settings: job.settings })).length)
               throw new Problem(409, 'This result clashes with changes you made while it was being made. Create it again.');
           }
+          // The plan's answer to "Classes continue during the exams" comes with the plan, and goes with it on undo.
+          const during = job.settings?.avoidTeaching, rules = (state.modelInputs?.rules || {}) as Record<string, unknown>;
+          if (job.kind === 'exams' && typeof during === 'boolean' && during !== Boolean(rules.classesDuringExams)) {
+            state.modelInputs ??= {};
+            state.modelInputs.rules = { ...rules, classesDuringExams: during };
+          }
           label = 'Applied ' + job.kind + ' run';
           await client.query("UPDATE defterdar.jobs SET status='applied',applied_revision=$2 WHERE id=$1", [
             job.id,

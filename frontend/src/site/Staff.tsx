@@ -8,7 +8,7 @@ import { allSessions, busyHours, facultyNames, facultyOfPerson, grouped, hoursTe
 import { blockText } from './Timetable.tsx';
 import { Bar, Empty, Found, Head, Icon, listed, Pick, Search, sorted, usePages } from './ui.tsx';
 import { Key, Mini, Week } from './week.tsx';
-import { N, T } from './text.ts';
+import { N, nameText, T } from './text.ts';
 
 export function Staff() {
   const [query, setQuery] = useState(''), [faculty, setFaculty] = useState(''), [load, setLoad] = useState(''), [sort, setSort] = useState('name');
@@ -32,7 +32,7 @@ export function Staff() {
       <div className="tools">
         <Search value={query} onChange={setQuery} label={T('Search by name or course')} />
         <Pick label={T('Faculty')} value={faculty} onChange={setFaculty} choices={m.faculties} />
-        <Pick label={T('Weekly hours')} value={load} onChange={setLoad} choices={[{ value: 'none', label: T('No classes') }, ...[6, 10, 15, 20].map((n) => ({ value: String(n), label: T('{n} hours or more', { n }) })), { value: 'away', label: T('Has unavailable hours') }]} />
+        <Pick label={T('Weekly hours')} value={load} onChange={setLoad} choices={[{ value: 'none', label: T('Without classes') }, ...[6, 10, 15, 20].map((n) => ({ value: String(n), label: T('{n} hours or more', { n }) })), { value: 'away', label: T('Has unavailable hours') }]} />
         <Found found={found.length} total={m.rows.length} one="{n} person" many="{n} people" />
       </div>
       {rows.length ? (
@@ -40,7 +40,7 @@ export function Staff() {
           <Head sort={sort} onSort={setSort} columns={[{ text: T('Name'), key: 'name' }, { text: T('Week') }, { text: T('Courses') }, { text: T('Faculty') }, { text: T('Weekly hours'), key: 'hours' }]} />
           <tbody>{rows.map((r) => (
             <tr className="go" key={r.index} onClick={() => { location.hash = 'staff/' + r.index; }}>
-              <td className="name"><a href={'#staff/' + r.index}>{r.name}</a></td><td><Mini sessions={r.sessions} /></td><td>{listed(r.courses, 3)}</td><td>{r.faculty}</td><td className="nw"><Bar value={r.hours} max={m.most} width={90} />{hoursText(r.hours)}</td>
+              <td className="name"><a href={'#staff/' + r.index}>{r.name}</a></td><td><Mini sessions={r.sessions} /></td><td>{listed(r.courses, 3)}</td><td>{nameText(r.faculty)}</td><td className="nw"><Bar value={r.hours} max={m.most} width={90} />{hoursText(r.hours)}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -85,7 +85,7 @@ export function PersonPage({ index }: { index: number }) {
     <>
       <a className="back" href="#staff">{Icon.left} {T('Teaching staff')}</a>
       <div className="head">
-        <h1>{personName(m.person)}</h1><span className="muted" style={{ fontSize: 16 }}>{[facultyOfPerson(m.person), T('{n} hours a week', { n: busyHours(m.sessions) })].filter(Boolean).join(', ')}</span>
+        <h1>{personName(m.person)}</h1><span className="muted" style={{ fontSize: 16 }}>{[nameText(facultyOfPerson(m.person)), T('{n} hours a week', { n: busyHours(m.sessions) })].filter(Boolean).join(', ')}</span>
         <span className="grow" /><button type="button" onClick={() => window.print()}>{T('Print')}</button><button type="button" data-action="edit" data-key="instructors" data-index={index}>{T('Edit details')}</button>
         <button type="button" className="primary" onClick={() => setMarking(!marking)}>{marking ? T('Done') : T('Mark unavailable hours')}</button>
       </div>

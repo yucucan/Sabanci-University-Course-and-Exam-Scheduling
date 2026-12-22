@@ -433,7 +433,7 @@ def diagnose_exam_gaps(candidate, original, settings, search_meta=None):
         )
     ways = []
     if (settings or {}).get("avoidTeaching", True):
-        ways.append("Clear 'Avoid teaching during exams' when scheduling finals after weekly classes end.")
+        ways.append("Switch off 'Classes continue during the exams' when the exams are after the last week of classes.")
     if not (settings or {}).get("reschedule", False) and any(e.get("date") for e in original["exams"]):
         ways.append("Enable 'Reallocate assigned exams' so earlier sittings can shift to make room.")
     ways.append(

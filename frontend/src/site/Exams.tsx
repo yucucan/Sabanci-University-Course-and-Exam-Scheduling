@@ -9,8 +9,9 @@ import {
 import { semesters } from '../core/shared.ts';
 import type { Exam, ExamWindow } from '../../../shared/workspace.ts';
 import { getLang } from '../i18n.ts';
+import { tServer } from '../serverText.ts';
 import { useModel } from '../hooks.ts';
-import { facultyNames, facultyOf, num, personName, seatsText, studentsText } from './model.ts';
+import { facultyNames, facultyOf, num, personName, seatsText, siteRules, studentsText } from './model.ts';
 import { useSemesters } from './App.tsx';
 import { Bar, Combo, Empty, Found, Head, listed, Modal, Pick, Search, Segments, Side, sorted, Switch, usePages } from './ui.tsx';
 import { heat } from './week.tsx';
@@ -193,7 +194,7 @@ function Grading({ open, onOpen }: { open: number | 'new' | null; onOpen: (i: nu
           <tbody>{rows.map((r) => (
             <tr className={'go' + (open === r.index ? ' at' : '')} key={r.index} onClick={() => onOpen(r.index)}>
               <td className="name"><button type="button">{examName(r.exam)}</button></td><td className="r">{num(r.exam.demand)}</td><td className="r">{r.helpers || <span className="muted">{T('none')}</span>}</td><td className="nw">{dayMonth(r.exam.date!)}</td>
-              <td className="r">{r.days ?? ''}</td><td className="nw">{r.load !== null ? <><Bar value={r.load} max={m.most} width={220} over={Boolean(r.wrong)} /><span className={r.wrong ? 'no' : ''}>{r.load.toFixed(1)}</span></> : <span className={r.wrong ? 'no' : 'muted'}>{r.days === null ? T('Enter the date grades are due') : r.days > 0 ? T('No assistants yet') : T('No day left to grade')}</span>}</td>
+              <td className="r">{r.days ?? ''}</td><td className="nw">{r.load !== null ? <><Bar value={r.load} max={m.most} width={220} over={Boolean(r.wrong)} /><span className={r.wrong ? 'no' : ''}>{num(Number(r.load.toFixed(1)))}</span></> : <span className={r.wrong ? 'no' : 'muted'}>{r.days === null ? T('Enter the date grades are due') : r.days > 0 ? T('No assistants yet') : T('No day left to grade')}</span>}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -372,7 +373,7 @@ function Periods({ onClose }: { onClose: () => void }) {
 
 function PlaceDialog({ onClose, placed }: { onClose: () => void; placed: number }) {
   const s = useSemesters();
-  const [again, setAgain] = useState(false), [classes, setClasses] = useState(false);
+  const [again, setAgain] = useState(false), [classes, setClasses] = useState(siteRules().classesDuringExams === true);
   if (!s.online) return <Modal title={T('Place exams')} onClose={onClose}><p style={{ margin: '16px 0 24px' }}>{T('Open the site from its address, not from the file, to place the exams.')}</p><button type="button" onClick={onClose}>{T('Close')}</button></Modal>;
   return (
     <Modal title={T('Place exams')} onClose={onClose}>
@@ -388,7 +389,7 @@ function PlaceDialog({ onClose, placed }: { onClose: () => void; placed: number 
 function ExamResult({ now, onLook }: { now: { exams: number; placed: number }; onLook: () => void }) {
   const run = useSemesters().results.exams!, report = run.report || {}, m = report.metrics || run.metrics || {};
   if (run.status === 'failed')
-    return <div className="result"><h1>{T('The exams could not be placed')}</h1><p className="lead" style={{ margin: '14px 0 26px' }}>{run.error}</p><div className="acts" style={{ margin: 0 }}><button type="button" className="big" onClick={() => void semesters.drop('exams')}>{T('Close')}</button></div></div>;
+    return <div className="result"><h1>{T('The exams could not be placed')}</h1><p className="lead" style={{ margin: '14px 0 26px' }}>{tServer(run.error || '')}</p><div className="acts" style={{ margin: 0 }}><button type="button" className="big" onClick={() => void semesters.drop('exams')}>{T('Close')}</button></div></div>;
   const placed = Number(m.placed || 0), wrong = (report.violations || []).length, better = !wrong && placed > now.placed;
   // How the exams spread over the days: one crowded day is worth knowing before accepting.
   const days = new Map<string, number>();

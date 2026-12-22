@@ -5,9 +5,9 @@ import { leadConflictsChecked, scheduleIssues, sessionStaff, staffName } from '.
 import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, unplacedMeetingDuration } from '../core/placement.ts';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import type { Classroom, Instructor } from '../../../shared/workspace.ts';
-import { num, tDay } from '../i18n.ts';
+import { getLang, num, tDay } from '../i18n.ts';
 import subjects from '../../../shared/faculties.json';
-import { N, T } from './text.ts';
+import { N, nameText, T } from './text.ts';
 
 // How the pages name and group what is in the workspace, and what the Problems page finds and suggests.
 
@@ -30,25 +30,36 @@ export function facultyOfPerson(p: Instructor): string {
   if (p.faculty && p.faculty !== 'Imported subjects') return p.faculty;
   return SUBJECTS.get(p.department) || '';
 }
-export const facultyNames = (names: string[]) => [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')).map((value) => ({ value, label: value }));
+export const facultyNames = (names: string[]) => [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')).map((value) => ({ value, label: nameText(value) }));
 
 /** What a class is: a lecture, a lab, a recitation… */
-export function kindOf(s: { sourceType?: string; kind?: string; activityType?: string }): string {
-  const type = s.sourceType || (s.kind === 'Section' ? 'lecture' : (s.activityType || 'Lab').toLowerCase());
-  return ({ lecture: T('Lecture'), recitation: T('Recitation'), discussion: T('Discussion'), lab: T('Lab') } as Record<string, string>)[type] || T('Class');
+type Kind = { sourceType?: string; kind?: string; activityType?: string };
+const kindKey = (s: Kind) => s.sourceType || (s.kind === 'Section' ? 'lecture' : (s.activityType || 'Lab').toLowerCase());
+export function kindOf(s: Kind): string {
+  return ({ lecture: T('Lecture'), recitation: T('Recitation'), discussion: T('Discussion'), lab: T('Lab') } as Record<string, string>)[kindKey(s)] || T('Class');
 }
 /** "ECON 301 recitation", with the section when the course has several of the kind ("AL 102 lecture A1"). */
 export function classTitle(s: Session): string {
   const course = data.courses[s.courseIndex];
   const same = [...(course?.sections || []).map((r) => ({ ...r, kind: 'Section' })), ...(course?.labs || []).map((r) => ({ ...r, kind: 'Lab' }))].filter((r) => kindOf(r) === kindOf(s));
-  const part = same.length > 1 ? ' ' + sectionPart(s) : '';
-  return `${s.course} ${kindOf(s).toLocaleLowerCase('en')}${part}`;
+  return shortTitle(s, same.length > 1 ? ' ' + sectionPart(s) : '');
+}
+/** The same without looking for others of the kind. In Turkish the kind comes last: "AL 102 A1 dersi". */
+export function shortTitle(s: Session, part = ''): string {
+  if (getLang() !== 'tr') return `${s.course} ${kindOf(s).toLowerCase()}${part}`;
+  return `${s.course}${part} ${({ lecture: T('lecture'), recitation: T('recitation'), discussion: T('discussion'), lab: T('lab') } as Record<string, string>)[kindKey(s)] || T('class')}`;
+}
+/** What a class is, with its section when the course has several of the kind: "Lecture A1". */
+export function kindTitle(s: Session): string {
+  const title = classTitle(s), part = ' ' + sectionPart(s);
+  return kindOf(s) + (title.slice(s.course.length).includes(part) && title !== shortTitle(s) ? part : '');
 }
 /** The part of a section's name that tells it apart: A1 of AL102-LEC-A1, B of CS201.B. */
 export const sectionPart = (s: { name: string }): string => s.name.split(/[-.]/).pop() || s.name;
 export const timeText = (s: { day?: string; start?: string; end?: string }): string =>
   isScheduled(s) ? `${dayText(s.day!)} ${s.start} – ${s.end}` : T('No time yet');
 export const dayText = (day: string): string => tDay(day[0].toUpperCase() + day.slice(1).toLowerCase());
+export const shortDay = (day: string): string => tDay(day.slice(0, 3));
 export const seatsText = (n: number) => N(n, '{n} seat', '{n} seats');
 export const studentsText = (n: number) => N(n, '{n} student', '{n} students');
 export const hoursText = (n: number) => N(n, '{n} hour', '{n} hours');
@@ -83,7 +94,7 @@ export const staffEmails = (s: Session) => sessionStaff(s).map((p) => p.email);
 // --- Rules that a planner can switch off (modelInputs.rules) ----------------------------------------
 
 export type Level = 'low' | 'medium' | 'high';
-export interface SiteRules { unavailability?: boolean; capacity?: boolean; together?: boolean; levels?: Record<string, Level> }
+export interface SiteRules { unavailability?: boolean; capacity?: boolean; together?: boolean; classesDuringExams?: boolean; levels?: Record<string, Level> }
 export const siteRules = (): SiteRules => (data.modelInputs?.rules || {}) as SiteRules;
 
 // --- Problems ---------------------------------------------------------------------------------------
@@ -111,7 +122,7 @@ export function groupName(id: string): { program: string; term: string } {
   const [, subject, year] = /^SYN_([A-Z]+)(\d)$/.exec(id) || [];
   if (subject) return { program: T('{subject}, year {year}', { subject, year }), term: '' };
   if (!code) return { program: id, term: '' };
-  return { program: code === 'ALL' ? T('All programs') : PROGRAMS[code] || code, term };
+  return { program: code === 'ALL' ? T('All programs') : nameText(PROGRAMS[code] || code), term };
 }
 const groupStudents = (id: string) => {
   const { program, term } = groupName(id);
@@ -189,7 +200,7 @@ function describe(issue: Issue, byName: Map<string, Session[]>): Problem {
 let last: { key: string; findings: Findings } | null = null;
 /** Everything wrong or worth a look, worked out once for each state of the workspace. */
 export function findings(): Findings {
-  const key = JSON.stringify(data);
+  const key = getLang() + JSON.stringify(data);
   if (last?.key === key) return last.findings;
   const pool = allSessions();
   const byName = grouped(pool, (s) => [s.name]);

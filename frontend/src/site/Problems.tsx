@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { data } from '../core/app.ts';
 import { useModel } from '../hooks.ts';
 import { timetable } from '../timetable/model.ts';
-import { classTitle, findings, freePlaces, isScheduled, kindOf, placeText, roomsAt, seatsText, sessionKey, studentsText, timeText, type Advice, type Problem, type Session } from './model.ts';
+import { classTitle, findings, freePlaces, isScheduled, placeText, roomsAt, seatsText, sessionKey, shortTitle, studentsText, timeText, type Advice, type Problem, type Session } from './model.ts';
 import { Empty } from './ui.tsx';
 import { N, T } from './text.ts';
 
@@ -84,7 +84,7 @@ function Suggestion({ advice: a }: { advice: Advice }) {
   }, [open, a.key]);
   return (
     <div className="li" style={{ alignItems: 'flex-start' }}>
-      <span><b>{s.course} {kindOf(s).toLowerCase()}</b><small>{a.text}. {timeText(s)}</small></span>
+      <span><b>{shortTitle(s)}</b><small>{a.text}. {timeText(s)}</small></span>
       {!a.roomy ? <button type="button" onClick={() => timetable.open(s)}>{T('Open')}</button>
         : !open ? <button type="button" onClick={() => setOpen(true)}>{T('Suggest a room')}</button>
         : rooms.length ? <span className="fixes" style={{ justifyContent: 'flex-end' }}>{rooms.map((r) => <button type="button" key={r.code} onClick={() => timetable.setRoom(s, r.code)}>{r.code}, {seatsText(r.capacity)}</button>)}</span>

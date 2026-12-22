@@ -3,6 +3,7 @@ import { ask } from '../core/confirm.ts';
 import { semesters } from '../core/shared.ts';
 import { useSemesters } from './App.tsx';
 import { Empty, usePages } from './ui.tsx';
+import { getLang } from '../i18n.ts';
 import { T } from './text.ts';
 
 const LABELS: Record<string, () => string> = {
@@ -18,7 +19,7 @@ export const revisionText = (label: string): string => {
   if (/course|run|timetable|schedule/i.test(label)) return T('New timetable');
   return T('Change on the site');
 };
-const when = (value: string) => new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const when = (value: string) => new Date(value).toLocaleString(getLang() === 'tr' ? 'tr' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
 export function History() {
   const s = useSemesters();

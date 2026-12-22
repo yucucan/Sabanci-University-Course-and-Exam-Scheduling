@@ -1,4 +1,4 @@
-import { Component, useEffect, useReducer, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useReducer, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { data } from '../core/app.ts';
 import { shell } from '../core/react-shell.ts';
@@ -7,7 +7,7 @@ import { ask } from '../core/confirm.ts';
 import { useModel } from '../hooks.ts';
 import { findings, personName, seatsText } from './model.ts';
 import { exportExams, exportSemester } from './book.ts';
-import { Combo, Cover, Icon, Menu, Modal, Thumb } from './ui.tsx';
+import { centre, Combo, Cover, Icon, Menu, Modal, Thumb } from './ui.tsx';
 import { Overview } from './Overview.tsx';
 import { Timetable } from './Timetable.tsx';
 import { Problems } from './Problems.tsx';
@@ -21,6 +21,7 @@ import { Help } from './Help.tsx';
 import { History } from './History.tsx';
 import { NewSemester, UpdateFromExcel } from './NewSemester.tsx';
 import { PrintPage } from './Print.tsx';
+import { getLang } from '../i18n.ts';
 import { N, T } from './text.ts';
 
 export function useSemesters() {
@@ -52,7 +53,8 @@ export default function App() {
   // Without a semester there is nothing to look at yet: the page starts with an Excel file.
   const starting = s.online && s.ready && !s.term && !s.error;
   const full = page === 'new' || starting;
-  useEffect(() => { document.body.classList.toggle('full', full); }, [full]);
+  // Before the other effects: they measure the header, which this hides or shows.
+  useLayoutEffect(() => { document.body.classList.toggle('full', full); }, [full]);
   useEffect(() => { window.scrollTo(0, 0); }, [route]);
   if (!s.ready) return <Frame page={page}><div className="empty running"><i /> {T('Opening your semester…')}</div></Frame>;
   if (s.error) return <Frame page={page}><div className="empty"><h1>{T('Your semesters could not be opened')}</h1><p style={{ margin: '12px 0 18px' }}>{s.error}</p><button type="button" className="primary" onClick={() => location.reload()}>{T('Try again')}</button></div></Frame>;
@@ -61,7 +63,7 @@ export default function App() {
   const known = TABS.some(([key]) => key === page) || ['settings', 'help', 'history', 'print'].includes(page);
   return (
     <Frame page={known ? page : 'overview'}>
-      <Guard key={(s.term || '') + route}>
+      <Guard key={(s.term || '') + route + getLang()}>
         {page === 'timetable' ? <Timetable />
           : page === 'problems' ? <Problems />
           : page === 'exams' ? <Exams view={rest[0] || ''} />
@@ -93,7 +95,8 @@ class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
 function Frame({ page, children }: { page: string; children: ReactNode }) {
   const top = document.getElementById('top'), spine = document.getElementById('spine');
   const s = useSemesters();
-  const id = s.term || 'defterdar', name = s.name || 'Fall 2026';
+  const id = s.term || 'defterdar', name = s.name || T('Fall 2026');
+  useEffect(() => { const skip = document.querySelector('.skip-link'); if (skip) skip.textContent = T('Skip to the page'); });
   return (
     <>
       {spine && createPortal(<Cover id={id} name={name} width={240} height={1800} options={{ big: 60, small: 70, whirl: 5 }} className="" />, spine)}
@@ -112,7 +115,7 @@ function Top({ page }: { page: string }) {
   // On a phone the tabs scroll sideways: the open one comes into view.
   useEffect(() => {
     const tabs = document.querySelector<HTMLElement>('.tabs'), open = tabs?.querySelector<HTMLElement>('[aria-current]');
-    if (tabs && open) tabs.scrollLeft = open.offsetLeft - (tabs.clientWidth - open.offsetWidth) / 2;
+    if (tabs && open) centre(tabs, open);
   }, [at]);
   return (
     <>
@@ -185,7 +188,7 @@ function Rename({ id, name, onClose }: { id: string; name: string; onClose: () =
 }
 
 function ExportMenu({ name }: { name: string }) {
-  const title = name || 'Fall 2026';
+  const title = name || T('Fall 2026');
   return (
     <Menu right button={<>{T('Export')} {Icon.down}</>}>
       {(close) => (

@@ -185,6 +185,7 @@ tr.go:hover .mini .bg { fill: var(--paper); }
 
 /* Overview */
 .over { display: grid; grid-template-columns: minmax(380px, 560px) minmax(480px, 1fr); gap: 40px 90px; padding-top: 22px; }
+.over h1 span { display: block; }
 .over h1 { font-size: 43px; line-height: 1.12; letter-spacing: -.02em; }
 .acts { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 44px; }
 .heat { display: grid; grid-template-columns: 48px repeat(var(--days, 5), minmax(0, 1fr)); gap: 5px; margin-top: 16px; }
@@ -230,6 +231,9 @@ tr.go:hover .mini .bg { fill: var(--paper); }
 .side .top button { margin: -4px -10px 0 0; }
 #main.with-side { padding-right: 424px; }
 #main.with-side .head { gap: 10px; }
+/* The open drawer takes width: the chooser gives way, so that the buttons stay on the heading's line. */
+#main.with-side .stepper { flex: 50 1 200px; min-width: 200px; max-width: 356px; }
+#main.with-side .stepper .combo { flex: 1; min-width: 0; }
 dialog { border: 0; border-radius: 14px; padding: 32px 36px; color: var(--ink); background: var(--paper); box-shadow: 0 24px 70px var(--lift); width: 600px; max-width: calc(100vw - 32px); max-height: calc(100vh - 48px); overflow: auto; }
 dialog::backdrop { background: var(--veil); }
 dialog h1, dialog h2#dialog-title { font-size: 26px; font-weight: 720; line-height: 1.2; }

@@ -1,34 +1,31 @@
-// Turkish text by key (src/i18n/en.ts lists every key with its English). Every key must have its
-// Turkish here before the Turkish version opens; until then a missing one shows in English.
+// Turkish text by key (src/i18n/en.ts lists every key with its English).
 import type { MessageKey } from './en.ts';
 
-export const tr: Partial<Record<MessageKey, string>> = {
+export const tr: Record<MessageKey, string> = {
   // app
   'app.classrooms': 'Derslikler',
   'app.courses': 'Dersler',
-
-  // availability
 
   // checks
   'checks.titleClassroomOverlap': 'Derslik çakışması',
   'checks.titleTurnaroundGap': 'Derslik geçiş aralığı ihlali',
   'checks.titleDistributionTotal': 'Dağılım toplamı',
-  'checks.titleInstructorOverlap': 'Öğretim üyesi çakışması',
+  'checks.titleInstructorOverlap': 'Öğretim görevlisi çakışması',
   'checks.titleLinkedLectureOverlap': 'Bağlı ders çakışması',
-  'checks.titleOutsideHours': 'Tanımlı ders saatleri dışında toplantı',
-  'checks.titleOutsideBlockFormat': 'Ders bloğu biçimi dışında toplantı',
+  'checks.titleOutsideHours': 'Tanımlı ders saatleri dışında ders',
+  'checks.titleOutsideBlockFormat': 'Ders bloğu biçimi dışında ders',
   'checks.titleMissingClassroom': 'Derslik eksik',
-  'checks.titleMissingInstructor': 'Öğretim üyesi eksik',
+  'checks.titleMissingInstructor': 'Öğretim görevlisi eksik',
   'checks.titleRoomOverflow': 'Derslik kapasitesi aşımı',
   'checks.titleCohortClash': 'Öğrenci grubu çakışması (aynı bölüm ve dönem)',
   'checks.titleTechnicalMismatch': 'Teknik derslik gereksinimi uyuşmazlığı',
   'checks.titleUnderUtilized': 'Az kullanılan büyük derslik (boşa giden kapasite)',
-  'checks.titleUnplacedSession': 'Yerleşmemiş oturum (zaman bloğu bekliyor)',
+  'checks.titleUnplacedSession': 'Yerleşmemiş ders (saat bekliyor)',
   'checks.titleUnreachableBuildings': 'Art arda ulaşılamayan binalar (yürüme süresi)',
-  'checks.titleClassroomUnavailable': 'Derslik uygun değil',
-  'checks.titleInstructorUnavailable': 'Öğretim üyesi uygun değil',
-  'checks.titleAssistantUnavailable': 'Asistan uygun değil',
-  'checks.titleStaffOverlap': 'Öğretim elemanı çakışması',
+  'checks.titleClassroomUnavailable': 'Derslik müsait değil',
+  'checks.titleInstructorUnavailable': 'Öğretim görevlisi müsait değil',
+  'checks.titleAssistantUnavailable': 'Asistan müsait değil',
+  'checks.titleStaffOverlap': 'Öğretim görevlisi çakışması',
   'checks.titleDailyLimit': 'Günlük ders sınırı aşıldı',
   'checks.titleBlockInfeasible': 'Akademik blok grup uyumsuzluğu: {id}',
   'checks.titleBlockViolation': 'Akademik blok ihlali: {id}',
@@ -37,14 +34,14 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'checks.titleInvalidAssignment': 'Geçersiz {role} ataması',
   'checks.descRefersTo': '{session} için belirtilen {ref} bulunamadı.',
   'checks.descNeedsClassroom': '{session} için bir derslik gerekli.',
-  'checks.descNeedsInstructor': '{session} için bir öğretim üyesi gerekli.',
+  'checks.descNeedsInstructor': '{session} için bir öğretim görevlisi gerekli.',
   'checks.descOverflow': '{session}: {room} dersliğindeki {capacity} koltuğa {demand} öğrenci atandı ({over} kişi fazla).',
   'checks.descUnderused': '{session}, {room} dersliğindeki {capacity} koltuğun yalnızca {demand} tanesini dolduruyor (%{percent}); {unused} koltuk boş kalıyor.',
   'checks.descTechMismatch': '{session} {requirement} istiyor (sınıf gereksinimi), ancak {room} ({type}) dersliğine yerleştirildi.',
   'checks.descUnplaced': '{session} ({demand} öğrenci) için bir gün ve ders bloğu atanmalı.',
   'checks.descOutsideBlocks': '{session} onaylı ders bloklarına uymalı.',
   'checks.descClosedBlock': '{session}, {day} günü {time} saatinde kapalı bir blok kullanıyor.',
-  'checks.descUnavailableWindow': '{session} uygun olunmayan bir zaman aralığıyla çakışıyor ({slot}).',
+  'checks.descUnavailableWindow': '{session} müsait olunmayan bir zaman aralığıyla çakışıyor ({slot}).',
   'checks.descLinkedOverlap': '{a} ile {b}, {day} günü çakışıyor.',
   'checks.descRoomOverlap': '{a} ile {b}, {day} günü {room} dersliğinde çakışıyor ({start}–{end}).',
   'checks.descInstructorOverlap': '{a} ile {b}, {day} günü {person} için çakışıyor.',
@@ -59,10 +56,10 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'checks.descSameDay': '{a} ile {b} aynı gün planlanmalı.',
   'checks.descRuleOverlap': '{a} ile {b}, {day} günü ({start}–{end}) çakışıyor ve "{rule}" kuralını ihlal ediyor.',
   'checks.descDifferentDay': '{a} ile {b}, ikisi de {day} günü planlanmış.',
-  'checks.descSequence': '{a} ({dayA} {startA}), {b} ({dayB} {startB}) oturumundan önce planlanmış.',
+  'checks.descSequence': '{a} ({dayA} {startA}), {b} ({dayB} {startB}) dersinden önce planlanmış.',
   'checks.descNeedsRole': '{session} için bu rolde kayıtlı bir personel gerekli.',
-  'checks.descStaffUnavailable': '{person}, {session} sırasında uygun değil.',
-  'checks.descStaffOverlap': '{person} aynı saatte hem {a} hem {b} oturumuna atanmış.',
+  'checks.descStaffUnavailable': '{person}, {session} sırasında müsait değil.',
+  'checks.descStaffOverlap': '{person} aynı saatte hem {a} hem {b} dersine atanmış.',
   'checks.descDailyLimit': '{person}: {day} günü {hours} saat ders planlanmış; en fazla {max}.',
   'checks.descNoCombinationExists': '{courses} için çakışmasız bir şube birleşimi yok.',
   'checks.descNoCombinationBottleneck': '{courses} için çakışmasız bir şube birleşimi yok (darboğaz: {bottleneck}).',
@@ -73,14 +70,14 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'common.delete': 'Sil',
   'common.department': 'Bölüm',
   'common.hard': 'Zorunlu',
-  'common.instructor': 'Öğretim üyesi',
-  'common.lab': 'Lab',
-  'common.leadInstructor': 'Sorumlu öğretim üyesi',
+  'common.instructor': 'Öğretim görevlisi',
+  'common.lab': 'Laboratuvar',
+  'common.leadInstructor': 'Sorumlu öğretim görevlisi',
   'common.off': 'Kapalı',
   'common.on': 'Açık',
   'common.optionalUseCtrlOrCommand': 'İsteğe bağlı. Tek tek isim seçmek veya kaldırmak için Ctrl ya da Command tuşunu kullanın.',
   'common.soft': 'Esnek',
-  'common.teachingStaff': 'Öğretim elemanları',
+  'common.teachingStaff': 'Öğretim görevlileri',
   'common.unassigned': 'Atanmamış',
 
   // courses
@@ -152,10 +149,10 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'field.firstTeachingDate': 'İlk ders tarihi',
   'field.fromBuilding': 'Çıkış binası',
   'field.fromCampus': 'Çıkış kampüsü',
-  'field.instructors': 'Öğretim elemanları',
+  'field.instructors': 'Öğretim görevlileri',
   'field.invigilator': 'Gözetmen',
-  'field.labRecitationName': 'Lab / problem saati adı',
-  'field.labsAndRecitations': 'Lablar ve problem saatleri',
+  'field.labRecitationName': 'Laboratuvar / problem çözme saati adı',
+  'field.labsAndRecitations': 'Laboratuvarlar ve problem çözme saatleri',
   'field.lastTeachingDate': 'Son ders tarihi',
   'field.latestFinish': 'En geç bitiş',
   'field.linkedLectureSection': 'Bağlı ders şubesi',
@@ -167,8 +164,8 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'field.name': 'Ad',
   'field.noPreference': 'Tercih yok',
   'field.orderRules': 'Sıra kuralları',
-  'field.pattern': 'Desen',
-  'field.patternsCommaSeparated': 'Desenler (virgülle ayrılmış)',
+  'field.pattern': 'Saat dağılımı',
+  'field.patternsCommaSeparated': 'Saat dağılımları (virgülle ayrılmış)',
   'field.percentage': 'Yüzde',
   'field.percentageDistributionOfTheCourse': 'Dersin dönemlere yüzde dağılımı',
   'field.preferredClassroomType': 'Tercih edilen derslik türü',
@@ -187,7 +184,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'field.toBuilding': 'Varış binası',
   'field.toCampus': 'Varış kampüsü',
   'field.useDefaultLab': 'Varsayılanı kullan (Lab)',
-  'field.weekContainingFirstBiweeklyMeeting': 'İlk iki haftalık toplantının olduğu hafta',
+  'field.weekContainingFirstBiweeklyMeeting': 'İki haftada bir yapılan dersin ilk haftası',
   'field.optNotSpecified': 'Belirtilmedi',
   'field.optPlanned': 'Planlandı',
   'field.optOpen': 'Açık',
@@ -205,7 +202,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'field.optDifferentTime': 'Farklı saat',
   'field.optSameDay': 'Aynı gün',
   'field.optDifferentDay': 'Farklı gün',
-  'field.optRecitation': 'Problem saati',
+  'field.optRecitation': 'Problem çözme saati',
   'field.optWeekly': 'Haftalık',
   'field.optBiweekly': 'İki haftada bir',
   'field.optMidterm': 'Ara sınav',
@@ -217,18 +214,6 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'field.optSection': 'Şube',
   'field.code': 'Kod',
   'courses.catalogueEcts': 'Katalog AKTS',
-
-  // footer
-
-  // general
-
-  // guide
-
-  // header
-
-  // nav
-
-  // notFound
 
   // notice
   'notice.previousChangeRestored': 'Önceki değişiklik geri alındı',
@@ -248,11 +233,11 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'notice.firstDateBeforeLast': 'İlk öğretim tarihi sonuncusundan önce olmalı.',
   'notice.dayStartEndTogether': 'Günü, başlangıcı ve bitişi birlikte girin ya da hepsini boş bırakın.',
   'notice.endAfterStart': 'Bitiş saati başlangıç saatinden sonra olmalı.',
-  'notice.instructorBeforeTimes': 'Toplantı saatlerini atamadan önce bir öğretim üyesi seçin.',
-  'notice.classroomForFirstMeeting': 'İlk toplantı için bir derslik seçin.',
+  'notice.instructorBeforeTimes': 'Ders saatlerini atamadan önce bir öğretim görevlisi seçin.',
+  'notice.classroomForFirstMeeting': 'İlk ders saati için bir derslik seçin.',
   'notice.durationRange': 'Süre 1 ile 1.439 dakika arasında olmalı.',
   'notice.expectedStudentsMin': 'Beklenen öğrenci sayısı en az 1 olmalı.',
-  'notice.distinctRoomsForSitting': 'Oturum için farklı ve var olan derslikler seçin.',
+  'notice.distinctRoomsForSitting': 'Sınav için birbirinden farklı derslikler seçin.',
   'notice.coverageList': 'Derslik dağılımı bir liste olmalı.',
   'notice.coveragePerRoom': 'Atanan her derslik için tek bir dağılım girin.',
   'notice.differentStaffPerRoom': 'Her sınav dersliği için farklı bir personel seçin.',
@@ -261,12 +246,12 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'notice.matchExamDuration': 'Atanan başlangıç ve bitiş sınav süresine uymalı.',
   'notice.existingCourseNames': 'Virgülle ayrılmış, var olan ders veya şube adlarını kullanın.',
   'notice.teachingBlockShape': 'Ders blokları :40\'ta başlamalı ve 50 dakika sonra :30\'da bitmeli.',
-  'notice.additionalMeetingsList': 'Ek toplantılar bir liste olmalı.',
-  'notice.additionalMeetingTime': 'Her ek toplantının geçerli bir günü, başlangıç ve bitiş saati olmalı.',
-  'notice.additionalMeetingRoom': 'Her ek toplantı için var olan bir derslik seçin.',
-  'notice.meetingLockBoolean': 'Toplantı saati kilidi doğru ya da yanlış olmalı.',
-  'notice.meetingsFollowBlocks': 'Toplantılar tanımlı ders bloklarına uymalı.',
-  'notice.meetingsSeparateTimes': 'Aynı şubenin veya labın toplantıları farklı saatlerde olmalı.',
+  'notice.additionalMeetingsList': 'Ek ders saatleri bir liste olmalı.',
+  'notice.additionalMeetingTime': 'Her ek ders saatinin geçerli bir günü, başlangıcı ve bitişi olmalı.',
+  'notice.additionalMeetingRoom': 'Her ek ders saati için var olan bir derslik seçin.',
+  'notice.meetingLockBoolean': 'Saat kilidi doğru ya da yanlış olmalı.',
+  'notice.meetingsFollowBlocks': 'Ders saatleri tanımlı bloklara uymalı.',
+  'notice.meetingsSeparateTimes': 'Aynı şubenin ders saatleri çakışmamalı.',
   'notice.expectedWorkspaceObject': 'Bir JSON çalışma alanı nesnesi bekleniyordu.',
   'notice.missingTable': '{table} tablosu eksik.',
   'notice.tableTooLarge': 'Bir tablo 10.000 kayıtlık içe aktarma sınırını aşıyor.',
@@ -277,7 +262,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'notice.invalidCalendar': 'Geçersiz uygunluk takvimi.',
   'notice.invalidCell': 'Geçersiz uygunluk hücresi.',
   'notice.invalidCourseTable': 'Geçersiz ders {table} tablosu.',
-  'notice.invalidWorkbookInputs': 'Geçersiz çalışma kitabı girdileri.',
+  'notice.invalidWorkbookInputs': 'Geçersiz Excel dosyası girdileri.',
   'notice.tableProblem': '{table}: {problem}',
   'notice.inMemoryOnly': 'Değişiklikler yalnızca bellekte. Saklamak için verileri dışa aktarın.',
   'notice.minNotAboveMax': 'En az çalışma saati en fazlayı geçmemeli.',
@@ -297,7 +282,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'notice.removeRoleAssignments': 'Rolünü değiştirmeden önce bu kişinin {role} atamalarını kaldırın.',
   'notice.oneRolePerClass': 'Bir kişinin aynı derste yalnızca bir atama rolü olabilir.',
   'notice.existingStaffForAll': 'Her atama için var olan personel seçin.',
-  'notice.sessionGone': 'Oturum artık yok.',
+  'notice.sessionGone': 'Bu ders artık yok.',
   'notice.notSaved': 'Kaydedilmedi: {problem}',
   'notice.addsConflict': 'Bu değişiklik 1 zorunlu çakışma ekliyor; örneğin {title}: {description}',
   'notice.addsConflicts': 'Bu değişiklik {n} zorunlu çakışma ekliyor; örneğin {title}: {description}',
@@ -305,8 +290,8 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'notice.saveAnywayButton': 'Yine de kaydet',
   'notice.examRoomCapacity': '{demand} öğrenci için derslik kapasitesi {capacity}.',
   'notice.outsideExamWindows': 'İzin verilen sınav aralıklarının dışında.',
-  'notice.classroomIsUnavailable': 'Derslik uygun değil.',
-  'notice.invigilatorIsUnavailable': 'Gözetmen uygun değil.',
+  'notice.classroomIsUnavailable': 'Derslik müsait değil.',
+  'notice.invigilatorIsUnavailable': 'Gözetmen müsait değil.',
   'notice.overlapsWeeklyClass': 'Haftalık ders {session} ile çakışıyor.',
   'notice.overlapsExam': '{course} {type} ile çakışıyor ({shared}).',
   'notice.shareRoom': 'derslik',
@@ -328,7 +313,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'notice.weeklyClassOverlap': 'Haftalık ders çakışması',
   'notice.unavailableSlot': 'Uygun olmayan saat',
   'notice.requestFailed': 'İstek başarısız oldu.',
-  'notice.workbookReadFailed': 'Çalışma kitabı okunamadı.',
+  'notice.workbookReadFailed': 'Excel dosyası okunamadı.',
   'notice.evOverlapFor': '{a} ile {b}, {person} için çakışıyor.',
   'notice.evOverlapOn': '{a} ile {b}, {day} günü çakışıyor.',
   'notice.evOverlapsIn': '{a}, {block} içinde {b} ile çakışıyor.',
@@ -342,30 +327,28 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'occupancy.building': 'Bina',
   'occupancy.campus': 'Kampüs',
 
-  // overview
-
   // planning
   'planning.score': 'Puan',
 
   // records
-  'records.additionalWeeklyMeetings': 'Ek haftalık toplantılar',
-  'records.addMeeting': 'Toplantı ekle',
-  'records.cancel': 'İptal',
+  'records.additionalWeeklyMeetings': 'Haftadaki diğer ders saatleri',
+  'records.addMeeting': 'Ders saati ekle',
+  'records.cancel': 'Vazgeç',
   'records.close': 'Kapat',
   'records.end': 'Bitiş',
   'records.noneAssigned': 'Atanmamış',
   'records.noRoomYet': 'Henüz derslik yok',
   'records.remove': 'Kaldır',
-  'records.removeMeeting': 'Toplantıyı kaldır',
+  'records.removeMeeting': 'Ders saatini kaldır',
   'records.room': 'Derslik',
   'records.saveChanges': 'Değişiklikleri kaydet',
   'records.start': 'Başlangıç',
-  'records.useASeparateMeetingFor': '2 + 1 veya 2 + 2 gibi bölünmüş bir desenin her parçası için ayrı bir toplantı kullanın. Her toplantı art arda bir, iki veya üç ders bloğu kaplayabilir.',
-  'records.youCanAssignTheInstructor': 'Öğretim elemanını, dersliği ve saati sonra atayabilirsiniz.',
+  'records.useASeparateMeetingFor': '2 + 1 veya 2 + 2 gibi bölünmüş derslerde her parça için ayrı bir ders saati ekleyin. Her parça art arda bir, iki veya üç blok sürebilir.',
+  'records.youCanAssignTheInstructor': 'Öğretim görevlisini, dersliği ve saati sonra atayabilirsiniz.',
 
   // role
-  'role.instructor': 'Öğretim üyesi',
-  'role.leadInstructor': 'Sorumlu öğretim üyesi',
+  'role.instructor': 'Öğretim görevlisi',
+  'role.leadInstructor': 'Sorumlu öğretim görevlisi',
   'role.learningAssistant': 'Öğrenme asistanı',
   'role.teachingAssistant': 'Öğretim asistanı',
 
@@ -386,7 +369,7 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'rules.doubleCodedCourse': 'Çift kodlu ders',
   'rules.hardConstraints': 'Zorunlu kısıtlar',
   'rules.importance0100': 'Önem (0–100)',
-  'rules.instructorsFacultyRequest': 'Öğretim elemanları (fakülte talebi)',
+  'rules.instructorsFacultyRequest': 'Öğretim görevlileri (fakülte talebi)',
   'rules.inThisSemestersSchedule': 'Bu dönemin programında',
   'rules.numberOfSections': 'Şube sayısı',
   'rules.openStatus': 'Açılma durumu',
@@ -398,12 +381,6 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'rules.specialApproval': 'Özel onay',
   'rules.suCredit': 'SU kredisi',
   'rules.totalHrsWeek': 'Toplam saat/hafta',
-
-  // semesters
-
-  // shared
-
-  // sidebar
 
   // staff
   'staff.checkConflictsDefault': 'Çakışma kontrolü (varsayılan)',
@@ -417,5 +394,48 @@ export const tr: Partial<Record<MessageKey, string>> = {
   'timetable.savedPlacement': '{session} kaydedildi → {day} {start}–{end}{room}.',
   'timetable.movedPlacement': '{session}, {day} {start}–{end} saatine taşındı.',
 
-  // welcome
+  // the new pages
+  'field.seats': 'Kapasite',
+  'records.moreDetails': 'Diğer bilgiler',
+  'records.addTravel': 'Yol süresi ekle',
+  'records.editTravel': 'Yol süresini düzenle',
+  'records.addASection': 'Şube ekle',
+  'records.editSection': 'Şubeyi düzenle',
+  'records.addLab': 'Laboratuvar veya problem çözme saati ekle',
+  'records.editLab': 'Laboratuvarı veya problem çözme saatini düzenle',
+  'records.addCourse': 'Ders ekle',
+  'records.editCourse': 'Dersi düzenle',
+  'records.addPerson': 'Kişi ekle',
+  'records.editPerson': 'Kişiyi düzenle',
+  'records.addClassroom': 'Derslik ekle',
+  'records.editClassroom': 'Dersliği düzenle',
+  'records.addCampus': 'Kampüs ekle',
+  'records.editCampus': 'Kampüsü düzenle',
+  'records.addBuilding': 'Bina ekle',
+  'records.editBuilding': 'Binayı düzenle',
+  'records.addFaculty': 'Fakülte ekle',
+  'records.editFaculty': 'Fakülteyi düzenle',
+  'records.addDepartment': 'Bölüm ekle',
+  'records.editDepartment': 'Bölümü düzenle',
+  'records.addClassroomType': 'Derslik türü ekle',
+  'records.editClassroomType': 'Derslik türünü düzenle',
+  'app.undo': 'Geri al',
+  'common.save': 'Kaydet',
+  'semester.addBackup': 'Yedeği yükle',
+  'semester.delete': 'Dönemi sil',
+  'semester.deleted': 'Dönem silindi.',
+  'semester.examsApplied': 'Yeni sınav planı kullanılıyor.',
+  'semester.examsReady': 'Sınav planı hazır. Sonuca Sınavlar sayfasından bakın.',
+  'semester.fileTooLarge': '{file} boş ya da 2 MB’tan büyük.',
+  'semester.giveUp': 'Değişiklikten vazgeç',
+  'semester.needsServer': 'Dönemlerle çalışmak için siteyi dosyadan değil, adresinden açın.',
+  'semester.noConnection': 'Siteye ulaşılamıyor. Bağlantınızı kontrol edip yeniden deneyin.',
+  'semester.notExcel': '{file} bir Excel dosyası değil. .xlsx ile biten bir dosya seçin.',
+  'semester.restored': 'Yedekten yüklenen dönem sayısı: {n}.',
+  'semester.runFailed': 'İşlem tamamlanamadı. Nedeni sayfada yazıyor.',
+  'semester.saveFirst': 'Son değişikliğiniz kaydedilene kadar bekleyin.',
+  'semester.timetableApplied': 'Yeni program kullanılıyor.',
+  'semester.timetableReady': 'Program hazır. Program sayfasında karşılaştırın.',
+  'semester.updated': 'Dönem Excel’den güncellendi.',
+  'timetable.roomSet': '{session} artık {room} dersliğinde.',
 };
