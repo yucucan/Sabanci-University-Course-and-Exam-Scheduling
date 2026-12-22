@@ -111,7 +111,7 @@ def verify_courses(state, settings=None, original=None):
     types = {r["name"] for r in state["classroomTypes"]}
     grid = grid_options(state)
     standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
-    rules = [] if rel["hardRulesToSoft"] else relationship_rules(state)
+    rules = [] if rel["hardRulesToSoft"] else relationship_rules(state, rel)
     travel = {} if rel["hardRulesToSoft"] else travel_times(state)
     lec_counts = {c["code"]: len(c["sections"]) for c in state["courses"] if c.get("scheduleStatus") != "Off"}
     grid_labels = {
@@ -270,7 +270,7 @@ def verify_courses(state, settings=None, original=None):
                     errors.append(f"{section['name']} conflicts with {other['name']}")
             events.append(event)
             events_by_day[d].append(event)
-    if not rel["hardRulesToSoft"]:
+    if not rel["hardRulesToSoft"] and rel["academicBlocks"] != "soft":
         for r in state["standardRules"]:
             if (
                 r.get("enforcement", "Hard") == "Hard"

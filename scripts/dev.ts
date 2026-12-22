@@ -14,11 +14,12 @@ import { workLoop } from './worker';
 
 async function seedDefaultDatabaseSemester(db: Database) {
   try {
-    const countRes = await db.query('SELECT count(*)::int AS n FROM defterdar.terms');
+    // Only the first start gets the example: a planner who deleted every semester meant it.
+    const countRes = await db.query('SELECT (SELECT count(*) FROM defterdar.terms)+(SELECT count(*) FROM defterdar.planners) AS n');
     if (Number((countRes.rows[0] as { n?: number } | undefined)?.n ?? 0) > 0) return;
     const candidates = [
-      [path.resolve('local-imports/semester-874cb788d0b0.json'), 'Fall 2026 · Sabancı University'],
-      [path.resolve('local-imports/past-semesters/defterdar/semester-202601.json'), 'Fall 2026-2027 (BannerWeb)'],
+      [path.resolve('local-imports/semester-874cb788d0b0.json'), 'Fall 2026'],
+      [path.resolve('local-imports/past-semesters/defterdar/semester-202601.json'), 'Fall 2026'],
     ] as const;
     for (const [filePath, semesterName] of candidates) {
       try {
@@ -38,7 +39,7 @@ async function seedDefaultDatabaseSemester(db: Database) {
           );
           return true;
         });
-        if (seeded) console.log(`Seeded default PostgreSQL semester: ${semesterName}`);
+        if (seeded) console.log(`Added the starting semester: ${semesterName}`);
         return;
       } catch {}
     }
@@ -119,7 +120,7 @@ async function main() {
       console.warn('Use this terminal for sign-in codes. The separate terminal helper is unavailable.');
     }
     worker = workLoop(db, workerStop.signal);
-    console.log(`Defterdar is available at http://${host}:${port}/#semesters`);
+    console.log(`Defterdar is available at http://${host}:${port}`);
   });
   const stop = () => {
     workerStop.abort();

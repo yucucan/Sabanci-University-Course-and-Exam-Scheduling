@@ -126,7 +126,9 @@ def published_team_caps(state, original=None):
             srow = sec_rows.get(row["section"])
             if not srow or srow.get("type") != "lecture" or not srow.get("instructor"):
                 continue
-            email = names.get(srow["instructor"] + " (coded)") or (srow["instructor"].lower() + "@import.invalid")
+            # Only the lead of a team-taught section ("I11;I12"), written as the workbook writes it.
+            lead = " ".join(str(srow["instructor"]).split(";")[0].split())
+            email = names.get(lead) or names.get(lead + " (coded)") or (lead.lower() + "@import.invalid")
             for offset in range(int(row["length"])):
                 occ[(srow["course"], email, row["day"], int(row["start_slot"]) + offset)] += 1
         for (ccode, email, _, _), cnt in occ.items():

@@ -1,3 +1,0 @@
-/* Schedule review (React). Most styles come from the classic stylesheets (panel, stats, tables). */
-#schedule-changes:focus { outline: none; }
-.disruption-scorecard .actions button[aria-pressed='true'] { box-shadow: none; }

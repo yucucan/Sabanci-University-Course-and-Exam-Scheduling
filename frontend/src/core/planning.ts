@@ -1,11 +1,11 @@
 /* Faculty intake and constraint catalogue aligned with Sabancı University scheduling workflow and Project #467 MIP model. */
 import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.ts';
-import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes, recordTableModel, workbookBlockPolicy } from './workspace.ts';
-import { staffName, staffRole } from './staff.ts';
-import type { BlockPolicy, Constraint, Course, CourseClashWeight, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
+import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes } from './workspace.ts';
+
+import type { BlockPolicy, Constraint, CourseClashWeight, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
 import type { FieldSpec, FormRecord } from './app.ts';
 import type { CohortCheck } from './late.ts';
-import { t, type MessageKey } from '../i18n.ts';
+import { t } from '../i18n.ts';
 import { expose } from './expose.ts';
 
 const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: SoftConstraint[] } = {
@@ -187,88 +187,20 @@ function validatePlanningRecord(record: FormRecord, key: string): string {
   return '';
 }
 
-const planningStages: [MessageKey, MessageKey, MessageKey][]=[
-  ['rules.catalogPreparation','rules.schedulingOfficeFaculties','rules.shareTheTermCourseOpening'],
-  ['rules.facultyIntakeSpreadsheet2','rules.facultiesInternalCollectionSystem','rules.collectCourseTitlesSectionCounts'],
-  ['rules.inventoryConstraintSetupSpreadsheet1','rules.schedulingOffice','rules.loadUniversityTimeStructure08'],
-  ['rules.placementAndChecks','rules.schedulingOffice','rules.reviewCandidateTimeAndRoom'],
-  ['rules.facultyReview2Weeks','rules.facultiesTeachingStaff','rules.shareTheTimetableForThe'],
-  ['rules.publicationPostRegistrationRoomFit','rules.schedulingOfficeFaculties','rules.publishToStudentsFreezeMeeting']
-];
+
 
 // The Rules page (#rules) is drawn by React (frontend/src/rules). These are
 // its models.
 
-// Constraint order: by name or importance (missing last), -desc for descending, then by name.
-function compareConstraints(a: { name?: string; importance?: number | '' }, b: { name?: string; importance?: number | '' }, sort: string): number {
-  const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
-  const byName=String(a.name||'').localeCompare(String(b.name||''),'en',{numeric:true,sensitivity:'base'});
-  let result=byName;
-  if(key==='importance'){
-    const emptyA=a.importance===''||a.importance===undefined,emptyB=b.importance===''||b.importance===undefined;
-    if(emptyA!==emptyB)return emptyA?1:-1;
-    result=Number(a.importance||0)-Number(b.importance||0);
-  }
-  return result*(descending?-1:1)||byName;
-}
-// One group of constraints (hardConstraints or softConstraints) as cards, in `sort` order
-// (the Rules page's order: 'default' lists hard ones by name and soft ones by importance, highest first).
-function constraintGroupModel(key: 'hardConstraints' | 'softConstraints', sort='default'){
-  const groupSort=sort==='default'?(key==='softConstraints'?'importance-desc':'name'):sort;
-  const rules=(data[key] as (Constraint & {importance?: number})[]).map((rule,index)=>({
-    index,name:rule.name,scope:rule.scope,requirement:rule.requirement,importance:rule.importance,
-    staff:Array.isArray(rule.staffEmails)?data.instructors.flatMap((person,personIndex)=>rule.staffEmails!.includes(person.email)?[{index:personIndex,name:staffName(person),role:staffRole(person)}]:[]):[]
-  }));
-  return {key,title:titles[key],hard:key==='hardConstraints',count:rules.length,rules:rules.sort((a,b)=>compareConstraints(a,b,groupSort))};
-}
+
+
 
 /** An academic block on the Rules page: a Different Time rule or a workbook block. */
 export interface BlockRow {
   kind: 'standardRule' | 'workbookBlock'; index?: number; id: string; courses: string; policy: string;
   weight: number; options: {value: string, label: string}[]; status: string;
 }
-// Academic blocks (Different Time standard rules and the workbook's blocks) with their overlap
-// policies and synthetic cohort checks, and the courses whose staff policies can be set in batch.
-function blockPolicyModel(){
-  const policyOpts=['All-Pairs','Multi-Section Choice','Lectures Only','Soft (Weighted)','Off'];
-  const blockWeights=data.modelInputs?.course?.blockWeights||{};
-  const status=(check: CohortCheck, policy: string, blockId: string)=>
-    policy==='Off'?'Off (ignored this term)'
-    :policy==='Soft (Weighted)'?`Soft (weight ${blockWeights[blockId]??50}/100)`
-    :check.coursesChecked.length<=1
-      ?`Single scheduled course (${check.coursesChecked[0]||'none scheduled'})`
-      :check.feasible
-        ?`Feasible (${check.validPathsCount>=25?'25+':check.validPathsCount} conflict-free cohort path${check.validPathsCount===1?'':'s'})`
-        :`Infeasible${check.bottleneckCourses.length?' · bottleneck: '+check.bottleneckCourses.join(', '):''}`;
-  const blocks: BlockRow[]=[];
-  (data.standardRules||[]).forEach((rule,index)=>{
-    if(rule.type!=='Different Time')return;
-    const tokens=rule.elements.split(',').map(v=>v.trim()).filter(Boolean);
-    const pol=rule.blockPolicy||'All-Pairs';
-    blocks.push({kind:'standardRule',index,id:rule.name,courses:tokens.join(', '),policy:pol,
-      weight:rule.importance??50,
-      options:policyOpts.map(value=>({value,label:value==='All-Pairs'?'All-Pairs (default)':value})),status:status(checkBlockCohortFeasibility(data,tokens),pol,rule.name)});
-  });
-  const academicBlocks=data.modelInputs?.course?.tables?.academic_blocks;
-  if(academicBlocks?.length){
-    const byBlock=new Map<string, string[]>();
-    for(const row of academicBlocks){
-      const block=String(row.block),course=String(row.course);
-      if(!byBlock.has(block))byBlock.set(block,[]);
-      if(!byBlock.get(block)!.includes(course))byBlock.get(block)!.push(course);
-    }
-    for(const [blockId,codes] of byBlock.entries()){
-      const pol=workbookBlockPolicy(blockId);
-      blocks.push({kind:'workbookBlock',id:blockId,courses:codes.join(', '),policy:pol,
-        weight:blockWeights[blockId]??50,
-        options:[BLOCK_TEAM_RULE,...policyOpts].map(value=>({value,label:value===BLOCK_TEAM_RULE?t('notice.teamRuleDefault'):value})),status:status(checkBlockCohortFeasibility(data,codes),pol,blockId)});
-    }
-  }
-  const policies=(list: (Section | Lab)[])=>[...new Set(list.map(s=>s.staffPolicy||'Check Conflicts'))].join(', ')||'—';
-  const courses=data.courses.map((c,index)=>({c,index})).filter(({c})=>courseIsEnabled(c)&&(c.sections.length>1||c.labs.length>0))
-    .map(({c,index})=>({index,code:c.code,sections:c.sections.length,sectionPolicies:policies(c.sections),labs:c.labs.length,labPolicies:policies(c.labs)}));
-  return {blocks,courses};
-}
+
 function setBlockPolicy(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: string){
   checkpoint();
   if(block.kind==='standardRule'){
@@ -286,22 +218,7 @@ function setBlockPolicy(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: s
   const saved=persist();render();
   if(saved)notify(block.kind==='standardRule'?t('notice.blockPolicyUpdatedQuoted', { id: block.id }):t('notice.blockPolicyUpdated', { id: block.id }));
 }
-function setBlockWeight(block: Pick<BlockRow, 'kind' | 'index' | 'id'>, value: string | number): boolean {
-  const num=value===''?NaN:Number(value);
-  if(!Number.isInteger(num)||num<0||num>100){notify(t('notice.importanceFrom'));return false;}
-  checkpoint();
-  if(block.kind==='standardRule'){
-    const rule=data.standardRules[block.index!];
-    if(rule)rule.importance=num;
-  }else{
-    data.modelInputs||={};data.modelInputs.course||={};
-    const blockWeights=data.modelInputs.course.blockWeights||={};
-    blockWeights[block.id]=num;
-  }
-  const saved=persist();render();
-  if(saved)notify(t('notice.importanceSaved'));
-  return true;
-}
+
 
 const canonicalPair=(a: string, b: string): [string, string] =>
   a.localeCompare(b)<=0?[a,b]:[b,a];
@@ -354,9 +271,7 @@ function prefillClashWeights(): number {
     }
     if(overlap>0)bump(a.code,b.code,Math.min(100,Math.round(overlap)));
   }
-  checkpoint();
-  data.modelInputs||={};data.modelInputs.course||={};
-  const existing=data.modelInputs.course.clashWeights||[];
+  const existing=data.modelInputs?.course?.clashWeights||[];
   const merged=new Map<string, CourseClashWeight>();
   for(const item of existing)merged.set(`${item.courseA}\n${item.courseB}`,item);
   let added=0;
@@ -366,6 +281,9 @@ function prefillClashWeights(): number {
       added++;
     }
   }
+  if(!added){notify(t('notice.clashWeightsPrefilled', { n: 0 }));return 0;}
+  checkpoint();
+  data.modelInputs||={};data.modelInputs.course||={};
   data.modelInputs.course.clashWeights=[...merged.values()];
   const saved=persist();render();
   if(saved)notify(t('notice.clashWeightsPrefilled', { n: added }));
@@ -400,66 +318,22 @@ function removeClashWeight(rawA: string, rawB: string){
   const saved=persist();render();
   if(saved)notify(t('notice.clashWeightRemoved'));
 }
-// Batch staff conflict policies for one course: labs-coordinator, lecs-team or reset.
-function setCourseStaffPolicies(index: number, mode: string){
-  const course=data.courses[index];if(!course)return;
-  checkpoint();
-  if(mode==='labs-coordinator')course.labs.forEach(l=>{l.staffPolicy='Coordinator Only';});
-  else if(mode==='lecs-team')course.sections.forEach(s=>{s.staffPolicy='Team-Taught Pool';});
-  else{course.sections.forEach(s=>{delete s.staffPolicy;});course.labs.forEach(l=>{delete l.staffPolicy;});}
-  const saved=persist();render();
-  if(saved)notify(t('notice.staffPoliciesUpdated', { course: course.code }));
-}
-
-// A course relationship table (standardRules or orderRules), with each rule's Hard/Soft strength.
-function relationshipTableModel(key: 'standardRules' | 'orderRules', query='', sort=''){
-  const table=recordTableModel(key,{query,sort});
-  return {...table,rows:table.rows.map(row=>({...row,enforcement:data[key][row.index].enforcement}))};
-}
-
-// Hard ⇄ Soft for a constraint: it moves to the other group (keeping its importance, 50 if none).
-// Refused when the other group has a constraint of the same name. Returns the new index, or -1.
-function moveConstraint(key: 'hardConstraints' | 'softConstraints', index: number){
-  const record: Constraint & {importance?: number}=data[key]?.[index],target=key==='hardConstraints'?'softConstraints':'hardConstraints';
-  if(!record)return -1;
-  if(data[target].some((rule: Constraint)=>rule.name===record.name)){notify(t('notice.constraintNameTaken'));return -1;}
-  checkpoint();data[key].splice(index,1);data[target].push({...record,importance:record.importance??50});
-  const saved=persist();render();
-  if(saved)notify(t('notice.strengthChanged'));
-  return data[target].length-1;
-}
-// A soft constraint's importance: a whole number from 0 to 100. Returns false when refused.
-function setConstraintImportance(index: number, value: string | number){
-  const rule=data.softConstraints[index];if(!rule)return false;
-  const number=value===''?NaN:Number(value);
-  if(!Number.isInteger(number)||number<0||number>100){notify(t('notice.importanceFrom'));return false;}
-  if(number===rule.importance)return true;
-  checkpoint();rule.importance=number;const saved=persist();render();if(saved)notify(t('notice.importanceSaved'));
-  return true;
-}
-// A course relationship's Hard/Soft strength.
-function toggleRelationshipStrength(key: 'standardRules' | 'orderRules', index: number){
-  const record=data[key]?.[index];if(!record)return;
-  checkpoint();record.enforcement=record.enforcement==='Hard'?'Soft':'Hard';
-  const saved=persist();render();if(saved)notify(t('notice.strengthChanged'));
-}
-
-const intakeColumns: [MessageKey, (course: Course) => unknown][]=[
-  ['rules.course',c=>c.code],['rules.courseTitle',c=>c.name],['rules.suCredit',c=>c.credits],['rules.openStatus',c=>c.openStatus],
-  ['rules.doubleCodedCourse',c=>c.doubleCodedCourse],['rules.specialApproval',c=>c.specialApproval],['rules.totalHrsWeek',c=>c.weeklyHours],
-  ['records.distOfHours',c=>c.patterns],['field.capacity',c=>c.capacity],['rules.numberOfSections',c=>c.plannedSections],
-  ['rules.capacityOfSection',c=>c.sectionCapacity],['rules.partOfTerm',c=>c.partOfTerm],['rules.courseNotes',c=>c.notes],
-  ['rules.courseCoreqRel',c=>c.corequisites],['field.instructors',c=>c.instructorRequest],['records.classReqs',c=>c.classRequirements],
-  ['rules.correctionStatus',c=>c.correctionStatus],['records.room',c=>c.roomRequest],['rules.inSchedule',c=>c.scheduleStatus||'On']
-];
-// The faculty intake register under the Courses list: one row per course, in catalogue order.
-function intakeRegisterModel(indices=data.courses.map((_,index)=>index)){
-  return {columns:intakeColumns.map(([label])=>label),rows:indices.map(index=>({index,cells:intakeColumns.map(([,value])=>{
-    const cell=value(data.courses[index]);return cell===undefined?'':String(cell);})}))};
-}
 
 
 
-export { planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setBlockWeight, clashWeightsModel, prefillClashWeights, setClashWeight, removeClashWeight, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel };
-// For the scripts and checks that still read these as globals.
-expose({ planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord, planningStages, compareConstraints, constraintGroupModel, blockPolicyModel, setBlockPolicy, setBlockWeight, clashWeightsModel, prefillClashWeights, setClashWeight, removeClashWeight, setCourseStaffPolicies, relationshipTableModel, moveConstraint, setConstraintImportance, toggleRelationshipStrength, intakeColumns, intakeRegisterModel });
+
+
+
+
+
+
+
+
+
+
+export {
+  planningRuleExamples, intakeFields, checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord,
+  setBlockPolicy, clashWeightsModel, prefillClashWeights, setClashWeight, removeClashWeight,
+};
+// For the modules that load earlier (late.ts).
+expose({ checkBlockCohortFeasibility, normalizePlanningData, validatePlanningRecord });

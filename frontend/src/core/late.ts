@@ -2,10 +2,7 @@
 // modules (src/core/index.ts keeps the old script order), so later ones are reached through
 // window, where every module puts its names (expose.ts). This gives those calls their types.
 import type { Instructor, RecordKey, StaffRole, Workspace } from '../../../shared/workspace';
-import type { Issue } from '../IssueCard.tsx';
 import type { FormRecord } from './app.ts';
-import type { RoomCandidate } from './occupancy.ts';
-import type { Session } from './workspace.ts';
 
 /** Who leads a session's teaching team and how strictly their clashes are checked. */
 interface StaffedSession { course?: string; staffPolicy?: string; sourceType?: string }
@@ -18,8 +15,6 @@ export interface CohortCheck {
   /** The search stopped before it could decide. */
   undecided?: boolean;
 }
-
-type Proposal = typeof import('./proposal.ts');
 
 interface Later {
   // workspace.ts
@@ -37,13 +32,7 @@ interface Later {
   leadConflictsChecked(session: StaffedSession): boolean;
   leadPairConflictsChecked(a: StaffedSession, b: StaffedSession): boolean;
   normalizeStaffData(workspace: Workspace): Workspace;
-  scheduleIssues(): Issue[];
-  roomCandidates(session: Session, requiredType: string, spaceWeight: number): RoomCandidate[];
   validateStaffRecord(record: FormRecord, key: RecordKey, index?: number, parent?: number): string;
-  // proposal.ts
-  scheduleSettings: Proposal['scheduleSettings'];
-  computeScheduleMetrics: Proposal['computeScheduleMetrics'];
-  currentRoute(): string;
   // planning.ts
   normalizePlanningData(workspace: Workspace): Workspace;
   checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck;

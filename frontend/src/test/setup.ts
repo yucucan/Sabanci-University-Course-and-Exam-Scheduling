@@ -3,6 +3,9 @@ import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
 window.HTMLElement.prototype.scrollIntoView = function () {};
+window.scrollTo = () => {};
+// The marbled covers are drawn only where there is a canvas.
+window.HTMLCanvasElement.prototype.getContext = () => null;
 // "Are you sure?" questions (src/core/confirm.ts) are answered yes at once; confirm.test.ts answers them itself.
 window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
   this.open = true;

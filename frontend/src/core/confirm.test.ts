@@ -6,6 +6,7 @@ import { click, one } from '../test/dom.ts';
 // test files; here the dialog waits, as in a browser.
 let app: Awaited<ReturnType<typeof boot>>;
 let confirm: typeof import('./confirm.ts');
+const asked = () => new Promise<boolean>((done) => confirm.ask({ text: 'Sure?', action: 'common.delete' }, () => done(true), () => done(false)));
 const dialog = () => one<HTMLDialogElement>('#confirm-dialog');
 
 beforeAll(async () => {
@@ -13,32 +14,33 @@ beforeAll(async () => {
   app = await boot('small');
   confirm = await import('./confirm.ts');
 });
-beforeEach(() => app.route('general'));
+beforeEach(() => app.route('overview'));
 
 test('Delete asks first: Cancel keeps the record, Delete removes it', async () => {
   const { data } = await import('./app.ts');
-  const before = data.softConstraints.length;
-  app.route('rules');
-  const remove = () => click('[data-action="delete"][data-key="softConstraints"]');
+  data.classroomTypes.push({ name: 'Unused' });
+  const before = data.classroomTypes.length;
+  app.route('settings/rooms');
+  const remove = () => click(`[data-action="delete"][data-key="classroomTypes"][data-index="${before - 1}"]`);
   remove();
   expect(dialog().open).toBe(true);
   expect(one('#confirm-question').textContent).toContain('Delete this record?');
   expect(one('#confirm-yes').textContent).toBe('Delete');
   click('#confirm-no');
   expect(dialog().open).toBe(false);
-  expect(data.softConstraints).toHaveLength(before);
+  expect(data.classroomTypes).toHaveLength(before);
   remove();
   click('#confirm-yes');
   expect(dialog().open).toBe(false);
-  expect(data.softConstraints).toHaveLength(before - 1);
+  expect(data.classroomTypes).toHaveLength(before - 1);
 });
 
 test('Escape and leaving the page mean no', async () => {
-  const escaped = confirm.asked({ text: 'Sure?', action: 'common.delete' });
+  const escaped = asked();
   dialog().close();
   dialog().dispatchEvent(new Event('close'));
   expect(await escaped).toBe(false);
-  const left = confirm.asked({ text: 'Sure?', action: 'common.delete' });
+  const left = asked();
   window.dispatchEvent(new Event('hashchange'));
   expect(await left).toBe(false);
   expect(dialog().open).toBe(false);

@@ -579,7 +579,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
     standard = any(s["start"].endswith(":40") for s in candidate.get("timeStructure", []))
     margin = max(0, min(100, float((settings or {}).get("capacityMargin", 0)))) / 100
     types = {t["name"] for t in candidate.get("classroomTypes", [])}
-    rules = [] if rel["hardRulesToSoft"] else relationship_rules(candidate)
+    rules = [] if rel["hardRulesToSoft"] else relationship_rules(candidate, rel)
     travel = {} if rel["hardRulesToSoft"] else travel_times(candidate)
     freeze = bool((settings or {}).get("freezeTimes"))
     team_caps = published_team_caps(candidate, source)

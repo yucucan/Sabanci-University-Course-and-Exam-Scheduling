@@ -1,9 +1,9 @@
 /* Teaching-team schedules. Existing instructor records and URLs stay compatible. */
-import { clone, data, days, f, foldSearch, notify, persist, render, schemas, titles } from './app.ts';
-import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minutes, unavailableHours, workspaceIssues } from './workspace.ts';
-import { dayCodes, overlaps, percentage, roomCandidatesByRoom, roomHref, scheduledSessions, sessionKey, teachingHeatmapRows, windowValid } from './occupancy.ts';
+import { data, f, schemas, titles } from './app.ts';
+import { allSessions, calendarsMeet, isScheduled, minutes, unavailableHours, workspaceIssues } from './workspace.ts';
+import { dayCodes, overlaps, scheduledSessions, sessionKey } from './occupancy.ts';
 import type { Instructor, RecordKey, StaffPolicy, StaffRole, Workspace } from '../../../shared/workspace';
-import type { Issue } from '../IssueCard.tsx';
+import type { Issue } from '../issues.ts';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
 import { english, t, tRole, type MessageKey } from '../i18n.ts';
@@ -27,16 +27,10 @@ const leadPairConflictsChecked = (a: StaffedSession, b: StaffedSession): boolean
     (effectiveStaffPolicy(a) === 'Team-Taught Pool' && effectiveStaffPolicy(b) === 'Team-Taught Pool') ||
     (!a.staffPolicy && !b.staffPolicy && a.sourceType === 'lecture' && b.sourceType === 'lecture')
   ));
-// The teaching-staff pages' filters and order (`view` below). They are React's
-// (frontend/src/staff/view.ts); these are their starting values. `sort` orders the people in scope.
-function staffViewDefaults() {
-  return {roles: [] as string[], faculty: '', department: '', day: '', start: '08:40', end: '19:30', status: '', query: '',
-    slot: null as {day: string, start: string, end: string} | null, weekends: false, sort: 'name'};
-}
-type StaffView = ReturnType<typeof staffViewDefaults>;
+
 const staffName = (person: { name: string; surname: string }) => person.name + ' ' + person.surname;
 const staffRole = (person: { role?: StaffRole }): StaffRole => person.role || 'Instructor';
-const staffHref = (person: { email: string }) => '#instructors/schedule/' + encodeURIComponent(person.email);
+
 const assistantFields: ['teachingAssistant' | 'learningAssistant', StaffRole][] = [['teachingAssistant', 'Teaching Assistant'], ['learningAssistant', 'Learning Assistant']];
 
 // Fills in what older saved workspaces lack: a role for each person, blank assistant fields.
@@ -87,26 +81,6 @@ function sessionStaff(session: TeamFields): Instructor[] {
   });
   return people;
 }
-function staffSessionMap(scheduledOnly = false): Map<string, Session[]> {
-  const byEmail = new Map<string, Session[]>();
-  const byName = new Map(data.instructors.map(p => [staffName(p), p.email]));
-  const emailSet = new Set(data.instructors.map(p => p.email));
-  const add = (email: string | undefined, s: Session) => {
-    if (!email) return;
-    let list = byEmail.get(email);
-    if (!list) { list = []; byEmail.set(email, list); }
-    list.push(s);
-  };
-  for (const s of (scheduledOnly ? scheduledSessions() : allSessions())) {
-    const leadEmail = s.instructor ? byName.get(s.instructor) : '';
-    if (leadEmail) add(leadEmail, s);
-    for (const [field] of assistantFields) {
-      const em = s[field];
-      if (em && em !== leadEmail && emailSet.has(em)) add(em, s);
-    }
-  }
-  return byEmail;
-}
 
 function sessionsForStaff(person: Instructor, scheduledOnly = false): Session[] {
   return (scheduledOnly ? scheduledSessions() : allSessions()).filter(session => sessionStaff(session).some(p => p.email === person.email));
@@ -135,114 +109,6 @@ function staffWindow(person: Instructor, day: string, start: string, end: string
   const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && calendarsMeet(a, b) && !(staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b))));
   return {sessions, busy: sessions.length > 0, blocked: unavailable.length > 0, free: !sessions.length && !unavailable.length, collision};
 }
-function staffStatus(state: Pick<StaffState, 'collision' | 'busy' | 'blocked'>): [string, MessageKey] {
-  if (state.collision || state.busy && state.blocked) return ['conflict', 'staff.scheduleConflict'];
-  if (state.busy) return ['occupied', 'staff.teaching2'];
-  if (state.blocked) return ['blocked', 'common.unavailable2'];
-  return ['free', 'occupancy.free'];
-}
-// A person's teaching hours on `day` (every day when blank), for sorting.
-function staffSortRecord(person: Instructor, sessions: Session[] = sessionsForStaff(person, true), day = '') {
-  return {name: staffName(person), hours: occupiedMinutes(sessions.filter(s => !day || s.day === day)) / 60};
-}
-// Roles, faculty and department narrow the people, in `view.sort` order. Each person's sort record
-// is worked out once (teaching hours only when sorting by them).
-function staffInScope(view: Partial<StaffView> = staffViewDefaults()): Instructor[] {
-  const staffView = {...staffViewDefaults(), ...view}, sort = staffView.sort || 'name';
-  const byEmail = sort.startsWith('hours') ? staffSessionMap(true) : null;
-  return data.instructors.filter(person => (!staffView.roles.length || staffView.roles.includes(staffRole(person))) &&
-    (!staffView.faculty || person.faculty === staffView.faculty) && (!staffView.department || person.department === staffView.department))
-    .map(person => ({person, record: (byEmail ? staffSortRecord(person, byEmail.get(person.email) || [], staffView.day) : {name: staffName(person)}) as FormRecord}))
-    .sort((a, b) => compareRecords(a.record, b.record, sort)).map(({person}) => person);
-}
-// The three teaching-staff pages are drawn by React (frontend/src/staff) from these models (via
-// src/staff/model.ts): the finder (#instructors), the weekly availability heatmap (#instructors/occupancy)
-// and a person's schedule (#instructors/schedule/EMAIL). The page functions below only stand in
-// until React is loaded.
-function staffUnscheduledCount(people: Instructor[]): number {
-  const emails = new Set(people.map(person => person.email));
-  return allSessions().filter(s => !isScheduled(s) && sessionStaff(s).some(p => emails.has(p.email))).length;
-}
-export interface StaffSessionView { key: string; name: string; courseIndex: number; day: string; start: string; end: string; classroom?: string; assignment: string }
-export interface StaffFinderRow {
-  index: number; email: string; href: string; name: string; role: string; department: string; faculty: string; style: string; label: MessageKey;
-  hours: string; min: number; max: number; aboveMax: boolean; sessions: StaffSessionView[]; search: string;
-}
-const staffSessionView = (person: Instructor, s: Session): StaffSessionView => ({key: sessionKey(s), name: s.name, courseIndex: s.courseIndex, day: s.day, start: s.start, end: s.end,
-  classroom: s.classroom, assignment: staffAssignment(person, s)});
-
-// Everything in the finder except the search box: the page keeps it while the user types,
-// so each keystroke only filters these rows again.
-function staffFinderBase(view: Partial<StaffView> = staffViewDefaults()) {
-  const staffView = {...staffViewDefaults(), ...view};
-  const valid = (!staffView.day || dayCodes().includes(staffView.day)) && windowValid(staffView.start, staffView.end), people = staffInScope(staffView);
-  const schedMap = valid ? staffSessionMap(true) : new Map<string, Session[]>();
-  const states = valid ? people.map(person => ({person, ...staffWindow(person, staffView.day, staffView.start, staffView.end, '', schedMap.get(person.email) || [])})) : [];
-  const rows: StaffFinderRow[] = states
-    .filter(state => !staffView.status || (staffView.status === 'free' ? state.free : staffView.status === 'busy' ? state.busy : staffView.status === 'conflict' ? state.collision || state.busy && state.blocked : state.blocked))
-    .map(state => {
-      const person = state.person, [style, label] = staffStatus(state);
-      const personSessions = (schedMap.get(person.email) || []).filter(s => !staffView.day || s.day === staffView.day);
-      // The maximum is per day: with "All days" compare the busiest day, not the week's total.
-      const busiestDay = Math.max(0, ...dayCodes().map(day => occupiedMinutes(personSessions.filter(s => s.day === day)) / 60));
-      return {index: data.instructors.indexOf(person), email: person.email, href: staffHref(person), name: staffName(person), role: staffRole(person),
-        department: person.department, faculty: person.faculty, style, label, hours: (occupiedMinutes(personSessions) / 60).toFixed(1),
-        min: person.min, max: person.max, aboveMax: busiestDay > person.max, sessions: state.sessions.map(s => staffSessionView(person, s)),
-        search: foldSearch(`${staffName(person)} ${person.email} ${staffRole(person)} ${person.faculty} ${person.department}`)};
-    });
-  return {
-    valid, day: staffView.day, start: staffView.start, end: staffView.end, status: staffView.status,
-    matching: people.length, free: states.filter(s => s.free).length, teaching: states.filter(s => s.busy).length,
-    blocked: states.filter(s => s.blocked && !s.busy).length, unscheduled: staffUnscheduledCount(people),
-    noAssistants: !data.instructors.some(p => staffRole(p) !== 'Instructor'), rows
-  };
-}
-
-function staffFinderModel(view: Partial<StaffView> = staffViewDefaults(), base = staffFinderBase(view)) {
-  const query = foldSearch(view.query || '');
-  return {...base, query: view.query || '', rows: query ? base.rows.filter(row => row.search.includes(query)) : base.rows};
-}
-
-const STAFF_NOTES: Record<'blocked' | 'free', MessageKey> = { blocked: 'staff.personalAvailabilityRestriction', free: 'staff.freeForTheEntireInterval' };
-function staffSlotInspectorModel(view: Partial<StaffView> = staffViewDefaults()) {
-  const slot = view.slot;
-  if (!slot) return null;
-  const schedMap = staffSessionMap(true);
-  const states = staffInScope(view).map(person => ({person, ...staffWindow(person, slot.day, slot.start, slot.end, '', schedMap.get(person.email) || [])}));
-  return {...slot, free: states.filter(s => s.free).length, teaching: states.filter(s => s.busy).length, people: states.map(state => {
-    const [style, label] = staffStatus(state);
-    return {email: state.person.email, href: staffHref(state.person), name: staffName(state.person), role: staffRole(state.person), style, label,
-      classes: state.sessions.map(s => s.name).join(', '), note: STAFF_NOTES[state.blocked ? 'blocked' : 'free']};
-  })};
-}
-
-function staffHeatmapModel(view: Partial<StaffView> = staffViewDefaults()) {
-  const people = staffInScope(view), selected = view.slot, schedMap = staffSessionMap(true);
-  const rows = teachingHeatmapRows(days).map(({start, end, days: configured}) => ({start, end, cells: dayCodes().map(day => {
-    if (!configured.has(day)) return {day, none: true as const};
-    const states = people.map(p => staffWindow(p, day, start, end, '', schedMap.get(p.email) || []));
-    const busy = states.filter(s => s.busy).length, percent = percentage(busy, people.length);
-    return {day, start, end, busy, percent, free: states.filter(s => s.free).length, blocked: states.filter(s => s.blocked && !s.busy).length,
-      level: busy ? Math.max(1, Math.ceil(percent / 25)) : 0, selected: selected?.day === day && selected?.start === start};
-  })}));
-  return {days, people: people.length, rows, unscheduled: staffUnscheduledCount(people), inspector: staffSlotInspectorModel(view)};
-}
-
-// A person's assignments and week; null when no staff member has this email.
-function staffScheduleModel(email: string) {
-  const person = data.instructors.find(p => p.email === email);
-  if (!person) return null;
-  const assigned = sessionsForStaff(person), sessions = assigned.filter(isScheduled);
-  // Parallel classes a Coordinator Only or Team-Taught Pool policy allows are not conflicts.
-  const allowed = (a: Session, b: Session) => staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b);
-  const conflicts = dayCodes().reduce((n, day) => n + sessions.filter(s => s.day === day).filter((s, i, list) => list.slice(i + 1).some(other =>
-    overlaps(minutes(s.start), minutes(s.end), minutes(other.start), minutes(other.end)) && calendarsMeet(s, other) && !allowed(s, other))).length, 0);
-  return {
-    person, index: data.instructors.indexOf(person), sessions, conflicts,
-    assigned: assigned.map(s => ({...staffSessionView(person, s), scheduled: isScheduled(s), instructor: s.instructor, roomHref: s.classroom ? roomHref(s.classroom) : ''})),
-    hours: (occupiedMinutes(sessions) / 60).toFixed(1), unscheduled: staffUnscheduledCount([person])
-  };
-}
 
 function validateStaffRecord(record: FormRecord, key: RecordKey, index?: number): string {
   if(key==='instructors'){
@@ -261,22 +127,6 @@ function validateStaffRecord(record: FormRecord, key: RecordKey, index?: number)
   return '';
 }
 
-function staffAssignmentProblems(session: Session): string[] {
-  if(!isScheduled(session))return [];
-  return sessionStaff(session).flatMap(person=>{
-    // The lead's own rule (Coordinator Only, Team-Taught Pool) is applied by roomCandidatesByRoom.
-    if(staffAssignment(person,session)==='Lead instructor')return [];
-    const state=staffWindow(person,session.day,session.start,session.end,sessionKey(session)),reasons: string[]=[];
-    if(state.busy)reasons.push(`${staffName(person)} has another class`);
-    if(state.blocked)reasons.push(`${staffName(person)} is unavailable`);
-    return reasons;
-  });
-}
-// The rooms for a session (roomCandidatesByRoom, occupancy.ts), each also showing the staff's clashes.
-function roomCandidates(session: Session, requiredType: string, spaceWeight: number){
-  const problems=staffAssignmentProblems(session);
-  return roomCandidatesByRoom(session,requiredType,spaceWeight).map(candidate=>({...candidate,reasons:[...new Set([...candidate.reasons,...problems])]}));
-}
 // Every finding: the workspace's (workspaceIssues, workspace.ts), then the staff's.
 function scheduleIssues(): Issue[] {
   const issues=workspaceIssues(),sessions=allSessions();
@@ -317,17 +167,16 @@ function scheduleIssues(): Issue[] {
       if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
     }
   }
-  return issues;
+  // Rules switched off on the Rules page (modelInputs.rules) leave nothing to report.
+  const rules=(data.modelInputs?.rules||{}) as {unavailability?: boolean, capacity?: boolean, together?: boolean};
+  return issues.filter(i=>!(rules.unavailability===false&&/unavailable$/.test(i.title))&&!(rules.capacity===false&&i.title==='Room capacity overflow')
+    &&!(rules.together===false&&/^(Academic block|Student cohort)/.test(i.title)));
 }
 
-function addAssistantExamples(){
-  const examples=window.EXAMPLE_DATA.instructors.filter(p=>staffRole(p)!=='Instructor'&&!data.instructors.some(existing=>existing.email.toLowerCase()===p.email.toLowerCase()||staffName(existing)===staffName(p))&&data.departments.some(d=>d.abbreviation===p.department&&d.faculty===p.faculty));
-  if(!examples.length){notify(t('notice.noExampleAssistants'));return;}
-  checkpoint();data.instructors.push(...clone(examples));const saved=persist();render();if(saved)notify(t('notice.exampleAssistantsAdded', { n: examples.length }));
-}
-
-
-
-export { staffRoles, staffPolicies, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, staffViewDefaults, staffName, staffRole, staffHref, assistantFields, normalizeStaffData, optionLabel, sessionStaff, staffSessionMap, sessionsForStaff, staffAssignment, occupiedMinutes, staffWindow, staffStatus, staffSortRecord, staffInScope, staffUnscheduledCount, staffSessionView, staffFinderBase, staffFinderModel, staffSlotInspectorModel, staffHeatmapModel, staffScheduleModel, validateStaffRecord, staffAssignmentProblems, roomCandidates, scheduleIssues, addAssistantExamples };
-// For the scripts and checks that still read these as globals.
-expose({ staffRoles, staffPolicies, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, staffViewDefaults, staffName, staffRole, staffHref, assistantFields, normalizeStaffData, optionLabel, sessionStaff, staffSessionMap, sessionsForStaff, staffAssignment, occupiedMinutes, staffWindow, staffStatus, staffSortRecord, staffInScope, staffUnscheduledCount, staffSessionView, staffFinderBase, staffFinderModel, staffSlotInspectorModel, staffHeatmapModel, staffScheduleModel, validateStaffRecord, staffAssignmentProblems, roomCandidates, scheduleIssues, addAssistantExamples });
+export {
+  staffRoles, staffPolicies, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, staffName, staffRole,
+  assistantFields, normalizeStaffData, optionLabel, sessionStaff, sessionsForStaff, staffAssignment, occupiedMinutes,
+  staffWindow, validateStaffRecord, scheduleIssues,
+};
+// For the modules that load earlier (late.ts).
+expose({ leadConflictsChecked, leadPairConflictsChecked, staffRole, normalizeStaffData, validateStaffRecord });

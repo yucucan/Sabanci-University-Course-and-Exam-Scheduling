@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { english, getLang, isMessageKey, setLang, t, tAvailability, tDay, tRole, type MessageKey } from './i18n.ts';
+import { english, getLang, isMessageKey, setLang, t, tDay, tRole, type MessageKey } from './i18n.ts';
 import { en } from './i18n/en.ts';
 import { tr } from './i18n/tr.ts';
 
@@ -7,11 +7,10 @@ afterEach(() => setLang('en'));
 
 describe('t', () => {
   test('gives the English, or the Turkish where the catalogue has it', () => {
-    expect(t('nav.courses')).toBe('Courses');
+    expect(t('app.courses')).toBe('Courses');
     setLang('tr');
-    expect(t('nav.courses')).toBe('Dersler');
+    expect(t('app.courses')).toBe('Dersler');
     expect(getLang()).toBe('tr');
-    expect(localStorage.getItem('defterdar-lang')).toBe('tr');
   });
 
   test('falls back to English for a key without Turkish', () => {
@@ -21,19 +20,19 @@ describe('t', () => {
   });
 
   test('fills {placeholders} and leaves unknown ones', () => {
-    expect(t('courses.columnOrder', { column: 'Capacity', order: 'descending' })).toBe('Capacity: descending');
-    expect(t('courses.columnOrder', { column: 'Capacity' })).toBe('Capacity: {order}');
+    expect(t('timetable.roomSet', { session: 'CS 201', room: 'R1' })).toBe('CS 201 is now in R1.');
+    expect(t('timetable.roomSet', { room: 'R1' })).toBe('{session} is now in R1.');
   });
 
   test('shows a missing key as itself rather than blank', () => {
     expect(t('no.suchKey' as MessageKey)).toBe('no.suchKey');
     expect(isMessageKey('no.suchKey')).toBe(false);
-    expect(isMessageKey('nav.courses')).toBe(true);
+    expect(isMessageKey('app.courses')).toBe(true);
   });
 
   test('english() ignores the language', () => {
     setLang('tr');
-    expect(english('nav.courses')).toBe('Courses');
+    expect(english('app.courses')).toBe('Courses');
   });
 });
 
@@ -47,10 +46,8 @@ describe('stored values', () => {
     expect(tDay('Someday')).toBe('Someday');
   });
 
-  test('roles and availability, and values outside the lists as they are', () => {
+  test('roles, and values outside the lists as they are', () => {
     setLang('tr');
-    expect(tAvailability('Unavailable')).toBe('Uygun değil');
-    expect(tAvailability('Maybe')).toBe('Maybe');
     expect(tRole('Lead instructor')).toBe(t('role.leadInstructor'));
     expect(tRole('Dean')).toBe('Dean');
   });

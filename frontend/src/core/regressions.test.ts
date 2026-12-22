@@ -1,24 +1,24 @@
 // Bugs found by the December 2026 frontend review. Each case is a small semester built for it; the
 // expected results are those of the website's solver checks (prototype/semester_check.py).
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { boot } from '../test/boot.ts';
 
 let app: typeof import('./app.ts');
 let ws: typeof import('./workspace.ts');
 let staff: typeof import('./staff.ts');
-let review: typeof import('./schedule-review.ts');
+let review: typeof import('./placement.ts');
 let exams: typeof import('./exams.ts');
 let planning: typeof import('./planning.ts');
-let timetable: typeof import('../timetable/model.ts');
+let site: typeof import('../site/model.ts');
 beforeAll(async () => {
   await boot();
   app = await import('./app.ts');
   ws = await import('./workspace.ts');
   staff = await import('./staff.ts');
-  review = await import('./schedule-review.ts');
+  review = await import('./placement.ts');
   exams = await import('./exams.ts');
   planning = await import('./planning.ts');
-  timetable = await import('../timetable/model.ts');
+  site = await import('../site/model.ts');
 });
 
 type Fields = Record<string, unknown>;
@@ -60,35 +60,9 @@ function semester(courses: Fields[], more: Fields = {}) {
   );
 }
 const errors = () => staff.scheduleIssues().filter((i) => i.severity === 'error').map((i) => i.title);
-const unplaced = () => ws.allSessions().filter((s) => !ws.isScheduled(s)).length;
 const exam = (code: string, more: Fields = {}) => ({ course: code, type: 'Final', duration: 120, demand: 20, invigilator: '', confirmedGroups: '', ...more });
 
-describe('schedule review', () => {
-  test('places a second meeting that has no time yet', () => {
-    semester([course('A1', [section('A1.A', { additionalMeetings: [{ ...open, blocks: 1 }] })])]);
-    expect(unplaced()).toBe(1);
-    review.setScheduleReview(review.buildScheduleReview('review', 50));
-    review.applyScheduleReview();
-    expect(unplaced()).toBe(0);
-  });
-
-  test('places both parts of a 2+1 section and lists both changes', () => {
-    semester([course('A1', [section('A1.A', { ...open, pattern: '2+1' })])]);
-    const made = review.buildScheduleReview('review', 50);
-    expect(made.changes.map((c) => c.changeType)).toEqual(['Newly placed', 'Newly placed']);
-    review.setScheduleReview(made);
-    review.applyScheduleReview();
-    expect(ws.allSessions().map((s) => ws.minutes(s.end) - ws.minutes(s.start)).sort()).toEqual([110, 50]);
-  });
-
-  test('keeps the part of a 2+1 section that found no place visible as unplaced', () => {
-    // One teaching day: the two parts fit in it, but the room and the teacher are free for two hours only.
-    semester([course('A1', [section('A1.A', { ...open, pattern: '2+1' })])], { timeStructure: grid([8, 9]).slice(0, 2) });
-    review.setScheduleReview(review.buildScheduleReview('review', 50));
-    review.applyScheduleReview();
-    expect(ws.allSessions()).toHaveLength(2);
-    expect(unplaced()).toBe(1);
-  });
+describe('free places', () => {
 
   test("does not offer a time at which the section's assistant teaches", () => {
     semester([
@@ -157,7 +131,7 @@ describe('schedule checks agree with the solver', () => {
     semester([course('A1', [section('A1.A')]), course('A2', [], [lab('A2.L', { staffPolicy: 'Coordinator Only', classroom: 'R2' })])]);
     expect(errors()).toEqual([]);
     const target = ws.allSessions()[1];
-    expect(staff.roomCandidates(target, '', 50).filter((c) => !c.reasons.length).map((c) => c.room.code)).toEqual(['R2', 'R3']);
+    expect(site.roomsAt(target).map((r) => r.code)).toEqual(['R2', 'R3']);
   });
 
   test('a rule switched from Soft back to All-Pairs is hard again', () => {
@@ -171,46 +145,8 @@ describe('schedule checks agree with the solver', () => {
   });
 });
 
-describe('timetable editor', () => {
-  test('keeps offering the current time when it is not a teaching block', () => {
-    semester([course('A1', [section('A1.A', { start: '18:40', end: '20:30', sourceType: 'lecture' })])]);
-    const choices = timetable.slotChoices(ws.allSessions()[0], 'MONDAY').map((c) => c.value);
-    expect(choices).toContain('18:40|20:30');
-    expect(choices).toContain('08:40|10:30');
-  });
-
-  test('judges the times of a day without teaching blocks for that day', () => {
-    semester([course('A1', [section('A1.A')]), course('A2', [section('A2.A', { instructor: 'Bob M', day: 'TUESDAY' })])]);
-    const choices = timetable.slotChoices(ws.allSessions()[1], 'SATURDAY');
-    expect(new Set(choices.map((c) => c.value)).size).toBe(choices.length);
-    expect(choices.every((c) => c.label.includes('✓'))).toBe(true); // nobody teaches on Saturday
-  });
-});
-
 describe('exams', () => {
   const windowOf = (date: string, start: string, end: string, more: Fields = {}) => ({ type: 'Final', date, start, end, ...more });
-
-  test('rescheduling never gives the room of an exam that stays to another exam', () => {
-    semester([course('A1', []), course('A2', [])], {
-      classrooms: [room('R1')],
-      examWindows: [windowOf('2027-01-04', '09:00', '11:00')],
-      exams: [exam('A1', { demand: 60, date: '2027-01-04', start: '09:00', end: '11:00', classroom: 'R1' }), exam('A2')],
-    });
-    const made = exams.buildExamReview(false, { rescheduleAssigned: true });
-    expect(made.placements).toEqual([]);
-    expect(made.unallocated.map((u) => u.exam.course).sort()).toEqual(['A1', 'A2']);
-  });
-
-  test('a proctor who is unavailable at the new time is not kept', () => {
-    semester([course('A1', [])], {
-      examWindows: [windowOf('2027-01-04', '09:00', '11:00')],
-      instructors: [person('Ada', 'L'), { ...person('Bob', 'M'), availability: { '0-8': 'Unavailable', '0-9': 'Unavailable', '0-10': 'Unavailable' } }],
-      exams: [exam('A1', { demand: 90, date: '2027-01-05', start: '09:00', end: '11:00', classroom: 'R1', extraRooms: ['R2'], roomDetails: [{ room: 'R2', staff: 'bobm@x.edu', range: '' }] })],
-    });
-    const [placed] = exams.buildExamReview(false, { rescheduleAssigned: true, splitAcrossRooms: true }).placements;
-    expect(placed.assignment.date).toBe('2027-01-04');
-    expect(placed.assignment.roomDetails!.map((d) => d.staff)).toEqual(['', '']);
-  });
 
   test('an empty assistant count falls back to the imported one', () => {
     semester([course('A1', [])], { modelInputs: { exam: { gradingDeadline: '2027-01-06', maxGradingLoad: 10 } } });
@@ -230,34 +166,3 @@ describe('exams', () => {
   });
 });
 
-describe('a run of a shared semester', () => {
-  test('uses the stage and options chosen on the page', async () => {
-    const { sharedSemester } = await import('./shared.ts');
-    const { scheduleSettings } = await import('./proposal.ts');
-    const model = await import('../planning/model.ts');
-    const examPage = await import('../exams/model.ts');
-    const sent: Fields[] = [];
-    vi.spyOn(sharedSemester, 'snapshot').mockReturnValue({ term: '202601', role: 'editor' } as never);
-    vi.spyOn(sharedSemester, 'handle').mockImplementation(async (_action, form) => void sent.push(Object.fromEntries(form as FormData)));
-    const kept = { stage: scheduleSettings.stage, relax: { ...scheduleSettings.relax } };
-    try {
-      scheduleSettings.stage = 'postreg';
-      Object.assign(scheduleSettings.relax, { unlockFixedTimes: false, allowRoomOverflow: true, softRulesAndCohorts: true });
-      model.planning.generate();
-      expect(sent[0]).toMatchObject({ kind: 'courses', freezeTimes: 'on', rel_allowOverflow: 'on', rel_hardRulesToSoft: 'on', rel_academicBlocks: 'soft' });
-      expect(sent[0]).not.toHaveProperty('rel_unlockFixedTimes');
-      scheduleSettings.stage = 'repair';
-      model.planning.generate();
-      expect(sent[1]).toMatchObject({ repairMode: 'on' });
-      Object.assign(exams.examRelaxSettings, { rescheduleAssigned: true, allowSeatOverflow: true });
-      examPage.exams.generate();
-      expect(sent[2]).toMatchObject({ kind: 'exams', reschedule: 'on', rel_examAllowOverflow: 'on' });
-    } finally {
-      scheduleSettings.stage = kept.stage;
-      Object.keys(scheduleSettings.relax).forEach((k) => delete (scheduleSettings.relax as Fields)[k]);
-      Object.assign(scheduleSettings.relax, kept.relax);
-      Object.assign(exams.examRelaxSettings, { rescheduleAssigned: false, allowSeatOverflow: false });
-      vi.restoreAllMocks();
-    }
-  });
-});

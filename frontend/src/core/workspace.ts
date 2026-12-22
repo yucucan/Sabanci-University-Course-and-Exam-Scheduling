@@ -1,13 +1,12 @@
 /* Additional workspace screens. All records remain local to this browser. */
-import type { BlockPolicy, Classroom, Course, Lab, RecordKey, Section, TableKey, Workspace } from '../../../shared/workspace';
-import type { Issue } from '../IssueCard.tsx';
-import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
+import type { BlockPolicy, Classroom, Lab, RecordKey, Section, TableKey, Workspace } from '../../../shared/workspace';
+import type { Issue } from '../issues.ts';
+import { activeEdit, clone, courseIsEnabled, data, days, dialog, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
 import type { FormRecord } from './app.ts';
 import { english, getLang, t, type MessageKey } from '../i18n.ts';
 
 // A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
 const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
-import { asked } from './confirm.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -31,7 +30,6 @@ export interface Timed { day?: string; start?: string; end?: string }
 export type WorkspaceIssue = Issue;
 
 const undoHistory: Workspace[] = [];
-const undoButton = document.querySelector<HTMLButtonElement>('#undo')!;
 function checkpoint() {
   if(workspaceHooks.checkpoint)return workspaceHooks.checkpoint();
   checkpointLocally();
@@ -39,17 +37,15 @@ function checkpoint() {
 function checkpointLocally() {
   undoHistory.push(clone(data));
   if (undoHistory.length > 20) undoHistory.shift();
-  undoButton.disabled = false;
 }
-undoButton.onclick = () => {
+function undoLocally() {
   if (!undoHistory.length) return;
   setData(undoHistory.pop()!);
   const saved = persist();
   dialog.close();
-  undoButton.disabled = !undoHistory.length;
   render();
   if(saved)notify(t('notice.previousChangeRestored'));
-};
+}
 
 // Follow text references when their source record is renamed.
 /** A place that names a record by text: `record[prop]` holds its `toProp` (or, with `member`, lists
@@ -271,24 +267,6 @@ function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
   return record;
 }
 
-// View sorting changes only the visible rows, preserving their edit/delete indices.
-document.addEventListener('click',e=>{
-  const button=(e.target as Element | null)?.closest?.<HTMLElement>('[data-sort]');
-  // React tables (the Courses list) sort in their own models.
-  if(!button||button.closest('[data-react-root]'))return;
-  const wrapper=button.closest<HTMLElement>('.data-table')!,key=wrapper.dataset.key as RecordKey;
-  const parent=wrapper.dataset.parent===undefined?undefined:Number(wrapper.dataset.parent);
-  const records=rowsFor(key,parent),prop=button.dataset.sort!,th=button.closest('th')!;
-  const descending=th.getAttribute('aria-sort')==='ascending';
-  wrapper.querySelectorAll('th[aria-sort]').forEach(h=>h.setAttribute('aria-sort','none'));
-  th.setAttribute('aria-sort',descending?'descending':'ascending');
-  const tbody=wrapper.querySelector('tbody')!;
-  [...tbody.rows].sort((a,b)=>{
-    const x=records[Number(a.dataset.rowIndex)][prop],y=records[Number(b.dataset.rowIndex)][prop];
-    return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(descending?-1:1);
-  }).forEach(row=>tbody.append(row));
-});
-
 function allSessions({includeDisabled=false}={}): Session[] {
   return data.courses.flatMap((course,courseIndex)=>{
     if(!includeDisabled&&!courseIsEnabled(course))return [];
@@ -309,7 +287,7 @@ function sessionRecord(workspace: Workspace, session: Pick<Session, 'kind' | 'co
   return session.meetingIndex?record.additionalMeetings![session.meetingIndex-1]:record;
 }
 function sessionLabel(session: Pick<Session, 'name' | 'meetingIndex'>){return session.meetingIndex?`${session.name} · Meeting ${session.meetingIndex+1}`:session.name;}
-function sessionType(session: Pick<Session, 'kind' | 'activityType'>): string {return session.kind==='Lab'?(session.activityType||'Lab'):session.kind;}
+
 function teachingBlockCount(start: string | undefined, end: string | undefined): number {
   if(!/^(?:[01]\d|2[0-3]):40$/.test(start||'')||!/^(?:[01]\d|2[0-3]):30$/.test(end||''))return 0;
   const elapsed=minutes(end!)-minutes(start!);
@@ -616,76 +594,7 @@ function workspaceIssues(): WorkspaceIssue[] {
   }
   return issues;
 }
-// A list of records (data[key]) as a React table draws it: the schema's columns, and the rows whose
-// text includes `query`, in `sort` order (a column key, -desc for descending; otherwise `order`, or
-// the records' own order). `cell(record,key)` can show a column differently; search and sorting use
-// what is shown, and a sort by a number column compares numbers.
-export interface RecordTableOptions {
-  query?: string;
-  sort?: string;
-  order?: ((a: FormRecord, b: FormRecord) => number) | null;
-  cell?: ((record: FormRecord, column: string) => unknown) | null;
-  parent?: number;
-  link?: ((record: FormRecord, column: string) => { href: string; text?: string } | null | undefined) | null;
-}
-function recordTableModel(key: RecordKey,{query='',sort='',order=null,cell=null,parent,link=null}: RecordTableOptions={}){
-  const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
-  // `link(record, column)` may make a cell a link: {href, text}.
-  const linked=(record: FormRecord,column: string)=>link?.(record,column)||null;
-  const show=(record: FormRecord,column: string): string=>linked(record,column)?.text??String((cell?cell(record,column):undefined)??record[column]??'');
-  const q=foldSearch(query.trim()),descending=sort.endsWith('-desc'),prop=sort.replace('-desc','');
-  const rows=rowsFor(key,parent).map((record,index)=>({index,record,cells:columns.map(c=>show(record,c.key)),
-    links:link?columns.map(c=>linked(record,c.key)?.href||''):null}))
-    .filter(row=>!q||foldSearch(row.cells.join(' ')).includes(q));
-  if(prop){
-    const column=columns.findIndex(c=>c.key===prop);
-    rows.sort((a,b)=>{
-      const x=a.record[prop],y=b.record[prop];
-      const result=typeof x==='number'&&typeof y==='number'?x-y:a.cells[column].localeCompare(b.cells[column],undefined,{numeric:true});
-      return result*(descending?-1:1)||a.index-b.index;
-    });
-  }else if(order)rows.sort((a,b)=>order(a.record,b.record)||a.index-b.index);
-  return {key,parent,title:titles[key],columns,total:rowsFor(key,parent).length,rows:rows.map(({index,cells,links})=>({index,cells,links}))};
-}
 
-// Orders two records by `sort`: a property, -desc for descending. Hours, capacity, importance
-// and score compare as numbers, with blanks last; ties fall back to the code or name.
-function compareRecords(a: FormRecord, b: FormRecord, sort: string): number {
-  const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
-  let result;
-  const av=a[key],bv=b[key];
-  if(['hours','capacity','importance','score'].includes(key)){
-    const emptyA=av===''||av===undefined,emptyB=bv===''||bv===undefined;
-    if(emptyA!==emptyB)return emptyA?1:-1;
-    result=Number(av||0)-Number(bv||0);
-  }else result=String(av||'').localeCompare(String(bv||''),'en',{numeric:true,sensitivity:'base'});
-  return result*(descending?-1:1)||String(a.code||a.name||'').localeCompare(String(b.code||b.name||''),'en',{numeric:true});
-}
-
-// General (#general) is drawn by React (frontend/src/general). This is its model: the record
-// counts, then the university's lists and the minimum travel times, each with its search and column
-// order (`tables`, by key; a list not in it is unfiltered).
-const GENERAL_TABLES: TableKey[]=['campuses','buildings','faculties','departments','classroomTypes','courseTypes','timeStructure'];
-const TRAVEL_TABLES: TableKey[]=['campusTravel','buildingTravel','campusBuildingTravel'];
-function generalModel(tables: Partial<Record<string, { query?: string; sort?: string }>>={}){
-  const list=(key: TableKey)=>{const table={query:'',sort:'',...tables[key]};return {...recordTableModel(key,table),...table};};
-  return {
-    stats:(['campuses','instructors','classrooms','courses'] as const).map(key=>({key,label:titles[key],count:data[key].length,href:key==='campuses'?'general':key})),
-    tables:GENERAL_TABLES.map(list),
-    travel:TRAVEL_TABLES.map(list)
-  };
-}
-
-// Schedule checks (#issues) is drawn by React (frontend/src/checks). This is its model: every finding, the counts per category and severity, and the sidebar badge's summary.
-function scheduleChecksModel(){
-  const issues=later.scheduleIssues(),errors=issues.filter(i=>i.severity==='error').length;
-  window.__lastIssuesSummary={len:issues.length,hard:errors};
-  const count=(category: string)=>issues.filter(i=>category==='capacity'?i.category==='capacity'||!i.category:i.category===category).length;
-  return {
-    issues:issues.map((issue,index)=>({...issue,key:index})),
-    counts:{capacity:count('capacity'),travel:count('travel'),cohort:count('cohort'),waste:count('waste'),errors,warnings:issues.length-errors,total:issues.length}
-  };
-}
 // Import uses a strict shape check before replacing any existing browser data.
 // Checks a parsed JSON file and returns the workspace it holds; throws with the first problem.
 function validateImport(input: unknown): Workspace {
@@ -743,23 +652,15 @@ function validateImport(input: unknown): Workspace {
   }
   return Object.fromEntries(expected.map(key=>[key,candidate[key]])) as Workspace;
 }
-const importFile=document.querySelector<HTMLInputElement>('#import-file')!;
-document.querySelector<HTMLButtonElement>('#import')!.onclick=()=>importFile.click();
-importFile.onchange=async ()=>{
-  const file=importFile.files?.[0];if(!file)return;
-  try{
-    const shared=typeof window.sharedSemesterName==='function'?window.sharedSemesterName():'';
-    // A shared semester is saved through the planner API, which accepts requests up to 4 MB.
-    if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?t('notice.jsonSharedTooLarge'):t('notice.jsonTooLarge'));
-    const next=validateImport(JSON.parse(await file.text()));
-    if(!await asked({ text: shared?t('notice.replaceSharedWithImport', { name: shared }):t('notice.replaceWithImport'), action: 'notice.replaceData' }))return;
-    checkpoint();setData(clone(next));const saved=persist();location.hash='dashboard';render();if(saved)notify(t('notice.workspaceImported'));
-  }catch(error){notify(t('notice.importFailed', { reason: (error as Error).message }));}finally{importFile.value='';}
-};
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();main.focus({preventScroll:true});});
 render();
 
-
-export { undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport };
-// For the scripts and checks that still read these as globals.
-expose({ undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport });
+export {
+  undoHistory, undoLocally, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs,
+  recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
+  sessionLabel, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
+  meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
+  workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
+};
+// For the modules that load earlier (late.ts).
+expose({ checkpoint, renameReferences, recordIdentity, deletionBlock, validateRecordFields, readForm, validateTeachingPlacement });

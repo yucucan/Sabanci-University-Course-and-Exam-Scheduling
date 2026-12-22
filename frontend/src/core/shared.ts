@@ -1,791 +1,535 @@
-import { afterRender, clone, data, downloadJson, esc, main, notify, persistLocally, render, setData, workspaceHooks } from './app.ts';
-import { checkpointLocally, undoHistory, validateImport } from './workspace.ts';
-import { setScheduleReview } from './schedule-review.ts';
-import { setExamReview } from './exams.ts';
-import { feedbackKey } from './feedback.ts';
+// The semesters kept on the local server (server/planner.ts): opening, creating one from Excel, saving
+// edits as they are made, scheduling runs, undo, and removal. When the page is opened without the
+// server (from disk, or in a test page) the workspace stays in this browser instead.
+import { afterRender, clone, data, main, notify, persistLocally, render, setData, workspaceHooks } from './app.ts';
+import { checkpointLocally, undoHistory, undoLocally } from './workspace.ts';
 import type { Workspace } from '../../../shared/workspace';
-import type { HistoricalArchive, Job, ReviewedRun, Revision, RunSettings, TermSummary } from '../semesters/types.ts';
-import type { SemesterSnapshot, SharedSemester } from './shared-session.ts';
-import { asked } from './confirm.ts';
+import type { Job, ReviewedRun, Revision, RunReport, RunSettings, TermSummary } from './semester-types.ts';
 import { t } from '../i18n.ts';
 import { tServer } from '../serverText.ts';
 
-/** A reply of the planner API (server/planner.ts); each action answers with its own fields. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApiReply = Record<string, any>;
 /** An edit waiting to be saved: the state, the revision it was made on, and its operation id. */
-interface Draft { operation: string; revision: number | null | undefined; state: Workspace }
+interface Draft { operation: string; revision: number; state: Workspace }
+type RunKind = 'courses' | 'exams';
 
-// The open shared semester, for the React pages (src/semesters, Schedule review, exams): its
-// snapshot, subscribe and actions.
-const sharedSemester = {} as SharedSemester;
+/** An Excel file being read: into a new semester, or over the open one. */
+/** An id for a new record, change or run. Only secure pages have randomUUID. */
+const newId = (): string =>
+  crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 
-(() => {
-  const localPersist = persistLocally;
-  const undoButton = document.querySelector<HTMLButtonElement>('#undo')!;
-  const exportButton = document.querySelector<HTMLButtonElement>('#export')!;
-  const localUndo = undoButton.onclick!;
-  const localCheckpoint = checkpointLocally;
-  let ownRevisions: number[] = [];
-  workspaceHooks.checkpoint = function () {
-    if (!term) localCheckpoint();
-  };
-  const badge = document.createElement('a');
-  badge.href = '#semesters';
-  badge.setAttribute('aria-live', 'polite');
-  document.querySelector('header small')!.after(badge);
-  let user: SemesterSnapshot['user'],
-    term: string | null | undefined,
-    revision: number | null | undefined,
-    baseline: Workspace | null | undefined,
-    localState: Workspace | null | undefined,
-    role: SemesterSnapshot['role'],
-    savedName = '',
-    pending: Draft | null | undefined,
-    saving = false;
-  let initialized = false;
-  let choosingAccount = false;
-  let session: Promise<void> | undefined,
-    terms: TermSummary[] = [],
-    jobs: Job[] = [],
-    revisions: Revision[] = [],
-    historicalArchive: HistoricalArchive | null = null,
-    report: ReviewedRun | null = null,
-    comparison: ReviewedRun | null = null,
-    message = '',
-    error = '',
-    refreshTimer: ReturnType<typeof setTimeout> | undefined;
-  let refreshing = false,
-    generation = 0,
-    loginEmail = '',
-    inspectedSection = '',
-    busy = false;
-  let pollFailures = 0;
-  // ?storage=local keeps the browser workspace: no database semester is opened automatically.
-  const localOnly = (() => {
-    try {
-      return new URLSearchParams(location.search).get('storage') === 'local';
-    } catch {
-      return false;
-    }
-  })();
-  // Lets the topbar's Import and Restore actions say that they replace a shared semester.
-  window.sharedSemesterName = () => (term ? savedName : '');
-  const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
-  const isHttpHost =
-    !isJsdomEnv &&
-    typeof fetch === 'function' &&
-    typeof location !== 'undefined' &&
-    /^https?:$/i.test(location.protocol || '');
-  const dbHeaderBar = document.createElement('div');
-  dbHeaderBar.id = 'db-header-bar';
-  dbHeaderBar.className = 'db-header-bar';
-  dbHeaderBar.hidden = true;
-  document.querySelector('header > div')?.append(dbHeaderBar);
-  const current = () => location.hash.split('/')[0] === '#semesters';
-  const key = () => 'semester-draft:' + user!.id + ':' + term;
-  function status(value: string) {
-    badge.textContent = term ? savedName + ' · ' + value : '';
-  }
-  function remember() {
-    if (!pending) return;
-    try {
-      sessionStorage.setItem(key(), JSON.stringify(pending));
-    } catch {
-      status(t('notice.draftInMemory'));
-    }
-  }
-  async function api(action: string, fields: object = {}): Promise<ApiReply> {
-    if (typeof fetch !== 'function' || location.protocol === 'file:')
-      throw Error(t('semesters.runNpmStart'));
-    const res = await fetch('/api/planner', {
+export interface Reading {
+  mode: 'new' | 'update';
+  files: string[];
+  status: 'reading' | 'ready' | 'failed';
+  error: string;
+  /** The semester as the file leaves it, and what the import said about it. */
+  state: Workspace | null;
+  report: RunReport;
+}
+
+export interface SemesterSnapshot {
+  /** The server is there: semesters can be created, saved and scheduled. */
+  online: boolean;
+  /** The first semester has been opened, or there is none. */
+  ready: boolean;
+  /** Why the semesters could not be opened. */
+  error: string;
+  /** Signed in with the site password, so there is something to sign out of. */
+  cloud: boolean;
+  terms: TermSummary[];
+  /** The open semester, or null for the workspace of this browser. */
+  term: string | null;
+  name: string;
+  revision: number;
+  /** An edit is not saved yet; `saveError` says why when it could not be. */
+  pending: boolean;
+  saveError: string;
+  busy: boolean;
+  canUndo: boolean;
+  jobs: Job[];
+  history: Revision[];
+  /** Finished runs that wait for a decision. */
+  results: Partial<Record<RunKind, ReviewedRun>>;
+  reading: Reading | null;
+}
+
+const ACTIVE = 'active-semester';
+const HIDDEN_RUNS = 'defterdar-hidden-runs';
+/** The largest Excel file the server takes. */
+export const MAX_BOOK_BYTES = 2_000_000;
+
+const isJsdom = /jsdom/i.test(navigator.userAgent || '');
+const online = !isJsdom && typeof fetch === 'function' && /^https?:$/i.test(location.protocol || '');
+
+let ready = !online,
+  error = '',
+  cloud = false,
+  user: { id: string } | null = null,
+  terms: TermSummary[] = [],
+  term: string | null = null,
+  name = '',
+  revision = 0,
+  baseline: Workspace | null = null,
+  pending: Draft | null = null,
+  saving = false,
+  saveError = '',
+  busy = false,
+  ownRevisions: number[] = [],
+  jobs: Job[] = [],
+  history: Revision[] = [],
+  results: SemesterSnapshot['results'] = {},
+  reading: Reading | null = null,
+  draftTerm: string | null = null,
+  localState: Workspace | null = null;
+
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((listener) => listener());
+
+const store = {
+  get: (key: string) => {
+    try { return sessionStorage.getItem(key); } catch { return null; }
+  },
+  set: (key: string, value: string) => {
+    try { sessionStorage.setItem(key, value); } catch {}
+  },
+  drop: (key: string) => {
+    try { sessionStorage.removeItem(key); } catch {}
+  },
+};
+const draftKey = () => 'semester-draft:' + user!.id + ':' + term;
+
+async function api(action: string, fields: object = {}): Promise<ApiReply> {
+  if (!online) throw Error(t('semester.needsServer'));
+  let res: Response;
+  try {
+    res = await fetch('/api/planner', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, term, ...fields }),
     });
-    let value;
-    try {
-      value = await res.json();
-    } catch {
-      throw Error(t('notice.sharedUnavailable'));
-    }
-    if (!res.ok) throw Error(value.error || t('notice.requestFailed'));
-    return value;
+  } catch {
+    throw Error(t('semester.noConnection'));
   }
-  function assignIds() {
-    function identify(rows: { _id?: string }[]) {
-      for (const row of rows) row._id ||= feedbackKey();
-    }
-    for (const rows of Object.values(data)) if (Array.isArray(rows)) identify(rows);
-    for (const c of data.courses) for (const rows of [c.sections, c.labs, c.distributions]) identify(rows);
+  // The site password ran out: the sign-in page comes back to this one.
+  if (res.status === 401) {
+    location.assign('/login?next=' + encodeURIComponent('/' + location.hash));
+    return new Promise(() => {}); // the page is on its way out: nothing more to say on it
   }
-  function sameValue(a: any, b: any): boolean {
-    if (a === b) return true;
-    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
-    const keys = Object.keys(a);
-    if (keys.length !== Object.keys(b).length) return false;
-    return keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
-  }
-  async function flush() {
-    if (!pending || saving) return;
-    saving = true;
-    const draft = pending;
-    let again = false;
-    try {
-      status(t('notice.saving'));
-      const saved = await api('save', draft);
-      revision = saved.revision;
-      baseline = saved.state;
-      ownRevisions.push(saved.operationRevision ?? saved.revision);
-      if (ownRevisions.length > 20) ownRevisions.shift();
-      error = '';
-      if (pending !== draft) {
-        // Edits made while this save was in flight: send them next. They were made on top of the
-        // draft, so when the saved state is exactly the draft (nobody else changed anything) they
-        // start from the new revision; otherwise they keep the draft's base and the server merges
-        // them like any other concurrent change. Starting from the old base when the draft is
-        // already saved would make a field edited twice (Available, Preferred, Unavailable) look
-        // like a conflict with the first save.
-        if (sameValue(saved.state, draft.state)) pending.revision = saved.revision;
-        again = true;
-        remember();
-        status(t('notice.saving'));
-      } else {
-        setData(clone(baseline!));
-        pending = null;
-        sessionStorage.removeItem(key());
-        status(t('notice.savedRevision', { n: String(revision) }));
-      }
-    } catch (e) {
-      error = (e as Error).message;
-      status(t('notice.unsavedDraftOpen'));
-    } finally {
-      saving = false;
-      if (again) void flush();
-      else render();
-    }
-  }
-  workspaceHooks.persist = function () {
-    if (!term) return localPersist();
-    if (role !== 'viewer' && saving && pending && !error) {
-      // Keep editing while the previous save is on its way; the newest state is sent right after it.
-      assignIds();
-      pending = { operation: feedbackKey(), revision: pending.revision, state: clone(data) };
-      remember();
-      return false;
-    }
-    if (role === 'viewer' || saving || pending) {
-      setData(clone((pending?.state || baseline)!));
-      notify(
-        role === 'viewer'
-          ? t('notice.semesterReadOnly')
-          : t('notice.resolveBeforeEditing'),
-      );
-      queueMicrotask(render);
-      return false;
-    }
-    assignIds();
-    pending = { operation: feedbackKey(), revision, state: clone(data) };
-    remember();
-    void flush();
-    return false;
-  };
-  function clearReview() {
-    setScheduleReview(null);
-    setExamReview(null);
-    ownRevisions = [];
-    undoHistory.length = 0;
-    undoButton.disabled = true;
-  }
-  async function open(id: string) {
-    if (saving || pending) throw Error(t('notice.resolveBeforeSwitchingSemesters'));
-    const snapshot = await api('open', { term: id });
-    if (!term) localState = clone(data);
-    const sameTerm = term === id;
-    const keptRevisions = sameTerm ? ownRevisions.filter((r) => r <= snapshot.revision) : [];
-    term = id;
-    revision = snapshot.revision;
-    role = snapshot.role;
-    savedName = snapshot.name;
-    baseline = snapshot.state;
-    setData(clone(snapshot.state as Workspace));
-    clearReview();
-    ownRevisions = keptRevisions;
-    report = comparison = null;
-    sessionStorage.setItem('active-semester', id);
-    try {
-      pending = JSON.parse(sessionStorage.getItem(key()) || 'null');
-    } catch {
+  const value = await res.json().catch(() => null);
+  if (!value) throw Error(t('semester.noConnection'));
+  if (!res.ok) throw Error(tServer(value.error || t('notice.requestFailed')));
+  return value;
+}
+
+// --- Saving -------------------------------------------------------------------------------------
+
+function assignIds() {
+  const identify = (rows: { _id?: string }[]) => rows.forEach((row) => (row._id ||= newId()));
+  for (const rows of Object.values(data)) if (Array.isArray(rows)) identify(rows);
+  for (const c of data.courses) for (const rows of [c.sections, c.labs, c.distributions]) identify(rows);
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function sameValue(a: any, b: any): boolean {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+}
+async function flush() {
+  if (!pending || saving) return;
+  saving = true;
+  const draft = pending;
+  let again = false;
+  emit();
+  try {
+    const saved = await api('save', draft);
+    revision = saved.revision;
+    baseline = saved.state;
+    ownRevisions = [...ownRevisions, saved.operationRevision ?? saved.revision].slice(-20);
+    saveError = '';
+    if (pending !== draft) {
+      // Edits made while this save was in flight go next. They were made on top of the draft: when the
+      // saved state is exactly the draft they start from the new revision, otherwise the server merges
+      // them. From the old base, a field edited twice would look like a conflict with the first save.
+      if (sameValue(saved.state, draft.state)) pending.revision = saved.revision;
+      again = true;
+      store.set(draftKey(), JSON.stringify(pending));
+    } else {
+      setData(clone(baseline!));
       pending = null;
+      store.drop(draftKey());
     }
-    if (pending) setData(clone(pending.state));
-    status(pending ? t('notice.unsavedDraft') : t('notice.savedRevision', { n: String(revision) }));
-    generation++;
-    await lists();
+  } catch (e) {
+    saveError = (e as Error).message;
+  } finally {
+    saving = false;
+    if (again) void flush();
+    else render();
   }
-  function leave() {
-    if (saving || pending) throw Error(t('notice.resolveBeforeLeaving'));
-    term = null;
-    setData(localState || data);
-    localState = null;
-    baseline = null;
-    jobs = [];
-    revisions = [];
-    report = comparison = null;
-    clearReview();
-    status('');
-    sessionStorage.removeItem('active-semester');
-    generation++;
+}
+workspaceHooks.checkpoint = () => {
+  if (!term) checkpointLocally();
+};
+// True: the change is on the page and on its way to the server; the top bar shows a save that fails.
+workspaceHooks.persist = () => {
+  if (!term) return persistLocally();
+  if (saveError && pending && !saving) {
+    setData(clone(pending.state));
+    notify(t('semester.saveFirst'));
+    queueMicrotask(render);
+    return false;
   }
-  async function lists() {
+  assignIds();
+  pending = { operation: newId(), revision: pending?.revision ?? revision, state: clone(data) };
+  store.set(draftKey(), JSON.stringify(pending));
+  void flush();
+  return true;
+};
+/** Waits for edits on their way to the server: runs and undo start from the saved semester. */
+async function settle() {
+  for (let i = 0; saving && i < 300; i++) await new Promise((done) => setTimeout(done, 100));
+  if (pending) throw Error(t('semester.saveFirst'));
+}
+
+// --- Opening ------------------------------------------------------------------------------------
+
+function clearReviews() {
+  undoHistory.length = 0;
+}
+async function open(id: string) {
+  const snapshot = await api('open', { term: id });
+  if (!term) localState ??= clone(data);
+  const own = term === id ? ownRevisions.filter((r) => r <= snapshot.revision) : [];
+  if (term !== id) { jobs = []; results = {}; history = []; }
+  term = id;
+  revision = snapshot.revision;
+  name = snapshot.name;
+  baseline = snapshot.state;
+  saveError = '';
+  ownRevisions = own;
+  clearReviews();
+  store.set(ACTIVE, id);
+  try {
+    pending = JSON.parse(store.get(draftKey()) || 'null');
+  } catch {
+    pending = null;
+  }
+  setData(clone(pending ? pending.state : snapshot.state));
+  if (pending) void flush();
+  await refreshRuns();
+}
+function leave() {
+  term = null;
+  name = '';
+  pending = null;
+  saveError = '';
+  if (localState) setData(localState);
+  localState = null;
+  jobs = [];
+  history = [];
+  results = {};
+  ownRevisions = [];
+  clearReviews();
+  store.drop(ACTIVE);
+}
+async function listTerms() {
+  terms = (await api('list')).terms;
+}
+async function start() {
+  fetch('/api/health').then((r) => r.json()).then((info) => { cloud = info?.mode === 'cloud'; emit(); }).catch(() => {});
+  user = (await api('session')).user;
+  await listTerms();
+  const saved = store.get(ACTIVE);
+  const first = terms.find((entry) => entry.id === saved) || terms[0];
+  if (first) await open(first.id);
+}
+
+// --- Runs ---------------------------------------------------------------------------------------
+
+const working = (job: Job) => job.status === 'queued' || job.status === 'running';
+const hiddenRuns = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(HIDDEN_RUNS) || '[]'); } catch { return []; }
+};
+function hideRun(id: string) {
+  try { localStorage.setItem(HIDDEN_RUNS, JSON.stringify([...hiddenRuns(), id].slice(-50))); } catch {}
+}
+let pollTimer: ReturnType<typeof setTimeout> | undefined;
+let pollFailures = 0;
+async function refreshRuns() {
+  const id = term;
+  if (!id) return;
+  const list: Job[] = (await api('runs', { term: id })).jobs;
+  if (id !== term) return;
+  const before = jobs;
+  jobs = list;
+  // The newest run of each kind waits for a decision when it is finished, or is shown when it failed.
+  for (const kind of ['courses', 'exams'] as const) {
+    const latest = jobs.find((job) => job.kind === kind);
+    if (latest && ['ready', 'failed'].includes(latest.status) && !hiddenRuns().includes(latest.id)) {
+      if (results[kind]?.id !== latest.id) {
+        const run = await api('run', { term: id, job: latest.id });
+        if (id !== term) return; // another semester was opened meanwhile
+        if (hiddenRuns().includes(latest.id)) continue; // it was put away or used meanwhile
+        results = { ...results, [kind]: run };
+      }
+      if (before.some((job) => job.id === latest.id && working(job)))
+        notify(t(latest.status === 'failed' ? 'semester.runFailed' : kind === 'courses' ? 'semester.timetableReady' : 'semester.examsReady'));
+    } else if (results[kind]) {
+      const { [kind]: _done, ...rest } = results;
+      results = rest;
+    }
+  }
+}
+function poll() {
+  clearTimeout(pollTimer);
+  if (!term || !jobs.some((job) => job.kind !== 'import' && working(job))) return;
+  pollTimer = setTimeout(async () => {
+    try {
+      await refreshRuns();
+      pollFailures = 0;
+    } catch {
+      pollFailures++;
+    }
+    render();
+  }, Math.min(30_000, 1800 * 2 ** pollFailures));
+}
+
+// --- Reading Excel files --------------------------------------------------------------------------
+
+const readBase64 = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve((reader.result as string).split(',')[1]);
+    reader.onerror = () => reject(Error(t('notice.workbookReadFailed')));
+    reader.readAsDataURL(file);
+  });
+
+/** Imports one file into a semester's current revision and waits for the report. */
+async function importBook(target: string, base: number, file: File): Promise<{ job: string; report: RunReport }> {
+  if (!/\.xlsx$/i.test(file.name)) throw Error(t('semester.notExcel', { file: file.name }));
+  if (!file.size || file.size > MAX_BOOK_BYTES) throw Error(t('semester.fileTooLarge', { file: file.name }));
+  const job = newId();
+  await api('enqueue', { term: target, operation: job, revision: base, kind: 'import', settings: {}, upload: await readBase64(file) });
+  for (;;) {
+    await new Promise((done) => setTimeout(done, 700));
+    const run = await api('run', { term: target, job });
+    if (run.status === 'failed') throw Error(tServer(String(run.error || '').replace(/^\w*Error: /, '')) || t('notice.workbookReadFailed'));
+    if (run.status === 'cancelled') throw Error(t('notice.workbookReadFailed'));
+    if (run.status === 'ready' || run.status === 'applied') return { job, report: run.report || {} };
+  }
+}
+const joinReports = (a: RunReport, b: RunReport): RunReport => ({
+  ...a, ...b,
+  metrics: { ...a.metrics, ...b.metrics },
+  findings: [...(a.findings || []), ...(b.findings || [])],
+});
+const emptyWorkspace = () =>
+  Object.fromEntries(
+    (window.WorkspaceSchema?.WORKSPACE_TABLE_KEYS || Object.keys(window.EXAMPLE_DATA).filter((k) => Array.isArray(window.EXAMPLE_DATA[k as keyof Workspace]))).map((k) => [k, []]),
+  );
+
+/** Reads the files into a semester that stays out of the list until it is named. */
+async function readNew(files: File[]) {
+  const mine: Reading = (reading = { mode: 'new', files: files.map((f) => f.name), status: 'reading', error: '', state: null, report: {} });
+  emit();
+  try {
+    const id: string = (await api('create', { name: 'New semester', draft: true, operation: newId(), state: emptyWorkspace() })).term;
+    draftTerm = id;
+    let base = 1, report: RunReport = {}, state: Workspace | null = null;
+    // The course file first: it knows the sections and rooms that the exam file names.
+    for (const file of [...files].sort((a, b) => Number(/exam/i.test(a.name)) - Number(/exam/i.test(b.name)))) {
+      const read = await importBook(id, base, file);
+      const applied = await api('apply', { term: id, job: read.job, operation: newId() });
+      base = applied.revision;
+      state = applied.state;
+      report = joinReports(report, read.report);
+    }
+    if (reading === mine) reading = { ...mine, status: 'ready', state, report };
+  } catch (e) {
+    if (reading === mine) reading = { ...mine, status: 'failed', error: (e as Error).message };
+  }
+  emit();
+}
+let updateJob = '';
+async function readUpdate(file: File) {
+  const mine: Reading = (reading = { mode: 'update', files: [file.name], status: 'reading', error: '', state: null, report: {} });
+  emit();
+  try {
+    await settle();
+    const read = await importBook(term!, revision, file);
+    updateJob = read.job;
+    if (reading === mine) reading = { ...mine, status: 'ready', report: read.report };
+  } catch (e) {
+    if (reading === mine) reading = { ...mine, status: 'failed', error: (e as Error).message };
+  }
+  emit();
+}
+function stopReading() {
+  if (reading?.mode === 'new' && draftTerm) void api('delete', { term: draftTerm }).catch(() => {});
+  if (reading?.mode === 'update' && updateJob) void api('cancel', { job: updateJob }).catch(() => {});
+  draftTerm = null;
+  updateJob = '';
+  reading = null;
+  emit();
+}
+
+// --- Actions ------------------------------------------------------------------------------------
+
+/** Runs one action at a time with the page held still; false (with a message) when it fails. */
+async function act(work: () => Promise<unknown>): Promise<boolean> {
+  if (busy) return false;
+  busy = true;
+  main.inert = true;
+  emit();
+  try {
+    await work();
+    return true;
+  } catch (e) {
+    notify((e as Error).message);
+    return false;
+  } finally {
+    busy = false;
+    main.inert = false;
+    render();
+  }
+}
+
+async function putAway(kind: RunKind) {
+  const run = results[kind];
+  if (!run) return;
+  if (run.status === 'ready') await api('cancel', { job: run.id });
+  hideRun(run.id);
+  const { [kind]: _dropped, ...rest } = results;
+  results = rest;
+}
+
+export const semesters = {
+  snapshot: (): SemesterSnapshot => ({
+    online, ready, error, cloud, terms, term, name, revision, pending: Boolean(pending), saveError, busy,
+    canUndo: term ? !pending && !busy && ownRevisions.length > 0 : undoHistory.length > 0,
+    jobs, history, results, reading,
+  }),
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  },
+  open: (id: string) => act(async () => { await settle(); if (id !== term) await open(id); }),
+  rename: (id: string, value: string) =>
+    act(async () => {
+      const next = (await api('rename', { term: id, name: value })).name;
+      if (id === term) name = next;
+      await listTerms();
+    }),
+  remove: (id: string) =>
+    act(async () => {
+      if (id === term) { await settle(); }
+      await api('delete', { term: id });
+      if (id === term) leave();
+      await listTerms();
+      if (!term && terms.length) await open(terms[0].id);
+      notify(t('semester.deleted'));
+    }),
+  read: (files: File[], mode: Reading['mode']) => (mode === 'new' ? readNew(files) : readUpdate(files[0])),
+  stopReading,
+  /** Names the semester that was read, which creates it, and opens it. */
+  finishNew: (value: string) =>
+    act(async () => {
+      await settle();
+      const id = draftTerm!;
+      await api('rename', { term: id, name: value });
+      draftTerm = null;
+      reading = null;
+      await listTerms();
+      await open(id);
+      location.hash = 'overview';
+    }),
+  applyUpdate: () =>
+    act(async () => {
+      const saved = await api('apply', { job: updateJob, operation: newId() });
+      updateJob = '';
+      reading = null;
+      await open(term!);
+      if (saved.operationRevision) ownRevisions.push(saved.operationRevision);
+      notify(t('semester.updated'));
+    }),
+  /** Starts creating a timetable or an exam plan; the page follows it until it is done. */
+  run: (kind: RunKind, settings: RunSettings) =>
+    act(async () => {
+      await settle();
+      await putAway(kind);
+      await api('enqueue', { operation: newId(), revision, kind, settings });
+      await refreshRuns();
+    }),
+  stopRun: (id: string) => act(async () => { await api('cancel', { job: id }); await refreshRuns(); }),
+  /** Keeps the current timetable: the result is put away. */
+  drop: (kind: RunKind) => act(() => putAway(kind)),
+  applyRun: (kind: RunKind) =>
+    act(async () => {
+      await settle();
+      const job = results[kind]!.id;
+      const saved = await api('apply', { job, operation: newId() });
+      hideRun(job);
+      await open(term!);
+      if (saved.operationRevision) ownRevisions.push(saved.operationRevision);
+      notify(t(kind === 'courses' ? 'semester.timetableApplied' : 'semester.examsApplied'));
+    }),
+  /** Takes back the last change made here, or the change that made `target`. */
+  async undo(target?: number) {
+    if (!term) return undoLocally();
+    const undone = target ?? ownRevisions.at(-1);
+    if (!undone) return;
+    await act(async () => {
+      await settle();
+      await api('undo', { target: undone, operation: newId() });
+      ownRevisions = ownRevisions.filter((r) => r !== undone);
+      await open(term!);
+      if (location.hash === '#history') await semesters.loadHistory();
+      notify(t('notice.previousChangeRestored'));
+    });
+  },
+  async loadHistory() {
     if (!term) return;
     const id = term;
-    const [runs, history] = await Promise.all([api('runs'), api('history')]);
-    if (id === term) {
-      jobs = runs.jobs;
-      revisions = history.history;
-    }
-  }
-  async function initialize() {
-    const [s, hist] = await Promise.all([
-      api('session'),
-      fetch('/api/historical-semesters')
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-    ]);
-    historicalArchive = hist;
-    const archiveBadge = document.getElementById('badge-semesters');
-    if (archiveBadge) {
-      const count = hist?.terms?.length || 0;
-      archiveBadge.textContent = String(count);
-      archiveBadge.hidden = !count;
-    }
-    user = s.user;
-    if (user) {
-      terms = (await api('list')).terms;
-      let id = null;
-      try {
-        id = sessionStorage.getItem('active-semester');
-      } catch {}
-      if (id && terms.some((t) => t.id === id)) {
-        await open(id);
-      } else {
-        try {
-          sessionStorage.removeItem('active-semester');
-        } catch {}
-        if (!current() && !localOnly && terms.length > 0) {
-          await open(terms[0].id);
-        }
-      }
-    }
-  }
-  function updateHeaderBar() {
-    if (!isHttpHost || !initialized || !dbHeaderBar) return;
-    if (error && !user) {
-      dbHeaderBar.hidden = true;
-      return;
-    }
-    dbHeaderBar.hidden = false;
-    const statusDot = term
-      ? '<span class="db-dot is-live" aria-hidden="true"></span>' + esc(t('shared.postgresqlLive'))
-      : '<span class="db-dot" aria-hidden="true"></span>' + esc(t('shared.postgresqlReady'));
-    const switcher =
-      terms.length > 0
-        ? '<select id="header-db-semester" aria-label="Switch database semester">' +
-          '<option value=""' + (!term ? ' selected' : '') + '>' + esc(t('shared.localBrowserWorkspace')) + '</option>' +
-          terms
-            .map(
-              (entry) =>
-                '<option value="' +
-                esc(entry.id) +
-                '" ' +
-                (entry.id === term ? 'selected' : '') +
-                '>' +
-                esc(entry.name) +
-                '</option>',
-            )
-            .join('') +
-          '</select>'
-        : '';
-    const archiveLink =
-      !current() && historicalArchive?.terms?.length
-        ? '<a class="db-archive-pill" href="#semesters">' + esc(t('shared.bannerwebTerms')) + '</a>'
-        : '';
-    dbHeaderBar.innerHTML = '<span class="db-pill">' + statusDot + '</span>' + switcher + archiveLink;
-    const sel = dbHeaderBar.querySelector<HTMLSelectElement>('#header-db-semester');
-    if (sel) {
-      sel.onchange = () => {
-        const nextId = sel.value;
-        if (busy || saving || pending) {
-          sel.value = term || '';
-          notify(pending ? t('notice.resolveInSharedFirst') : t('notice.waitForOperation'));
-          return;
-        }
-        if (nextId && nextId !== term) void handle('open-id', null, nextId);
-        else if (!nextId && term) void handle('leave');
-      };
-    }
-  }
-  function init() {
-    if (!session) {
-      session = initialize()
-        .catch((e: Error) => {
-          error = e.message;
-        })
-        .finally(() => {
-          initialized = true;
-          updateHeaderBar();
-          if (current() || term) render();
-        });
-    }
-  }
-  // The Shared semesters page is drawn by React (frontend/src/semesters). This module keeps the
-  // semester session, saving and run polling, and hands React a snapshot of that state.
-  const listeners = new Set<() => void>();
-  let pollNote = '';
-  function snapshot(): SemesterSnapshot {
-    return {
-      initialized,
-      error,
-      message,
-      user,
-      choosingAccount,
-      loginEmail,
-      terms,
-      term,
-      savedName,
-      role,
-      revision,
-      pending: Boolean(pending),
-      saving,
-      busy,
-      jobs,
-      revisions,
-      report,
-      comparison,
-      historicalArchive,
-      inspectedSection,
-      pollNote,
-    };
-  }
-  function emit() {
-    for (const listener of listeners) listener();
-  }
-  function syncPoll() {
-    clearTimeout(refreshTimer);
-    if (jobs.some((j) => ['queued', 'running'].includes(j.status))) schedulePoll();
-  }
-  function schedulePoll() {
-    clearTimeout(refreshTimer);
-    refreshTimer = setTimeout(pollRuns, pollFailures ? Math.min(30000, 1800 * 2 ** pollFailures) : 1800);
-  }
-  async function pollRuns() {
-    if (!current() || refreshing) return;
-    const stamp = generation;
-    refreshing = true;
-    try {
-      const result = await api('runs');
-      pollFailures = 0;
-      if (current() && stamp === generation) {
-        const finished = result.jobs.some((j: Job) =>
-          jobs.some(
-            (old) =>
-              old.id === j.id &&
-              ['queued', 'running'].includes(old.status) &&
-              !['queued', 'running'].includes(j.status),
-          ),
-        );
-        jobs = result.jobs;
-        if (finished) {
-          // A run finished: refresh the revision list as well and tell the planner.
-          try {
-            revisions = (await api('history')).history;
-          } catch {}
-          notify(t('notice.runFinished'));
-        }
-        pollNote = '';
-        syncPoll();
-        emit();
-      }
-    } catch (e) {
-      // Keep the page as it is and retry with a growing delay.
-      pollFailures++;
-      pollNote = t('notice.refreshRunFailed', { reason: tServer((e as Error).message) });
-      if (current() && stamp === generation) {
-        schedulePoll();
-        emit();
-      }
-    } finally {
-      refreshing = false;
-    }
-  }
-  async function act(action: string, formData?: FormData | null, id?: string) {
-    // Actions that read a form are only sent with one (src/semesters).
-    const form = formData!;
-    error = '';
-    message = '';
-    if (action === 'choose-account' || action === 'cancel-login') {
-      if (pending) throw Error(t('notice.resolveBeforeSwitchingPlanners'));
-      choosingAccount = action === 'choose-account';
-      loginEmail = '';
-      return;
-    }
-    if (action === 'restart') {
-      loginEmail = '';
-      return;
-    }
-    if (action === 'login') {
-      if (pending) throw Error(t('notice.resolveBeforeSwitchingPlanners'));
-      const email = form.get('email') as string;
-      const result = await api('login', { email, ...(loginEmail ? { code: form.get('code') } : {}) });
-      if (result.sent) {
-        loginEmail = email;
-        message =
-          t('notice.readCodeInTerminal');
-      } else {
-        if (term) leave();
-        choosingAccount = false;
-        loginEmail = '';
-        user = result.user;
-        terms = (await api('list')).terms;
-      }
-      return;
-    }
-    if (action === 'review' || action === 'compare') {
-      const run = await api('run', { job: id });
-      if (action === 'review') {
-        report = run as ReviewedRun;
-        comparison = null;
-      } else comparison = run as ReviewedRun;
-      return;
-    }
-    if (action === 'export') {
-      downloadJson('semester-draft.json', {
-        ...data,
-        _semester: {
-          name: savedName,
-          revision: pending!.revision,
-          draft: true,
-          timeZone: 'Europe/Istanbul',
-          schemaVersion: 1,
-        },
-      });
-      return;
-    }
-    if (action === 'export-revision') {
-      downloadJson('semester-revision-' + id + '.json', await api('export', { revision: Number(id) }));
-      return;
-    }
-    if (action === 'retry') {
-      await flush();
-      return;
-    }
-    if (action === 'discard') {
-      if (!(await asked({ text: t('notice.confirmDiscardDraft'), action: 'semesters.discardDraft', danger: true }))) return;
-      const latest = await api('open');
-      pending = null;
-      sessionStorage.removeItem(key());
-      setData(clone(latest.state as Workspace));
-      baseline = latest.state;
-      revision = latest.revision;
-      clearReview();
-      status(t('notice.savedRevision', { n: String(revision) }));
-      await lists();
-      return;
-    }
-    if (saving || pending) throw Error(t('notice.resolveFirst'));
-    if (action === 'logout') {
-      await api('logout');
-      leave();
-      user = null;
-      terms = [];
-      await initialize();
-      return;
-    }
-    if (action === 'leave') {
-      leave();
-      return;
-    }
-    if (action === 'open' || action === 'reload' || action === 'open-id') {
-      await open((action === 'open' ? form.get('id') : action === 'open-id' ? id : term) as string);
-      return;
-    }
-    if (action === 'import-historical') {
-      const termCode = String(form.get('termCode') || '').trim();
-      if (!/^\d{6}$/.test(termCode)) throw Error(t('notice.validHistoricalSemester'));
-      const res = await fetch('/api/historical-semesters?term=' + encodeURIComponent(termCode));
-      if (!res.ok) throw Error(t('notice.historicalLoadFailed', { term: termCode }));
-      const state = validateImport(await res.json());
-      const entry = historicalArchive?.terms?.find((t) => t.term === termCode);
-      const name = entry ? `${entry.term} · ${entry.label.replace(' (View only)', '')}` : `BannerWeb ${termCode}`;
-      const created = await api('create', { name: name.slice(0, 120), operation: feedbackKey(), state });
-      terms = (await api('list')).terms;
-      await open(created.term);
-      message = t('notice.historicalLoaded', { name });
-      return;
-    }
-    if (action === 'create' || action === 'join') {
-      const fields: Record<string, unknown> =
-        action === 'create'
-          ? {
-              name: form.get('name'),
-              operation: feedbackKey(),
-              state: form.has('copy')
-                ? data
-                : Object.fromEntries(
-                    (
-                      window.WorkspaceSchema?.WORKSPACE_TABLE_KEYS ||
-                      Object.keys(window.EXAMPLE_DATA).filter((k) => Array.isArray(window.EXAMPLE_DATA[k as keyof Workspace]))
-                    ).map((k) => [k, []]),
-                  ),
-            }
-          : { invite: (form.get('invite') as string).trim() };
-      const starter = form.get('starter') as File | null;
-      if (action === 'create' && starter?.size) {
-        if (form.has('copy')) throw Error(t('notice.workspaceOrJson'));
-        const file = starter;
-        if (file.size > 4_000_000) throw Error(t('notice.workspaceJsonLimit'));
-        fields.state = validateImport(JSON.parse(await file.text()));
-      }
-      const result = await api(action, fields);
-      terms = (await api('list')).terms;
-      await open(result.term);
-      return;
-    }
-    if (action === 'invite') {
-      const result = await api('invite', { role: form.get('role') });
-      message = t('notice.inviteCode', { code: String(result.invite) });
-      return;
-    }
-    if (action === 'apply' || action === 'undo') {
-      if (
-        !(await asked(
-          action === 'apply'
-            ? { text: t('notice.confirmApplyResult'), action: 'semesters.applyReviewedResult' }
-            : { text: t('notice.confirmUndoRevision'), action: 'semesters.undoChange' },
-        ))
-      )
-        return;
-      const retained = ownRevisions.filter((n) => n !== Number(id));
-      const saved = await api(action, { job: report?.id, target: Number(id), operation: feedbackKey() });
-      await open(term!);
-      ownRevisions =
-        action === 'apply' && saved.operationRevision ? [...retained, saved.operationRevision] : retained;
-      return;
-    }
-    if (action === 'cancel') {
-      await api('cancel', { job: id });
-      report = comparison = null;
-      await lists();
-      return;
-    }
-    if (action === 'preview-scope') {
-      const [jobId, scope] = String(id || '').split(':');
-      const source = jobs.find((j) => j.id === jobId) || report;
-      if (!source || source.kind !== 'courses') throw Error(t('notice.selectCourseRun'));
-      const baseSettings: RunSettings = source.settings || {};
-      const nextRelax: Record<string, unknown> = { ...(baseSettings.relaxations || {}) };
-      if (scope === 'coordinator') nextRelax.nonLectureStaff = true;
-      if (scope === 'blocks_choice') nextRelax.academicBlocks = 'lectures_single';
-      await api('enqueue', {
-        operation: feedbackKey(),
-        revision,
-        kind: 'courses',
-        settings: {
-          ...baseSettings,
-          seconds: Math.max(20, Number(baseSettings.seconds || 30)),
-          fitAll: false,
-          relaxations: nextRelax,
-        },
-      });
-      await lists();
-      message = t('notice.previewQueued');
-      return;
-    }
-    if (action === 'fit-all') {
-      const source = jobs.find((j) => j.id === id) || report;
-      if (!source || !['courses', 'exams'].includes(source.kind))
-        throw Error(t('notice.selectCourseOrExamRun'));
-      // The team model has no relaxation ladder: fit-all always runs the built-in search.
-      const { engine: _engine, ...baseSettings }: RunSettings = source.settings || {};
-      await api('enqueue', {
-        operation: feedbackKey(),
-        revision,
-        kind: source.kind,
-        settings: {
-          ...baseSettings,
-          seconds: Math.min(120, Math.max(20, Number(baseSettings.seconds || 30))),
-          fitAll: true,
-        },
-      });
-      await lists();
-      message = t('notice.runQueued');
-      return;
-    }
-    if (action === 'import' || action === 'run') {
-      let upload: string | undefined,
-        settings: Record<string, unknown> = {};
-      if (action === 'import') {
-        const file = form.get('book') as File;
-        if (!file.size || file.size > 2_000_000) throw Error(t('notice.workbookMax'));
-        upload = await new Promise<string>((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve((r.result as string).split(',')[1]);
-          r.onerror = () => reject(Error(t('notice.workbookReadFailed')));
-          r.readAsDataURL(file);
-        });
-      } else {
-        const relaxations: Record<string, unknown> = {};
-        const blockMode = form.get('rel_academicBlocks');
-        if (blockMode && blockMode !== 'lectures_single') relaxations.academicBlocks = blockMode;
-        for (const k of [
-          'nonLectureStaff',
-          'teamLectures',
-          'unlockFixedTimes',
-          'sameDayParts',
-          'hardRulesToSoft',
-          'allowOverflow',
-          'ignoreUnavailability',
-          'softStudentLimits',
-          'examSoftConflicts',
-          'examAllowOverflow',
-        ])
-          if (form.has('rel_' + k)) relaxations[k] = true;
-        const kind = form.get('kind'),
-          engine = kind === 'courses' && form.get('engine') === 'team' ? 'team' : undefined,
-          seconds = Number(form.get('seconds')),
-          maxSeconds = engine ? 900 : 120;
-        if (!Number.isInteger(seconds) || seconds < 1 || seconds > maxSeconds)
-          throw Error(
-            t(engine ? 'notice.searchSecondsTeam' : 'notice.searchSecondsBuiltin', { max: maxSeconds }),
-          );
-        let weights;
-        try {
-          weights = JSON.parse((form.get('weights') as string | null) || '{}');
-        } catch {
-          throw Error(t('notice.weightsJson'));
-        }
-        if (!weights || typeof weights !== 'object' || Array.isArray(weights))
-          throw Error(t('notice.weightsObject'));
-        settings = {
-          ...(engine ? { engine, leaveOut: form.has('leaveOut') } : {}),
-          seconds,
-          capacityMargin: Number(form.get('capacityMargin') || 0),
-          freezeTimes: form.has('freezeTimes'),
-          repairMode: form.has('repairMode'),
-          avoidTeaching: form.has('avoidTeaching'),
-          reschedule: form.has('reschedule'),
-          fitAll: !engine && form.has('fitAll'),
-          weights,
-          ...(Object.keys(relaxations).length ? { relaxations } : {}),
-        };
-      }
-      await api('enqueue', {
-        operation: feedbackKey(),
-        revision,
-        kind: action === 'import' ? 'import' : form.get('kind'),
-        settings,
-        upload,
-      });
-      await lists();
-      message = t('notice.runQueued');
-      return;
-    }
-  }
-  async function handle(action: string, form?: FormData | null, id?: string) {
-    if (busy || saving) return;
-    busy = true;
-    main.setAttribute('aria-busy', 'true');
-    main.inert = true;
+    const list = (await api('history')).history;
+    if (id === term) history = list;
     emit();
-    try {
-      await act(action, form, id);
-    } catch (e) {
-      error = (e as Error).message;
-      if (!current()) notify(tServer(error));
-    } finally {
-      busy = false;
-      main.inert = false;
-      main.removeAttribute('aria-busy');
-      render();
-    }
-  }
-  Object.assign(sharedSemester, {
-    // The local server is there (shared semesters can be used), not a file or a test page.
-    online: isHttpHost,
-    snapshot,
-    subscribe(listener: () => void) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    handle,
-    inspect(section: string) {
-      inspectedSection = section;
-      emit();
-    },
-    rerender: () => render(),
-  });
-  undoButton.onclick = function (event) {
-    if (!term) return localUndo.call(this, event);
-    if (!pending && ownRevisions.length) void handle('undo', null, String(ownRevisions.at(-1)));
-  };
-  const exportLocal = exportButton.onclick!;
-  exportButton.onclick = function (event) {
-    if (!term) return exportLocal.call(this, event);
-    downloadJson('semester-revision-' + revision + '.json', {
-      ...data,
-      _semester: {
-        name: savedName,
-        revision,
-        draft: Boolean(pending),
-        timeZone: 'Europe/Istanbul',
-        schemaVersion: 1,
-      },
-    });
-  };
-  afterRender(function () {
-    updateHeaderBar();
-    if (current()) {
-      document.title = 'Defterdar · ' + t('semesters.sharedSemesters');
-      init();
-      syncPoll();
-      emit();
-    }
-    if (term && role === 'viewer')
-      main
-        .querySelectorAll<HTMLButtonElement>(
-          '[data-action="add"],[data-action="edit"],[data-action="delete"],[data-action="availability"],button[type="submit"]',
-        )
-        // React pages disable their own controls for viewers.
-        .forEach((b) => {
-          if (!b.closest('[data-react-root]')) b.disabled = true;
-        });
-    for (const id of ['#import', '#reset', '#spreadsheets-btn']) {
-      const control = document.querySelector<HTMLButtonElement>(id);
-      if (control) control.disabled = Boolean(term && role === 'viewer');
-    }
-    if (term)
-      undoButton.disabled =
-        Boolean(pending) || role === 'viewer' || !ownRevisions.length;
-    if (saving) main.inert = true;
-    else if (!busy) main.inert = false;
-  });
-  let previous: string | null = null;
-  try {
-    previous = sessionStorage.getItem('active-semester');
-  } catch {}
-  if (previous || (isHttpHost && !localOnly)) {
-    // Opening a database semester replaces the workspace: block edits until it has loaded.
-    const workspace = document.querySelector<HTMLElement>('#workspace')!;
-    workspace.inert = true;
-    init();
-    session!.finally(() => {
-      workspace.inert = false;
-    });
-  } else if (isHttpHost) {
-    init();
-  }
-  render();
-})();
+  },
+  retrySave: () => flush(),
+  /** Gives up the edits that could not be saved. */
+  discardEdits: () =>
+    act(async () => {
+      store.drop(draftKey());
+      pending = null;
+      await open(term!);
+    }),
+  /** Every semester as one file, and back from it. */
+  async backup() {
+    const list = [];
+    for (const entry of terms) list.push({ name: entry.name, state: (await api('open', { term: entry.id })).state });
+    return { defterdarBackup: 1, semesters: list };
+  },
+  restore: (list: { name: string; state: Workspace }[]) =>
+    act(async () => {
+      await settle();
+      let last = '';
+      for (const entry of list) last = (await api('create', { name: entry.name, operation: newId(), state: entry.state })).term;
+      await listTerms();
+      if (last) await open(last);
+      notify(t('semester.restored', { n: list.length }));
+    }),
+};
 
-export { sharedSemester };
+afterRender(() => {
+  poll();
+  emit();
+});
+
+if (online)
+  void start()
+    .catch((e: Error) => { error = e.message; })
+    .finally(() => {
+      ready = true;
+      render();
+    });

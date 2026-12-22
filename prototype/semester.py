@@ -241,11 +241,13 @@ def section_info(c, kind, r, ctx):
     )
 
 
-def relationship_rules(state):
+def relationship_rules(state, rel=None):
+    """Hard rules between classes. With academic blocks relaxed, groups added on the website are too."""
+    blocks_off = bool(rel) and rel["academicBlocks"] == "soft"
     rules = []
     for r in state["standardRules"]:
         bpol = r.get("blockPolicy") or "All-Pairs"
-        if r["type"] == "Different Time" and bpol in ("Off", "Soft (Weighted)"):
+        if r["type"] == "Different Time" and (blocks_off or bpol in ("Off", "Soft (Weighted)")):
             continue
         if r.get("enforcement", "Hard") == "Hard":
             rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), {bpol}))
@@ -504,7 +506,8 @@ def team_rule_breaks(course_rows, placed_lecs, block_courses, lec_counts):
 def course_run(state, settings, deadline):
     ctx = context(state)
     _, people, _, rooms = ctx
-    rules = relationship_rules(state)
+    rel = normalize_relaxations(settings)
+    rules = relationship_rules(state, rel)
     travel = travel_times(state)
     options = grid_options(state)
     w = weights(state, "course", settings, COURSE_WEIGHTS)
@@ -524,7 +527,6 @@ def course_run(state, settings, deadline):
         for r in tables(state, "course").get("time_grid", [])
     }
     margin = max(0, min(100, float(settings.get("capacityMargin", 0)))) / 100
-    rel = normalize_relaxations(settings)
     course_inputs = state.get("modelInputs", {}).get("course") or {}
     block_policies = course_inputs.get("blockPolicies") or {}
     block_weights = course_inputs.get("blockWeights") or {}

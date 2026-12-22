@@ -1,5 +1,7 @@
 # Improvements and bugs on a local installation
 
+> The site no longer has this page. The API (`/api/feedback`), the stored reports and the commands below remain.
+
 Open **Improvements and bugs** in the running application. Anyone using that local installation can post a bug or improvement. Each report contains its category, summary, details and creation time. A browser that opens the standalone HTML file can keep personal feedback locally and later import it into a running installation.
 
 **Download all feedback (JSON)** retrieves the full visible archive, including reports beyond the recent list. Reports created during a download appear in the next export. The API reuses a submission ID on retry and rejects reuse with different content. The recent list shows 50 records. Archive pages contain up to 100. The database limits a client address to 30 new reports in ten minutes. Browser profiles on one computer share the loopback address.

@@ -177,7 +177,7 @@ def site_relations(state, infos, rel, native):
             )
         for members in cohorts.values():
             pairs(members, lambda a, b: True)
-    for kind, left, right in [] if rel["hardRulesToSoft"] else relationship_rules(state):
+    for kind, left, right in [] if rel["hardRulesToSoft"] else relationship_rules(state, rel):
         named = lambda info: {info["name"], info["course"]}
         if kind == "Order":
             others += [
@@ -380,6 +380,21 @@ def build_tables(state, settings):
         for blk, pol in sorted(block_policies.items())
         if pol == "Soft (Weighted)" and blk in listed_blocks
     ]
+    # The website's clash weights are pairs of courses that may overlap at a price: soft blocks of two.
+    # The heaviest come first, because every pair makes the model a little larger.
+    clash_rows = []
+    pairs = [
+        r for r in course_inputs.get("clashWeights") or []
+        if {r.get("courseA"), r.get("courseB")} <= lectured and r.get("courseA") != r.get("courseB") and r.get("weight", 0) > 0
+    ]
+    # A pair written both ways round counts once, with its higher weight.
+    unique = {}
+    for r in sorted(pairs, key=lambda r: (-r["weight"], r["courseA"], r["courseB"])):
+        unique.setdefault(frozenset((r["courseA"], r["courseB"])), r)
+    for r in list(unique.values())[:500]:
+        name = f"CLASH {r['courseA']} {r['courseB']}"
+        soft_blocks.append(dict(block=name, weight=int(r["weight"])))
+        clash_rows += [dict(block=name, course=r["courseA"]), dict(block=name, course=r["courseB"])]
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
         "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
@@ -395,7 +410,8 @@ def build_tables(state, settings):
                 dict(block=b["block"], course=b["course"])
                 for b in source.get("academic_blocks", [])
                 if b["block"] not in disabled_blocks
-            ],
+            ]
+            + clash_rows,
             columns=["block", "course"],
         ),
         "site_rules": site_rules,

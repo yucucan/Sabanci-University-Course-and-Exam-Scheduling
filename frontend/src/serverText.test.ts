@@ -24,7 +24,7 @@ describe('tServer', () => {
     ['Use 1–900 seconds and a seat margin of 0–100 percent.', '1–900 saniye ve %0–100 koltuk payı kullanın.'],
     ['Undid revision 12', '12. revizyon geri alındı'],
     ['CS 201-A — No eligible room', 'CS 201-A — Uygun derslik yok'],
-    ['ValueError: sections row 7: instructor is required', 'sections 7. satır: öğretim elemanı gerekli'],
+    ['ValueError: sections row 7: instructor should be a name', 'sections 7. satır: instructor bir ad olmalı'],
     ['Sections: Expected students must be a nonnegative whole number.', 'Şubeler: Beklenen öğrenci negatif olmayan bir tam sayı olmalı.'],
     ['Conflicts with placed: CS 201-A (PLAN_CS), daily max (8h) for Ada Kaya.', 'Yerleşmiş şubelerle çakışıyor: CS 201-A (PLAN_CS), Ada Kaya için günlük üst sınır (8 saat).'],
     ['Ada Kaya is marked Unavailable during MONDAY 08:40–09:30.', 'Ada Kaya PAZARTESİ 08:40–09:30 aralığında Uygun değil olarak işaretli.'],

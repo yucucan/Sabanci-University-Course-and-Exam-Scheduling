@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { Pool } from 'pg';
 import type { Database } from '../server/database';
 import { migrate } from '../scripts/migrations';
+import { emptyWorkspace } from '../server/workspace-state';
 import { site } from '../scripts/site';
 import { runNext } from '../scripts/worker';
 
@@ -150,9 +151,16 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     assert.ok(await runNext(db));
     assert.equal((await rpc('run', { job: stale })).value.status, 'ready');
     await rpc('save', { state: before.state, revision: before.revision, operation: randomUUID() });
+    // Edited while the run worked: the result still goes in, on top of the edit.
+    const edited = (await rpc('open')).value;
+    assert.equal(edited.revision, before.revision + 1);
+    const merged = await rpc('apply', { job: stale, operation: randomUUID() });
+    assert.equal(merged.code, 200, JSON.stringify(merged.value));
+    assert.equal(merged.value.revision, before.revision + 2);
+    // A result is used once.
     assert.equal((await rpc('apply', { job: stale, operation: randomUUID() })).code, 409);
     const discard = randomUUID();
-    await rpc('enqueue', { kind: 'exams', revision: before.revision + 1, operation: discard, settings: {} });
+    await rpc('enqueue', { kind: 'exams', revision: before.revision + 2, operation: discard, settings: {} });
     await rpc('cancel', { job: discard });
     assert.equal(await runNext(db), false);
     const revNow = (await rpc('open')).value.revision;
@@ -282,6 +290,28 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     const repairRun = (await call('run', { term: fitTerm, job: repairOp }, owner)).value;
     assert.equal(repairRun.status, 'ready');
     assert.ok(repairRun.report.disruption);
+    // The run gives CS998 the only hour Ada has left; meanwhile CS999 is moved to that hour.
+    const latest = (await call('open', { term: fitTerm }, owner)).value;
+    const two = structuredClone(latest.state);
+    two.timeStructure = ['08:40', '09:40'].map((start, i) => ({ _id: randomUUID(), day: 'Monday', start, end: ['09:30', '10:30'][i] }));
+    const placed = { day: 'MONDAY', start: '08:40', end: '09:30', classroom: 'R1' };
+    Object.assign(two.courses[0].sections[0], { demand: 20, ...placed });
+    two.courses.push({ ...structuredClone(two.courses[0]), _id: randomUUID(), code: 'CS998', name: 'Small Seminar' });
+    two.courses[1].sections = [{ ...two.courses[0].sections[0], _id: randomUUID(), name: 'CS998-A', day: '', start: '', end: '', classroom: '' }];
+    const ready = await call('save', { term: fitTerm, state: two, revision: latest.revision, operation: randomUUID() }, owner);
+    assert.equal(ready.code, 200, JSON.stringify(ready.value));
+    const clashOp = randomUUID();
+    await call('enqueue', { term: fitTerm, kind: 'courses', revision: ready.value.revision, operation: clashOp, settings: { seconds: 5, keep: 'fill' } }, owner);
+    assert.ok(await runNext(db));
+    const clashRun = (await call('run', { term: fitTerm, job: clashOp }, owner)).value;
+    assert.equal(clashRun.report?.metrics.unplaced, 0, JSON.stringify(clashRun.error));
+    const now = (await call('open', { term: fitTerm }, owner)).value;
+    Object.assign(now.state.courses[0].sections[0], { start: '09:40', end: '10:30' });
+    assert.equal((await call('save', { term: fitTerm, state: now.state, revision: now.revision, operation: randomUUID() }, owner)).code, 200);
+    const refused = await call('apply', { term: fitTerm, job: clashOp, operation: randomUUID() }, owner);
+    assert.equal(refused.code, 409, JSON.stringify(refused.value));
+    assert.match(refused.value.error, /clashes with changes/);
+    assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, now.revision + 1);
     if (process.env.WORKBOOK_DIR) {
       for (const [file, count, key] of [
         ['Course', 786, 'sections'],
@@ -298,17 +328,53 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     }
     await run('courses', { seconds: Number(process.env.COURSE_SECONDS || 8) });
     await run('exams', { seconds: 10, avoidTeaching: false });
-    const baseOrigin = new URL(url).origin;
-    const histRes = await fetch(baseOrigin + '/api/historical-semesters');
-    assert.equal(histRes.status, 200);
-    assert.equal(((await histRes.json()) as { totalTermsDiscovered: number }).totalTermsDiscovered, 83);
-    const term1999Res = await fetch(baseOrigin + '/api/historical-semesters?term=199901');
-    assert.equal(term1999Res.status, 200);
-    assert.ok(Array.isArray(((await term1999Res.json()) as { classrooms: unknown[] }).classrooms));
+    const solver = await fetch(new URL('/api/solver', url));
+    assert.equal(solver.status, 200);
+    assert.equal(typeof ((await solver.json()) as { ready: unknown }).ready, 'boolean');
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     if (external) await external.end();
     else await embedded!.close();
+  }
+});
+
+test('a semester is a draft until it is named, and can be renamed and deleted', async () => {
+  const db = new PGlite();
+  await migrate(db, (sql) => db.exec(sql));
+  const server = site(db, 'test');
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + (server.address() as { port: number }).port + '/api/planner';
+  const call = async (action: string, fields: Record<string, unknown> = {}) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...fields }),
+    });
+    return { code: res.status, value: (await res.json()) as any };
+  };
+  const names = async () => (await call('list')).value.terms.map((t: { name: string }) => t.name);
+  try {
+    const state = emptyWorkspace();
+    const create = (name: string, draft: boolean) => call('create', { name, draft, operation: randomUUID(), state });
+    const kept = (await create('Fall 2026', false)).value.term;
+    const first = (await create('Reading', true)).value.term;
+    assert.deepEqual(await names(), ['Fall 2026']);
+    // The next file replaces a draft that was never created.
+    const second = (await create('Reading', true)).value.term;
+    assert.equal((await call('open', { term: first })).code, 404);
+    assert.equal((await call('rename', { term: second, name: ' ' })).code, 400);
+    assert.equal((await call('rename', { term: second, name: ' Spring 2027 ' })).value.name, 'Spring 2027');
+    assert.deepEqual((await names()).sort(), ['Fall 2026', 'Spring 2027']);
+    const operation = randomUUID();
+    await call('enqueue', { term: kept, kind: 'exams', revision: 1, operation, settings: {} });
+    assert.equal((await call('delete', { term: kept })).code, 200);
+    assert.deepEqual(await names(), ['Spring 2027']);
+    assert.equal((await call('delete', { term: kept })).code, 404);
+    assert.equal(await runNext(db), false);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await db.close();
   }
 });

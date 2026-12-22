@@ -49,12 +49,21 @@ async function body(req: IncomingMessage & { body?: unknown }): Promise<Body> {
     throw new Problem(400, 'Expected an object.');
   return value;
 }
+type Client = { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
+/** Deletes a semester with its history, runs and invitations. */
+async function remove(client: Client, term: string) {
+  for (const table of ['jobs', 'invitations', 'revisions', 'members'])
+    await client.query(`DELETE FROM defterdar.${table} WHERE term=$1`, [term]);
+  await client.query('DELETE FROM defterdar.terms WHERE id=$1', [term]);
+}
 export function plannerHandler(
   connect: () => Database,
   deliver?: (email: string, code: string) => void,
   operatorKey?: string,
   requireSignIn = true,
   cookieSecure = false,
+  /** The rules a merged result breaks that the semester did not break before. */
+  newConflicts?: (input: { kind: string; state: unknown; current: unknown; settings: unknown }) => Promise<string[]>,
 ) {
   let localPlanner: Awaited<ReturnType<typeof getLocalPlanner>> | undefined;
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -109,7 +118,10 @@ export function plannerHandler(
         return send(200, {
           terms: (
             await db.query(
-              'SELECT t.*,m.role FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE planner=$1 ORDER BY t.name,t.id',
+              `SELECT t.*,m.role,jsonb_array_length(r.state->'courses') AS courses
+              FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id
+              JOIN defterdar.revisions r ON r.term=t.id AND r.revision=t.revision
+              WHERE planner=$1 AND NOT t.draft ORDER BY t.created_at DESC,t.name,t.id`,
               [user.id],
             )
           ).rows,
@@ -131,7 +143,16 @@ export function plannerHandler(
           if (prior) return { term: prior.term };
           const state = checked(b.state),
             id = randomUUID();
-          await client.query('INSERT INTO defterdar.terms(id,name) VALUES($1,$2)', [id, b.name.trim()]);
+          const draft = b.draft === true;
+          if (draft) {
+            // Only one Excel file is being read at a time: an abandoned draft makes way for the next.
+            const old = await client.query(
+              "SELECT t.id FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.draft AND m.planner=$1 AND m.role='owner'",
+              [user.id],
+            );
+            for (const row of old.rows) await remove(client, String(row.id));
+          }
+          await client.query('INSERT INTO defterdar.terms(id,name,draft) VALUES($1,$2,$3)', [id, b.name.trim(), draft]);
           await client.query("INSERT INTO defterdar.members VALUES($1,$2,'owner')", [id, user.id]);
           await client.query(
             "INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,1,$2,$3,'Created semester',$4)",
@@ -217,6 +238,18 @@ export function plannerHandler(
           ]);
           return { invite: secret };
         }
+        if (b.action === 'rename') {
+          // Naming a draft is what creates the semester.
+          if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 120 || !storable(b.name))
+            throw new Problem(400, 'Enter a semester name.');
+          await client.query('UPDATE defterdar.terms SET name=$2,draft=false WHERE id=$1', [b.term, b.name.trim()]);
+          return { name: b.name.trim() };
+        }
+        if (b.action === 'delete') {
+          if (term.role !== 'owner') throw new Problem(403, 'Only the owner can delete a semester.');
+          await remove(client, b.term);
+          return {};
+        }
         if (b.action === 'enqueue') {
           if (
             !uuid(b.operation) ||
@@ -248,8 +281,10 @@ export function plannerHandler(
                   'relaxations',
                   'engine',
                   'leaveOut',
+                  'keep',
                 ].includes(k),
             ) ||
+            (b.settings.keep !== undefined && !(b.kind === 'courses' && ['fill', 'fix'].includes(b.settings.keep))) ||
             (b.settings.engine !== undefined && !(b.kind === 'courses' && ['builtin', 'team'].includes(b.settings.engine))) ||
             ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode', 'leaveOut'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
@@ -393,8 +428,7 @@ export function plannerHandler(
           ]);
           if (job?.status === 'applied' && job.kind === 'import' && job.result?.metrics?.changed === 0)
             return { revision: rev, state: current };
-          if (!job || job.status !== 'ready' || job.revision !== rev)
-            throw new Problem(409, 'Generate a fresh preview against the current revision.');
+          if (!job || job.status !== 'ready') throw new Problem(409, 'This result is no longer available. Create it again.');
           if (job.kind === 'import' && job.result.metrics.changed === 0) {
             await client.query("UPDATE defterdar.jobs SET status='applied',applied_revision=$2 WHERE id=$1", [
               job.id,
@@ -403,6 +437,18 @@ export function plannerHandler(
             return { revision: rev, state: current };
           }
           state = checked(job.result.candidate);
+          if (job.revision !== rev) {
+            // The semester was edited while the run worked: keep both, unless they changed the same thing.
+            try {
+              state = checked(mergeState(await snapshot(job.revision), state, current));
+            } catch (e) {
+              if (!(e instanceof Problem)) throw e;
+              throw new Problem(409, 'You changed some of the same classes while this result was being made. Create it again.');
+            }
+            // Two changes that are fine alone can clash together: a class moved here, and the result in its new place.
+            if (job.kind !== 'import' && newConflicts && (await newConflicts({ kind: job.kind, state, current, settings: job.settings })).length)
+              throw new Problem(409, 'This result clashes with changes you made while it was being made. Create it again.');
+          }
           label = 'Applied ' + job.kind + ' run';
           await client.query("UPDATE defterdar.jobs SET status='applied',applied_revision=$2 WHERE id=$1", [
             job.id,
