@@ -96,7 +96,7 @@ def _part_blocks(p, pattern_parts, idx):
         return int(p["blocks"])
     if p.get("end") and p.get("start"):
         return max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
-    if idx < len(pattern_parts) and pattern_parts[idx].strip().isdigit():
+    if idx < len(pattern_parts) and pattern_parts[idx].strip().isdecimal():
         return max(1, int(pattern_parts[idx].strip()))
     return 1
 
@@ -146,10 +146,11 @@ def _min_omitted_by_blocks(block_totals, slot_capacity):
 
 def compute_group_bounds(original, settings=None):
     """Compute recheckable combinatorial counting/packing bounds on the supplied inputs."""
-    from semester import context, grid_options, section_info, sections, unavailable
+    from semester import block_policy, context, grid_options, section_info, sections, unavailable
 
     short_hash, _ = compute_input_hash(original, settings)
     rel = normalize_relaxations(settings)
+    block_policies = (original.get("modelInputs", {}).get("course") or {}).get("blockPolicies") or {}
     ctx = context(original)
     _, people, names, rooms = ctx
     options = grid_options(original)
@@ -192,10 +193,14 @@ def compute_group_bounds(original, settings=None):
         for s in sec_records:
             if not s["fullTerm"]:
                 continue
-            if rel["academicBlocks"] == "lectures_single":
-                if not s["info"].get("single"):
-                    continue
             for g in s["info"]["groups"]:
+                pol = block_policy(g, rel["academicBlocks"], block_policies)
+                if pol in ("Off", "Soft (Weighted)"):
+                    continue
+                if pol == "Lectures Only" and s["kind"] != "sections":
+                    continue
+                if pol in ("Team rule", "Multi-Section Choice") and not s["info"].get("single"):
+                    continue
                 by_block[g].append(s)
 
         for blk, members in sorted(by_block.items()):
@@ -546,6 +551,9 @@ def _can_place_all_parts(part_open_days_and_intervals, same_day_ok):
 def build_course_evidence(candidate, original=None, settings=None, search_meta=None):
     """Build group counting bounds and per-section 3-tier evidence cards for all unplaced sections."""
     from semester import (
+        block_pair_conflict,
+        block_policy,
+        busy_minutes,
         clashes,
         context,
         dates_overlap,
@@ -564,6 +572,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
     source = original if original is not None else candidate
     short_hash, full_hash = compute_input_hash(source, settings)
     rel = normalize_relaxations(settings)
+    block_policies = (candidate.get("modelInputs", {}).get("course") or {}).get("blockPolicies") or {}
     ctx = context(candidate)
     _, people, names, rooms = ctx
     options = grid_options(candidate)
@@ -814,13 +823,16 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                         # Daily limit with placed events
                         if not rel["hardRulesToSoft"] and not rel["ignoreUnavailability"]:
                             for t in inf["activeTeam"]:
-                                used_m = sum(
-                                    ev["end"] - ev["start"]
-                                    for ev in by_day_member[d, t]
-                                    if not (ev["name"] == r["name"] and ev["course"] == c["code"])
-                                    and dates_overlap(probe_ev, ev, d)
+                                used_m = busy_minutes(
+                                    [
+                                        (ev["start"], ev["end"])
+                                        for ev in by_day_member[d, t]
+                                        if not (ev["name"] == r["name"] and ev["course"] == c["code"])
+                                        and dates_overlap(probe_ev, ev, d)
+                                    ]
+                                    + [(a, b)]
                                 )
-                                if used_m + (b - a) > people[t].get("max", 24) * 60:
+                                if used_m > people[t].get("max", 24) * 60:
                                     staff_blockers.append(f"daily max ({people[t].get('max', 24)}h) for {inst_name}")
 
                         for ev in same_day_placed:
@@ -829,26 +841,31 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                             ov = a < ev["end"] and ev["start"] < b
                             shared_t = inf["activeTeam"] & ev["activeTeam"]
                             if ov and shared_t:
-                                if not (
+                                both_team_pool = (
+                                    ev["course"] == c["code"]
+                                    and inf.get("staffPolicy") == "Team-Taught Pool"
+                                    and ev.get("staffPolicy") == "Team-Taught Pool"
+                                )
+                                if not both_team_pool and not (
                                     rel["teamLectures"]
                                     and kind == "sections"
                                     and ev["kind"] == "sections"
                                     and ev["course"] == c["code"]
                                 ):
                                     staff_blockers.append(ev["name"])
-                            if ov and ev["course"] != c["code"]:
+                            if ov and ev["course"] != c["code"] and rel["academicBlocks"] != "soft":
                                 shared_g = inf["groups"] & ev["groups"]
                                 shared_coh = inf["cohorts"] & ev["cohorts"]
-                                if rel["academicBlocks"] == "strict" and (shared_g or shared_coh):
-                                    tag = sorted(shared_g or shared_coh)[0]
+                                matching_g = [
+                                    g
+                                    for g in sorted(shared_g)
+                                    if block_pair_conflict(block_policy(g, rel["academicBlocks"], block_policies), inf, ev)
+                                ]
+                                if matching_g:
+                                    block_blockers.append(f"{ev['name']} ({matching_g[0]})")
+                                elif rel["academicBlocks"] == "strict" and shared_coh:
+                                    tag = sorted(shared_coh)[0]
                                     block_blockers.append(f"{ev['name']} ({tag})")
-                                elif (
-                                    rel["academicBlocks"] == "lectures_single"
-                                    and shared_g
-                                    and inf.get("single")
-                                    and ev.get("single")
-                                ):
-                                    block_blockers.append(f"{ev['name']} ({sorted(shared_g)[0]})")
                             if (
                                 ov
                                 and not rel["hardRulesToSoft"]
@@ -920,7 +937,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                                         ev
                                         for ev in (*by_day_room[d, rm["code"]], *member_evs)
                                         if not (ev["name"] == r["name"] and ev["course"] == c["code"])
-                                        and clashes(probe_ev, ev, [], travel, rooms, rel)
+                                        and clashes(probe_ev, ev, [], travel, rooms, rel, block_policies)
                                     ),
                                     None,
                                 )

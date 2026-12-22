@@ -92,6 +92,7 @@ export async function runNext(db: Database, stop?: AbortSignal) {
   // Shutting down (Ctrl+C) stops the solver at once; the job is handed back for the next start.
   const shutdown = () => controller.abort();
   stop?.addEventListener('abort', shutdown, { once: true });
+  if (stop?.aborted) shutdown(); // it arrived while the job was being claimed
   // The lease lasts 60 seconds and is renewed every 10: a few failed renewals in a row (a busy or
   // briefly unreachable database) are tolerated; a lost lease (another worker) stops at once.
   let missedBeats = 0;
@@ -108,6 +109,7 @@ export async function runNext(db: Database, stop?: AbortSignal) {
     }
   }, 10_000);
   try {
+    controller.signal.throwIfAborted();
     const revision = await db.query('SELECT state FROM defterdar.revisions WHERE term=$1 AND revision=$2', [
       job.term,
       job.revision,

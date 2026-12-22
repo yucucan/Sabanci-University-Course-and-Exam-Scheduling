@@ -18,16 +18,16 @@ The files below live in `frontend/`. The November workbooks, model source, noteb
 - `sabanci.js`: starting workspace using that catalogue. People, rooms, capacities, structures, and assignments are illustrative. DEMO room codes and example.com staff accounts distinguish samples from official university data. ECTS is separate from SU credit; teaching hours are not inferred from ECTS.
 - `index.html`, `defterdar.svg`: shell, branding, navigation, and editor.
 - `src/core/app.ts`: shared CRUD, fields, availability, and local saving.
-- `src/core/workspace.js`: validation/import, reference propagation, schedule checks, and Undo.
-- `src/core/occupancy.js`, `src/core/staff.js`: resource availability, room ranking, staff roles, and the models the React room and staff pages draw.
-- `src/core/planning.js`: intake schema, constraints, normalization, and planning workflow.
-- `src/core/proposal.js`: Overview and Guide, timetable studio state and calendar model, filters, sorting, and the Courses list model.
-- `src/core/schedule-review.js`: candidate placements, review and apply, and capacity measures.
-- `src/core/spreadsheet-io.js`: CSV export, import validation, and import review.
+- `src/core/workspace.ts`: validation/import, reference propagation, schedule checks, and Undo.
+- `src/core/occupancy.ts`, `src/core/staff.ts`: resource availability, room ranking, staff roles, and the models the React room and staff pages draw.
+- `src/core/planning.ts`: intake schema, constraints, normalization, and planning workflow.
+- `src/core/proposal.ts`: Overview and Guide, timetable studio state and calendar model, filters, sorting, and the Courses list model.
+- `src/core/schedule-review.ts`: candidate placements, review and apply, and capacity measures.
+- `src/core/spreadsheet-io.ts`: CSV export, import validation, and import review.
 - `styles.css`, `occupancy.css`, `planning.css`, `proposal.css`: styles. The blue palette is defined in occupancy.css.
 - `data.js`: earlier synthetic fixtures, retained for compatibility tests. The delivered page replaces these defaults with sabanci.js.
 
-These pages are written in React: the **Overview**; **General**; **Improvements and bugs**; the record pages of a course, staff member or classroom, and the Add / Edit dialog; the **Guide**, the welcome page and Page not found; **Shared semesters**; the three **Schedule & Repair** pages (Schedule review, Capacity comparison, Room comparison); the **Weekly timetable**; **Room occupancy** with classroom timetables; the **Classrooms** finder; the **Teaching staff** pages (finder, weekly availability and personal schedules); the **Courses** list; **Rules**; **Schedule checks**; and the two **Exams** pages (exam list with proctor board, and room and time allocation). They live in `frontend/src` and are built with Vite into `frontend/build`. Every page is now drawn by one React root that picks the page from the route, and the pages keep their own search, sorting and filters; the workspace data, the models and the scheduling logic are ES modules in `frontend/src/core`, built into the same bundle. The frontend is moving to TypeScript; the workspace types it shares with the server are in `shared/workspace.ts`. See [the frontend README](./frontend/README.md#react).
+These pages are written in React and TypeScript: the **Overview**; **General**; **Improvements and bugs**; the record pages of a course, staff member or classroom, and the Add / Edit dialog; the **Guide**, the welcome page and Page not found; **Shared semesters**; the three **Schedule & Repair** pages (Schedule review, Capacity comparison, Room comparison); the **Weekly timetable**; **Room occupancy** with classroom timetables; the **Classrooms** finder; the **Teaching staff** pages (finder, weekly availability and personal schedules); the **Courses** list; **Rules**; **Schedule checks**; and the two **Exams** pages (exam list with proctor board, and room and time allocation). They live in `frontend/src` and are built with Vite into `frontend/build`. Every page is now drawn by one React root that picks the page from the route, and the pages keep their own search, sorting and filters; the workspace data, the models and the scheduling logic are TypeScript ES modules in `frontend/src/core`, built into the same bundle, sharing workspace types with the server via `shared/workspace.ts`. See [the frontend README](./frontend/README.md#react).
 
 ## Finding and ordering records
 

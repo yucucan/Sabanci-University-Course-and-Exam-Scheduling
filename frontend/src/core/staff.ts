@@ -264,6 +264,8 @@ function validateStaffRecord(record: FormRecord, key: RecordKey, index?: number)
 function staffAssignmentProblems(session: Session): string[] {
   if(!isScheduled(session))return [];
   return sessionStaff(session).flatMap(person=>{
+    // The lead's own rule (Coordinator Only, Team-Taught Pool) is applied by roomCandidatesByRoom.
+    if(staffAssignment(person,session)==='Lead instructor')return [];
     const state=staffWindow(person,session.day,session.start,session.end,sessionKey(session)),reasons: string[]=[];
     if(state.busy)reasons.push(`${staffName(person)} has another class`);
     if(state.blocked)reasons.push(`${staffName(person)} is unavailable`);
@@ -307,11 +309,11 @@ function scheduleIssues(): Issue[] {
       assigned.slice(i+1).forEach(b=>{
         const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
-        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
+        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
       });
     });
     for(const day of dayList){
-      const daily=assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s))),hours=occupiedMinutes(daily)/60;
+      const daily=assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s))),hours=Math.max(0,...daily.map(s=>occupiedMinutes(daily.filter(other=>calendarsMeet(s,other)))))/60;
       if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
     }
   }

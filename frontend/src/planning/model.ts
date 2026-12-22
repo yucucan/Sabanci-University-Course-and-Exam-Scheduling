@@ -207,11 +207,27 @@ function focusChanges() {
   document.querySelector<HTMLElement>('#schedule-changes')?.focus();
 }
 
+// The page's stage and options as the fields of a shared run (core/shared.ts). The solver has no
+// counterpart for splitting sections, nor for relaxing travel and room gaps alone.
+function sharedOptions() {
+  const { stage, relax } = scheduleSettings;
+  const fields: Record<string, string> = {};
+  if (stage === 'postreg') fields.freezeTimes = 'on';
+  if (stage === 'repair') fields.repairMode = 'on';
+  if (relax.unlockFixedTimes) fields.rel_unlockFixedTimes = 'on';
+  if (relax.softRulesAndCohorts) Object.assign(fields, { rel_hardRulesToSoft: 'on', rel_academicBlocks: 'soft' });
+  if (relax.allowRoomOverflow) fields.rel_allowOverflow = 'on';
+  if (relax.ignoreUnavailability) fields.rel_ignoreUnavailability = 'on';
+  const left = (['splitOversizedSections', ...(relax.softRulesAndCohorts ? [] : ['relaxTravelAndGap'])] as RelaxFlag[]).filter((k) => relax[k]);
+  if (left.length) notify(t('notice.sharedRunLeavesOut', { options: left.map((k) => RELAX_OPTION_LABELS[k]).join('; ') }));
+  return fields;
+}
+
 function sharedRun(fields: Record<string, string>) {
   const form = new FormData();
   form.set('kind', 'courses');
   form.set('seconds', '30');
-  for (const [k, v] of Object.entries(fields)) form.set(k, v);
+  for (const [k, v] of Object.entries({ ...sharedOptions(), ...fields })) form.set(k, v);
   location.hash = 'semesters';
   return sharedSemester.handle('run', form);
 }

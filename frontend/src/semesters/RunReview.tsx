@@ -160,7 +160,7 @@ function TeamModel({ team, metrics }: { team: TeamReport; metrics: RunReport['me
           [t('semesters.objectiveWeights'), team.objective],
           [t('semesters.stage1Objective'), team.stage1],
           [t('semesters.solveTime'), team.seconds],
-          [t('semesters.blockCheckLong'), team.blocksFeasible ? t('semesters.yes') : t('semesters.no')],
+          [t('semesters.blockCheckLong'), team.blocksFeasible === null || team.blocksFeasible === undefined ? '—' : team.blocksFeasible ? t('semesters.yes') : t('semesters.no')],
           ...Object.entries(team.soft || {}).map(([k, v]): [string, unknown] => [t('semesters.softRule', { name: k }), v]),
           ...Object.entries(team.weights || {}).map(([k, v]): [string, unknown] => [t('semesters.weightNamed', { name: k }), v]),
         ])}

@@ -56,7 +56,7 @@ export default function ScheduleReviewPage() {
       </div>
       <Settings v={v} />
       {v.review ? <Review review={v.review} filter={v.settings.disruptionFilter} shared={shared} /> : <FitDiagnostics surface="planning" sharedName={shared?.name} />}
-      <Placements sessions={v.sessions} />
+      <Placements sessions={v.sessions} readOnly={Boolean(shared && !shared.editable)} />
       <details className="panel">
         <summary>{t('planning.practiceScenario')}</summary>
         <div className="panel-content">
@@ -298,7 +298,7 @@ function IssueCards({ issues }: { issues: Issue[] }) {
   ));
 }
 
-function Placements({ sessions }: { sessions: ReviewView['sessions'] }) {
+function Placements({ sessions, readOnly }: { sessions: ReviewView['sessions']; readOnly: boolean }) {
   return (
     <section className="panel">
       <div className="section-heading">
@@ -329,7 +329,7 @@ function Placements({ sessions }: { sessions: ReviewView['sessions'] }) {
                   <td>{s.placement}</td>
                   <td>{s.demand}</td>
                   <td>
-                    <button type="button" aria-pressed={s.fixed} onClick={() => planning().togglePin(s.key)}>
+                    <button type="button" aria-pressed={s.fixed} disabled={readOnly} onClick={() => planning().togglePin(s.key)}>
                       {s.fixed ? t('planning.fixedTime') : t('planning.movable')}
                     </button>
                   </td>

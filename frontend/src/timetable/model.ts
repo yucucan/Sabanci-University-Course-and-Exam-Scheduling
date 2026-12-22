@@ -5,6 +5,7 @@ import { leadConflictsChecked, occupiedMinutes, sessionStaff, sessionsForStaff, 
 import { configuredBlocks, unplacedMeetingDuration } from '../core/schedule-review.ts';
 import type { Classroom, Instructor, Workspace } from '../../../shared/workspace.ts';
 import type { SlotChoice } from '../Calendar.tsx';
+import { sharedViewer } from '../hooks.ts';
 import { num, t, tAvailability, tDay, tRole } from '../i18n.ts';
 
 /** A day cut to three capitals as the timetable panels show it (MON), in the current language. */
@@ -62,17 +63,22 @@ function selected(pool = allSessions()) {
 }
 
 // Time-slot choices for the selected session on one day, each marked free or busy for its room and lead.
-function slotChoices(session: Session, day: string) {
+export function slotChoices(session: Session, day: string) {
   const selfKey = sessionKey(session);
   const blocks = configuredBlocks(duration(session));
   const room = data.classrooms.find((r) => r.code === session.classroom);
   const lead = data.instructors.find((p) => staffName(p) === session.instructor);
   const dayBlocks = blocks.filter((b) => b.day === day);
-  return (dayBlocks.length ? dayBlocks : blocks).map((b) => {
+  const choices = new Map<string, { day: string; start: string; end: string }>();
+  // The session's own time stays a choice on its own day, even when it is not a teaching block.
+  if (day === session.day && isScheduled(session)) choices.set(`${session.start}|${session.end}`, { day, start: session.start, end: session.end });
+  // A day without teaching blocks offers the other days' hours.
+  for (const b of dayBlocks.length ? dayBlocks : blocks) choices.set(`${b.start}|${b.end}`, { day, start: b.start, end: b.end });
+  return [...choices.values()].sort((a, b) => a.start.localeCompare(b.start)).map((b) => {
     const free =
       (!room || roomWindow(room, b.day, b.start, b.end, selfKey).free) &&
       (!lead || !leadConflictsChecked(session) || staffWindow(lead, b.day, b.start, b.end, selfKey).free);
-    return { value: `${b.start}|${b.end}`, start: b.start, label: `${b.start}–${b.end} (${free ? '✓ Free' : '⚠ Busy'})` };
+    return { value: `${b.start}|${b.end}`, start: b.start, label: `${b.start}–${b.end} (${free ? '✓ ' + t('occupancy.free') : '⚠ ' + t('timetable.busy')})` };
   });
 }
 
@@ -122,7 +128,7 @@ function editorView(pool: Session[], room: Classroom | null | undefined, person:
       start,
       end: clock(minutes(start) + 110),
       target: room ? room.code : person ? staffName(person) : 'this slot',
-      candidates: (unplaced.length ? unplaced : pool.slice(0, 30)).map((x) => ({ value: sessionKey(x), label: `${sessionLabel(x)} (${x.demand} students)` })),
+      candidates: (unplaced.length ? unplaced : pool.slice(0, 30)).map((x) => ({ value: sessionKey(x), label: `${sessionLabel(x)} (${t('planning.studentsCount', { n: num(x.demand) })})` })),
     };
   }
   const item = (x: Session, detail: string) => ({ key: sessionKey(x), label: sessionLabel(x), detail: `${shortDay(x.day)} ${x.start}–${x.end} · ${detail}` });
@@ -169,11 +175,13 @@ function view() {
   });
   const order = (a: Session, b: Session) =>
     compareRecords({ code: a.course, name: data.courses[a.courseIndex].name }, { code: b.course, name: data.courses[b.courseIndex].name }, 'code');
+  const readOnly = sharedViewer();
   return {
+    readOnly,
     mode,
     allCampusTab: pool.length > 35,
     canPaint: Boolean(entity),
-    paint: timetableStudio.paintMode,
+    paint: !readOnly && timetableStudio.paintMode,
     buildings:
       timetableStudio.mode === 'classroom' && data.buildings.length > 1
         ? [{ value: '', label: t('timetable.allBuildingsCount', { n: data.classrooms.length }) }, ...data.buildings.map((b) => ({ value: b.name, label: b.name }))]
@@ -297,6 +305,7 @@ export const studio = {
     render();
   },
   togglePaint() {
+    if (sharedViewer()) return;
     timetableStudio.paintMode = !timetableStudio.paintMode;
     timetableStudio.targetSlot = null;
     render();
@@ -389,6 +398,7 @@ export const studio = {
   },
   // An empty calendar slot: paints availability, moves the selected session there, or opens Assign.
   clickSlot({ day, start, hour, drop, closed }: SlotChoice) {
+    if (sharedViewer()) return;
     const { entity } = focus();
     const s = selected();
     if (timetableStudio.paintMode && entity) {

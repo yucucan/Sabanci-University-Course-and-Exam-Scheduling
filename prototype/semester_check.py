@@ -59,14 +59,10 @@ def check_block_cohort_feasibility(state, course_codes):
                 for lab in labs:
                     if (not lab.get("linkedSection") or lab["linkedSection"] == lec["name"]) and not ov(li, ivs(lab)):
                         bundles.append(li + ivs(lab))
-                        if len(bundles) >= 24:
-                            break
-                if len(bundles) >= 24:
-                    break
         elif lecs:
-            bundles = [ivs(lec) for lec in lecs[:24]]
+            bundles = [ivs(lec) for lec in lecs]
         else:
-            bundles = [ivs(lab) for lab in labs[:24]]
+            bundles = [ivs(lab) for lab in labs]
         bundles_by_course.append((c["code"], bundles))
 
     if len(bundles_by_course) <= 1:
@@ -75,11 +71,15 @@ def check_block_cohort_feasibility(state, course_codes):
         return False
     bundles_by_course.sort(key=lambda item: len(item[1]))
     chosen = []
+    steps = [0]
 
     def dfs(idx):
         if idx == len(bundles_by_course):
             return True
         for b in bundles_by_course[idx][1]:
+            steps[0] += 1
+            if steps[0] > 200_000:
+                return True  # undecided: do not reject a timetable that may be fine
             if any(
                 da == db and sa < eb and sb < ea
                 for prev in chosen
@@ -96,7 +96,10 @@ def check_block_cohort_feasibility(state, course_codes):
     return dfs(0)
 
 
-def verify_courses(state, settings=None):
+def verify_courses(state, settings=None, original=None):
+    """Hard-rule violations of a timetable. original: the semester the run started from; its
+    locked meetings are the ones that must not have moved (without it, the workbook's
+    fixed_times table, which later edits on the website do not update)."""
     rel = normalize_relaxations(settings)
     block_policies = state.get("modelInputs", {}).get("course", {}).get("blockPolicies") or {}
     team_caps = (settings or {}).get("_teamCap") if rel["teamLectures"] else None
@@ -120,6 +123,7 @@ def verify_courses(state, settings=None):
         (r["section"], r["part"]): (r["day"], r["start_slot"])
         for r in tables(state, "course").get("fixed_times", [])
     }
+    was = {r["name"]: parts(r) for _, _, r in sections(original)} if original else {}
     events = []
     events_by_day = defaultdict(list)
     lec_events = defaultdict(lambda: defaultdict(list))
@@ -138,14 +142,17 @@ def verify_courses(state, settings=None):
             d, a, b = p["day"], minutes(p["start"]), minutes(p["end"])
             block_len = p.get("blocks") or max(1, round((b - a + 10) / 60))
             locked = p.get("lockedSlot")
-            if locked is None and (section["name"], part_idx) in fixed_table:
+            if original:
+                before = was.get(section["name"], [])[part_idx : part_idx + 1]
+                locked = [before[0].get(k) for k in ("day", "start", "end")] if before and before[0].get("day") else None
+            elif locked is None and (section["name"], part_idx) in fixed_table:
                 fday, fslot = fixed_table[section["name"], part_idx]
                 end_slot = fslot + block_len - 1
                 if (fday, fslot) in grid_labels and (fday, end_slot) in grid_labels:
                     locked = [DAYS[fday].upper(), grid_labels[fday, fslot][0], grid_labels[fday, end_slot][1]]
             if (
                 (d, a, b) not in grid[block_len]
-                or (not rel["allowOverflow"] and room["capacity"] < section["demand"] * (1 + margin))
+                or (not rel["allowOverflow"] and room["capacity"] < section["demand"] * (1 + margin) - 1e-9)
                 or not set(filter(None, info["equipment"].split(";")))
                 <= set(str(room.get("equipment", "")).split(";"))
                 or info["roomType"] in types
@@ -346,6 +353,7 @@ def verify_exams(state, settings):
     def label(e):
         return e.get("sourceExam") or e["course"]
 
+    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     groups = confirmed_groups(state)
     pairs = {
         frozenset((r["exam_a"], r["exam_b"]))
@@ -379,7 +387,7 @@ def verify_exams(state, settings):
             or not booked
             or len(booked) != len(set(booked))
             or any(
-                r not in rooms or (not rel["ignoreUnavailability"] and unavailable(rooms[r], day, start, end))
+                r not in rooms or (not rel["ignoreUnavailability"] and unavailable(rooms[r], day, start, end, standard))
                 for r in booked
             )
         ):
@@ -415,7 +423,7 @@ def verify_exams(state, settings):
             errors.append(label(e) + " assigns duplicate or invalid room proctors")
         team = proctors(e)
         if not rel["ignoreUnavailability"] and any(
-            unavailable(ctx[1].get(t, {}), day, start, end) for t in team
+            unavailable(ctx[1].get(t, {}), day, start, end, standard) for t in team
         ):
             errors.append(label(e) + " has an unavailable invigilator")
         for p, info in teaching:

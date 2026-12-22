@@ -1,5 +1,7 @@
 import { sharedViewer } from '../hooks.ts';
-import { addFallFinalPeriods, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, gradingRuleModel, proctorBoardModel, setBookingProctor, setExamSearchOption, setGradingRule, setProctorBoard } from '../core/exams.ts';
+import { notify } from '../core/app.ts';
+import { t } from '../i18n.ts';
+import { addFallFinalPeriods, EXAM_RELAX_LABELS, examRelaxSettings, applyExamReview, autoAssignUncoveredProctors, avoidExamTeachingConflicts, downloadExamAllocationsCsv, examAllocationModel, fitAllExams, generateExamReview, gradingRuleModel, proctorBoardModel, setBookingProctor, setExamSearchOption, setGradingRule, setProctorBoard } from '../core/exams.ts';
 import { sharedSemester } from '../core/shared.ts';
 
 // The exam pages' models and changes (exams.ts). Each change saves and calls render().
@@ -17,6 +19,11 @@ function sharedRun(fields: Record<string, string>) {
   form.set('kind', 'exams');
   form.set('seconds', '30');
   for (const [k, v] of Object.entries(fields)) form.set(k, v);
+  // The page's options; the solver splits exams across rooms on its own.
+  if (examRelaxSettings.rescheduleAssigned) form.set('reschedule', 'on');
+  if (examRelaxSettings.allowSeatOverflow) form.set('rel_examAllowOverflow', 'on');
+  if (examRelaxSettings.ignoreUnavailability) form.set('rel_ignoreUnavailability', 'on');
+  if (examRelaxSettings.allowSameCourseParallel) notify(t('notice.sharedRunLeavesOut', { options: t(EXAM_RELAX_LABELS.allowSameCourseParallel) }));
   if (avoidExamTeachingConflicts) form.set('avoidTeaching', 'on');
   location.hash = 'semesters';
   return sharedSemester.handle('run', form);

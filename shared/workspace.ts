@@ -88,6 +88,8 @@ export interface Session extends Row, Meeting {
   sourceType?: string;
   /** Weekly hours per meeting, such as "2+1"; a section without one follows its course's patterns. */
   pattern?: string;
+  /** Course codes a cross-listed section is taught under, such as "CS 412/ENS 412" (workbook imports). */
+  codes?: string;
 }
 
 export interface Section extends Session {}

@@ -6,6 +6,11 @@ export async function transaction<T>(db: Database, work: (client: Database) => P
   if ('transaction' in db) return (db as PGlite).transaction((client) => work(client));
   const client = await (db as Pool).connect();
   let broken = false;
+  // A checked-out client reports a lost connection as an event; unheard, it would end the server.
+  const onError = () => {
+    broken = true;
+  };
+  client.on('error', onError);
   try {
     await client.query('BEGIN');
     const result = await work(client);
@@ -20,6 +25,7 @@ export async function transaction<T>(db: Database, work: (client: Database) => P
     }
     throw error;
   } finally {
+    client.off('error', onError);
     client.release(broken);
   }
 }

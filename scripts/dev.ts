@@ -6,6 +6,7 @@ import { operatorFile } from './local-code';
 
 import { postgres, type Database } from '../server/database';
 import { getLocalPlanner } from '../server/planner-auth';
+import { transaction } from '../server/transactions';
 import { checked } from '../server/workspace-state';
 import { migrate } from './migrations';
 import { site } from './site';
@@ -23,15 +24,21 @@ async function seedDefaultDatabaseSemester(db: Database) {
       try {
         const raw = JSON.parse(await readFile(filePath, 'utf8'));
         const state = checked(raw);
-        const planner = await getLocalPlanner(db);
-        const termId = randomUUID();
-        await db.query('INSERT INTO defterdar.terms(id,name) VALUES($1,$2)', [termId, semesterName]);
-        await db.query("INSERT INTO defterdar.members VALUES($1,$2,'owner')", [termId, planner.id]);
-        await db.query(
-          "INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,1,$2,$3,'Initial database workspace',$4)",
-          [termId, randomUUID(), planner.id, JSON.stringify(state)],
-        );
-        console.log(`Seeded default PostgreSQL semester: ${semesterName}`);
+        const seeded = await transaction(db, async (client) => {
+          await client.query('SELECT pg_advisory_xact_lock(51290102)');
+          const existing = await client.query('SELECT count(*)::int AS n FROM defterdar.terms');
+          if (Number((existing.rows[0] as { n?: number } | undefined)?.n ?? 0) > 0) return false;
+          const planner = await getLocalPlanner(client);
+          const termId = randomUUID();
+          await client.query('INSERT INTO defterdar.terms(id,name) VALUES($1,$2)', [termId, semesterName]);
+          await client.query("INSERT INTO defterdar.members VALUES($1,$2,'owner')", [termId, planner.id]);
+          await client.query(
+            "INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,1,$2,$3,'Initial database workspace',$4)",
+            [termId, randomUUID(), planner.id, JSON.stringify(state)],
+          );
+          return true;
+        });
+        if (seeded) console.log(`Seeded default PostgreSQL semester: ${semesterName}`);
         return;
       } catch {}
     }
@@ -72,7 +79,10 @@ async function main() {
     }
   }
   if (signInSetting !== '1') await seedDefaultDatabaseSemester(db);
-  const secret = process.env.FEEDBACK_RATE_SECRET || process.env.SECRET_KEY || 'local-loopback';
+  const secret =
+    process.env.FEEDBACK_RATE_SECRET ||
+    process.env.SECRET_KEY ||
+    (cloudMode ? randomBytes(32).toString('hex') : 'local-loopback');
   const operatorKey = randomBytes(32).toString('hex');
   const server = site(
     db,

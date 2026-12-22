@@ -84,16 +84,18 @@ function examCohortIndex(){
   };
 }
 // Keep a proctor already chosen for this room when the exam is moved, unless that person
-// is busy with an overlapping exam.
-function keptRoomProctor(exam: Exam, roomCode: string, primary: boolean, overlappingExams: Exam[]){
+// is busy with an overlapping exam or unavailable (busy).
+function keptRoomProctor(exam: Exam, roomCode: string, primary: boolean, overlappingExams: Exam[], busy: (email: string)=>boolean=()=>false){
   const staff=primary?'':((exam.roomDetails||[]).find(d=>d?.room===roomCode)?.staff||'');
-  if(!staff||staff===exam.invigilator||overlappingExams.some(other=>examProctors(other).includes(staff)))return '';
+  if(!staff||staff===exam.invigilator||overlappingExams.some(other=>examProctors(other).includes(staff))||busy(staff))return '';
   return staff;
 }
 
 function examGradingViolation(exam: Exam, examDate?: string): string | null {
   if (exam.type !== 'Final' || !examDate) return null;
-  const ta = Number(exam.taCount ?? (exam as { assistantCount?: number }).assistantCount ?? 0);
+  // The exam form saves an untouched count as ''.
+  const counts: unknown[] = [exam.taCount, (exam as { assistantCount?: number }).assistantCount];
+  const ta = Number(counts.find((n) => n !== undefined && n !== null && n !== '') ?? 0);
   const minDays = Number(exam.minGradingDays ?? 0);
   const examInputs = data.modelInputs?.exam;
   const deadline = String(examInputs?.gradingDeadline || '').trim();
@@ -122,7 +124,7 @@ function examFindings(exam: Exam, index: number, exams: Exam[], teaching: Teachi
   const capacity=rooms.reduce((sum,r)=>sum+examSeats(r),0);
   if(exam.demand>capacity)findings.push(t('notice.examRoomCapacity', { capacity, demand: exam.demand }));
   if(!data.examWindows.some(window=>window.type===exam.type&&window.date===exam.date&&
-    window.start<=exam.start&&exam.end<=window.end))findings.push(t('notice.outsideExamWindows'));
+    (window.officialPeriod||window.workbookPeriod?window.start===exam.start:window.start<=exam.start)&&exam.end<=window.end))findings.push(t('notice.outsideExamWindows'));
   const dayIndex=examDayIndex(exam.date);
   const proctors=examProctors(exam);
   if(new Set(proctors).size!==proctors.length||(exam.roomDetails||[]).some(d=>d?.staff&&d.room===exam.classroom))findings.push(t('notice.differentStaffPerRoom'));
@@ -196,7 +198,9 @@ function splitSurnameRanges(picked: Classroom[]): string[]{
   });
 }
 
-function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=null){
+// kept: assigned exams that found no new place in an earlier pass. They keep their booking, so it is
+// reserved before anything else is placed.
+function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=null, kept=new Set<Exam>(), deadline=performance.now()+1800){
   const relax: ExamRelax=relaxOptions?{...relaxOptions}:{};
   const anyRelax=Object.values(relax).some(Boolean);
   const effAvoidTeaching=relax.disableAvoidTeaching?false:avoidTeaching;
@@ -210,8 +214,9 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
     if(!occupied.has(exam.date))occupied.set(exam.date,[]);
     occupied.get(exam.date)!.push(exam);
   };
-  if(!relax.rescheduleAssigned)data.exams.filter(examIsAssigned).forEach(reserve);
-  const queue=data.exams.flatMap((exam,index)=>(examIsAssigned(exam)&&!relax.rescheduleAssigned)?[]:[{
+  const stays=(exam: Exam)=>examIsAssigned(exam)&&(!relax.rescheduleAssigned||kept.has(exam));
+  data.exams.filter(examIsAssigned).filter(stays).forEach(reserve);
+  const queue=data.exams.flatMap((exam,index)=>stays(exam)?[]:[{
     exam,index,
     windows:windows.filter(window=>window.type===exam.type&&minutes(window.end)-minutes(window.start)>=exam.duration),
     rooms:rooms.filter(room=>examSeats(room)>=exam.demand)
@@ -220,7 +225,6 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
 
   const placements: {index: number, exam: Exam, assignment: ExamAssignment, roomType: string}[]=[];
   const unallocated: {exam: Exam, reason: string}[]=[],constraintChanges: ExamChange[]=[];
-  const deadline=performance.now()+1800;
   for(const item of queue){
     const {exam,index}=item;
     const preferredRooms=exam.preferredClassroomType
@@ -282,7 +286,8 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
                 classroom:picked[0].code,
                 extraRooms:picked.slice(1).map(r=>r.code),
                 roomDetails:picked.length>1
-                  ?picked.map((r,rIdx)=>({room:r.code,staff:keptRoomProctor(exam,r.code,rIdx===0,overlappingExams),range:ranges[rIdx]||''}))
+                  ?picked.map((r,rIdx)=>({room:r.code,staff:keptRoomProctor(exam,r.code,rIdx===0,overlappingExams,email=>
+                    !relax.ignoreUnavailability&&unavailableHours(staff.get(email),dayIndex,slot.start,slot.end).length>0||overlappingClasses.some(session=>session.staffEmails.includes(email))),range:ranges[rIdx]||''}))
                   :[]
               };
               roomType=picked[0].type;
@@ -309,6 +314,9 @@ function buildExamReview(avoidTeaching: boolean, relaxOptions: ExamRelax | null=
       unallocated.push({exam,reason});
     }
   }
+  const stuck=unallocated.map(({exam})=>exam).filter(examIsAssigned);
+  if(stuck.length)return buildExamReview(avoidTeaching,relaxOptions,new Set([...kept,...stuck]),Math.max(deadline,performance.now()+300));
+  for(const exam of kept)unallocated.push({exam,reason:t('notice.reasonKeepsBooking')});
   const activeRelaxLabels: MessageKey[]=[];
   if(relax.disableAvoidTeaching&&avoidTeaching)activeRelaxLabels.push('exams.allowSchedulingFinalsDuringWeekly');
   for(const [k,lbl] of Object.entries(EXAM_RELAX_LABELS))if(relax[k as ExamRelaxFlag])activeRelaxLabels.push(lbl);
@@ -612,9 +620,17 @@ function gradingRuleModel() {
 
 function setGradingRule(field: 'gradingDeadline' | 'maxGradingLoad', value: string): boolean {
   const trimmed = String(value ?? '').trim();
-  if (field === 'gradingDeadline' && trimmed && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    notify(t('notice.invalidGradingDeadline'));
-    return false;
+  if (field === 'gradingDeadline' && trimmed) {
+    const d = new Date(trimmed + 'T00:00:00Z');
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(trimmed) ||
+      !Number.isFinite(d.getTime()) ||
+      d.toISOString().slice(0, 10) !== trimmed ||
+      trimmed.startsWith('0000')
+    ) {
+      notify(t('notice.invalidGradingDeadline'));
+      return false;
+    }
   }
   let parsedLoad: number | undefined;
   if (field === 'maxGradingLoad' && trimmed !== '') {

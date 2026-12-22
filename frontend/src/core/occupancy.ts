@@ -276,8 +276,8 @@ export interface RoomCandidate { room: Classroom; reasons: string[]; score: numb
 function roomCandidatesByRoom(session: Session, requiredType: string, spaceWeight: number): RoomCandidate[] {
   if (!isScheduled(session)) return [];
   const instructor = data.instructors.find(i=>i.name+' '+i.surname===session.instructor);
-  const instructorConflicts = scheduledSessions().filter(s=>sessionKey(s)!==sessionKey(session)&&s.instructor===session.instructor&&s.day===session.day&&overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)));
-  const instructorBlocked=unavailableHours(instructor,dayCodes().indexOf(session.day),session.start,session.end).length>0;
+  const instructorConflicts = scheduledSessions().filter(s=>sessionKey(s)!==sessionKey(session)&&s.instructor===session.instructor&&s.day===session.day&&later.leadPairConflictsChecked(s,session)&&calendarsMeet(s,session)&&overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)));
+  const instructorBlocked=later.leadConflictsChecked(session)&&unavailableHours(instructor,dayCodes().indexOf(session.day),session.start,session.end).length>0;
   return data.classrooms.map(room=>{
     const state=roomWindow(room,session.day,session.start,session.end,sessionKey(session)), reasons: string[]=[];
     if(room.capacity<session.demand)reasons.push(t('notice.needsMoreSeats', { n: session.demand-room.capacity }));
@@ -291,7 +291,7 @@ function roomCandidatesByRoom(session: Session, requiredType: string, spaceWeigh
       Math.min(Math.abs(minutes(s.start)-minutes(session.end)),Math.abs(minutes(session.start)-minutes(s.end)))<room.gap);
     if(tooClose)reasons.push(t('notice.lessThanTurnaround', { n: room.gap }));
     const travelConflict=scheduledSessions().some(s=>{
-      if(s.instructor!==session.instructor||s.day!==session.day||sessionKey(s)===sessionKey(session)||overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)))return false;
+      if(s.instructor!==session.instructor||s.day!==session.day||!later.leadConflictsChecked(s)||!later.leadConflictsChecked(session)||!calendarsMeet(s,session)||sessionKey(s)===sessionKey(session)||overlaps(minutes(s.start),minutes(s.end),minutes(session.start),minutes(session.end)))return false;
       const otherRoom=data.classrooms.find(r=>r.code===s.classroom);
       const reqTravel=minTravelMinutes(room,otherRoom);
       const gap=Math.min(Math.abs(minutes(s.start)-minutes(session.end)),Math.abs(minutes(session.start)-minutes(s.end)));

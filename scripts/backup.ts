@@ -61,7 +61,7 @@ export async function restore(input: string, directory: string) {
 }
 async function main() {
   const [command, filename, target] = process.argv.slice(2);
-  if (process.env.LOCAL_POSTGRES_URL) throw Error('Use pg_dump and pg_restore for standalone PostgreSQL.');
+  if (process.env.DATABASE_URL || process.env.LOCAL_POSTGRES_URL) throw Error('Use pg_dump and pg_restore for standalone PostgreSQL.');
   if (command === 'backup') {
     const dest =
       filename || path.join('local-backups', new Date().toISOString().replace(/[:.]/g, '-') + '.tar.gz');

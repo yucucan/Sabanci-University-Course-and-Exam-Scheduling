@@ -128,6 +128,9 @@ function renameModelInputs(key: RecordKey, old: FormRecord, next: FormRecord){
   };
   if(key==='courses'){
     rename('course',{academic_blocks:['course'],sections:['course']},old.code,next.code);
+    // The solver finds a section's academic blocks through its (cross-listed) codes, such as "CS 412/ENS 412".
+    if(old.code&&old.code!==next.code)for(const course of data.courses)for(const record of [...course.sections||[],...course.labs||[]])
+      if(record.codes)record.codes=String(record.codes).split('/').map(code=>code.trim()===old.code?next.code:code).join('/');
     // Exams without a workbook id are matched by course code.
     if(!(data.exams||[]).some(e=>e.sourceExam===old.code))
       rename('exam',{exams:['exam'],shared_students:['exam_a','exam_b'],model_schedule:['exam']},old.code,next.code);
@@ -135,6 +138,20 @@ function renameModelInputs(key: RecordKey, old: FormRecord, next: FormRecord){
     if(groups?.[old.code]&&old.code!==next.code&&!groups[next.code]){
       groups[next.code]=groups[old.code];
       delete groups[old.code];
+    }
+    const clashWeights=data.modelInputs?.course?.clashWeights;
+    if(Array.isArray(clashWeights)&&old.code&&old.code!==next.code){
+      const byPair=new Map<string, typeof clashWeights[number]>();
+      for(const item of clashWeights){
+        const rawA=item.courseA===old.code?next.code:item.courseA;
+        const rawB=item.courseB===old.code?next.code:item.courseB;
+        if(!rawA||!rawB||rawA===rawB)continue;
+        const [courseA,courseB]=rawA.localeCompare(rawB)<=0?[rawA,rawB]:[rawB,rawA];
+        const pairKey=`${courseA}::${courseB}`;
+        const prev=byPair.get(pairKey);
+        if(!prev||item.weight>prev.weight)byPair.set(pairKey,{...item,courseA,courseB});
+      }
+      data.modelInputs!.course!.clashWeights=[...byPair.values()].sort((a,b)=>a.courseA.localeCompare(b.courseA)||a.courseB.localeCompare(b.courseB));
     }
   }
   if(['sections','labs'].includes(key))
@@ -242,6 +259,8 @@ function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
   if(meetings)record.additionalMeetings=[...meetings.children as HTMLCollectionOf<HTMLElement>].map(row=>{
     const meeting: FormRecord=Object.fromEntries([...row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-meeting-field]')].map(input=>[input.dataset.meetingField,input.value]));
     if(row.dataset.fixedTime==='true')meeting.fixedTime=true;
+    // Left without a day: the meeting waits for a time and a room, and keeps its length.
+    if(!meeting.day)Object.assign(meeting,{start:'',end:'',classroom:'',fixedTime:false});
     // The meeting as it was saved (frontend/src/records/RecordDialog.tsx), so fields the form does
     // not show are kept.
     const merged={...JSON.parse(row.dataset.meetingSource||'{}'),...meeting};
@@ -337,13 +356,16 @@ function meetingValidation(record: FormRecord, enforceBlocks: boolean): string {
 // date ranges overlap and, for biweekly meetings (week anchors), both run that week.
 // Mirrors dates_overlap in prototype/semester.py for meetings on the same day.
 /** Teaching dates and the biweekly week of the first meeting. */
-interface Calendar { day?: string; fromDate?: string; toDate?: string; weekAnchor?: string }
+interface Calendar { scheduleType?: string; day?: string; fromDate?: string; toDate?: string; weekAnchor?: string }
 function calendarsMeet(a: Calendar, b: Calendar): boolean {
   const lo=[a.fromDate||'0001-01-01',b.fromDate||'0001-01-01'].sort()[1];
   const hi=[a.toDate||'9999-12-31',b.toDate||'9999-12-31'].sort()[0];
   if(lo>hi)return false;
+  // A week anchor may stay on a record that is weekly again: only biweekly meetings skip weeks.
+  const anchorOf=(x: Calendar)=>x.scheduleType==='Biweekly'?x.weekAnchor:undefined;
+  const anchorA=anchorOf(a),anchorB=anchorOf(b);
   const bounded=Boolean(a.fromDate||a.toDate||b.fromDate||b.toDate);
-  if(!bounded&&!a.weekAnchor&&!b.weekAnchor)return true;
+  if(!bounded&&!anchorA&&!anchorB)return true;
   const dayIndex=days.map(d=>d.toUpperCase()).indexOf(a.day||'');
   if(dayIndex<0||a.day!==b.day)return true;
   const toDay=(iso: string)=>{const t=Date.parse(iso+'T00:00:00Z');return Number.isFinite(t)?Math.floor(t/86400000):NaN;};
@@ -352,16 +374,24 @@ function calendarsMeet(a: Calendar, b: Calendar): boolean {
   if(!Number.isFinite(loDay)||!Number.isFinite(hiDay))return true;
   const first=loDay+((dayIndex-weekday(loDay))%7+7)%7;
   if(first>hiDay)return false;
-  if(!a.weekAnchor&&!b.weekAnchor)return true;
+  if(!anchorA&&!anchorB)return true;
   const activeOn=(x: Calendar,n: number)=>{
-    if(!x.weekAnchor)return true;
-    const anchor=toDay(x.weekAnchor);
+    const from=anchorOf(x);
+    if(!from)return true;
+    const anchor=toDay(from);
     if(!Number.isFinite(anchor))return true;
     return (((n-weekday(n))-(anchor-weekday(anchor)))/7)%2===0;
   };
   if(activeOn(a,first)&&activeOn(b,first))return true;
   return first+7<=hiDay&&activeOn(a,first+7)&&activeOn(b,first+7);
 }
+/** Whether a lab's students must attend this lecture: the linked one, or a course's only lecture section. */
+function attendsLecture(lab: Session, lecture: Session): boolean {
+  if(lab.kind!=='Lab'||lecture.kind!=='Section'||lab.courseIndex!==lecture.courseIndex)return false;
+  return lab.linkedSection?lab.linkedSection===lecture.name:data.courses[lab.courseIndex].sections.length===1;
+}
+/** The course codes a section is listed under; academic blocks apply to each of them. */
+const sessionCodes = (s: Session): string[] => String(s.codes||s.course).split('/').map(code=>code.trim());
 /** Whether a meeting has a day and a start before its end. */
 function isScheduled(s: Timed): boolean {return days.map(d=>d.toUpperCase()).includes(s.day||'')&&/^\d\d:\d\d$/.test(s.start||'')&&/^\d\d:\d\d$/.test(s.end||'')&&s.start!<s.end!;}
 function minTravelMinutes(roomA: Pick<Classroom, 'code' | 'building' | 'campus'> | null | undefined, roomB: Pick<Classroom, 'code' | 'building' | 'campus'> | null | undefined): number {
@@ -457,10 +487,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const a=dayList[i],b=dayList[j];
       if(!calendarsMeet(a,b))continue; // e.g. biweekly labs in alternate weeks, or different parts of term
       if(a.start<b.end&&b.start<a.end){
-        if(a.courseIndex===b.courseIndex&&(
-          a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
-          b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
-        ))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        if(attendsLecture(a,b)||attendsLecture(b,a))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
         if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity');
         const pairChecked=later.leadPairConflictsChecked(a,b);
         if(a.instructor&&a.instructor===b.instructor&&pairChecked)add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity');
@@ -507,6 +534,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const a=matched[i],b=matched[j];
       if(!tokens.some(token=>(token===a.course||token===a.name)&&
         tokens.some(other=>other!==token&&(other===b.course||other===b.name))))continue;
+      if(!calendarsMeet(a,b))continue;
       if(rule.type==='Different Time'&&bPolicy==='Lectures Only'&&(a.kind!=='Section'||b.kind!=='Section'))continue;
       if(rule.type==='Same Time'&&(a.day!==b.day||a.start!==b.start)){
         add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort');
@@ -541,7 +569,7 @@ function workspaceIssues(): WorkspaceIssue[] {
           add('warning',`Academic block cohort infeasibility: ${blockId}`,'checks.descNoCombination',{courses:cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')},{courseIndex:firstIdx},'cohort');
         }
       }
-      const inBlock=scheduled.filter(s=>courseSet.has(s.course));
+      const inBlock=scheduled.filter(s=>sessionCodes(s).some(code=>courseSet.has(code)));
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
         if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
@@ -561,7 +589,7 @@ function workspaceIssues(): WorkspaceIssue[] {
         for(const [single,singleSections] of lectures)if(count(single)===1){
           const singleMeetings=[...singleSections.values()][0];
           for(const [multi,multiSections] of lectures)if(count(multi)>1){
-            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end)));
+            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end&&calendarsMeet(o,m))));
             if(!clear)add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},singleMeetings[0],'cohort');
           }
         }
@@ -574,6 +602,7 @@ function workspaceIssues(): WorkspaceIssue[] {
     const aList=scheduled.filter(s=>afterTokens.includes(s.course)||afterTokens.includes(s.name));
     const dayIdx=(d: string)=>days.map(x=>x.toUpperCase()).indexOf(d);
     for(const b of bList)for(const a of aList){
+      if(!calendarsMeet(a,b))continue;
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
         add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort');
       }
@@ -730,6 +759,6 @@ window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();main.foc
 render();
 
 
-export { undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport };
+export { undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport };
 // For the scripts and checks that still read these as globals.
 expose({ undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport });

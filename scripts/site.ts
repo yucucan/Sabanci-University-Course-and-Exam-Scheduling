@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Database } from '../server/database';
@@ -46,10 +46,17 @@ export function site(
   requireSignIn = false,
   options?: SiteOptions,
 ) {
-  const planner = plannerHandler(() => db, deliver, operatorKey, requireSignIn);
+  const planner = plannerHandler(
+    () => db,
+    deliver,
+    operatorKey,
+    requireSignIn,
+    Boolean(options?.allowRemoteHost && options?.cookieSecure !== false),
+  );
   const feedback = feedbackHandler(
     () => db,
     () => secret,
+    Boolean(options?.allowRemoteHost),
   );
   const appGate = createAppGate({
     password: options?.appPassword,
@@ -57,7 +64,7 @@ export function site(
     cookieSecure: options?.cookieSecure,
     required: options?.requireAppPassword,
   });
-  return createServer(async (req, res) => {
+  const answer = async (req: IncomingMessage, res: ServerResponse) => {
     const [pathname, rawQuery = ''] = (req.url || '/').split('?');
     if (pathname === '/health' && ['GET', 'HEAD'].includes(req.method || '')) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -124,5 +131,13 @@ export function site(
     } catch {
       res.writeHead(404).end();
     }
+  };
+  // An error in one request must not end the process, and with it everyone else's session.
+  return createServer((req, res) => {
+    answer(req, res).catch((error) => {
+      console.error('Request failed:', error);
+      if (res.headersSent) res.destroy();
+      else res.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Something went wrong. Try again.' }));
+    });
   });
 }

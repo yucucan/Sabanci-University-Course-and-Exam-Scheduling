@@ -218,6 +218,10 @@ def course_tables(state, t):
         faculty = next(d["faculty"] for d in state["departments"] if d["abbreviation"] == c["department"])
         people = [v.strip() for v in person.split(";") if v.strip()]
         person, extra = people[0], people[1:3]
+        if people[3:]:
+            state.setdefault("_importNotes", []).append(
+                f"{sid} lists {len(people)} teachers; the website keeps three, so clashes of {', '.join(people[3:])} are not checked."
+            )
         for other in extra:
             other_email = other.lower() + "@import.invalid"
             if not any(p["email"] == other_email for p in state["instructors"]):
@@ -423,7 +427,7 @@ def team_tables(t):
                 instructor=_cell(r.get("instructor")),
                 dist_of_hours=str(_cell(r.get("distribution"))),
                 expected_enrollment=enrollment,
-                class_req="lab" if req == "lab" else "",
+                class_req="" if req == "none" else req,
                 enrollment_source="team model workbook",
                 faculty=_cell(r.get("faculty")) or None,
             )
@@ -432,7 +436,7 @@ def team_tables(t):
         dict(
             room=_cell(r.get("room")),
             capacity=r.get("capacity"),
-            equipment="lab" if str(r.get("equipment")).strip().lower() == "lab" else "",
+            equipment="" if (has := str(_cell(r.get("equipment")) or "none").lower()) == "none" else has,
             capacity_source="team model workbook",
             building=_cell(r.get("building")),
         )
@@ -657,8 +661,14 @@ def import_book(state, raw):
                     }
                 )
     metrics = (course_tables if kind == "course" else exam_tables)(state, t)
+    notes = state.pop("_importNotes", [])
     t.pop("_unpublished_ok", None)
-    sources[kind] = {"checksum": checksum, "tables": t}
+    kept_meta = {
+        k: v
+        for k, v in (sources.get(kind) or {}).items()
+        if k not in ("checksum", "tables")
+    }
+    sources[kind] = {**kept_meta, "checksum": checksum, "tables": t}
     if unchanged_state is not None and json.dumps(state, sort_keys=True, default=str) == unchanged_state:
         return {
             "candidate": state,
@@ -670,6 +680,7 @@ def import_book(state, raw):
         "metrics": metrics,
         "changes": sorted(changes, key=lambda v: (v["table"], v["name"])),
         "findings": [
+            *notes,
             "Matching records are updated by source identifier. Existing catalogue entries absent from the new file are retained.",
             *(
                 [

@@ -1,7 +1,7 @@
 import { STORAGE_KEY, clone, courseIsEnabled, data, days, main, notify, persist, render, setData } from './app.ts';
-import { allSessions, blockPairConflict, checkpoint, isScheduled, minTravelMinutes, minutes, sessionLabel, sessionRecord, sessionType, teachingBlockCount, unavailableHours, usesSabanciBlocks, workbookBlockPolicy } from './workspace.ts';
+import { allSessions, attendsLecture, blockPairConflict, calendarsMeet, checkpoint, isScheduled, minTravelMinutes, minutes, sessionCodes, sessionLabel, sessionRecord, sessionType, teachingBlockCount, unavailableHours, usesSabanciBlocks, workbookBlockPolicy } from './workspace.ts';
 import { overlaps, roomWindow, scheduledSessions, sessionKey } from './occupancy.ts';
-import { scheduleIssues } from './staff.ts';
+import { leadConflictsChecked, leadPairConflictsChecked, scheduleIssues } from './staff.ts';
 import type { Classroom, Course, Lab, Section, Workspace } from '../../../shared/workspace';
 import { issueDescription, issueTitle, type Issue } from '../IssueCard.tsx';
 import { english, t, tDay, tOption, type MessageKey } from '../i18n.ts';
@@ -121,6 +121,15 @@ function isIssueRelaxed(issue: Issue, relax: Relax = {}): boolean {
 
 /** A placed session with its minutes, cohorts and academic blocks worked out once. */
 type IndexedSession = Session & { key: string; startMin: number; endMin: number; cohorts: string[]; blocks: Set<string> };
+/** The academic blocks a section belongs to through any of its codes. */
+const blocksOf = (s: Session, blocksByCourse: Map<string, Set<string>>): Set<string> =>
+  new Set(sessionCodes(s).flatMap(code => [...(blocksByCourse.get(code) || [])]));
+/** Someone who assists one of two overlapping sessions and teaches or assists the other; '' when nobody does. */
+function sharedAssistant(a: Session, b: Session, leads: Map<string, { email: string }>): string {
+  const assistants = (s: Session) => [s.teachingAssistant, s.learningAssistant].filter(Boolean) as string[];
+  const team = (s: Session) => [...assistants(s), ...(leadConflictsChecked(s) ? [leads.get(s.instructor || '')?.email || ''] : [])];
+  return assistants(a).find(email => team(b).includes(email)) || assistants(b).find(email => team(a).includes(email)) || '';
+}
 function buildFastPlacementIndex(sessions: Session[]) {
   const scheduled = sessions.filter(isScheduled);
   const byDay = new Map<string, IndexedSession[]>();
@@ -143,7 +152,7 @@ function buildFastPlacementIndex(sessions: Session[]) {
       startMin: minutes(s.start),
       endMin: minutes(s.end),
       cohorts: cohortsByCourse[s.courseIndex] || [],
-      blocks: blocksByCourse.get(s.course) || new Set<string>()
+      blocks: blocksOf(s, blocksByCourse)
     } as IndexedSession);
   }
   const hardStdRules = (data.standardRules || [])
@@ -164,22 +173,21 @@ type PlacementIndex = ReturnType<typeof buildFastPlacementIndex>;
 function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end: string}, availRooms: Classroom[], idx: PlacementIndex): {freeRooms: Classroom[], rule: string, detail: string} {
   const selfKey = sessionKey(s);
   const startMin = minutes(slot.start), endMin = minutes(slot.end);
-  const sameDay = (idx.byDay.get(slot.day) || []).filter(o => o.key !== selfKey);
+  const here = {...s, ...slot};
+  const sameDay = (idx.byDay.get(slot.day) || []).filter(o => o.key !== selfKey && calendarsMeet(here, o));
   const selfCohorts = idx.cohortsByCourse[s.courseIndex] || [];
-  const selfBlocks = idx.blocksByCourse.get(s.course) || new Set();
-  const sPol = s.staffPolicy || 'Check Conflicts';
+  const selfBlocks = blocksOf(s, idx.blocksByCourse);
 
   for (const o of sameDay) {
     if (startMin < o.endMin && o.startMin < endMin) {
-      const oPol = o.staffPolicy || 'Check Conflicts';
-      const skipLead = sPol === 'Coordinator Only' || oPol === 'Coordinator Only' || (s.course === o.course && sPol === 'Team-Taught Pool' && oPol === 'Team-Taught Pool');
-      if (s.instructor && o.instructor === s.instructor && !skipLead) {
+      if (s.instructor && o.instructor === s.instructor && leadPairConflictsChecked(s, o)) {
         return {freeRooms: [], rule: 'Instructor overlap', detail: t('notice.evOverlapFor', { a: s.name, b: o.name, person: s.instructor || '' })};
       }
-      if (o.courseIndex === s.courseIndex && (
-        (s.kind === 'Section' && o.kind === 'Lab' && o.linkedSection === s.name) ||
-        (o.kind === 'Section' && s.kind === 'Lab' && s.linkedSection === o.name)
-      )) {
+      const shared = sharedAssistant(s, o, idx.instructorByName);
+      if (shared) {
+        return {freeRooms: [], rule: 'Teaching staff overlap', detail: t('notice.evOverlapFor', { a: s.name, b: o.name, person: shared })};
+      }
+      if (attendsLecture(s, o) || attendsLecture(o, s)) {
         return {freeRooms: [], rule: 'Linked lecture overlap', detail: t('notice.evOverlapOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
       }
       if (o.courseIndex !== s.courseIndex) {
@@ -200,8 +208,9 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
     if (!rule.tokens.includes(s.course) && !rule.tokens.includes(s.name)) continue;
     const bp = rule.blockPolicy || 'All-Pairs';
     for (const o of idx.scheduled) {
-      if (o.key === selfKey) continue;
+      if (o.key === selfKey || !calendarsMeet(here, o)) continue;
       if (!rule.tokens.some(t => (t === s.course || t === s.name) && rule.tokens.some(ot => ot !== t && (ot === o.course || ot === o.name)))) continue;
+      if (rule.type === 'Different Time' && (bp === 'Off' || bp === 'Soft (Weighted)')) continue;
       if (rule.type === 'Different Time' && bp === 'Lectures Only' && (s.kind !== 'Section' || o.kind !== 'Section')) continue;
       if (rule.type === 'Different Time' && bp === 'Multi-Section Choice') continue;
       const ov = slot.day === o.day && startMin < minutes(o.end) && minutes(o.start) < endMin;
@@ -222,7 +231,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
     const isAfter = rule.afterTokens.includes(s.course) || rule.afterTokens.includes(s.name);
     if (!isBefore && !isAfter) continue;
     for (const o of idx.scheduled) {
-      if (o.key === selfKey) continue;
+      if (o.key === selfKey || !calendarsMeet(here, o)) continue;
       const oDayIdx = idx.dayOrder.get(o.day) ?? 0;
       if (isBefore && (rule.afterTokens.includes(o.course) || rule.afterTokens.includes(o.name))) {
         if (slotDayIdx > oDayIdx || (slotDayIdx === oDayIdx && endMin > minutes(o.start))) {
@@ -255,7 +264,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
           break;
         }
       }
-      if (s.instructor && o.instructor === s.instructor && !(startMin < o.endMin && o.startMin < endMin)) {
+      if (s.instructor && o.instructor === s.instructor && leadConflictsChecked(s) && leadConflictsChecked(o) && !(startMin < o.endMin && o.startMin < endMin)) {
         const oRoom = idx.roomByCode.get(o.classroom || '');
         const travelReq = minTravelMinutes(rm, oRoom);
         const gapMin = endMin <= o.startMin ? o.startMin - endMin : startMin - o.endMin;
@@ -770,7 +779,7 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
         const record = sessionRecord(candidate, session);
         const previous = placement(record);
         const isPlaced = isScheduled(record);
-        if (!isPlaced && !record.instructor) continue;
+        if (!isPlaced && !session.instructor) continue; // an additional meeting's staff is on its section
         const lockedByStageOrPin = stage === 'postreg' || record.fixedTime === true;
         if (!isPlaced && lockedByStageOrPin && !relax.unlockFixedTimes) continue;
         const room = data.classrooms.find(r => r.code === previous.classroom);
@@ -899,9 +908,8 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
 
   for (const rec of seededMeetings) {
     if (Array.isArray(rec.additionalMeetings)) {
-      const kept = rec.additionalMeetings.filter(isScheduled);
-      if (kept.length) rec.additionalMeetings = kept;
-      else {
+      // A part that found no place stays on the section, waiting for a time.
+      if (!isScheduled(rec) && !rec.additionalMeetings.some(isScheduled)) {
         delete rec.additionalMeetings;
         delete rec.blocks;
       }
@@ -952,6 +960,18 @@ function buildScheduleReview(stage: string, seatWeight: number, relaxOptions: Re
       oldRoom && oldRoom.capacity < session.demand ? t('notice.reasonMeetCapacity') :
       session.day !== next.day || session.start !== next.start ? t('notice.reasonReduceConflicts') : t('notice.reasonImproveRoomFit');
     changes.push({name:sessionLabel(session), course:session.course, changeType, before:placementText(session), after:placementText(next), reason});
+  }
+  // The further parts of a pattern such as 2+1, which had no meeting of their own before.
+  for (const session of candidateSessionsToPlace) {
+    if (!session.meetingIndex) continue;
+    const parent = sessionRecord(candidate, {...session, meetingIndex: undefined}) as Section | Lab;
+    const next = parent.additionalMeetings?.[session.meetingIndex - 1];
+    if (!seededMeetings.includes(parent) || !next || !isScheduled(next)) continue;
+    newlyPlacedCount++;
+    const dept = candidate.courses[session.courseIndex]?.department;
+    if (dept) affectedDepartmentsSet.add(dept);
+    changes.push({name: sessionLabel(session), course: session.course, changeType: 'Newly placed',
+      before: placementText({day: '', start: '', end: '', classroom: ''}), after: placementText(next), reason: t('notice.reasonAssignOpen')});
   }
   for (const added of splitAddedRecords) {
     const rec = (candidate.courses[added.courseIndex]?.[added.listKey] as (Section | Lab)[] || []).find(r => r.name === added.name);

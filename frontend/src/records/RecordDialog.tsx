@@ -132,17 +132,21 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
       <legend>{t('records.additionalWeeklyMeetings')}</legend>
       <p>{t('records.useASeparateMeetingFor')}</p>
       <div data-meetings="">
-        {rows.map(({ id, source }) => (
+        {rows.map(({ id, source }) => {
+          // A saved meeting that waits for a time stays so until a day is chosen.
+          const waiting = !source.day && Boolean(source.blocks);
+          return (
           <div className="meeting-fields" key={id} data-meeting-source={JSON.stringify(source)} data-fixed-time={source.fixedTime === true ? 'true' : undefined}>
             <label>
               {t('common.day')}
               <select
                 data-meeting-field="day"
-                defaultValue={source.day || meetings.days[0].toUpperCase()}
+                defaultValue={source.day || (waiting ? '' : meetings.days[0].toUpperCase())}
                 ref={(el) => {
                   if (el && focus.current === id) focus.current = el;
                 }}
               >
+                {waiting && <option value="">{t('common.unassigned')}</option>}
                 {meetings.days.map((day) => (
                   <option value={day.toUpperCase()} key={day}>
                     {tDay(day)}
@@ -152,11 +156,11 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
             </label>
             <label>
               {t('records.start')}
-              <input data-meeting-field="start" type="time" defaultValue={source.start || '08:40'} required />
+              <input data-meeting-field="start" type="time" defaultValue={source.start || (waiting ? '' : '08:40')} required={!waiting} />
             </label>
             <label>
               {t('records.end')}
-              <input data-meeting-field="end" type="time" defaultValue={source.end || '09:30'} required />
+              <input data-meeting-field="end" type="time" defaultValue={source.end || (waiting ? '' : '09:30')} required={!waiting} />
             </label>
             <label>
               {t('records.room')}
@@ -173,7 +177,8 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
               {t('records.removeMeeting')}
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
       <button type="button" data-add-meeting="" onClick={add}>
         {t('records.addMeeting')}

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Database } from './database';
 import { randomUUID } from 'node:crypto';
 import { authenticate, getLocalPlanner, signIn, sessionKey, digest, token, Problem } from './planner-auth';
-import { checked, mergeState } from './workspace-state';
+import { checked, mergeState, storable } from './workspace-state';
 import { transaction } from './transactions';
 
 type Body = Record<string, any>;
@@ -54,6 +54,7 @@ export function plannerHandler(
   deliver?: (email: string, code: string) => void,
   operatorKey?: string,
   requireSignIn = true,
+  cookieSecure = false,
 ) {
   let localPlanner: Awaited<ReturnType<typeof getLocalPlanner>> | undefined;
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -83,14 +84,18 @@ export function plannerHandler(
               localCode = code;
             },
             true,
+            cookieSecure,
           );
           return send(200, { localCode });
         }
-        return send(200, await signIn(db, res, b.email, b.code, deliver));
+        return send(200, await signIn(db, res, b.email, b.code, deliver, false, cookieSecure));
       }
       if (b.action === 'logout') {
         await db.query('DELETE FROM defterdar.sessions WHERE digest=$1', [sessionKey(req)]);
-        res.setHeader('set-cookie', 'planner_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+        res.setHeader(
+          'set-cookie',
+          'planner_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + (cookieSecure ? '; Secure' : ''),
+        );
         return send(200, {});
       }
       let user = req.headers.cookie ? await authenticate(db, req) : undefined;
@@ -113,7 +118,7 @@ export function plannerHandler(
         const one = async (sql: string, params: unknown[]) =>
           (await client.query(sql, params)).rows[0] as Body | undefined;
         if (b.action === 'create') {
-          if (!uuid(b.operation) || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 120)
+          if (!uuid(b.operation) || typeof b.name !== 'string' || !b.name.trim() || b.name.length > 120 || !storable(b.name))
             throw new Problem(400, 'Enter a semester name and operation ID.');
           await client.query('SELECT pg_advisory_xact_lock(hashtext($1),hashtext($2))', [
             user.id,
@@ -317,10 +322,10 @@ export function plannerHandler(
                 typeof s.weights !== 'object' ||
                 Array.isArray(s.weights) ||
                 Object.entries(s.weights).some(
-                  ([k, v]) => !valid.includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0,
+                  ([k, v]) => !valid.includes(k) || typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1e6,
                 ))
             )
-              throw new Problem(400, 'Choose supported nonnegative numeric weights for this schedule.');
+              throw new Problem(400, 'Choose supported numeric weights from 0 to 1,000,000 for this schedule.');
           }
           if (
             b.kind === 'import' &&

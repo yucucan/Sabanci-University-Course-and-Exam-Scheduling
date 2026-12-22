@@ -127,7 +127,11 @@ const titles: Record<string, MessageKey> = {
   exams: 'exams.exam', examWindows: 'field.examWindow',
 };
 schemas.classrooms.push({ ...f('examCapacity', 'field.examSeats', 'number'), optional: true }, { ...f('equipment', 'field.equipmentSemicolonSeparated'), optional: true });
-schemas.exams.push({ ...f('confirmedGroups', 'field.confirmedStudentOrCohortIds'), optional: true });
+schemas.exams.push(
+  { ...f('confirmedGroups', 'field.confirmedStudentOrCohortIds'), optional: true },
+  { ...f('taCount', 'field.taCount', 'number'), min: 0, optional: true },
+  { ...f('minGradingDays', 'field.minGradingDays', 'number'), min: 0, optional: true },
+);
 schemas.instructors.push({ ...f('accessRoomType', 'field.accessibilityRoomTypeRequest', 'select', 'classroomTypes'), optional: true, emptyLabel: 'field.noPreference' });
 for (const key of ['sections', 'labs'] as const)
   schemas[key].push({ ...f('fromDate', 'field.firstTeachingDate', 'date'), optional: true }, { ...f('toDate', 'field.lastTeachingDate', 'date'), optional: true });

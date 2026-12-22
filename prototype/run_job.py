@@ -54,13 +54,17 @@ def solve_team(original, settings, final_deadline):
         ),
         "elapsedSeconds": info["seconds"],
     }
-    return result, run_settings, verify_courses(result["candidate"], run_settings)
+    return result, run_settings, verify_courses(result["candidate"], run_settings, original)
 
 
 def solve_once(kind, original, settings, stage1_deadline, final_deadline):
     if team_engine(kind, settings):
         return solve_team(original, settings, final_deadline)
-    generate, verify = (course_run, verify_courses) if kind == "courses" else (exam_run, verify_exams)
+    generate = course_run if kind == "courses" else exam_run
+
+    def verify(candidate, used):
+        return verify_courses(candidate, used, original) if kind == "courses" else verify_exams(candidate, used)
+
     run_settings = deepcopy(settings)
     if kind == "courses" and normalize_relaxations(run_settings)["teamLectures"]:
         run_settings["_teamCap"] = published_team_caps(original, original)

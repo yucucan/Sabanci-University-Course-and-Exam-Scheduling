@@ -22,8 +22,16 @@ function sha256(value: string): Buffer {
 }
 
 function safeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith('/') || raw.startsWith('//')) return '/';
-  return raw;
+  // Resolved the way a browser does it, so that tabs, backslashes or dots cannot turn the path into
+  // another site; the result is also percent-encoded, which a Location header needs.
+  if (!raw || !raw.startsWith('/')) return '/';
+  try {
+    const url = new URL(raw, 'http://here.invalid');
+    const next = url.pathname + url.search + url.hash;
+    return url.origin === 'http://here.invalid' && !next.startsWith('//') ? next : '/';
+  } catch {
+    return '/';
+  }
 }
 
 function clientIp(req: IncomingMessage): string {
@@ -134,10 +142,12 @@ export function createAppGate(options: AppGateOptions = {}) {
   }
 
   const passwordDigest = sha256(password);
+  // Tied to the password: changing it ends every earlier session, also with a fixed SECRET_KEY.
+  const tokenKey = createHmac('sha256', secret).update(passwordDigest).digest();
 
   function signToken(expMs: number): string {
     const payload = String(expMs);
-    const sig = createHmac('sha256', secret).update(payload).digest('hex');
+    const sig = createHmac('sha256', tokenKey).update(payload).digest('hex');
     return `${payload}.${sig}`;
   }
 
@@ -149,14 +159,24 @@ export function createAppGate(options: AppGateOptions = {}) {
     const sig = raw.slice(dot + 1);
     const expMs = Number(payload);
     if (!Number.isFinite(expMs) || expMs <= Date.now()) return false;
-    const expected = createHmac('sha256', secret).update(payload).digest('hex');
+    const expected = createHmac('sha256', tokenKey).update(payload).digest('hex');
     const sigBuf = Buffer.from(sig, 'utf8');
     const expBuf = Buffer.from(expected, 'utf8');
     return sigBuf.length === expBuf.length && timingSafeEqual(sigBuf, expBuf);
   }
 
+  function pruneExpiredFailures(cutoff: number) {
+    if (failures.size <= 1000) return;
+    for (const [key, timestamps] of failures) {
+      const kept = timestamps.filter((ts) => ts > cutoff);
+      if (kept.length) failures.set(key, kept);
+      else failures.delete(key);
+    }
+  }
+
   function isThrottled(ip: string): boolean {
     const cutoff = Date.now() - WINDOW_MS;
+    pruneExpiredFailures(cutoff);
     const recent = (failures.get(ip) || []).filter((ts) => ts > cutoff);
     if (recent.length) failures.set(ip, recent);
     else failures.delete(ip);
@@ -166,6 +186,7 @@ export function createAppGate(options: AppGateOptions = {}) {
   function recordFailure(ip: string) {
     const now = Date.now();
     const cutoff = now - WINDOW_MS;
+    pruneExpiredFailures(cutoff);
     const recent = (failures.get(ip) || []).filter((ts) => ts > cutoff);
     recent.push(now);
     failures.set(ip, recent);
@@ -201,11 +222,12 @@ export function createAppGate(options: AppGateOptions = {}) {
       }
       if (method === 'POST') {
         const ip = clientIp(req);
-        if (isThrottled(ip)) {
+        const tooMany = () => {
           res.writeHead(429, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
           res.end(loginHtml(nextPath, 'Too many attempts. Try again in a few minutes. / Çok fazla deneme. Birkaç dakika sonra tekrar deneyin.'));
           return true;
-        }
+        };
+        if (isThrottled(ip)) return tooMany();
         let submitted = '';
         try {
           const form = await readFormBody(req);
@@ -215,6 +237,8 @@ export function createAppGate(options: AppGateOptions = {}) {
           res.end(loginHtml(nextPath, 'Invalid login submission. / Geçersiz giriş isteği.'));
           return true;
         }
+        // Again: other attempts may have failed while this body was arriving.
+        if (isThrottled(ip)) return tooMany();
         if (timingSafeEqual(sha256(submitted), passwordDigest)) {
           failures.delete(ip);
           const token = signToken(Date.now() + SESSION_TTL_SECONDS * 1000);

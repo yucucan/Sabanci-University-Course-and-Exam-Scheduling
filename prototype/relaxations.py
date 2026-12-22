@@ -616,6 +616,7 @@ def audit_exam_relaxations(state, original, settings, base_settings=None):
     from semester import DAY, active_on, confirmed_groups, context, exam_rooms, parts, proctors, section_info, sections, tables, unavailable
 
     active = active_relaxation_labels("exams", settings, base_settings)
+    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     rooms = {r["code"]: r for r in state["classrooms"]}
     groups = confirmed_groups(state)
     pairs = {
@@ -651,8 +652,8 @@ def audit_exam_relaxations(state, original, settings, base_settings=None):
             buckets["Exam seat capacity shortfall"].append(
                 f"{label(e)} ({e['demand']} students vs {cap} seats)"
             )
-        if any(unavailable(rooms[r], day, start, end) for r in booked if r in rooms) or any(
-            unavailable(ctx[1].get(t, {}), day, start, end) for t in proctors(e)
+        if any(unavailable(rooms[r], day, start, end, standard) for r in booked if r in rooms) or any(
+            unavailable(ctx[1].get(t, {}), day, start, end, standard) for t in proctors(e)
         ):
             buckets["Room or invigilator unavailability override"].append(f"{label(e)} ({d} {e['start']})")
         for p, info in teaching:

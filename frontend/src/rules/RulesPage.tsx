@@ -350,14 +350,14 @@ function ClashWeightsPanel({ v }: { v: Page }) {
           <button type="button" id="prefill-clash-weights" disabled={v.readOnly} onClick={() => r.prefillClashWeights()}>
             {t('rules.prefillHistoricalWeights')}
           </button>
-          <select id="clash-course-a" ref={courseARef} aria-label={t('rules.courseA')} disabled={v.readOnly} defaultValue={v.clash.activeCourses[0] || ''}>
+          <select key={'a:' + v.clash.activeCourses.join('|')} id="clash-course-a" ref={courseARef} aria-label={t('rules.courseA')} disabled={v.readOnly} defaultValue={v.clash.activeCourses[0] || ''}>
             {v.clash.activeCourses.map((code) => (
               <option key={code} value={code}>
                 {code}
               </option>
             ))}
           </select>
-          <select id="clash-course-b" ref={courseBRef} aria-label={t('rules.courseB')} disabled={v.readOnly} defaultValue={v.clash.activeCourses[1] || v.clash.activeCourses[0] || ''}>
+          <select key={'b:' + v.clash.activeCourses.join('|')} id="clash-course-b" ref={courseBRef} aria-label={t('rules.courseB')} disabled={v.readOnly} defaultValue={v.clash.activeCourses[1] || v.clash.activeCourses[0] || ''}>
             {v.clash.activeCourses.map((code) => (
               <option key={code} value={code}>
                 {code}

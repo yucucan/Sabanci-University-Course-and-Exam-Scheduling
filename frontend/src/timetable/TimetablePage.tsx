@@ -46,7 +46,7 @@ export default function TimetablePage() {
           </div>
           <Calendar model={v.calendar} onSelect={(key) => studio().select(key, true)} onSlot={(slot) => studio().clickSlot(slot)} />
         </section>
-        <Editor editor={v.editor} />
+        <Editor editor={v.editor} readOnly={v.readOnly} />
       </div>
       <Awaiting v={v} />
     </div>
@@ -72,7 +72,7 @@ function StudioBar({ v }: { v: TimetableView }) {
             )}
           </div>
           {v.canPaint && (
-            <button type="button" id="studio-paint-btn" className={v.paint ? 'primary' : undefined} aria-pressed={v.paint} onClick={() => actions.togglePaint()}>
+            <button type="button" id="studio-paint-btn" className={v.paint ? 'primary' : undefined} aria-pressed={v.paint} disabled={v.readOnly} onClick={() => actions.togglePaint()}>
               ✎ {t('timetable.paintAvailability')}
               {v.paint ? ' (ON)' : ''}
             </button>

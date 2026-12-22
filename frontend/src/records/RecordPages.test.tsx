@@ -124,6 +124,36 @@ describe("a course's sections and labs", () => {
   });
 });
 
+describe('an additional meeting that still waits for a time', () => {
+  const edit = () => {
+    const at = core.data.courses.findIndex((c) => c.code === 'CS201');
+    app.route(`courses/edit/${at}`);
+    click('.data-table[data-key="sections"] [data-action="edit"]');
+    return () => core.data.courses[at].sections[0].additionalMeetings![0];
+  };
+  const input = (name: string) => form().querySelector<HTMLInputElement>(`[data-meeting-field="${name}"]`)!;
+
+  test('stays unplaced when the section is saved, and is placed once a day is chosen', () => {
+    const kept = core.clone(core.data);
+    core.data.courses.find((c) => c.code === 'CS201')!.sections[0].additionalMeetings = [{ day: '', start: '', end: '', classroom: '', blocks: 1 }];
+    try {
+      let meeting = edit();
+      expect(input('day').value).toBe('');
+      submit('#edit-form');
+      expect(meeting()).toMatchObject({ day: '', start: '', end: '', classroom: '', blocks: 1 });
+      meeting = edit();
+      input('day').value = 'TUESDAY';
+      input('start').value = '08:40';
+      input('end').value = '09:30';
+      input('classroom').value = 'DEMO-101';
+      submit('#edit-form');
+      expect(meeting()).toMatchObject({ day: 'TUESDAY', start: '08:40', end: '09:30', classroom: 'DEMO-101' });
+    } finally {
+      core.setData(kept);
+    }
+  });
+});
+
 describe("a classroom's page", () => {
   test('links to its timetable, and shows availability and assignments', () => {
     app.route('classrooms/edit/0');

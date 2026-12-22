@@ -1,4 +1,4 @@
-import { english, getLang, num, t, tOption, type MessageKey } from './i18n.ts';
+import { english, getLang, num, t, tOption, tRole, type MessageKey } from './i18n.ts';
 
 // A finding's title as the checks write it (in English, which the checks also match on), shown in the
 // current language. Titles that carry a name ("Rule violation: X") keep the name.
@@ -62,7 +62,7 @@ export function issueTitle(title: string): string {
     if (match) return t(key, { id: match[1] });
   }
   const invalid = /^Invalid (.*) assignment$/.exec(title);
-  return invalid ? t('checks.titleInvalidAssignment', { role: invalid[1] }) : title;
+  return invalid ? t('checks.titleInvalidAssignment', { role: tRole(invalid[1]) }) : title;
 }
 
 /** One schedule finding (scheduleIssues in src/core/workspace.ts and staff.ts). */
