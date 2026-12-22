@@ -155,8 +155,18 @@ export function createAppGate(options: AppGateOptions = {}) {
     return sigBuf.length === expBuf.length && timingSafeEqual(sigBuf, expBuf);
   }
 
+  function pruneExpiredFailures(cutoff: number) {
+    if (failures.size <= 1000) return;
+    for (const [key, timestamps] of failures) {
+      const kept = timestamps.filter((ts) => ts > cutoff);
+      if (kept.length) failures.set(key, kept);
+      else failures.delete(key);
+    }
+  }
+
   function isThrottled(ip: string): boolean {
     const cutoff = Date.now() - WINDOW_MS;
+    pruneExpiredFailures(cutoff);
     const recent = (failures.get(ip) || []).filter((ts) => ts > cutoff);
     if (recent.length) failures.set(ip, recent);
     else failures.delete(ip);
@@ -166,6 +176,7 @@ export function createAppGate(options: AppGateOptions = {}) {
   function recordFailure(ip: string) {
     const now = Date.now();
     const cutoff = now - WINDOW_MS;
+    pruneExpiredFailures(cutoff);
     const recent = (failures.get(ip) || []).filter((ts) => ts > cutoff);
     recent.push(now);
     failures.set(ip, recent);

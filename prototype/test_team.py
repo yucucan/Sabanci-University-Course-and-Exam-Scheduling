@@ -119,7 +119,16 @@ class TeamModelTests(unittest.TestCase):
         again = process(dict(kind="import", state=result["candidate"], settings={}, upload=rooms))
         self.assertEqual(again["metrics"]["changed"], 0)
 
+    def _require_gurobi_env(self):
+        import gurobipy as gp
+
+        try:
+            M.gurobi_env()
+        except gp.GurobiError as err:
+            self.skipTest(f"Gurobi environment unavailable on host: {err}")
+
     def test_team_engine_places_everything_and_passes_the_website_checker(self):
+        self._require_gurobi_env()
         state = imported(team_sheets())
         result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
         self.assertEqual(result["metrics"]["unplaced"], 0)
@@ -204,6 +213,7 @@ class TeamModelTests(unittest.TestCase):
         self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
 
     def test_team_engine_keeps_builtin_weekend_placement_it_cannot_plan(self):
+        self._require_gurobi_env()
         # One person teaches six 3-hour sections; a 4-slot day holds one, so Monday to
         # Friday holds five. The built-in search may also use Saturday; the team model plans
         # weekdays only, and the sixth section keeps the built-in search's Saturday time.
@@ -223,6 +233,7 @@ class TeamModelTests(unittest.TestCase):
         self.assertEqual(result["teamModel"]["leftOut"], [])
 
     def test_neighbourhood_search_keeps_a_valid_timetable(self):
+        self._require_gurobi_env()
         # Big terms are improved with short HiGHS neighbourhood solves instead of one full
         # solve; force it on the small fixture and check the result as usual.
         old, M.LNS_MIN_NONZEROS = M.LNS_MIN_NONZEROS, 0
@@ -254,6 +265,20 @@ class TeamModelTests(unittest.TestCase):
             ).to_excel(path, index=False)
             with self.assertRaisesRegex(ValueError, "kapasite"):
                 real_rooms(path)
+
+    def test_build_tables_excludes_off_and_soft_weighted_block_policies(self):
+        from team_model import build_tables
+
+        state = imported(team_sheets())
+        sheets_default = build_tables(state, {})[0]
+        self.assertIn("B1", set(sheets_default["academic_blocks"]["block"]))
+        self.assertIn("B1", set(sheets_default["block_enrollment"]["block"]))
+
+        for policy in ("Off", "Soft (Weighted)"):
+            state["modelInputs"]["course"]["blockPolicies"] = {"B1": policy}
+            sheets_filtered = build_tables(state, {})[0]
+            self.assertNotIn("B1", set(sheets_filtered["academic_blocks"]["block"]))
+            self.assertNotIn("B1", set(sheets_filtered["block_enrollment"]["block"]))
 
 
 if __name__ == "__main__":

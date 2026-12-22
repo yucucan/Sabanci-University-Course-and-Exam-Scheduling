@@ -658,7 +658,12 @@ def import_book(state, raw):
                 )
     metrics = (course_tables if kind == "course" else exam_tables)(state, t)
     t.pop("_unpublished_ok", None)
-    sources[kind] = {"checksum": checksum, "tables": t}
+    kept_meta = {
+        k: v
+        for k, v in (sources.get(kind) or {}).items()
+        if k not in ("checksum", "tables")
+    }
+    sources[kind] = {**kept_meta, "checksum": checksum, "tables": t}
     if unchanged_state is not None and json.dumps(state, sort_keys=True, default=str) == unchanged_state:
         return {
             "candidate": state,

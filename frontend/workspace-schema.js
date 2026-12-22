@@ -528,8 +528,71 @@
     candidate.courses.forEach((c, parent) => ['sections', 'labs', 'distributions'].forEach(key => checkRows(key, c[key], parent)));
 
     if (candidate.modelInputs !== undefined) {
-      if (!candidate.modelInputs || typeof candidate.modelInputs !== 'object' || Array.isArray(candidate.modelInputs)) {
-        throw new Error('Invalid workbook inputs.');
+      const mi = candidate.modelInputs;
+      const isObj = v => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+      const validIsoDate = v => {
+        if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000')) return false;
+        const d = new Date(v + 'T00:00:00Z');
+        return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
+      };
+      if (!isObj(mi)) throw new Error('Invalid workbook inputs.');
+      for (const side of ['course', 'exam']) {
+        if (mi[side] === undefined) continue;
+        if (!isObj(mi[side])) throw new Error('Invalid workbook inputs.');
+        if (mi[side].tables !== undefined) {
+          if (!isObj(mi[side].tables)) throw new Error('Invalid workbook tables.');
+          for (const rows of Object.values(mi[side].tables)) {
+            if (!Array.isArray(rows) || rows.some(row => !isObj(row))) throw new Error('Invalid workbook tables.');
+          }
+        }
+      }
+      if (mi.course?.blockPolicies !== undefined) {
+        if (!isObj(mi.course.blockPolicies) || Object.values(mi.course.blockPolicies).some(p => !BLOCK_POLICIES.includes(p))) {
+          throw new Error('Invalid academic block policies.');
+        }
+      }
+      if (mi.course?.blockWeights !== undefined) {
+        if (!isObj(mi.course.blockWeights) || Object.values(mi.course.blockWeights).some(w => !Number.isInteger(w) || w < 0 || w > 100)) {
+          throw new Error('Invalid academic block weights.');
+        }
+      }
+      if (mi.course?.clashWeights !== undefined) {
+        if (
+          !Array.isArray(mi.course.clashWeights) ||
+          mi.course.clashWeights.length > 50000 ||
+          mi.course.clashWeights.some(
+            item =>
+              !isObj(item) ||
+              typeof item.courseA !== 'string' ||
+              !item.courseA.trim() ||
+              typeof item.courseB !== 'string' ||
+              !item.courseB.trim() ||
+              item.courseA === item.courseB ||
+              !Number.isInteger(item.weight) ||
+              item.weight < 0 ||
+              item.weight > 100
+          )
+        ) {
+          throw new Error('Invalid course clash weights.');
+        }
+      }
+      if (mi.exam?.gradingDeadline !== undefined && mi.exam.gradingDeadline !== '' && !validIsoDate(mi.exam.gradingDeadline)) {
+        throw new Error('Invalid exam grading deadline.');
+      }
+      if (
+        mi.exam?.maxGradingLoad !== undefined &&
+        mi.exam.maxGradingLoad !== '' &&
+        (typeof mi.exam.maxGradingLoad !== 'number' || !Number.isFinite(mi.exam.maxGradingLoad) || mi.exam.maxGradingLoad <= 0)
+      ) {
+        throw new Error('Invalid maximum grading load.');
+      }
+      if (mi.confirmedExamGroups !== undefined) {
+        if (
+          !isObj(mi.confirmedExamGroups) ||
+          Object.values(mi.confirmedExamGroups).some(list => !Array.isArray(list) || list.some(id => typeof id !== 'string'))
+        ) {
+          throw new Error('Invalid confirmed exam groups.');
+        }
       }
       expected.push('modelInputs');
     }

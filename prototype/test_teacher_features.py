@@ -1,11 +1,18 @@
+import base64
+import io
 import sys
 import unittest
 from pathlib import Path
 
+from openpyxl import Workbook
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import scenario_report
+import section_evidence
 import semester
 import semester_check
+import workbooks
 
 
 def _base_course_state():
@@ -148,6 +155,133 @@ class TeacherFeaturesTest(unittest.TestCase):
         s2 = state["courses"][1]["sections"][0]
         self.assertTrue(s1.get("day") and s2.get("day"))
         self.assertFalse(s1["day"] == s2["day"] and s1["start"] < s2["end"] and s2["start"] < s1["end"])
+
+    def test_soft_weighted_standard_rule_penalized_in_solver_and_metrics(self):
+        state = _base_course_state()
+        state["modelInputs"]["course"]["tables"]["academic_blocks"] = []
+        state["standardRules"] = [
+            {
+                "name": "Soft Cohort Block",
+                "type": "Different Time",
+                "elements": "CS201, CS204",
+                "enforcement": "Hard",
+                "importance": 80,
+                "blockPolicy": "Soft (Weighted)",
+            }
+        ]
+        # Overlapping placement has 0 hard errors but positive soft_rule metric
+        self.assertEqual(semester_check.verify_courses(state, {}), [])
+        overlapping_metrics = scenario_report.course_metrics(state, state, semester.COURSE_WEIGHTS)
+        self.assertGreater(overlapping_metrics.get("soft_rule", 0), 0)
+
+        # Unplace both and run solver: soft penalty drives them into separate slots
+        for c in state["courses"]:
+            for s in c["sections"]:
+                s.pop("day", None)
+                s.pop("start", None)
+                s.pop("end", None)
+                s.pop("classroom", None)
+        semester.course_run(state, {}, float("inf"))
+        separated_metrics = scenario_report.course_metrics(state, state, semester.COURSE_WEIGHTS)
+        self.assertEqual(separated_metrics.get("soft_rule", 0), 0)
+
+    def test_lectures_single_respects_off_and_soft_weighted_on_multi_vs_single_lecture_block(self):
+        state = _base_course_state()
+        # Only TWO time slots total; CS204 has two lecture sections occupying both slots,
+        # while CS201 has one lecture section in the same block BLK_CS.
+        state["timeStructure"] = [
+            {"day": "Monday", "start": "09:40", "end": "10:30"},
+            {"day": "Monday", "start": "10:40", "end": "11:30"},
+        ]
+        state["courses"][1]["sections"] = [
+            {"name": "CS204-A", "demand": 40, "instructor": "Alan Turing"},
+            {"name": "CS204-B", "demand": 40, "instructor": "Alan Turing"},
+        ]
+        state["courses"][0]["sections"] = [
+            {"name": "CS201-A", "demand": 40, "instructor": "Ada Lovelace"},
+        ]
+        # When BLK_CS is Off or Soft (Weighted), default lectures_single mode must still place all 3 lectures
+        # and section_evidence must not claim a hard bound < 3.
+        for policy in ("Off", "Soft (Weighted)"):
+            test_state = eval(repr(state))
+            test_state["modelInputs"]["course"]["blockPolicies"] = {"BLK_CS": policy}
+            test_state["modelInputs"]["course"]["blockWeights"] = {"BLK_CS": 50}
+            evidence = section_evidence.build_course_evidence(test_state, test_state, {})
+            self.assertEqual(evidence["groupBounds"], [])
+            semester.course_run(test_state, {}, float("inf"))
+            placed = [
+                s
+                for c in test_state["courses"]
+                for s in c["sections"]
+                if s.get("day") and s.get("start")
+            ]
+            self.assertEqual(len(placed), 3, f"Expected all 3 sections placed for policy={policy}")
+
+    def test_workbook_reimport_preserves_planner_metadata(self):
+        state = _base_course_state()
+        state["modelInputs"]["course"].update(
+            {
+                "blockPolicies": {"BLK_CS": "Soft (Weighted)"},
+                "blockWeights": {"BLK_CS": 65},
+                "clashWeights": [{"courseA": "CS201", "courseB": "CS204", "weight": 75}],
+            }
+        )
+        state["modelInputs"]["exam"] = {
+            "gradingDeadline": "2027-01-20",
+            "maxGradingLoad": 25,
+        }
+
+        # Build minimal course workbook and exam workbook and re-import both
+        cwb = Workbook()
+        cwb.remove(cwb.active)
+        course_sheets = {
+            "sections": ["section", "codes", "course", "type", "instructor", "dist_of_hours", "expected_enrollment", "class_req", "enrollment_source"],
+            "rooms": ["room", "capacity", "equipment", "capacity_source"],
+            "published_meetings": ["section", "part", "day", "start_slot", "length", "room"],
+            "fixed_times": ["section", "part", "day", "start_slot"],
+            "time_grid": ["day", "slot", "label"],
+            "common_hours": ["day", "slot"],
+            "instructor_preferences": ["instructor", "day", "slot", "penalty"],
+            "instructor_unavailability": ["instructor", "day", "slot"],
+            "academic_blocks": ["block", "course"],
+            "weights": ["name", "weight"],
+        }
+        for title, cols in course_sheets.items():
+            ws = cwb.create_sheet(title)
+            ws.append(cols)
+        cwb["time_grid"].append(["Mon", 1, "09:40-10:30"])
+        buf = io.BytesIO()
+        cwb.save(buf)
+        res_course = workbooks.import_book(state, base64.b64encode(buf.getvalue()).decode("ascii"))
+        cand = res_course["candidate"]
+        self.assertEqual(cand["modelInputs"]["course"]["blockPolicies"], {"BLK_CS": "Soft (Weighted)"})
+        self.assertEqual(cand["modelInputs"]["course"]["blockWeights"], {"BLK_CS": 65})
+        self.assertEqual(
+            cand["modelInputs"]["course"]["clashWeights"],
+            [{"courseA": "CS201", "courseB": "CS204", "weight": 75}],
+        )
+
+        ewb = Workbook()
+        ewb.remove(ewb.active)
+        exam_sheets = {
+            "exams": ["exam", "students", "hours", "grading_load", "teaching_assistants"],
+            "exam_rooms": ["room", "capacity", "capacity_source"],
+            "shared_students": ["exam_a", "exam_b", "shared_students"],
+            "exam_slots": ["date", "weekday", "start"],
+            "model_schedule": ["exam", "date", "start", "rooms", "students"],
+            "comparison": ["schedule"],
+            "real_2025_schedule": ["course"],
+            "weights": ["name", "weight"],
+        }
+        for title, cols in exam_sheets.items():
+            ws = ewb.create_sheet(title)
+            ws.append(cols)
+        ebuf = io.BytesIO()
+        ewb.save(ebuf)
+        res_exam = workbooks.import_book(cand, base64.b64encode(ebuf.getvalue()).decode("ascii"))
+        cand2 = res_exam["candidate"]
+        self.assertEqual(cand2["modelInputs"]["exam"]["gradingDeadline"], "2027-01-20")
+        self.assertEqual(cand2["modelInputs"]["exam"]["maxGradingLoad"], 25)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import { openLocal } from './local-database';
 import { migrate } from './migrations';
 
 async function main() {
-  const embedded = process.env.LOCAL_POSTGRES_URL ? undefined : await openLocal();
+  const embedded = process.env.DATABASE_URL || process.env.LOCAL_POSTGRES_URL ? undefined : await openLocal();
   const client = embedded ? undefined : await postgres().connect();
   const db: Database = embedded?.db ?? client!;
   try {

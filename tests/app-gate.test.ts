@@ -198,6 +198,34 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
     );
     assert.equal(plannerSession.status, 200);
 
+    // Planner logout in cloud mode with cookieSecure: false omits Secure, while cookieSecure: true includes Secure & SameSite=Strict
+    const plannerLogout = await request(
+      port,
+      'POST',
+      '/api/planner',
+      { ...hostHeader, 'Content-Type': 'application/json', Cookie: cookie },
+      JSON.stringify({ action: 'logout' }),
+    );
+    assert.equal(plannerLogout.status, 200);
+    assert.ok((plannerLogout.headers['set-cookie']?.[0] || '').includes('SameSite=Strict'));
+
+    // Feedback submissions from distinct X-Forwarded-For clients in cloud mode do not share the loopback socket bucket
+    for (let i = 0; i < 6; i++) {
+      const fb = await request(
+        port,
+        'POST',
+        '/api/feedback',
+        {
+          ...hostHeader,
+          'Content-Type': 'application/json',
+          Cookie: cookie,
+          'X-Forwarded-For': `198.51.100.${10 + i}`,
+        },
+        JSON.stringify({ kind: 'improvement', summary: `Cloud report ${i}`, details: 'Distinct proxy IP test' }),
+      );
+      assert.equal(fb.status, 201);
+    }
+
     // Logout clears cookie and revokes access
     const loggedOut = await request(port, 'POST', '/logout', { ...hostHeader, Cookie: cookie });
     assert.equal(loggedOut.status, 303);

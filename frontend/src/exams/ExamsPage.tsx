@@ -1,5 +1,5 @@
 import { useField } from '../fields.ts';
-import { t } from '../i18n.ts';
+import { t, tOption } from '../i18n.ts';
 import RecordTable from '../RecordTable.tsx';
 import { PageHeading } from '../ui.tsx';
 import { exams, listModel, type ListModel } from './model.ts';
@@ -119,8 +119,8 @@ function GradingWorkloadPanel({ v }: { v: Page }) {
         </div>
         {v.grading.violations.length > 0 && (
           <ul className="exam-findings" id="grading-violations-list">
-            {v.grading.violations.map((item) => (
-              <li key={item.label}>
+            {v.grading.violations.map((item, i) => (
+              <li key={`${item.label}-${i}`}>
                 <strong>{item.label}</strong> — {item.message}
               </li>
             ))}
@@ -246,7 +246,7 @@ function BookingRow({ v, row }: { v: Page; row: Board['rows'][number] }) {
   return (
     <tr>
       <td>
-        <strong>{row.course}</strong> · {row.type}
+        <strong>{row.course}</strong> · {tOption(row.type)}
       </td>
       <td>
         {row.date} · {row.start}–{row.end}

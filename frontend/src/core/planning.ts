@@ -58,7 +58,7 @@ for (const key of ['hardConstraints','softConstraints'] as const) {
   if(key==='softConstraints')schemas[key].push({...f('importance','rules.importance0100','number'),max:100,default:50});
 }
 for(const key of ['standardRules','orderRules'] as const)schemas[key].push({...f('enforcement','rules.constraintStrength','select',['Hard','Soft']),default:'Hard'},{...f('importance','rules.softImportance0100','number'),max:100,default:50});
-schemas.standardRules.push({...f('blockPolicy','rules.blockOverlapPolicy','select',['All-Pairs','Multi-Section Choice','Lectures Only']),optional:true,default:'All-Pairs',emptyLabel:'rules.allPairsDefault'});
+schemas.standardRules.push({...f('blockPolicy','rules.blockOverlapPolicy','select',['All-Pairs','Multi-Section Choice','Lectures Only','Soft (Weighted)','Off']),optional:true,default:'All-Pairs',emptyLabel:'rules.allPairsDefault'});
 
 interface Interval { day: string; start: number; end: number }
 function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck {

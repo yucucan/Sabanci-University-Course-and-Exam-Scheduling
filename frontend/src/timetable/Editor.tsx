@@ -7,9 +7,9 @@ type Of<T extends EditorView['type']> = Extract<EditorView, { type: T }>;
 
 // The studio's side panel: edit the selected session, assign a session to an empty slot, or a
 // summary of the focused classroom or person.
-export default function Editor({ editor }: { editor: EditorView }) {
-  if (editor.type === 'edit') return <EditPlacement key={editor.key + '|' + editor.version} e={editor} />;
-  if (editor.type === 'assign') return <AssignSlot e={editor} />;
+export default function Editor({ editor, readOnly = false }: { editor: EditorView; readOnly?: boolean }) {
+  if (editor.type === 'edit') return <EditPlacement key={editor.key + '|' + editor.version} e={editor} readOnly={readOnly} />;
+  if (editor.type === 'assign') return <AssignSlot e={editor} readOnly={readOnly} />;
   if (editor.type === 'room' || editor.type === 'person') return <FocusSummary e={editor} />;
   return (
     <aside className="panel timetable-editor-card">
@@ -50,7 +50,7 @@ function Card({ title, onClose, aside, children, label }: CardProps) {
   );
 }
 
-function EditPlacement({ e }: { e: Of<'edit'> }) {
+function EditPlacement({ e, readOnly }: { e: Of<'edit'>; readOnly: boolean }) {
   const [day, setDay] = useState(e.day);
   // The time slots follow the chosen day; the saved slot stays selected when that day offers it.
   const slots = useMemo(() => (day === e.day ? e.slots : studio().slots(day)), [day, e]);
@@ -137,10 +137,10 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
           <input type="checkbox" name="fixedTime" defaultChecked={e.fixedTime} /> {t('timetable.lockMeetingTime')}
         </label>
         <div className="studio-form-actions">
-          <button type="submit" className="primary">
+          <button type="submit" className="primary" disabled={readOnly}>
             {t('timetable.savePlacement')}
           </button>
-          <button type="button" data-studio-unplace onClick={() => studio().unplace()}>
+          <button type="button" data-studio-unplace disabled={readOnly} onClick={() => studio().unplace()}>
             {t('timetable.unplaceTime')}
           </button>
         </div>
@@ -153,7 +153,7 @@ function EditPlacement({ e }: { e: Of<'edit'> }) {
   );
 }
 
-function AssignSlot({ e }: { e: Of<'assign'> }) {
+function AssignSlot({ e, readOnly }: { e: Of<'assign'>; readOnly: boolean }) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     studio().place(String(new FormData(event.currentTarget).get('sessionKey') || ''));
@@ -166,7 +166,7 @@ function AssignSlot({ e }: { e: Of<'assign'> }) {
       <form id="studio-place-slot-form" className="studio-form" onSubmit={submit}>
         <label>
           {t('timetable.session')}
-          <select name="sessionKey">
+          <select name="sessionKey" disabled={readOnly}>
             {e.candidates.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
@@ -174,7 +174,7 @@ function AssignSlot({ e }: { e: Of<'assign'> }) {
             ))}
           </select>
         </label>
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={readOnly}>
           {t('timetable.assignHere')}
         </button>
       </form>

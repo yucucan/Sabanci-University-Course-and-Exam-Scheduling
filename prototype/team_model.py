@@ -194,6 +194,10 @@ def build_tables(state, settings):
         email = by_code.get(str(row.get("instructor")))
         if email and row.get("day") in SHORT and isinstance(row.get("slot"), int) and row["slot"] < len(starts):
             prefs.append(dict(instructor=email, day=row["day"], slot=row["slot"], penalty=row.get("penalty", 0)))
+    block_policies = (state.get("modelInputs", {}).get("course") or {}).get("blockPolicies") or {}
+    disabled_blocks = {
+        blk for blk, pol in block_policies.items() if pol in ("Off", "Soft (Weighted)")
+    }
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
         "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
@@ -205,7 +209,12 @@ def build_tables(state, settings):
         "instructor_preferences": pd.DataFrame(prefs, columns=["instructor", "day", "slot", "penalty"]),
         "fixed_times": pd.DataFrame(fixed, columns=["section", "meeting", "day", "slot"]),
         "academic_blocks": pd.DataFrame(
-            [dict(block=b["block"], course=b["course"]) for b in source.get("academic_blocks", [])], columns=["block", "course"]
+            [
+                dict(block=b["block"], course=b["course"])
+                for b in source.get("academic_blocks", [])
+                if b["block"] not in disabled_blocks
+            ],
+            columns=["block", "course"],
         ),
         "published_meetings": pd.DataFrame(published, columns=["section", "meeting", "day", "slot", "room"]),
     }
@@ -216,6 +225,8 @@ def build_tables(state, settings):
             df = pd.DataFrame(rows)
             if "section" in df.columns:
                 df = df[df["section"].isin(known)]
+            if name == "block_enrollment" and "block" in df.columns and disabled_blocks:
+                df = df[~df["block"].isin(disabled_blocks)]
             sheets[name] = df
     if weekend:
         findings.append("The team model plans Monday–Friday; weekend teaching blocks were not used.")

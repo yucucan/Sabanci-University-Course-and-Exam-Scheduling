@@ -612,9 +612,17 @@ function gradingRuleModel() {
 
 function setGradingRule(field: 'gradingDeadline' | 'maxGradingLoad', value: string): boolean {
   const trimmed = String(value ?? '').trim();
-  if (field === 'gradingDeadline' && trimmed && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    notify(t('notice.invalidGradingDeadline'));
-    return false;
+  if (field === 'gradingDeadline' && trimmed) {
+    const d = new Date(trimmed + 'T00:00:00Z');
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(trimmed) ||
+      !Number.isFinite(d.getTime()) ||
+      d.toISOString().slice(0, 10) !== trimmed ||
+      trimmed.startsWith('0000')
+    ) {
+      notify(t('notice.invalidGradingDeadline'));
+      return false;
+    }
   }
   let parsedLoad: number | undefined;
   if (field === 'maxGradingLoad' && trimmed !== '') {

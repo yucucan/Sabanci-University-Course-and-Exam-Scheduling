@@ -305,6 +305,21 @@ test('grading workload rule checks students / (taCount * gradingDays) <= maxGrad
     expect(core.data.modelInputs?.exam?.maxGradingLoad).toBe(20);
     expect(one('#grading-violations-badge').textContent).toContain('1');
     expect(one('#grading-violations-list').textContent).toContain('CS201');
+
+    // Invalid calendar dates like Feb 31 are rejected by setGradingRule and validateImport
+    expect(exams.setGradingRule('gradingDeadline', '2027-02-31')).toBe(false);
+    expect(core.data.modelInputs?.exam?.gradingDeadline).toBe('2027-01-15');
+    const badDeadline = core.clone(core.data);
+    badDeadline.modelInputs = { exam: { gradingDeadline: '2027-02-31' } };
+    expect(() => workspace.validateImport(badDeadline)).toThrow(/grading deadline/i);
+
+    // Exam Record Dialog exposes taCount and minGradingDays fields
+    click('[data-action="add"][data-key="exams"]');
+    const form = one<HTMLFormElement>('#edit-form');
+    expect(form.elements.namedItem('taCount')).not.toBeNull();
+    expect(form.elements.namedItem('minGradingDays')).not.toBeNull();
+    one<HTMLDialogElement>('#editor').close();
+
     click('#undo');
     expect(core.data.modelInputs?.exam?.maxGradingLoad).toBeUndefined();
   } finally {

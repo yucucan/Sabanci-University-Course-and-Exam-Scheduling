@@ -38,6 +38,7 @@ export async function signIn(
   code: string | undefined,
   deliver?: Delivery,
   operator = false,
+  cookieSecure = false,
 ) {
   email = typeof email === 'string' ? email.trim().toLowerCase() : '';
   // No control characters: the address is printed in the local terminal with the code.
@@ -89,7 +90,7 @@ export async function signIn(
   );
   res.setHeader(
     'set-cookie',
-    'planner_session=' + cookie + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800',
+    'planner_session=' + cookie + '; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800' + (cookieSecure ? '; Secure' : ''),
   );
   return { user: rows[0] };
 }
