@@ -1,0 +1,111 @@
+/* Overview (React). The banner, panels, stats and heat colours are the shared styles of palette.css. */
+#overview-root .page-heading { margin-bottom: 14px; }
+
+/* What the semester needs next, and its progress. */
+#overview-root .overview-next h2 {
+  font-size: 30px;
+  line-height: 1.2;
+  max-width: 22ch;
+  margin: 0 0 10px;
+  text-wrap: balance;
+}
+#overview-root .overview-next p { max-width: 56ch; margin-bottom: 18px; }
+.overview-progress {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.overview-progress li + li { border-top: 1px solid rgba(255, 255, 255, 0.18); }
+.overview-progress a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 8px 16px;
+  padding: 13px 0;
+  color: rgba(255, 255, 255, 0.88);
+}
+.overview-progress a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.overview-progress strong {
+  color: #ffffff;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.overview-progress strong.is-warn {
+  background: #ffffff;
+  color: #a3271c;
+  border-radius: 6px;
+  padding: 0 9px;
+}
+.overview-progress i {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(var(--sidebar-accent), var(--sidebar-accent)) left / calc(var(--done) * 100%) 100% no-repeat rgba(255, 255, 255, 0.2);
+}
+
+#overview-root .dashboard-columns { align-items: start; margin-bottom: 20px; }
+#overview-root .dashboard-columns .panel { margin-bottom: 0; }
+
+/* Findings by kind. */
+.overview-findings details { border-bottom: 1px solid var(--border); }
+#overview-root .overview-findings details > summary {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 20px;
+  font-size: 13.5px;
+  list-style: none;
+}
+.overview-findings summary::-webkit-details-marker { display: none; }
+.overview-findings summary:hover { background: var(--card-subtle); }
+.overview-findings summary strong { flex: 1; font-weight: 600; color: var(--ink); }
+.overview-findings summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.overview-findings details[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.overview-findings .error .issue-symbol { background: var(--pink-tint); color: var(--pink); }
+.finding-count { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.overview-findings ul { list-style: none; margin: 0; padding: 0 20px 10px 54px; }
+.overview-findings li a {
+  display: block;
+  padding: 7px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.overview-findings li a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.overview-findings li a.more, .more-kinds a { color: var(--blue); font-weight: 600; }
+.more-kinds { margin: 0; padding: 12px 20px; font-size: 13px; border-bottom: 1px solid var(--border); }
+.overview-fit { padding: 14px 20px; }
+
+/* The week's room load: the heatmap of Room occupancy, with the figure alone in each cell. */
+.overview-load .occupancy-scroll { padding: 12px 14px 0; }
+.overview-load .heatmap { min-width: 0; border-spacing: 3px; }
+.overview-load .heatmap th { padding: 3px 4px; background: transparent; font-size: 12px; }
+.overview-load .heatmap th:first-child { width: 52px; }
+.overview-load .heatmap tbody th small { display: none; }
+.overview-load .heatmap td { text-align: center; }
+.overview-load .heat-cell {
+  min-height: 30px;
+  padding: 0;
+  border-radius: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.overview-load .heat-legend { padding: 12px 20px 16px; }
+.overview-load .heat-legend > span:last-child { margin-left: 0; width: auto; }
+
+@media (max-width: 600px) {
+  #overview-root .welcome { padding: 22px 20px; gap: 14px; }
+  #overview-root .overview-next h2 { font-size: 25px; }
+  .overview-findings ul { padding-left: 20px; }
+  .overview-load .occupancy-scroll { padding-inline: 8px; }
+  .overview-load .heatmap th:first-child { width: 42px; }
+}

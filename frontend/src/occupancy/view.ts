@@ -69,6 +69,12 @@ export const rooms = {
     set({ weekends: view.weekends || weekend(view.day), selectedSlot: { day: view.day, start: view.start, end: view.end } });
     location.hash = 'occupancy';
   },
+  // A block of the Overview's room load: Room occupancy, with every room in scope and the block inspected.
+  openBlock(day: string, start: string, end: string) {
+    roomView.clear();
+    set({ selectedSlot: { day, start, end } });
+    location.hash = 'occupancy';
+  },
   toggleWeekends() {
     const weekends = !roomView.get().weekends;
     set((state) => ({ weekends, selectedSlot: !weekends && weekend(state.selectedSlot?.day) ? null : state.selectedSlot }));
