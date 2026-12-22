@@ -49,7 +49,17 @@ function send(res: ServerResponse, status: number, value: unknown) {
   res.end(JSON.stringify(value));
 }
 
-export function feedbackHandler(connection: () => Database, secret: () => string | undefined) {
+function clientAddress(req: IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    const forwarded = req.headers['x-forwarded-for'];
+    const raw = Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded;
+    const parts = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+export function feedbackHandler(connection: () => Database, secret: () => string | undefined, trustProxy = false) {
   return async function feedback(req: Request, res: ServerResponse) {
     try {
       if (req.method === 'GET') {
@@ -76,8 +86,8 @@ export function feedbackHandler(connection: () => Database, secret: () => string
       const values = await readBody(req);
       const salt = secret();
       if (!salt) throw new Error('Feedback rate secret is missing');
-      const address = req.socket.remoteAddress;
-      const rateKey = createHmac('sha256', salt).update(address || 'unknown').digest('hex');
+      const address = clientAddress(req, trustProxy);
+      const rateKey = createHmac('sha256', salt).update(address).digest('hex');
       const { rows: [row] } = await connection().query(
         'SELECT report_id::text AS id, outcome FROM defterdar.submit_feedback($1,$2,$3,$4,$5,$6)',
         [key, ...values, rateKey]);

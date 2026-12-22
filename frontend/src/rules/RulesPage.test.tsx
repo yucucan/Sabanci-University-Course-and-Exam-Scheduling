@@ -213,7 +213,30 @@ test('academic blocks can be overridden to Soft (Weighted) or Off, and course-pa
       (r) => (r.courseA === firstA && r.courseB === secondB) || (r.courseA === secondB && r.courseB === firstA),
     );
     expect(entry?.weight).toBe(88);
-    click('#undo');
+
+    // Record dialog on standardRules accepts Soft (Weighted) and Off blockPolicy, and validateImport checks modelInputs
+    click('[data-action="edit"][data-key="standardRules"][data-index="0"]');
+    const form = one<HTMLFormElement>('#edit-form');
+    const bpSelect = form.elements.namedItem('blockPolicy') as HTMLSelectElement;
+    expect([...bpSelect.options].map((o) => o.value)).toEqual(
+      expect.arrayContaining(['Soft (Weighted)', 'Off']),
+    );
+    bpSelect.value = 'Soft (Weighted)';
+    form.querySelector<HTMLButtonElement>('[type="submit"]')!.click();
+    expect(core.data.standardRules[0].blockPolicy).toBe('Soft (Weighted)');
+    expect(workspace.validateImport(core.clone(core.data)).standardRules[0].blockPolicy).toBe('Soft (Weighted)');
+
+    const badImport = core.clone(core.data);
+    badImport.modelInputs = { course: { clashWeights: [{ courseA: 'CS201', courseB: 'CS201', weight: 50 }] } };
+    expect(() => workspace.validateImport(badImport)).toThrow(/clash weights/i);
+
+    // Renaming a course updates and re-canonicalizes clashWeights
+    const targetCourse = core.data.courses.find((c) => c.code === firstA)!;
+    workspace.renameReferences('courses', targetCourse, { ...targetCourse, code: 'ZZ999' });
+    const renamedEntry = (core.data.modelInputs?.course?.clashWeights || []).find(
+      (r) => r.courseA === secondB && r.courseB === 'ZZ999',
+    );
+    expect(renamedEntry?.weight).toBe(88);
   } finally {
     core.setData(saved);
     core.render();

@@ -194,6 +194,25 @@ def build_tables(state, settings):
         email = by_code.get(str(row.get("instructor")))
         if email and row.get("day") in SHORT and isinstance(row.get("slot"), int) and row["slot"] < len(starts):
             prefs.append(dict(instructor=email, day=row["day"], slot=row["slot"], penalty=row.get("penalty", 0)))
+    course_inputs = state.get("modelInputs", {}).get("course") or {}
+    block_policies = course_inputs.get("blockPolicies") or {}
+    block_weights = course_inputs.get("blockWeights") or {}
+    # "Off" blocks are left out. "Soft (Weighted)" blocks go to the model's soft_blocks sheet:
+    # overlaps of their required sections are penalised by the block's weight (default 50, as
+    # in the website's report) instead of being forbidden.
+    disabled_blocks = {blk for blk, pol in block_policies.items() if pol == "Off"}
+    listed_blocks = {b["block"] for b in source.get("academic_blocks", [])}
+    def block_weight(blk):
+        try:
+            return int(round(max(0.0, min(100.0, float(block_weights.get(blk, 50))))))
+        except (TypeError, ValueError):
+            return 50
+
+    soft_blocks = [
+        dict(block=blk, weight=block_weight(blk))
+        for blk, pol in sorted(block_policies.items())
+        if pol == "Soft (Weighted)" and blk in listed_blocks
+    ]
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
         "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
@@ -205,9 +224,15 @@ def build_tables(state, settings):
         "instructor_preferences": pd.DataFrame(prefs, columns=["instructor", "day", "slot", "penalty"]),
         "fixed_times": pd.DataFrame(fixed, columns=["section", "meeting", "day", "slot"]),
         "academic_blocks": pd.DataFrame(
-            [dict(block=b["block"], course=b["course"]) for b in source.get("academic_blocks", [])], columns=["block", "course"]
+            [
+                dict(block=b["block"], course=b["course"])
+                for b in source.get("academic_blocks", [])
+                if b["block"] not in disabled_blocks
+            ],
+            columns=["block", "course"],
         ),
         "published_meetings": pd.DataFrame(published, columns=["section", "meeting", "day", "slot", "room"]),
+        "soft_blocks": pd.DataFrame(soft_blocks, columns=["block", "weight"]),
     }
     known = set(sheets["sections"]["section"])
     for name in EXTRA_TABLES:
@@ -216,6 +241,8 @@ def build_tables(state, settings):
             df = pd.DataFrame(rows)
             if "section" in df.columns:
                 df = df[df["section"].isin(known)]
+            if name == "block_enrollment" and "block" in df.columns and disabled_blocks:
+                df = df[~df["block"].isin(disabled_blocks)]
             sheets[name] = df
     if weekend:
         findings.append("The team model plans Monday–Friday; weekend teaching blocks were not used.")
@@ -563,6 +590,11 @@ def course_run_team(state, settings, deadline):
         findings = [f for f in findings if not f.startswith("The team model plans Monday–Friday")]
     total = placed + len(unplaced)
     findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
+    if M.LICENCE_PROBLEM:
+        findings.append(
+            "The Gurobi licence could not be used (" + M.LICENCE_PROBLEM + "); the model was solved with HiGHS."
+            " Renew the licence or remove the old gurobi.lic to use Gurobi."
+        )
     if out is not None:
         findings += [f"Team model check: {e}" for e in out["errors"]]
         if not out["blocks_ok"]:

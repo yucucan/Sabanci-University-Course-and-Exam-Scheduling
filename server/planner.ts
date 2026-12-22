@@ -54,6 +54,7 @@ export function plannerHandler(
   deliver?: (email: string, code: string) => void,
   operatorKey?: string,
   requireSignIn = true,
+  cookieSecure = false,
 ) {
   let localPlanner: Awaited<ReturnType<typeof getLocalPlanner>> | undefined;
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -83,14 +84,18 @@ export function plannerHandler(
               localCode = code;
             },
             true,
+            cookieSecure,
           );
           return send(200, { localCode });
         }
-        return send(200, await signIn(db, res, b.email, b.code, deliver));
+        return send(200, await signIn(db, res, b.email, b.code, deliver, false, cookieSecure));
       }
       if (b.action === 'logout') {
         await db.query('DELETE FROM defterdar.sessions WHERE digest=$1', [sessionKey(req)]);
-        res.setHeader('set-cookie', 'planner_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0');
+        res.setHeader(
+          'set-cookie',
+          'planner_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' + (cookieSecure ? '; Secure' : ''),
+        );
         return send(200, {});
       }
       let user = req.headers.cookie ? await authenticate(db, req) : undefined;

@@ -2,7 +2,7 @@ import { PageHeading, PlanningNav, Stat, useField } from './common.tsx';
 import { planning, usePlanning } from './store.ts';
 import { useMemo, useState } from 'react';
 import { t } from '../i18n.ts';
-import { now } from '../hooks.ts';
+import { now, sharedViewer } from '../hooks.ts';
 import { compareRecords } from '../core/workspace.ts';
 
 // Room comparison (#planning/session): the rooms for one teaching session, ranked by seat fit and
@@ -19,6 +19,7 @@ const percent = (el: HTMLInputElement) => (el.value.trim() === '' ? NaN : Number
 
 export default function RoomComparisonPage() {
   const view = usePlanning((p) => p.rooms());
+  const readOnly = sharedViewer();
   // The order of the room list, kept while the page is open. Rooms that pass the checks come first.
   const [order, setOrder] = useState('score-desc');
   const rows = useMemo(
@@ -170,7 +171,7 @@ export default function RoomComparisonPage() {
                           type="button"
                           className={r.reasons.length ? undefined : 'primary'}
                           data-apply-room={r.code}
-                          disabled={Boolean(r.reasons.length) || r.current}
+                          disabled={Boolean(r.reasons.length) || r.current || readOnly}
                           onClick={() => planning().applyRoom(r.code)}
                         >
                           {r.current ? t('planning.currentRoom') : t('planning.applyRoom')}

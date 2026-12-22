@@ -136,6 +136,20 @@ function renameModelInputs(key: RecordKey, old: FormRecord, next: FormRecord){
       groups[next.code]=groups[old.code];
       delete groups[old.code];
     }
+    const clashWeights=data.modelInputs?.course?.clashWeights;
+    if(Array.isArray(clashWeights)&&old.code&&old.code!==next.code){
+      const byPair=new Map<string, typeof clashWeights[number]>();
+      for(const item of clashWeights){
+        const rawA=item.courseA===old.code?next.code:item.courseA;
+        const rawB=item.courseB===old.code?next.code:item.courseB;
+        if(!rawA||!rawB||rawA===rawB)continue;
+        const [courseA,courseB]=rawA.localeCompare(rawB)<=0?[rawA,rawB]:[rawB,rawA];
+        const pairKey=`${courseA}::${courseB}`;
+        const prev=byPair.get(pairKey);
+        if(!prev||item.weight>prev.weight)byPair.set(pairKey,{...item,courseA,courseB});
+      }
+      data.modelInputs!.course!.clashWeights=[...byPair.values()].sort((a,b)=>a.courseA.localeCompare(b.courseA)||a.courseB.localeCompare(b.courseB));
+    }
   }
   if(['sections','labs'].includes(key))
     rename('course',{sections:['section'],fixed_times:['section'],published_meetings:['section'],block_enrollment:['section']},old.name,next.name);

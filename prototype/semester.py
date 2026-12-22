@@ -244,8 +244,10 @@ def section_info(c, kind, r, ctx):
 def relationship_rules(state):
     rules = []
     for r in state["standardRules"]:
+        bpol = r.get("blockPolicy") or "All-Pairs"
+        if r["type"] == "Different Time" and bpol in ("Off", "Soft (Weighted)"):
+            continue
         if r.get("enforcement", "Hard") == "Hard":
-            bpol = r.get("blockPolicy") or "All-Pairs"
             rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), {bpol}))
     for r in state["orderRules"]:
         if r.get("enforcement", "Hard") == "Hard":
@@ -257,6 +259,29 @@ def relationship_rules(state):
                 )
             )
     return rules
+
+
+def soft_relationship_rules(state):
+    """(rule_tuple, strength_0_to_1) for Soft relationship rules and Soft (Weighted) standard blocks."""
+    out = []
+    for r in state.get("standardRules", []):
+        bpol = r.get("blockPolicy") or "All-Pairs"
+        if r["type"] == "Different Time" and bpol == "Off":
+            continue
+        is_soft_block = r["type"] == "Different Time" and bpol == "Soft (Weighted)"
+        if r.get("enforcement") == "Soft" or is_soft_block:
+            eff_pol = "All-Pairs" if is_soft_block else bpol
+            rule = (r["type"], set(map(str.strip, r["elements"].split(","))), {eff_pol})
+            out.append((rule, max(0.0, min(100.0, float(r.get("importance", 50)))) / 100.0))
+    for r in state.get("orderRules", []):
+        if r.get("enforcement") == "Soft":
+            rule = (
+                "Order",
+                set(map(str.strip, r["before"].split(","))),
+                set(map(str.strip, r["after"].split(","))),
+            )
+            out.append((rule, max(0.0, min(100.0, float(r.get("importance", 50)))) / 100.0))
+    return out
 
 
 def travel_times(state):
@@ -486,18 +511,9 @@ def course_run(state, settings, deadline):
     has_preference = {
         p["email"] for p in people.values() if "Preferred" in p.get("availability", {}).values()
     }
-    soft_rules = relationship_rules(
-        {
-            k: [{**row, "enforcement": "Hard"} for row in state[k] if row.get("enforcement") == "Soft"]
-            for k in ("standardRules", "orderRules")
-        }
-    )
-    rule_strength = [
-        r.get("importance", 50) / 100
-        for k in ("standardRules", "orderRules")
-        for r in state[k]
-        if r.get("enforcement") == "Soft"
-    ]
+    soft_pairs = soft_relationship_rules(state)
+    soft_rules = [pair[0] for pair in soft_pairs]
+    rule_strength = [pair[1] for pair in soft_pairs]
     prefs = {
         (str(r["instructor"]), r["day"], r["slot"]): r["penalty"]
         for r in tables(state, "course").get("instructor_preferences", [])
@@ -567,7 +583,8 @@ def course_run(state, settings, deadline):
             staff_blocks[t] += tot_b * weight_factor
         if rel["academicBlocks"] == "strict" or (rel["academicBlocks"] == "lectures_single" and k == "sections"):
             for g in inf["groups"]:
-                block_blocks[g] += tot_b * weight_factor
+                if block_policy(g, rel["academicBlocks"], block_policies) not in ("Off", "Soft (Weighted)"):
+                    block_blocks[g] += tot_b * weight_factor
 
     day_slots = defaultdict(list)
     for s in state["timeStructure"]:
@@ -673,7 +690,8 @@ def course_run(state, settings, deadline):
     for c_item, k_item, r_item in course_rows:
         if k_item == "sections":
             for g in infos[id(r_item)]["groups"]:
-                block_courses[g].add(c_item["code"])
+                if block_policy(g, rel["academicBlocks"], block_policies) not in ("Off", "Soft (Weighted)"):
+                    block_courses[g].add(c_item["code"])
     for c, kind, r in course_rows:
         base = infos[id(r)]
         needed_seats = ceil(r["demand"] * (1 + margin))
@@ -846,19 +864,23 @@ def course_run(state, settings, deadline):
                         *(b for g in base["groups"] | base["cohorts"] for b in day_group[day, g]),
                     ]
                 )
-                if not rel["hardRulesToSoft"] and any(
-                    busy_minutes(
-                        [
-                            (b["start"], b["end"])
-                            for b in (*pending, *day_team[day, t])
-                            if b["day"] == day
-                            and t in b.get("activeTeam", b["team"])
-                            and dates_overlap(base, b, day)
-                        ]
-                        + [(start, end)]
+                if (
+                    not rel["hardRulesToSoft"]
+                    and not rel["ignoreUnavailability"]
+                    and any(
+                        busy_minutes(
+                            [
+                                (b["start"], b["end"])
+                                for b in (*pending, *day_team[day, t])
+                                if b["day"] == day
+                                and t in b.get("activeTeam", b["team"])
+                                and dates_overlap(base, b, day)
+                            ]
+                            + [(start, end)]
+                        )
+                        > people[t].get("max", 24) * 60
+                        for t in base["activeTeam"]
                     )
-                    > people[t].get("max", 24) * 60
-                    for t in base["activeTeam"]
                 ):
                     continue
                 event = dict(base, day=day, start=start, end=end, room=None)
@@ -1045,7 +1067,7 @@ def course_run(state, settings, deadline):
                         or any(unavailable(people[t], e["day"], e["start"], e["end"], standard) for t in base["activeTeam"])
                     ):
                         return False
-                if rel["hardRulesToSoft"]:
+                if rel["hardRulesToSoft"] or rel["ignoreUnavailability"]:
                     return True
                 for t in base["activeTeam"]:
                     for d in {e["day"] for e in events}:
@@ -1197,7 +1219,12 @@ def exam_grading_violation(exam, exam_date, grading_deadline, max_grading_load):
     min_days_raw = exam.get("minGradingDays")
     min_days = int(min_days_raw) if min_days_raw not in (None, "") else 0
     if grading_deadline:
-        avail_days = (date.fromisoformat(str(grading_deadline)[:10]) - date.fromisoformat(str(exam_date)[:10])).days
+        try:
+            avail_days = (
+                date.fromisoformat(str(grading_deadline)[:10]) - date.fromisoformat(str(exam_date)[:10])
+            ).days
+        except ValueError:
+            return f"invalid grading deadline {grading_deadline}"
         if min_days > 0 and avail_days < min_days:
             return f"only {avail_days} grading days before {grading_deadline} (requires {min_days})"
     else:

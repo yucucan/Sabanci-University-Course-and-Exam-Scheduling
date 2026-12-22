@@ -216,7 +216,7 @@ def refine(kind, state, original, settings, weights, deadline):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return report("Time limit before optimization")
-    model.solve(pulp.HiGHS(msg=False, timeLimit=remaining, threads=1))
+    solve_res = model.solve(pulp.HiGHS(msg=False, timeLimit=remaining, threads=1))
     solver = model.solverModel
     details = report(solver.modelStatusToString(solver.getModelStatus()))
     details["solver"] = "HiGHS " + solver.version()
@@ -226,7 +226,17 @@ def refine(kind, state, original, settings, weights, deadline):
     if isfinite(info.mip_gap):
         details["relativeMipGap"] = round(info.mip_gap, 6)
     details["inputRoomCost"] = round(before, 4)
-    if model.sol_status not in (pulp.LpSolutionOptimal, pulp.LpSolutionIntegerFeasible):
+    if hasattr(solve_res, "has_solution"):
+        has_feasible_solution = bool(solve_res.has_solution)
+    elif hasattr(model, "sol_status"):
+        has_feasible_solution = model.sol_status in (
+            getattr(pulp, "LpSolutionOptimal", pulp.LpStatusOptimal),
+            getattr(pulp, "LpSolutionIntegerFeasible", pulp.LpStatusOptimal),
+        )
+    else:
+        status_code = model.status if hasattr(model, "status") else solve_res
+        has_feasible_solution = status_code == pulp.LpStatusOptimal
+    if not has_feasible_solution:
         return details
     selected = [
         [c for c, v in x.items() if v.varValue is not None and v.varValue > 0.5] for _, x in choices

@@ -109,6 +109,7 @@ DEFAULT_WEIGHTS = {      # belgedeki "Weights" tablosu
     "samecode": 1,       # aynı ön ekli iki farklı dersin çakıştığı her slot (5d) [EKİP]
     "spread_lec": 0.5,   # aynı dersin aynı saatteki her fazla lecture şubesi (5e) [EKİP]
     "spread_other": 0.2, # aynı dersin aynı saatteki her fazla recitation/lab şubesi (5e) [EKİP]
+    "soft_block": 1,     # yumuşak blokta (soft_blocks sayfası) her çakışan slot x blok ağırlığı/100
 }
 
 
@@ -356,6 +357,20 @@ def prepare_data(xl):
         b, c = _text(r.block), _text(r.course)
         if c not in D["blocks"].setdefault(b, []):
             D["blocks"][b].append(c)
+    # soft_blocks (isteğe bağlı): bu sayfadaki bloklar sert (4a, 4b-c) kurala girmez;
+    # zorunlu şubelerinin çakıştığı her slot weight/100 x w["soft_block"] ile cezalanır.
+    D["soft_blocks"] = {}
+    for i, r in enumerate(sheet("soft_blocks", ["block", "weight"]).itertuples(), 2):
+        b = _text(r.block)
+        weight = _int(r.weight, f"soft_blocks satır {i} weight")
+        if b in D["soft_blocks"]:
+            problems.append(f"soft_blocks satır {i}: blok '{b}' iki kez yazılmış")
+        elif b not in D["blocks"]:
+            problems.append(f"soft_blocks satır {i}: blok '{b}' academic_blocks sayfasında yok")
+        elif not 0 <= weight <= 100:
+            problems.append(f"soft_blocks satır {i}: weight 0 ile 100 arasında olmalı ({weight})")
+        else:
+            D["soft_blocks"][b] = (D["blocks"].pop(b), weight)
     D["nb_raw"] = {}
     for i, r in enumerate(sheet("block_enrollment", ["block", "section", "students"]).itertuples(), 2):
         s = _text(r.section)
@@ -502,6 +517,23 @@ def warn_published_conflicts(D):
 
 
 _ENV = None
+LICENCE_PROBLEM = None   # lisans açılamayınca hata metni; model sınırlı pip lisansıyla kurulur
+
+
+def _bundled_licence():
+    """gurobipy paketiyle gelen sınırlı (pip) lisans dosyası; yoksa None."""
+    path = os.path.join(os.path.dirname(gp.__file__), ".libs", "gurobi.lic")
+    return path if os.path.exists(path) else None
+
+
+def _start_env(params):
+    env = gp.Env(empty=True)
+    if not VERBOSE:
+        env.setParam("OutputFlag", 0)
+    for k, v in params.items():
+        env.setParam(k, v)
+    env.start()
+    return env
 
 
 def gurobi_env():
@@ -525,12 +557,27 @@ def gurobi_env():
             if not os.path.exists(GUROBI_LICENSE_FILE):
                 raise FileNotFoundError(f"Lisans dosyası bulunamadı: {GUROBI_LICENSE_FILE}")
             os.environ["GRB_LICENSE_FILE"] = GUROBI_LICENSE_FILE
-        env = gp.Env(empty=True)
-        if not VERBOSE:
-            env.setParam("OutputFlag", 0)
-        for k, v in params.items():
-            env.setParam(k, v)
-        env.start()
+        try:
+            env = _start_env(params)
+        except gp.GurobiError as err:
+            # Süresi dolmuş ya da bozuk bir lisans (ör. ev klasöründeki eski gurobi.lic)
+            # Gurobi'yi hiç açtırmaz. SOLVER="auto" iken model sınırlı pip lisansıyla
+            # kurulur ve HiGHS ile çözülür; lisans sorunu raporda gösterilir.
+            bundled = _bundled_licence()
+            if SOLVER != "auto" or bundled is None:
+                raise
+            global LICENCE_PROBLEM
+            LICENCE_PROBLEM = str(err)
+            print(f"Gurobi lisansı kullanılamadı ({err}); model HiGHS ile çözülecek.")
+            before = os.environ.get("GRB_LICENSE_FILE")
+            os.environ["GRB_LICENSE_FILE"] = bundled
+            try:
+                env = _start_env({})
+            finally:
+                if before is None:
+                    os.environ.pop("GRB_LICENSE_FILE", None)
+                else:
+                    os.environ["GRB_LICENSE_FILE"] = before
         _ENV = env
     return _ENV
 
@@ -1036,6 +1083,20 @@ def solve_stage1(D):
                                 m.addConstr(v >= OCC(i, d, h) + OCC(j, d, h) - 1)
                                 q[(i, j, d, h)] = v
         extra_obj += w["samecode"] * gp.quicksum(q.values())
+
+    # Yumuşak bloklar (soft_blocks): (4a) ile aynı şubeler, ama çakışma yasak değil;
+    # o saatteki her FAZLA zorunlu şube weight/100 x w["soft_block"] ile cezalı.
+    for b, (courses, weight) in D["soft_blocks"].items():
+        if weight <= 0:
+            continue
+        single = block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)])
+        for d in DAYS:
+            for h in range(n):
+                terms = [v for s in single for v in occ.get((s, d, h), [])]
+                if len(terms) > 1:
+                    v = m.addVar(lb=0, name=f"sb[{b},{d},{h}]")
+                    m.addConstr(v >= gp.quicksum(terms) - 1)
+                    extra_obj += w["soft_block"] * weight / 100 * v
 
     # (5e) Aynı dersin şubeleri farklı saatlerde olsun (soft, ceza) [EKİP KARARI]
     # Bir şubeyi alamayan öğrencinin başka bir saatte alternatifi olsun diye.
@@ -1575,6 +1636,14 @@ def soft_summary(D, df):
             spread[key] = spread.get(key, 0) + 1
     spread_lec = sum(v - 1 for (c, t, d, h), v in spread.items() if v > 1 and t == LECTURE)
     spread_oth = sum(v - 1 for (c, t, d, h), v in spread.items() if v > 1 and t != LECTURE)
+    soft_block = 0
+    for b, (courses, weight) in D["soft_blocks"].items():
+        single = block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)])
+        count = {}
+        for s_ in single:
+            for dh in slots.get(s_, ()):
+                count[dh] = count.get(dh, 0) + 1
+        soft_block += sum(v - 1 for v in count.values() if v > 1)
     print("\nSoft kurallar özeti:")
     print(f"  Hoca istek cezası (toplam puan):          {pref:g}")
     print(f"  12:40'tan önce başlayan recitation/lab:   {morning}")
@@ -1583,10 +1652,12 @@ def soft_summary(D, df):
     print(f"  Aynı ön ekli farklı derslerin çakıştığı slot (5d): {samecode}")
     print(f"  Aynı dersin aynı saatteki fazla şubeleri (5e): lecture {spread_lec}, "
           f"recitation/lab {spread_oth}")
+    print(f"  Yumuşak bloklarda çakışan fazla şube-slot:  {soft_block}")
     print(f"  Boş koltuk-saat:                          {empty}")
     return {"instructor_pref": pref, "morning": morning, "prereq_shared_slots": shared,
             "order_violations": order_bad, "samecode_slots": samecode,
-            "spread_lecture": spread_lec, "spread_other": spread_oth, "empty_seat_slots": empty}
+            "spread_lecture": spread_lec, "spread_other": spread_oth, "empty_seat_slots": empty,
+            "soft_block_slots": soft_block}
 
 
 # ---------------------------------------------------------------------------

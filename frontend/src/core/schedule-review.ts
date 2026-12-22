@@ -202,6 +202,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
     for (const o of idx.scheduled) {
       if (o.key === selfKey) continue;
       if (!rule.tokens.some(t => (t === s.course || t === s.name) && rule.tokens.some(ot => ot !== t && (ot === o.course || ot === o.name)))) continue;
+      if (rule.type === 'Different Time' && (bp === 'Off' || bp === 'Soft (Weighted)')) continue;
       if (rule.type === 'Different Time' && bp === 'Lectures Only' && (s.kind !== 'Section' || o.kind !== 'Section')) continue;
       if (rule.type === 'Different Time' && bp === 'Multi-Section Choice') continue;
       const ov = slot.day === o.day && startMin < minutes(o.end) && minutes(o.start) < endMin;

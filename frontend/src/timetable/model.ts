@@ -5,6 +5,7 @@ import { leadConflictsChecked, occupiedMinutes, sessionStaff, sessionsForStaff, 
 import { configuredBlocks, unplacedMeetingDuration } from '../core/schedule-review.ts';
 import type { Classroom, Instructor, Workspace } from '../../../shared/workspace.ts';
 import type { SlotChoice } from '../Calendar.tsx';
+import { sharedViewer } from '../hooks.ts';
 import { num, t, tAvailability, tDay, tRole } from '../i18n.ts';
 
 /** A day cut to three capitals as the timetable panels show it (MON), in the current language. */
@@ -72,7 +73,7 @@ function slotChoices(session: Session, day: string) {
     const free =
       (!room || roomWindow(room, b.day, b.start, b.end, selfKey).free) &&
       (!lead || !leadConflictsChecked(session) || staffWindow(lead, b.day, b.start, b.end, selfKey).free);
-    return { value: `${b.start}|${b.end}`, start: b.start, label: `${b.start}–${b.end} (${free ? '✓ Free' : '⚠ Busy'})` };
+    return { value: `${b.start}|${b.end}`, start: b.start, label: `${b.start}–${b.end} (${free ? '✓ ' + t('occupancy.free') : '⚠ ' + t('timetable.busy')})` };
   });
 }
 
@@ -122,7 +123,7 @@ function editorView(pool: Session[], room: Classroom | null | undefined, person:
       start,
       end: clock(minutes(start) + 110),
       target: room ? room.code : person ? staffName(person) : 'this slot',
-      candidates: (unplaced.length ? unplaced : pool.slice(0, 30)).map((x) => ({ value: sessionKey(x), label: `${sessionLabel(x)} (${x.demand} students)` })),
+      candidates: (unplaced.length ? unplaced : pool.slice(0, 30)).map((x) => ({ value: sessionKey(x), label: `${sessionLabel(x)} (${t('planning.studentsCount', { n: num(x.demand) })})` })),
     };
   }
   const item = (x: Session, detail: string) => ({ key: sessionKey(x), label: sessionLabel(x), detail: `${shortDay(x.day)} ${x.start}–${x.end} · ${detail}` });
@@ -169,11 +170,13 @@ function view() {
   });
   const order = (a: Session, b: Session) =>
     compareRecords({ code: a.course, name: data.courses[a.courseIndex].name }, { code: b.course, name: data.courses[b.courseIndex].name }, 'code');
+  const readOnly = sharedViewer();
   return {
+    readOnly,
     mode,
     allCampusTab: pool.length > 35,
     canPaint: Boolean(entity),
-    paint: timetableStudio.paintMode,
+    paint: !readOnly && timetableStudio.paintMode,
     buildings:
       timetableStudio.mode === 'classroom' && data.buildings.length > 1
         ? [{ value: '', label: t('timetable.allBuildingsCount', { n: data.classrooms.length }) }, ...data.buildings.map((b) => ({ value: b.name, label: b.name }))]
@@ -297,6 +300,7 @@ export const studio = {
     render();
   },
   togglePaint() {
+    if (sharedViewer()) return;
     timetableStudio.paintMode = !timetableStudio.paintMode;
     timetableStudio.targetSlot = null;
     render();
@@ -389,6 +393,7 @@ export const studio = {
   },
   // An empty calendar slot: paints availability, moves the selected session there, or opens Assign.
   clickSlot({ day, start, hour, drop, closed }: SlotChoice) {
+    if (sharedViewer()) return;
     const { entity } = focus();
     const s = selected();
     if (timetableStudio.paintMode && entity) {

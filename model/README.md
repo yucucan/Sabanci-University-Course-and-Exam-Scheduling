@@ -51,6 +51,15 @@ infeasible.
   Without this rule, the website's browser check found the only recitation of ECON 301 at
   the same time as the only OPIM 390 lecture, in a block that contains both courses.
   Set it to `False` for the earlier behaviour.
+* `soft_blocks` sheet (optional, columns `block` and `weight` from 0 to 100): the listed
+  academic blocks leave rules (4a) and (4b-c). Each extra required section of the block in
+  the same slot costs `weight / 100 × soft_block` in the objective instead. The website
+  writes this sheet for blocks set to **Soft (Weighted)**, with the block weight (default 50);
+  blocks set to **Off** are left out of `academic_blocks`.
+* An expired or broken licence (for example an old `gurobi.lic` in the home folder) stops
+  Gurobi from starting. With `SOLVER = "auto"` the model is then built with the size-limited
+  licence that comes with `gurobipy` and solved with HiGHS; `LICENCE_PROBLEM` holds the
+  error and the website shows it in the run findings.
 * `MAX_ROOM_CLASSES` (optional) lets each section try only its N smallest fitting room
   classes. The real room list has about 40 classes, so this shrinks the model. The
   Stage 2 guarantee still holds.

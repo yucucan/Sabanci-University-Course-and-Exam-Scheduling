@@ -4,16 +4,17 @@ from collections import Counter, defaultdict
 from datetime import date
 from semester import (
     DAY,
+    block_policy,
     context,
     exam_rooms,
     minutes,
     parts,
     preference_ids,
     sections,
+    soft_relationship_rules,
     tables,
     section_info,
     dates_overlap,
-    relationship_rules,
     rule_broken,
 )
 
@@ -33,15 +34,23 @@ def course_metrics(state, original, weights):
     }
     counts = Counter(unplaced=0, moved=0, room_change=0, morning_rec=0, instructor_pref=0, empty_seats=0)
     preferred = {p["email"] for p in people.values() if "Preferred" in p.get("availability", {}).values()}
-    soft_rows = [
-        r for key in ("standardRules", "orderRules") for r in state[key] if r.get("enforcement") == "Soft"
-    ]
-    soft_rules = relationship_rules(
-        {
-            k: [{**r, "enforcement": "Hard"} for r in state[k] if r.get("enforcement") == "Soft"]
-            for k in ("standardRules", "orderRules")
-        }
-    )
+    soft_pairs = soft_relationship_rules(state)
+    course_inputs = state.get("modelInputs", {}).get("course") or {}
+    block_policies = course_inputs.get("blockPolicies") or {}
+    block_weights = course_inputs.get("blockWeights") or {}
+    clash_pair_weights = {}
+    for row in course_inputs.get("clashWeights") or []:
+        if not isinstance(row, dict):
+            continue
+        ca, cb = str(row.get("courseA") or "").strip(), str(row.get("courseB") or "").strip()
+        if ca and cb and ca != cb:
+            try:
+                cw = max(0.0, min(100.0, float(row.get("weight", 0))))
+            except (TypeError, ValueError):
+                cw = 0.0
+            if cw > 0:
+                key = frozenset((ca, cb))
+                clash_pair_weights[key] = max(clash_pair_weights.get(key, 0.0), cw)
     events = []
     changed = set()
     used = available = placed = 0
@@ -90,12 +99,28 @@ def course_metrics(state, original, weights):
                 for j in range(length)
             )
             event = dict(info, day=p["day"], start=minutes(p["start"]), end=minutes(p["end"]))
-            for row, rule in zip(soft_rows, soft_rules):
+            for rule, strength in soft_pairs:
                 counts["soft_rule"] += (
                     sum(rule_broken(event, other, rule) for other in events if dates_overlap(event, other))
-                    * row.get("importance", 50)
-                    / 100
+                    * strength
                 )
+            if block_policies or clash_pair_weights:
+                for other in events:
+                    if (
+                        other["day"] != event["day"]
+                        or other["start"] >= event["end"]
+                        or event["start"] >= other["end"]
+                        or other["course"] == event["course"]
+                        or not dates_overlap(event, other)
+                    ):
+                        continue
+                    for g in info["groups"] & other["groups"]:
+                        if block_policy(g, "lectures_single", block_policies) == "Soft (Weighted)":
+                            bw = block_weights.get(g, 50)
+                            counts["soft_rule"] += max(0.0, min(100.0, float(bw))) / 100.0
+                    cw = clash_pair_weights.get(frozenset((event["course"], other["course"])))
+                    if cw:
+                        counts["soft_rule"] += cw / 100.0
             events.append(event)
             counts["empty_seats"] += length * max(0, cap - r["demand"])
     return dict(

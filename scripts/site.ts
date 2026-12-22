@@ -46,10 +46,17 @@ export function site(
   requireSignIn = false,
   options?: SiteOptions,
 ) {
-  const planner = plannerHandler(() => db, deliver, operatorKey, requireSignIn);
+  const planner = plannerHandler(
+    () => db,
+    deliver,
+    operatorKey,
+    requireSignIn,
+    Boolean(options?.allowRemoteHost && options?.cookieSecure !== false),
+  );
   const feedback = feedbackHandler(
     () => db,
     () => secret,
+    Boolean(options?.allowRemoteHost),
   );
   const appGate = createAppGate({
     password: options?.appPassword,

@@ -644,6 +644,7 @@ const sharedSemester = {} as SharedSemester;
           'hardRulesToSoft',
           'allowOverflow',
           'ignoreUnavailability',
+          'softStudentLimits',
           'examSoftConflicts',
           'examAllowOverflow',
         ])
