@@ -13,6 +13,7 @@ import { num, t, tDay, tOption, type MessageKey } from '../i18n.ts';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
 import type { Relax } from './schedule-review.ts';
+import { ask } from './confirm.ts';
 import { expose } from './expose.ts';
 
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
@@ -122,7 +123,7 @@ function studioBrowserAutoFocus(){
 
 // Apply a Timetable Studio change only when the record stays valid (the server's schema check would
 // otherwise refuse the shared save) and outside closed teaching hours; ask before adding other conflicts.
-function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIndex'>, mutate: (workspace: Workspace) => void): boolean{
+function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIndex'>, mutate: (workspace: Workspace) => void, done: () => void): boolean{
   const kind=session.kind==='Lab'?'labs':'sections';
   const hardBefore=new Set(scheduleIssues().filter(i=>i.severity==='error').map(issueIdentity));
   const live=data;
@@ -139,10 +140,15 @@ function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIn
     }
   }finally{setData(live);}
   if(problem){notify(t('notice.notSaved', { problem }));return false;}
-  if(added.length&&!confirm(t(added.length===1?'notice.addsConflict':'notice.addsConflicts', { n: num(added.length), title: issueTitle(added[0].title), description: issueDescription(added[0]) })+'\n\n'+t('notice.saveAnyway')))return false;
-  checkpoint();
-  mutate(data);
-  return true;
+  const apply=()=>{checkpoint();mutate(data);done();};
+  if(!added.length){apply();return true;}
+  let applied=false;
+  ask({ text: t(added.length===1?'notice.addsConflict':'notice.addsConflicts', { n: num(added.length), title: issueTitle(added[0].title), description: issueDescription(added[0]) })+'\n\n'+t('notice.saveAnyway'), action: 'notice.saveAnywayButton' },()=>{
+    // The workspace may have been reloaded while the question was open.
+    if(data!==live)return;
+    apply();applied=true;
+  });
+  return applied;
 }
 function studioSlotDropMap(selectedSession: Session | null, displayedDays: string[], slots: number[], availabilityOffset?: number){
   const map=new Map<string, string>();
@@ -334,7 +340,7 @@ function overviewModel(){
 // The workspace an older version of this page kept in this browser, after confirmation (Undo restores).
 function restoreLegacyWorkspace(){
   const legacy=storedItem(LEGACY_WORKSPACE_KEY);if(!legacy)return;
-  try{const restored=validateImport(JSON.parse(legacy));if(!confirm(t('notice.confirmRestoreEarlier')))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify(t('notice.earlierRestored'));}catch(error){notify(t('notice.earlierRestoreFailed', { reason: (error as Error).message }));}
+  try{const restored=validateImport(JSON.parse(legacy));ask({ text: t('notice.confirmRestoreEarlier'), action: 'notice.restoreWorkspace' },()=>{checkpoint();setData(restored);const saved=persist();render();if(saved)notify(t('notice.earlierRestored'));});}catch(error){notify(t('notice.earlierRestoreFailed', { reason: (error as Error).message }));}
 }
 function downloadWorkspaceBackup(suffix: string){
   const backup=storedItem(STORAGE_KEY+suffix),entry=WORKSPACE_BACKUPS.find(b=>b.suffix===suffix);if(!backup||!entry)return;
@@ -346,7 +352,7 @@ function loadPresentationExample(skipConfirm=false){
   if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
     notify(t('notice.practiceNeedsLocal'));return;
   }
-  if(!skipConfirm&&!confirm(t('notice.confirmPracticeScenario')))return;
+  if(!skipConfirm){ask({ text: t('notice.confirmPracticeScenario'), action: 'notice.loadScenario' },()=>loadPresentationExample(true));return;}
   // The scenario is written for the demonstration catalogue (IE311, DEMO-102, …), not the Fall 2026 data.
   checkpoint();setData(clone(window.SABANCI_DEMO_DATA||window.EXAMPLE_DATA));
   normalizePlanningData(data);

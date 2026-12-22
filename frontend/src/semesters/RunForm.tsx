@@ -39,7 +39,7 @@ export default function RunForm({ onSubmit }: { onSubmit: (event: FormEvent<HTML
   const teamOff = (key: string) => team && !TEAM_RELAXATIONS.has(key);
 
   return (
-    <form onSubmit={onSubmit}>
+    <form className="run-form" onSubmit={onSubmit}>
       <label>
         {t('semesters.schedule')}{' '}
         <select name="kind" value={kind} onChange={(e) => chooseKind(e.target.value)}>

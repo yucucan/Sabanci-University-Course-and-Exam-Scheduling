@@ -247,9 +247,6 @@ input,select {
   background:var(--card);
   color:var(--ink);
 }
-input:focus,select:focus {
-  border-color:var(--green);
-}
 dialog {
   border:0;
   border-radius:7px;

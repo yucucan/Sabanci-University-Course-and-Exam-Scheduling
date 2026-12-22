@@ -82,6 +82,19 @@ test('no stylesheet has a fixed colour outside the themes', () => {
   expect(fixed).toEqual([]);
 });
 
+test('pages ask through the themed dialog, and their stylesheets name parts that exist', () => {
+  const src = join(__dirname, '..');
+  const files = readdirSync(src, { recursive: true }).map(String);
+  const read = (file: string) => readFileSync(join(src, file), 'utf8');
+  const code = files.filter((file) => /\.tsx?$/.test(file) && !/\.test\.|(^|[\\/])test[\\/]/.test(file));
+  // The browser's own boxes ignore the theme: ask with confirm.ts instead.
+  expect(code.filter((file) => /(^|[^.\w])(window\.)?(confirm|alert|prompt)\(/m.test(read(file)))).toEqual([]);
+  const markup = code.map(read).join('\n');
+  const missing = files.filter((file) => file.endsWith('.css')).flatMap((file) =>
+    [...read(file).replace(/\{[^}]*\}/g, '{}').matchAll(/#([\w-]+)/g)].filter(([, id]) => !markup.includes(`id="${id}"`)).map(([id]) => file + ' ' + id));
+  expect(missing).toEqual([]);
+});
+
 describe('theme menu', () => {
   beforeAll(async () => {
     await boot('small', { 'defterdar-theme': 'coffee' });

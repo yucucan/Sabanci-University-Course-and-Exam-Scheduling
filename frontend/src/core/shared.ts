@@ -6,6 +6,7 @@ import { feedbackKey } from './feedback.ts';
 import type { Workspace } from '../../../shared/workspace';
 import type { HistoricalArchive, Job, ReviewedRun, Revision, RunSettings, TermSummary } from '../semesters/types.ts';
 import type { SemesterSnapshot, SharedSemester } from './shared-session.ts';
+import { asked } from './confirm.ts';
 import { t } from '../i18n.ts';
 import { tServer } from '../serverText.ts';
 
@@ -480,7 +481,7 @@ const sharedSemester = {} as SharedSemester;
       return;
     }
     if (action === 'discard') {
-      if (!confirm(t('notice.confirmDiscardDraft'))) return;
+      if (!(await asked({ text: t('notice.confirmDiscardDraft'), action: 'semesters.discardDraft', danger: true }))) return;
       const latest = await api('open');
       pending = null;
       sessionStorage.removeItem(key());
@@ -558,11 +559,11 @@ const sharedSemester = {} as SharedSemester;
     }
     if (action === 'apply' || action === 'undo') {
       if (
-        !confirm(
+        !(await asked(
           action === 'apply'
-            ? t('notice.confirmApplyResult')
-            : t('notice.confirmUndoRevision'),
-        )
+            ? { text: t('notice.confirmApplyResult'), action: 'semesters.applyReviewedResult' }
+            : { text: t('notice.confirmUndoRevision'), action: 'semesters.undoChange' },
+        ))
       )
         return;
       const retained = ownRevisions.filter((n) => n !== Number(id));

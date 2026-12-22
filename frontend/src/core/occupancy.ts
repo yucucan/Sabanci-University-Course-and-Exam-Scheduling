@@ -4,6 +4,7 @@ import type { Classroom, SessionDay } from '../../../shared/workspace';
 import { allSessions, calendarsMeet, checkpoint, compareRecords, isScheduled, minTravelMinutes, minutes, sessionRecord, teachingBlockCount, unavailableHours, usesSabanciBlocks } from './workspace.ts';
 import type { Session } from './workspace.ts';
 import { t, type MessageKey } from '../i18n.ts';
+import { ask } from './confirm.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -319,8 +320,8 @@ function applyRoomCandidate(code: string) {
 
 // A small synthetic room example for the occupancy tests (occupancy.test.ts). The sidebar's practice
 // scenario is loadPresentationExample (proposal.ts).
-function loadSyntheticRoomExample() {
-  if(!confirm(t('notice.confirmSyntheticData')))return;
+function loadSyntheticRoomExample(skipConfirm=false) {
+  if(!skipConfirm){ask({ text: t('notice.confirmSyntheticData'), action: 'notice.replaceData' },()=>loadSyntheticRoomExample(true));return;}
   checkpoint();setData(clone(window.EXAMPLE_DATA));
   const labs=[['WEDNESDAY','13:30','15:20'],['THURSDAY','13:30','15:20'],['FRIDAY','13:30','15:20'],['THURSDAY','09:30','11:20'],['WEDNESDAY','09:30','11:20']];
   let labIndex=0;data.courses.forEach(course=>course.labs.forEach(lab=>{const [day,start,end]=labs[labIndex++%labs.length];Object.assign(lab,{day,start,end});}));

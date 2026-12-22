@@ -7,6 +7,7 @@ import { english, getLang, t, type MessageKey } from '../i18n.ts';
 
 // A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
 const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
+import { asked } from './confirm.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -736,7 +737,7 @@ importFile.onchange=async ()=>{
     // A shared semester is saved through the planner API, which accepts requests up to 4 MB.
     if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?t('notice.jsonSharedTooLarge'):t('notice.jsonTooLarge'));
     const next=validateImport(JSON.parse(await file.text()));
-    if(!confirm(shared?t('notice.replaceSharedWithImport', { name: shared }):t('notice.replaceWithImport')))return;
+    if(!await asked({ text: shared?t('notice.replaceSharedWithImport', { name: shared }):t('notice.replaceWithImport'), action: 'notice.replaceData' }))return;
     checkpoint();setData(clone(next));const saved=persist();location.hash='dashboard';render();if(saved)notify(t('notice.workspaceImported'));
   }catch(error){notify(t('notice.importFailed', { reason: (error as Error).message }));}finally{importFile.value='';}
 };

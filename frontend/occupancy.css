@@ -12,8 +12,6 @@ header strong, h1, h2, .stat strong, .section-heading h2, .issue-card strong { c
 .primary:hover, .button.primary:hover { background: var(--blue); border-color: var(--blue); }
 button:hover, .button:hover { box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08); }
 button:disabled:hover { box-shadow: none; }
-:focus-visible { outline-color: var(--blue); }
-input:focus, select:focus { border-color: var(--blue); }
 .tag, .avatar { background: var(--turquoise-tint); color: var(--navy); }
 .notice { background: var(--card-subtle); border-left-color: var(--blue); color: var(--navy); }
 .notice a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
