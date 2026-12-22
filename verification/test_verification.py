@@ -22,11 +22,9 @@ from run_synthetic import judge, workbook  # noqa: E402
 from semester_check import verify_courses  # noqa: E402
 from synthetic import book, instances, room, sec, web, workspace  # noqa: E402
 
-ENGINE = os.environ.get("TEAM_MODEL_SOLVER", "auto")
-
 
 def run(state, engine="team", seconds=10, **settings):
-    return process(dict(kind="courses", state=deepcopy(state), settings=dict(settings, engine=engine, seconds=seconds)))
+    return process(dict(kind="courses", state=deepcopy(state), settings=dict(dict(leaveOut=True) if engine == "team" else {}, **settings, engine=engine, seconds=seconds)))
 
 
 def rows(state):
@@ -177,8 +175,8 @@ class RunsThatWentWrong(unittest.TestCase):
         self.assertGreater(len(todo), 45)
         for inst in todo:
             with self.subTest(inst["id"], why=inst["why"]):
-                record = judge((inst, ENGINE, 8))
-                self.assertEqual([n for n in record["notes"] if n["code"] != "wrong-solver"], [])
+                record = judge((inst, False, 8))
+                self.assertEqual(record["notes"], [])
 
     def test_many_room_sizes_do_not_make_small_sections_unplaceable(self):
         # Ten rooms fit everybody, but the size limit kept only the eight smallest.
@@ -262,25 +260,6 @@ class RunsThatWentWrong(unittest.TestCase):
         result = run(state)
         self.assertEqual((result["metrics"]["placed"], result["violations"]), (3, []))
 
-    def test_an_expired_licence_falls_back_to_highs(self):
-        expired = "# expired\nTYPE=ACADEMIC\nVERSION=14\nHOSTNAME=x\nHOSTID=0\nEXPIRATION=2020-01-01\nKEY=ABCDEFGH\nCKSUM=1\n"
-        saved = {k: os.environ.get(k) for k in ("GRB_LICENSE_FILE", "TEAM_MODEL_SOLVER")}
-        state = workspace(2, [room("R1", 40)], [sec("A 1-0", "A 1")])
-        env, M._ENV = M._ENV, None
-        with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "gurobi.lic")
-            with open(path, "w") as f:
-                f.write(expired)
-            try:
-                os.environ.update(GRB_LICENSE_FILE=path, TEAM_MODEL_SOLVER="auto")
-                result = run(state)
-            finally:
-                M._ENV, M._LICENCE_NOTE = env, None
-                for k, v in saved.items():
-                    os.environ.pop(k, None) if v is None else os.environ.update({k: v})
-        self.assertEqual((result["metrics"]["placed"], result["teamModel"]["solver"]), (1, "highs"))
-        self.assertTrue(any("licence could not be used" in f for f in result["findings"]))
-
     def test_a_section_without_an_instructor_is_left_out_not_the_whole_run(self):
         # Only an assistant is listed: the workspace rules refuse meeting times without an instructor.
         state = workspace(2, [room("R1", 40)], [web(sec("A 1-0", "A 1"), instructor="", teachingAssistant="t1@x.invalid"), sec("B 1-0", "B 1")])
@@ -295,7 +274,6 @@ class RunsThatWentWrong(unittest.TestCase):
             with self.subTest(engine):
                 self.assertEqual(run(state, engine)["violations"], [])
 
-    @unittest.skipIf(ENGINE == "highs" or M.highs_needed(), "needs a full Gurobi licence")
     def test_a_run_out_of_time_still_returns_the_timetable_it_has(self):
         # Six two-hour sections for a room open two hours a day: one stays out. The real failure was a
         # large term (201201): proving that took all the time, and the run ended with an error.
@@ -316,6 +294,17 @@ class RunsThatWentWrong(unittest.TestCase):
         self.assertTrue(asked)
         self.assertEqual(result["metrics"]["placed"], 5)
         self.assertEqual(check_workspace(state, result["candidate"]), [])
+
+    def test_without_the_setting_a_block_that_cannot_fit_stops_the_run_and_names_the_rule(self):
+        # Two courses of one block, each with a two-hour lecture on a day that has two hours.
+        lectures = [web(sec(f"{c}-0", c, staff=f"T{i}", dist="2"), day="MONDAY", start="08:40", end="10:30", classroom=f"R{i}", fixedTime=True)
+                    for i, c in enumerate(("A 1", "B 1"))]
+        state = workspace(2, [room("R0", 40), room("R1", 40)], lectures)
+        state["modelInputs"] = {"course": {"tables": {"academic_blocks": [dict(block="P", course=c) for c in ("A 1", "B 1")]}}}
+        with self.assertRaisesRegex(ValueError, r"block\[P.*Leave out sections that do not fit"):
+            run(state, leaveOut=False)
+        result = run(state)
+        self.assertEqual((result["metrics"]["placed"], check_workspace(state, result["candidate"])), (1, []))
 
     def test_the_import_keeps_every_room_request_and_reports_a_fourth_teacher(self):
         tables = book(2, [room("R1", 40), room("T1", 40, "teal")], [sec("A 1-0", "A 1", need="teal", staff="I1;I2;I3;I4")])

@@ -2,9 +2,12 @@
 import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 
-window.confirm = () => true;
 window.HTMLElement.prototype.scrollIntoView = function () {};
-window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) { this.open = true; };
+// "Are you sure?" questions (src/core/confirm.ts) are answered yes at once; confirm.test.ts answers them itself.
+window.HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+  this.open = true;
+  if (this.id === 'confirm-dialog') this.querySelector<HTMLButtonElement>('#confirm-yes')!.click();
+};
 window.HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) { this.open = false; };
 
 // An error the page does not handle (in an event handler, say) fails the test it happened in, as the

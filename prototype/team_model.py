@@ -1,7 +1,7 @@
 """Run the team's Gurobi course model (model/comet_sighted.py) on a shared semester.
 
 The workspace is translated into the model's sheets (time_grid, rooms, sections, ...),
-the model's two stages are solved (Gurobi with a full licence, otherwise HiGHS), and the
+the model's two stages are solved with Gurobi (a full licence is required), and the
 resulting meetings are written back into the workspace so that the website's independent
 checker, report and Apply/Undo flow work exactly as for the built-in scheduler.
 """
@@ -56,10 +56,7 @@ TEAM_WEIGHTS = set(M.DEFAULT_WEIGHTS)
 EXTRA_TABLES = ("prerequisites", "order_exceptions", "order_required", "block_enrollment", "faculty_hours")
 
 
-NO_START = (
-    "No time found next to the rest of the timetable within Monday to Friday; without a full "
-    "Gurobi licence the team model leaves it out (try the built-in engine or a Gurobi licence)"
-)
+LEAVE_OUT_HINT = " Tick Leave out sections that do not fit to schedule the rest."
 NO_ROOM_LEFT = (
     "Monday to Friday has no timetable that holds every section under the hard rules; "
     "leaving this one out lets the rest be scheduled"
@@ -335,17 +332,19 @@ def build_tables(state, settings):
         slot = slot_here(row.get("day"), row.get("slot"))
         if email and row.get("day") in SHORT and slot is not None:
             prefs.append(dict(instructor=email, day=row["day"], slot=slot, penalty=row.get("penalty", 0)))
-    block_policies = (state.get("modelInputs", {}).get("course") or {}).get("blockPolicies") or {}
-    # All-Pairs and Lectures Only differ from the model's own block rule: site_relations keeps
-    # those pairs apart instead.
-    disabled_blocks = {
-        blk for blk, pol in block_policies.items() if pol in ("Off", "Soft (Weighted)", "All-Pairs", "Lectures Only")
-    }
+    course_inputs = state.get("modelInputs", {}).get("course") or {}
+    block_policies = course_inputs.get("blockPolicies") or {}
+    block_weights = course_inputs.get("blockWeights") or {}
+    # "Off" blocks are left out. All-Pairs and Lectures Only differ from the model's own block
+    # rule: site_relations keeps those pairs apart instead. "Soft (Weighted)" blocks go to the
+    # model's soft_blocks sheet: overlaps of their required sections are penalised by the block's
+    # weight (default 50, as in the website's report) instead of being forbidden.
+    disabled_blocks = {blk for blk, pol in block_policies.items() if pol in ("Off", "All-Pairs", "Lectures Only")}
     lectured = {row["course"] for row in sec_rows if row["type"] == "lecture"}
     native = {
         (b["block"], info["name"])
         for b in source.get("academic_blocks", [])
-        if b["block"] not in disabled_blocks and b["course"] in lectured
+        if b["block"] not in disabled_blocks and block_policies.get(b["block"]) != "Soft (Weighted)" and b["course"] in lectured
         for info in infos.values()
         if info["course"] == b["course"] and info["single"]
     }
@@ -368,6 +367,19 @@ def build_tables(state, settings):
         lesson=lesson,
         need=need_text,
     )
+    listed_blocks = {b["block"] for b in source.get("academic_blocks", [])}
+
+    def block_weight(blk):
+        try:
+            return int(round(max(0.0, min(100.0, float(block_weights.get(blk, 50))))))
+        except (TypeError, ValueError):
+            return 50
+
+    soft_blocks = [
+        dict(block=blk, weight=block_weight(blk))
+        for blk, pol in sorted(block_policies.items())
+        if pol == "Soft (Weighted)" and blk in listed_blocks
+    ]
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
         "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
@@ -388,6 +400,7 @@ def build_tables(state, settings):
         ),
         "site_rules": site_rules,
         "published_meetings": pd.DataFrame(published, columns=["section", "meeting", "day", "slot", "room"]),
+        "soft_blocks": pd.DataFrame(soft_blocks, columns=["block", "weight"]),
     }
     known = set(sheets["sections"]["section"])
     for name in EXTRA_TABLES:
@@ -434,14 +447,12 @@ def configure(settings, rel, sheets, seconds):
     M.KEEP_PUBLISHED = not sheets["published_meetings"].empty
     M.TIME_LIMIT = max(5, int(seconds))
     M.DEADLINE = time.monotonic() + seconds
-    M.SOLVER = os.environ.get("TEAM_MODEL_SOLVER", "auto")
-    M._USE_HIGHS = None
     for flag in ("COREQ", "INSTR_ALL_TYPES", "PREREQ", "ORDER", "SAME_CODE", "SPREAD_SECTIONS", "BLOCK_PRACTICE"):
         setattr(M, flag, True)
     M.MAX_GAP = None
     M.WARM_START, M.START_PROVEN = None, False
     M.MAX_ROOM_CLASSES = room_class_limit(sheets, 400_000)
-    M.LEAVE_OUT, M.EXPLAIN = False, False
+    M.LEAVE_OUT, M.MAY_LEAVE_OUT, M.EXPLAIN = False, False, False
     # Practice before 12:40 is a morning meeting whatever its slot number is in this grid.
     M.MORNING_LIMIT = sum(minutes(t) < 760 for t in sheets["time_grid"]["start"])
 
@@ -596,7 +607,7 @@ def pack(D, A, s, busy, pub):
 def warm_start(state, settings, starts, budget):
     """A quick built-in search gives the solver a starting timetable. The built-in rules are
     close to the team model's, so most of it is usually feasible; the solver repairs the
-    rest. Without a start, HiGHS can spend minutes before it finds any feasible timetable.
+    rest. Without a start, the solver can spend minutes before it finds any feasible timetable.
     Returns the hint and the built-in timetable itself (None, None when there is none)."""
     if budget < 2:
         return None, None
@@ -746,54 +757,66 @@ def evict_violators(state, settings, unplaced, original):
     return out
 
 
+def widen(sheets, D):
+    """The model data without the room class limit, or None when it has none or needs it."""
+    if not M.MAX_ROOM_CLASSES or room_class_limit(sheets, 1_500_000):
+        return None
+    M.MAX_ROOM_CLASSES = None
+    return M.prepare_data(sheets)
+
+
+def solve_all(sheets, D, unplaced, findings, reasons):
+    """Runs the model, which must place every section it is given. Raises InfeasibleProgram,
+    naming the rules in conflict, when no timetable holds them all."""
+    if unplaced:
+        sheets, D = without(sheets, unplaced)
+    sheets, D = drop_short_block_seats(sheets, D, findings)
+    if not D["S"]:
+        return None
+    M.EXPLAIN = not M.MAX_ROOM_CLASSES or bool(room_class_limit(sheets, 1_500_000))
+    try:
+        return M.run_model(D)
+    except M.InfeasibleProgram:
+        wide = widen(sheets, D)  # the limit itself may be what makes it impossible
+        if wide is None:
+            raise
+        M.EXPLAIN = True
+        return M.run_model(wide)
+
+
 def solve_or_leave_out(sheets, D, unplaced, findings, reasons):
-    """Runs the model. When no timetable holds every section, leaves out as few as possible:
-    with a full Gurobi licence a model that may skip sections decides which. It also has a
-    timetable for the others, so the run ends with one however short its time is. Returns the
-    result (None when nothing is left to place)."""
-    rounds, tries, highs = 0, 0, M.highs_needed()
-    M.DROP_UNSTARTED = True
+    """Runs the model with the leaveOut setting: when no timetable holds every section, a model
+    that may skip sections leaves out as few as possible. It also has a timetable for the others,
+    so the run ends with one however short its time is. Returns the result (None when nothing is
+    left to place)."""
+    rounds = 0
+    M.MAY_LEAVE_OUT = True
     if unplaced:
         sheets, D = without(sheets, unplaced)
     while True:
         sheets, D = drop_short_block_seats(sheets, D, findings)
         if not D["S"]:
             return None
-        fresh = {}
         try:
             return M.run_model(D)
-        except (M.UnstartedSections, M.InfeasibleProgram) as left:
-            if not highs or isinstance(left, M.InfeasibleProgram):
-                rounds += 1
-                if rounds > 8:
-                    raise
-                if M.MAX_ROOM_CLASSES and not room_class_limit(sheets, 1_500_000):
-                    M.MAX_ROOM_CLASSES = None
-                    D = M.prepare_data(sheets)
-                M.LEAVE_OUT = True
-                try:
-                    M.solve_stage1(D)
-                except M.LeftOut as best:
-                    fresh = {s: reasons.get(s, NO_ROOM_LEFT) for s in best.sections}
-                    M.WARM_START, M.START_PROVEN = best.where, True
-                finally:
-                    M.LEAVE_OUT = False
-                for s, why in fresh.items():
-                    unplaced.setdefault(s, why)
-                if fresh:
-                    sheets, D = without(sheets, fresh)
-                continue
-            # Without a full Gurobi licence, HiGHS often cannot find any timetable when a few
-            # sections have no place next to the quick search's timetable. First leave out only
-            # the sections that even a greedy guess could not place; if the model still cannot
-            # start, leave out all of them.
-            tries += 1
-            drop = left.hopeless if tries == 1 and 0 < len(left.hopeless) < len(left.sections) else left.sections
-            M.DROP_UNSTARTED = tries < 2
-            fresh = dict.fromkeys(drop, NO_START)
-        for s, why in fresh.items():
-            unplaced.setdefault(s, why)
-        sheets, D = without(sheets, fresh)
+        except (M.UnstartedSections, M.InfeasibleProgram):
+            rounds += 1
+            if rounds > 8:
+                raise
+            D = widen(sheets, D) or D
+            fresh = {}
+            M.LEAVE_OUT = True
+            try:
+                M.solve_stage1(D)
+            except M.LeftOut as best:
+                fresh = {s: reasons.get(s, NO_ROOM_LEFT) for s in best.sections}
+                M.WARM_START, M.START_PROVEN = best.where, True
+            finally:
+                M.LEAVE_OUT = False
+            for s, why in fresh.items():
+                unplaced.setdefault(s, why)
+            if fresh:
+                sheets, D = without(sheets, fresh)
 
 
 def course_run_team(state, settings, deadline):
@@ -816,12 +839,13 @@ def course_run_team(state, settings, deadline):
         guesses = {}
         drop_impossible(D, guesses, hint)
         # The room and workload rules guess greedily which sections to leave out. Where the
-        # solver can decide that exactly (solve_or_leave_out), only their reasons are used.
-        exact = len(D["S"]) <= 300 and not M.highs_needed()
+        # solver may decide that exactly (leaveOut), only their reasons are used.
+        exact = settings.get("leaveOut") and len(D["S"]) <= 300
         unplaced.update({s: why for s, why in guesses.items() if not exact or impossible_alone(D, s)})
         out = None
         try:
-            out = solve_or_leave_out(sheets, D, unplaced, findings, guesses)
+            solve = solve_or_leave_out if settings.get("leaveOut") else solve_all
+            out = solve(sheets, D, unplaced, findings, guesses)
         except (ValueError, RuntimeError) as exc:
             notes = [
                 line.strip(" -")
@@ -831,6 +855,8 @@ def course_run_team(state, settings, deadline):
             hint = (
                 " Give the run more search seconds (up to 900) or run it with a full Gurobi licence."
                 if "zaman sınırında" in str(exc)
+                else LEAVE_OUT_HINT
+                if isinstance(exc, M.InfeasibleProgram) and not settings.get("leaveOut")
                 else ""
             )
             raise ValueError(
@@ -916,8 +942,6 @@ def course_run_team(state, settings, deadline):
     findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
     if out is not None:
         findings += [f"Team model check: {e}" for e in out["errors"]]
-        if M._LICENCE_NOTE:
-            findings.append(f"The Gurobi licence could not be used ({M._LICENCE_NOTE}); the free HiGHS solver was used instead.")
         if not out["blocks_ok"]:
             findings.append("Team model block check: at least one academic block has no clash-free choice for every student.")
     weights_for_report = weights_of_site(state, settings)

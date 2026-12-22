@@ -73,4 +73,4 @@ Run from the repository root:
 
     npm test
 
-`npm test` runs the component tests (Vitest and Testing Library, on Node 22.12 or later; see `frontend/README.md`): they start the app as delivered, with its data scripts, drive its pages and check the workspace models. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback.
+`npm test` runs the component tests (Vitest and Testing Library, on Node 22.12 or later; see `frontend/README.md`): they start the app as delivered, with its data scripts, drive its pages and check the workspace models. `npm run test:api` covers the local API, database recovery and worker. `npm run test:browser` exercises desktop and phone-sized Chrome sessions, including shared editing and feedback. `python -m unittest discover -s prototype` (in `.venv`) covers the scheduling worker. GitHub Actions runs all four on every pull request.

@@ -1,6 +1,6 @@
 """How the team model scales: time, model size, gap and memory against the number of sections.
 
-    .venv/Scripts/python verification/benchmark.py [--seconds 60] [--solvers gurobi,highs] [--quick]
+    .venv/Scripts/python verification/benchmark.py [--seconds 60] [--quick]
 
 Two series, one case at a time so that timings are not disturbed (keep the computer otherwise idle):
   planted   synthetic timetables of growing size that are known to be feasible (model alone)
@@ -43,7 +43,7 @@ def peak_memory_mb():
     return round(c.peak / 2**20)
 
 
-def one_case(kind, value, seed, solver, seconds, threads):
+def one_case(kind, value, seed, seconds, threads):
     """Runs in its own process, so that memory is this case's own."""
     sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
     import comet_sighted as M
@@ -62,15 +62,14 @@ def one_case(kind, value, seed, solver, seconds, threads):
 
     M.solve = timed
     with contextlib.redirect_stdout(io.StringIO()):
-        if solver == "gurobi":
-            M.gurobi_env().setParam("Threads", threads)
+        M.gurobi_env().setParam("Threads", threads)
         if kind == "planted":
             import pandas as pd
             from feasibility_checker import check_tables
             from synthetic import planted
 
             tables = planted(seed, value)
-            M.VERBOSE, M.SOLVER, M.TIME_LIMIT = False, solver, seconds
+            M.VERBOSE, M.TIME_LIMIT = False, seconds
             t0 = time.monotonic()
             M.DEADLINE = t0 + seconds
             row = dict(sections=len(tables["sections"]))
@@ -87,19 +86,18 @@ def one_case(kind, value, seed, solver, seconds, threads):
         else:
             from run_past_semesters import one_term
 
-            r = one_term(os.path.join(ARCHIVE, f"semester-{value}.json"), seconds, solver, threads)
+            r = one_term(os.path.join(ARCHIVE, f"semester-{value}.json"), seconds, threads)
             row = {k: r.get(k) for k in ("sections", "placed", "violations", "objective", "gap", "seconds", "error") if k in r}
     biggest = max(solves, key=lambda s: s["nonzeros"], default={})
     row.update(solves=len(solves), solveSeconds=round(sum(s["seconds"] for s in solves), 1), memoryMB=peak_memory_mb(),
                **{k: biggest.get(k) for k in ("variables", "constraints", "nonzeros")})
-    return dict(series=kind, value=value, seed=seed, solver=solver, budget=seconds, **row)
+    return dict(series=kind, value=value, seed=seed, budget=seconds, **row)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seconds", type=int, default=60)
     ap.add_argument("--threads", type=int, default=8)
-    ap.add_argument("--solvers", default="gurobi,highs")
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--term", default="202601")
     ap.add_argument("--budgets", default="60,150,300")
@@ -113,16 +111,16 @@ def main():
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     sizes = SIZES[:3] if a.quick else SIZES
-    cases = [("planted", n, seed, solver, a.seconds, a.threads)
-             for solver in a.solvers.split(",") for n in sizes for seed in range(1 if a.quick else a.seeds)]
+    cases = [("planted", n, seed, a.seconds, a.threads)
+             for n in sizes for seed in range(1 if a.quick else a.seeds)]
     if not a.quick and a.budgets:
-        cases += [("budgets", a.term, 0, a.solvers.split(",")[0], int(b), a.threads) for b in a.budgets.split(",")]
+        cases += [("budgets", a.term, 0, int(b), a.threads) for b in a.budgets.split(",")]
     rows = []
     for case in cases:
         p = subprocess.run([sys.executable, os.path.abspath(__file__), "--case", json.dumps(case)], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONUTF8="1"))
         line = next((x for x in reversed(p.stdout.splitlines()) if x.startswith("RESULT ")), None)
-        r = json.loads(line[7:]) if line else dict(series=case[0], value=case[1], solver=case[3], failed=p.stderr[-300:])
+        r = json.loads(line[7:]) if line else dict(series=case[0], value=case[1], failed=p.stderr[-300:])
         rows.append(r)
         with open(a.out, "w", encoding="utf-8") as f:
             json.dump(dict(threads=a.threads, cases=rows), f, ensure_ascii=False, indent=1)

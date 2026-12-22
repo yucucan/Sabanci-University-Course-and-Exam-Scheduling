@@ -232,23 +232,6 @@ class TeamModelTests(unittest.TestCase):
         self.assertEqual(result["teamModel"]["keptFromBuiltin"], [m[0] for m in weekend])
         self.assertEqual(result["teamModel"]["leftOut"], [])
 
-    def test_neighbourhood_search_keeps_a_valid_timetable(self):
-        self._require_gurobi_env()
-        # Big terms are improved with short HiGHS neighbourhood solves instead of one full
-        # solve; force it on the small fixture and check the result as usual.
-        old, M.LNS_MIN_NONZEROS = M.LNS_MIN_NONZEROS, 0
-        try:
-            state = imported(team_sheets())
-            log = io.StringIO()
-            with contextlib.redirect_stdout(log):
-                result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 30}))
-        finally:
-            M.LNS_MIN_NONZEROS = old
-        self.assertEqual(result["metrics"]["unplaced"], 0)
-        self.assertEqual(result["metrics"]["hardViolations"], 0)
-        self.assertEqual(result["teamModel"]["modelErrors"], [])
-        self.assertEqual(verify_courses(result["candidate"]), [])
-
     def test_real_room_list_conversion(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "rooms.xlsx")
@@ -266,20 +249,65 @@ class TeamModelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "kapasite"):
                 real_rooms(path)
 
-    def test_build_tables_excludes_off_and_soft_weighted_block_policies(self):
+    def test_unusable_gurobi_licence_stops_with_a_clear_error(self):
+        # Gurobi is the only solver: an expired or broken gurobi.lic stops the run and says so.
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = os.path.join(tmp, "gurobi.lic")
+            with open(bad, "w") as f:
+                f.write("TYPE=EXPIRED\n")
+            before_env, before_file = M._ENV, os.environ.get("GRB_LICENSE_FILE")
+            os.environ["GRB_LICENSE_FILE"] = bad
+            M._ENV = None
+            try:
+                with self.assertRaisesRegex(RuntimeError, "Gurobi lisansı kullanılamadı"):
+                    M.gurobi_env()
+            finally:
+                M._ENV = before_env
+                if before_file is None:
+                    os.environ.pop("GRB_LICENSE_FILE", None)
+                else:
+                    os.environ["GRB_LICENSE_FILE"] = before_file
+
+    def test_build_tables_leaves_out_off_blocks_and_sends_soft_blocks_with_weights(self):
         from team_model import build_tables
 
         state = imported(team_sheets())
         sheets_default = build_tables(state, {})[0]
         self.assertIn("B1", set(sheets_default["academic_blocks"]["block"]))
         self.assertIn("B1", set(sheets_default["block_enrollment"]["block"]))
+        self.assertTrue(sheets_default["soft_blocks"].empty)
 
-        for policy in ("Off", "Soft (Weighted)"):
-            state["modelInputs"]["course"]["blockPolicies"] = {"B1": policy}
-            sheets_filtered = build_tables(state, {})[0]
-            self.assertNotIn("B1", set(sheets_filtered["academic_blocks"]["block"]))
-            self.assertNotIn("B1", set(sheets_filtered["block_enrollment"]["block"]))
+        state["modelInputs"]["course"]["blockPolicies"] = {"B1": "Off"}
+        sheets_off = build_tables(state, {})[0]
+        self.assertNotIn("B1", set(sheets_off["academic_blocks"]["block"]))
+        self.assertNotIn("B1", set(sheets_off["block_enrollment"]["block"]))
 
+        state["modelInputs"]["course"]["blockPolicies"] = {"B1": "Soft (Weighted)"}
+        state["modelInputs"]["course"]["blockWeights"] = {"B1": 80}
+        sheets_soft = build_tables(state, {})[0]
+        self.assertIn("B1", set(sheets_soft["academic_blocks"]["block"]))
+        self.assertEqual(sheets_soft["soft_blocks"].to_dict("records"), [dict(block="B1", weight=80)])
+
+    def test_soft_block_allows_a_penalised_overlap(self):
+        # C1 and C2 are single-section courses in block B1, fixed at the same time. As a hard
+        # block (two lecture rooms) that cannot be placed; as a Soft (Weighted) block both are placed and the
+        # overlap is counted.
+        sheets = team_sheets()
+        sheets["sections"][3][3] = "ins3"
+        sheets["fixed_times"].append(["C1-0", 1, "Wed", 1])
+        sheets["rooms"].append(["R2", 50, "none", "FENS"])
+        state = imported(sheets)
+        state["modelInputs"]["course"]["blockPolicies"] = {"B1": "Soft (Weighted)"}
+        result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertGreaterEqual(result["teamModel"]["soft"]["soft_block_slots"], 1)
+        self.assertEqual(verify_courses(result["candidate"], {}), [])
+
+        # As a hard block the model must place every section, so it reports that no timetable
+        # exists and names the conflicting rules (IIS) instead of leaving a section out.
+        hard = imported(sheets)
+        with self.assertRaisesRegex(ValueError, r"çözümsüz.*block\[B1"):
+            process(dict(kind="courses", state=hard, settings={"engine": "team", "seconds": 60}))
 
 if __name__ == "__main__":
     unittest.main()

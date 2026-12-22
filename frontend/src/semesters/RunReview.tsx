@@ -1,8 +1,8 @@
-import Rows, { measures } from './Rows.tsx';
+import Rows, { cell, measures } from './Rows.tsx';
 import { Button } from './SemestersPage.tsx';
 import { shared } from './store.ts';
-import { t } from '../i18n.ts';
-import { tierTitle } from '../IssueCard.tsx';
+import { num, t } from '../i18n.ts';
+import { tLabel, tServer, tWeight } from '../serverText.ts';
 import type { SemesterSnapshot } from '../core/shared-session.ts';
 import type { ReviewedRun, RunDisruption, RunReport, TeamReport } from './types.ts';
 
@@ -11,11 +11,18 @@ interface Props {
   run: ReviewedRun;
 }
 
+/** A solver's measure name (gradingDelayUnits, empty_seats) as words. */
+const words = (name: string) => name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => a + ' ' + b.toLowerCase());
+
+// What was placed comes first; PostgreSQL keeps no key order.
+const LEAD = ['sections', 'exams', 'placed', 'unplaced'];
+const rank = (metric: string) => (LEAD.indexOf(metric) + LEAD.length + 1) % (LEAD.length + 1);
+
 export default function RunReview({ s, run }: Props) {
   const r: RunReport = run.report || {};
   const facts = [
-    r.method,
-    r.coverage,
+    tServer(r.method || ''),
+    tServer(r.coverage || ''),
     r.version,
     r.searchAttempts ? t('semesters.searchAttempts', { n: r.searchAttempts }) : '',
     r.elapsedSeconds !== undefined ? t('semesters.secondsCount', { n: r.elapsedSeconds }) : '',
@@ -24,10 +31,31 @@ export default function RunReview({ s, run }: Props) {
   return (
     <section className="panel">
       <div className="panel-content">
-        <h2>{t('semesters.runReview')}</h2>
-        <p>{run.kind + ' · ' + t('semesters.revision') + ' ' + run.revision + ' · ' + run.status}</p>
-        <Rows items={Object.entries(r.metrics || {}).map(([metric, value]) => ({ [t('semesters.colMetric')]: metric, [t('semesters.colValue')]: value }))} />
-        <p>{facts.join(' · ')}</p>
+        <div className="run-head">
+          <div>
+            <h2 id="run-review" tabIndex={-1}>
+              {t('semesters.runReview')}
+            </h2>
+            <p>{tLabel(run.kind) + ' · ' + t('semesters.revision') + ' ' + run.revision + ' · ' + tLabel(run.status)}</p>
+          </div>
+          {run.status === 'ready' && s.role !== 'viewer' && s.revision === run.revision && (
+            <Button action="apply" className="primary">
+              {t('semesters.applyReviewedResult')}
+            </Button>
+          )}
+        </div>
+        {run.status === 'ready' && s.role !== 'viewer' && s.revision !== run.revision && <p className="notice">{t('semesters.olderRevision')}</p>}
+        {r.metrics && (
+          <dl className="run-metrics">
+            {Object.entries(r.metrics).sort(([a], [b]) => rank(a) - rank(b)).map(([metric, value]) => (
+              <div key={metric}>
+                <dt>{words(tLabel(metric))}</dt>
+                <dd>{value !== null && typeof value === 'object' ? JSON.stringify(value) : typeof value === 'number' ? num(value) : value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        <p className="muted">{facts.join(' · ')}</p>
         {r.teamModel && <TeamModel team={r.teamModel} metrics={r.metrics} />}
         {r.disruption && <Disruption d={r.disruption} />}
         <Diagnostics s={s} run={run} />
@@ -36,40 +64,40 @@ export default function RunReview({ s, run }: Props) {
             <summary>{t('semesters.provenance', { hash: r.provenance.inputHash || '' })}</summary>
             <Rows
               items={Object.entries(r.provenance).map(([field, value]) => ({
-                [t('semesters.colField')]: field,
-                [t('semesters.colValue')]: value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''),
+                [t('semesters.colField')]: tLabel(field),
+                [t('semesters.colValue')]: value && typeof value === 'object' ? JSON.stringify(value) : tServer(String(value ?? '')),
               }))}
             />
           </details>
         )}
         {r.roomStage && (
           <details>
-            <summary>{t('semesters.roomOptimization', { status: String(r.roomStage.status ?? '') })}</summary>
-            <Rows items={Object.entries(r.roomStage).map(([measure, value]) => ({ [t('semesters.colMeasure')]: measure, [t('semesters.colValue')]: value }))} />
+            <summary>{t('semesters.roomOptimization', { status: tServer(String(r.roomStage.status ?? '')) })}</summary>
+            <Rows items={Object.entries(r.roomStage).map(([measure, value]) => ({ [t('semesters.colMeasure')]: tLabel(measure), [t('semesters.colValue')]: tServer(cell(value)) }))} />
           </details>
         )}
         {r.weights && (
           <details>
             <summary>{t('semesters.scenarioWeights')}</summary>
-            <Rows items={Object.entries(r.weights).map(([weight, value]) => ({ [t('semesters.colWeight')]: weight, [t('semesters.colValue')]: value }))} />
+            <Rows items={Object.entries(r.weights).map(([weight, value]) => ({ [t('semesters.colWeight')]: tWeight(weight), [t('semesters.colValue')]: value }))} />
           </details>
         )}
         {(r.comparisons?.length ?? 0) > 0 && (
           <details>
             <summary>{t('semesters.workbookReferences')}</summary>
-            <Rows items={r.comparisons} />
+            <Rows items={r.comparisons} report />
           </details>
         )}
         {r.changes && r.changes.length > 0 && (
           <details>
             <summary>{t('semesters.proposedChanges', { n: r.changes.length })}</summary>
-            <Rows items={r.changes} />
+            <Rows items={r.changes} report />
           </details>
         )}
         {(r.allocations?.length ?? 0) > 0 && (
           <details>
             <summary>{t('semesters.roomAssignmentsProctors')}</summary>
-            <Rows items={r.allocations} />
+            <Rows items={r.allocations} report />
           </details>
         )}
         {findings.length > 0 && (
@@ -77,30 +105,20 @@ export default function RunReview({ s, run }: Props) {
             <summary>{t('semesters.findings', { n: findings.length })}</summary>
             <ul>
               {findings.map((f, i) => (
-                <li key={i}>{f}</li>
+                <li key={i}>{tServer(f)}</li>
               ))}
             </ul>
           </details>
         )}
-        {run.status === 'ready' &&
-          s.role !== 'viewer' &&
-          (s.revision === run.revision ? (
-            <Button action="apply">{t('semesters.applyReviewedResult')}</Button>
-          ) : (
-            <p>{t('semesters.olderRevision')}</p>
-          ))}
       </div>
     </section>
   );
 }
 
 function solverText(team: TeamReport) {
-  const solver =
-    team.solver === 'highs'
-      ? t('semesters.solvedHighs')
-      : team.solver
-        ? t('semesters.solvedWith', { solver: team.solver === 'gurobi' ? 'Gurobi' : team.solver })
-        : t('semesters.noTimetableFromModel');
+  const solver = team.solver
+    ? t('semesters.solvedWith', { solver: team.solver === 'gurobi' ? 'Gurobi' : team.solver })
+    : t('semesters.noTimetableFromModel');
   const gap =
     typeof team.gap === 'number'
       ? ' · ' + t('semesters.stageGap', { pct: (100 * team.gap).toFixed(2) })
@@ -135,7 +153,7 @@ function TeamModel({ team, metrics }: { team: TeamReport; metrics: RunReport['me
         <details open>
           <summary>{t('semesters.sectionsLeftOut', { n: leftOut.length })}</summary>
           {/* Named columns: PostgreSQL jsonb does not keep the key order. */}
-          <Rows items={leftOut.map((x) => ({ [t('semesters.colSection')]: x.section, [t('semesters.colReason')]: x.reason }))} />
+          <Rows items={leftOut.map((x) => ({ [t('semesters.colSection')]: x.section, [t('semesters.colReason')]: tServer(x.reason) }))} />
         </details>
       )}
       {kept.length > 0 && (
@@ -161,8 +179,8 @@ function TeamModel({ team, metrics }: { team: TeamReport; metrics: RunReport['me
           [t('semesters.stage1Objective'), team.stage1],
           [t('semesters.solveTime'), team.seconds],
           [t('semesters.blockCheckLong'), team.blocksFeasible === null || team.blocksFeasible === undefined ? '—' : team.blocksFeasible ? t('semesters.yes') : t('semesters.no')],
-          ...Object.entries(team.soft || {}).map(([k, v]): [string, unknown] => [t('semesters.softRule', { name: k }), v]),
-          ...Object.entries(team.weights || {}).map(([k, v]): [string, unknown] => [t('semesters.weightNamed', { name: k }), v]),
+          ...Object.entries(team.soft || {}).map(([k, v]): [string, unknown] => [t('semesters.softRule', { name: tLabel(k) }), v]),
+          ...Object.entries(team.weights || {}).map(([k, v]): [string, unknown] => [t('semesters.weightNamed', { name: tWeight(k) }), v]),
         ])}
       />
       {team.notes && team.notes.length > 0 && (
@@ -254,20 +272,20 @@ function Diagnostics({ s, run }: Props) {
           <h3>{t('semesters.rulesChangedInPreview')}</h3>
           <ul>
             {rel.activeRelaxations.map((label) => (
-              <li key={label}>{label}</li>
+              <li key={label}>{tServer(label)}</li>
             ))}
           </ul>
           <h3>{t('semesters.auditedExceptions')}</h3>
-          {rel.exceptions?.length ? <Rows items={rel.exceptions} /> : <p>{t('semesters.noExceptionsRequired')}</p>}
+          {rel.exceptions?.length ? <Rows items={rel.exceptions} report /> : <p>{t('semesters.noExceptionsRequired')}</p>}
           {diag?.strictUnplacedGroups?.length ? (
             <details>
               <summary>{t('semesters.unplacedStrictBaseline', { n: rel.strictBaselineUnplaced ?? diag.strictUnplacedGroups.length })}</summary>
-              <Rows items={diag.strictUnplacedGroups} />
+              <Rows items={diag.strictUnplacedGroups} report />
             </details>
           ) : diag?.startingUnplacedGroups?.length ? (
             <details>
               <summary>{t('semesters.unplacedStartingSettings', { n: rel.unplacedWithStartingSettings ?? diag.startingUnplacedGroups.length })}</summary>
-              <Rows items={diag.startingUnplacedGroups} />
+              <Rows items={diag.startingUnplacedGroups} report />
             </details>
           ) : null}
         </details>
@@ -276,14 +294,14 @@ function Diagnostics({ s, run }: Props) {
       {diag?.unplacedGroups && diag.unplacedGroups.length > 0 && (
         <details open className="relax-details">
           <summary>{t('semesters.groupedUnplaced', { n: diag.unplacedCount ?? diag.unplacedGroups.length })}</summary>
-          <p>{diag.summary || ''}</p>
-          <Rows items={diag.unplacedGroups} />
+          <p>{tServer(diag.summary || '')}</p>
+          <Rows items={diag.unplacedGroups} report />
           {diag.waysToFitAll && diag.waysToFitAll.length > 0 && (
             <>
               <h3>{t('semesters.policyInputChanges')}</h3>
               <ul>
                 {diag.waysToFitAll.map((w, i) => (
-                  <li key={i}>{w}</li>
+                  <li key={i}>{tServer(w)}</li>
                 ))}
               </ul>
             </>
@@ -315,7 +333,7 @@ function EvidenceInspector({ s, run }: Props) {
     : null;
   const canAct = s.role !== 'viewer' && !stale && run.kind === 'courses';
   const ruleSummary = Object.entries(preferred?.eliminationCounts?.byRule || {})
-    .map(([rule, n]) => rule + ': ' + n)
+    .map(([rule, n]) => tServer(rule) + ': ' + n)
     .join(' · ');
   return (
     <>
@@ -340,8 +358,8 @@ function EvidenceInspector({ s, run }: Props) {
             <ul>
               {cert.disjointBounds.map((b, i) => (
                 <li key={i}>
-                  <strong>{t('semesters.atLeastOmitted', { scope: b.scope ?? '', n: b.minOmitted ?? 0 })}</strong>{' '}
-                  {b.arithmetic}
+                  <strong>{t('semesters.atLeastOmitted', { scope: tServer(b.scope ?? ''), n: b.minOmitted ?? 0 })}</strong>{' '}
+                  {tServer(b.arithmetic)}
                 </li>
               ))}
             </ul>
@@ -357,7 +375,7 @@ function EvidenceInspector({ s, run }: Props) {
               <select value={preferred.section} onChange={(e) => shared().inspect(e.target.value)}>
                 {cards.map((c) => (
                   <option key={c.section} value={c.section}>
-                    {c.section + ' · ' + c.course + ' (' + c.activityType + ') — ' + tierTitle(c.tierLabel).split('·')[0].trim()}
+                    {c.section + ' · ' + c.course + ' (' + tServer(c.activityType) + ') — ' + tServer(c.tierLabel).split('·')[0].trim()}
                   </option>
                 ))}
               </select>
@@ -365,7 +383,7 @@ function EvidenceInspector({ s, run }: Props) {
           </div>
           <div className="evidence-card">
             <p>
-              <span className="tag">{tierTitle(preferred.tierLabel)}</span>{' '}
+              <span className="tag">{tServer(preferred.tierLabel)}</span>{' '}
               <span className="tag">
                 {preferred.sectionInevitable
                   ? t('planning.individuallyImpossible')
@@ -380,23 +398,23 @@ function EvidenceInspector({ s, run }: Props) {
                   <tr>
                     <th>{t('semesters.sectionAndType')}</th>
                     <td>
-                      {preferred.section + ' · ' + preferred.course + ' · ' + preferred.activityType}{' '}
+                      {preferred.section + ' · ' + preferred.course + ' · ' + tServer(preferred.activityType)}{' '}
                       {t('semesters.sectionTypeDetail', {
                         demand: preferred.demand ?? '',
                         seats: preferred.neededSeats ?? '',
                         parts: (preferred.partLengths || []).join('+'),
-                        dates: preferred.dateRange ?? '',
+                        dates: tServer(preferred.dateRange ?? ''),
                       })}
                     </td>
                   </tr>
                   <tr>
                     <th>{t('semesters.linkedActivities')}</th>
-                    <td>{preferred.linkedActivities}</td>
+                    <td>{tServer(preferred.linkedActivities ?? '')}</td>
                   </tr>
                   <tr>
                     <th>{t('semesters.importedInstructorRole')}</th>
                     <td>
-                      <strong>{preferred.instructor}</strong> — {preferred.instructorRoleNote}
+                      <strong>{tServer(preferred.instructor ?? '')}</strong> — {tServer(preferred.instructorRoleNote ?? '')}
                     </td>
                   </tr>
                   <tr>
@@ -409,7 +427,7 @@ function EvidenceInspector({ s, run }: Props) {
                       {t('semesters.eligibleRoomsDetail', {
                         count: preferred.eligibleRooms?.count ?? 0,
                         max: preferred.eligibleRooms?.maxCompatibleCapacity ?? 0,
-                        type: preferred.eligibleRooms?.requiredType || t('semesters.any'),
+                        type: tServer(preferred.eligibleRooms?.requiredType ?? '') || t('semesters.any'),
                       })}
                       {preferred.eligibleRooms?.sampleRooms?.length ? ' · ' + t('semesters.forExample') + ' ' + preferred.eligibleRooms.sampleRooms.join(', ') : ''})
                     </td>
@@ -417,17 +435,17 @@ function EvidenceInspector({ s, run }: Props) {
                   <tr>
                     <th>{t('planning.whatThisEstablishes')}</th>
                     <td>
-                      {preferred.verdict} <em>({preferred.proofScope})</em>
+                      {tServer(preferred.verdict ?? '')} <em>({tServer(preferred.proofScope ?? '')})</em>
                     </td>
                   </tr>
                   <tr>
                     <th>{t('planning.whatThisDoesNotEstablish')}</th>
-                    <td>{preferred.whatItDoesNotEstablish}</td>
+                    <td>{tServer(preferred.whatItDoesNotEstablish ?? '')}</td>
                   </tr>
                   <tr>
                     <th>{t('planning.decisionNeeded')}</th>
                     <td>
-                      <strong>{preferred.decisionNeeded}</strong>
+                      <strong>{tServer(preferred.decisionNeeded ?? '')}</strong>
                     </td>
                   </tr>
                 </tbody>
@@ -447,10 +465,10 @@ function EvidenceInspector({ s, run }: Props) {
                 <summary>{t('planning.inspectAllWindows', { n: preferred.candidateWindows.length })}</summary>
                 <Rows
                   items={preferred.candidateWindows.map((w) => ({
-                    [t('semesters.colWindow')]: w.window,
-                    [t('semesters.colStatus')]: w.status,
-                    [t('semesters.colRule')]: w.rule,
-                    [t('semesters.colBlockingDetail')]: w.detail,
+                    [t('semesters.colWindow')]: tServer(w.window),
+                    [t('semesters.colStatus')]: tServer(w.status),
+                    [t('semesters.colRule')]: tServer(w.rule),
+                    [t('semesters.colBlockingDetail')]: tServer(w.detail),
                   }))}
                 />
               </details>
@@ -489,7 +507,7 @@ export function ComparisonView({ s }: { s: SemesterSnapshot }) {
       <h3>{t('semesters.scenarioComparison', { n: report.revision })}</h3>
       <Rows
         items={[...new Set([...Object.keys(a), ...Object.keys(b)])].map((metric) => ({
-          [t('semesters.colMetric')]: metric,
+          [t('semesters.colMetric')]: tLabel(metric),
           [t('semesters.colSelected')]: a[metric],
           [t('semesters.colComparison')]: b[metric],
           [t('semesters.colDifference')]: typeof a[metric] === 'number' && typeof b[metric] === 'number' ? a[metric] - b[metric] : '',

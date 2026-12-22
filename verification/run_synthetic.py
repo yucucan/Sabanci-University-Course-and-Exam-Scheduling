@@ -1,10 +1,11 @@
 """Run every synthetic instance through the solver and judge it with the independent checker.
 
-    .venv/Scripts/python verification/run_synthetic.py [--jobs 4] [--only TEXT] [--solver gurobi]
+    .venv/Scripts/python verification/run_synthetic.py [--jobs 4] [--only TEXT] [--strict]
 
 Table instances run twice: the team model alone (model/comet_sighted.py) and the whole website
 path (workbook import, prototype/run_job.py). Website instances run the website path only.
-Writes verification/results/synthetic.json and prints every disagreement.
+Runs use the leaveOut setting; --strict runs them without it, so that an instance that does not
+fit must be refused. Writes verification/results/synthetic.json and prints every disagreement.
 """
 
 import argparse
@@ -45,15 +46,15 @@ def workbook(tables):
     return base64.b64encode(raw.getvalue()).decode()
 
 
-def run_model_alone(tables, solver, seconds=SECONDS):
+def run_model_alone(tables, seconds=SECONDS):
     """('timetable', rows, result) or ('refused', message, None)."""
     import comet_sighted as M
     import pandas as pd
 
-    M.VERBOSE, M.SOLVER, M._USE_HIGHS, M.TIME_LIMIT = False, solver, None, seconds
+    M.VERBOSE, M.TIME_LIMIT = False, seconds
     M.DEADLINE, M.WARM_START, M.MAX_ROOM_CLASSES, M.DIFF_DAYS = None, None, None, True
-    M.MORNING_LIMIT, M.LEAVE_OUT, M.EXPLAIN = 4, False, True  # the website path sets these per run
-    M.KEEP_PUBLISHED, M.DROP_UNSTARTED, M.WEIGHT_OVERRIDES = bool(tables.get("published_meetings")), False, {}
+    M.MORNING_LIMIT, M.LEAVE_OUT, M.EXPLAIN, M.START_PROVEN = 4, False, True, False  # the website path sets these per run
+    M.KEEP_PUBLISHED, M.MAY_LEAVE_OUT, M.WEIGHT_OVERRIDES = bool(tables.get("published_meetings")), False, {}
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             out = M.run_model(M.prepare_data({k: pd.DataFrame(v) for k, v in tables.items() if v}))
@@ -65,8 +66,7 @@ def run_model_alone(tables, solver, seconds=SECONDS):
 
 
 def judge(job):
-    inst, solver, seconds = job
-    os.environ["TEAM_MODEL_SOLVER"] = solver
+    inst, strict, seconds = job
     from run_job import process
 
     t0, notes = time.monotonic(), []
@@ -84,7 +84,7 @@ def judge(job):
     record = dict(id=inst["id"], family=inst["family"], why=inst["why"], expect=truth, notes=notes)
     if tables:
         try:
-            verdict, got, out = run_model_alone(tables, solver, seconds)
+            verdict, got, out = run_model_alone(tables, seconds)
         except Exception as exc:  # anything but a readable refusal is a crash
             verdict = "crash"
             note("model-crash", f"{type(exc).__name__}: {exc}")
@@ -126,17 +126,15 @@ def judge(job):
     if before is not None:
         try:
             t1 = time.monotonic()
-            result = process(dict(kind="courses", state=deepcopy(before), settings=dict(engine="team", seconds=seconds)))
+            result = process(dict(kind="courses", state=deepcopy(before), settings=dict(engine="team", seconds=seconds, leaveOut=not strict)))
             record["seconds"] = round(time.monotonic() - t1, 2)
         except Exception as exc:
             record["website"] = "refused" if isinstance(exc, ValueError) else "crash"
-            if truth != "invalid":
+            if truth != "invalid" and not (strict and truth == "infeasible" and isinstance(exc, ValueError)):
                 note("website-no-timetable", f"{type(exc).__name__}: {exc}")
         else:
             m, team = result["metrics"], result["teamModel"]
             record.update(website=f"{m['placed']}/{m['sections']}", solver=team["solver"])
-            if team["solver"] not in (solver, None):
-                note("wrong-solver", team["solver"])
             broken = check_workspace(before, result["candidate"], claimed=m)
             if tables and truth != "invalid":
                 announced |= {"block-seats" for f in result["findings"] if "estimated block sizes were used" in f}
@@ -151,7 +149,7 @@ def judge(job):
                 note("website-unplaced", [f"{x['section']}: {x['reason']}" for x in team["leftOut"]][:4])
             if not m["unplaced"] and not broken and truth == "infeasible" and not announced:
                 note("website-solves-infeasible", "every section placed without a violation")
-            if tables and m["unplaced"] and truth == "infeasible":
+            if tables and m["unplaced"] and truth == "infeasible" and not strict:
                 try:
                     most = most_sections(tables)
                     if m["placed"] < most:
@@ -184,17 +182,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--only", default="")
-    ap.add_argument("--solver", default="gurobi", choices=("gurobi", "highs", "auto"))
+    ap.add_argument("--strict", action="store_true", help="without the leaveOut setting")
     ap.add_argument("--seconds", type=float, default=SECONDS)
     ap.add_argument("--out", default=os.path.join(HERE, "results", "synthetic.json"))
     a = ap.parse_args()
     todo = [i for i in instances() if a.only in i["id"] or a.only in i["why"]]
     with ProcessPoolExecutor(a.jobs) as pool:
-        records = list(pool.map(judge, [(i, a.solver, a.seconds) for i in todo]))
+        records = list(pool.map(judge, [(i, a.strict, a.seconds) for i in todo]))
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
-        json.dump(dict(solver=a.solver, seconds=a.seconds, instances=records), f, ensure_ascii=False, indent=1)
+        json.dump(dict(leaveOut=not a.strict, seconds=a.seconds, instances=records), f, ensure_ascii=False, indent=1)
     from collections import Counter
 
     for r in records:

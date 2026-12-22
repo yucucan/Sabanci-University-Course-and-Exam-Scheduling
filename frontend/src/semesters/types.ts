@@ -43,6 +43,8 @@ export interface RunSettings {
   seconds?: number;
   fitAll?: boolean;
   engine?: 'builtin' | 'team';
+  /** Team model: leave out the fewest sections when they cannot all fit, instead of stopping. */
+  leaveOut?: boolean;
   /** Rules the run may bend (the Run form's relaxation options). */
   relaxations?: Record<string, unknown>;
 }
@@ -53,6 +55,7 @@ export interface Job {
   kind: 'courses' | 'exams' | string;
   revision: number;
   status: string;
+  created_at?: string;
   error?: string;
   metrics?: Record<string, number> & { sections?: number; exams?: number; placed?: number };
   settings?: RunSettings;

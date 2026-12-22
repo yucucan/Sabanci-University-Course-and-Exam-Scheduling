@@ -20,7 +20,7 @@ $env:PYTHONUTF8 = 1
 .venv\Scripts\python verification\benchmark.py
 ```
 
-Results go to `verification/results/`. The runners use Gurobi by default (`--solver highs` without a
-licence). Run the benchmark on an otherwise idle computer; a full term needs about 3 GB of memory.
+Results go to `verification/results/`. The runners need a full Gurobi licence, and use
+the `leaveOut` run setting unless `--strict` is given. Run the benchmark on an otherwise idle computer; a full term needs about 3 GB of memory.
 
 **Not covered:** exam runs. The independent checker judges course timetables only.

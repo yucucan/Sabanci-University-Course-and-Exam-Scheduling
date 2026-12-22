@@ -20,10 +20,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ARCHIVE = os.path.join(HERE, "..", "local-imports", "past-semesters", "defterdar")
 
 
-def one_term(path, seconds, solver, threads):
+def one_term(path, seconds, threads, strict=False):
     """Runs in its own process: solve, check, print one JSON line."""
     sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
-    os.environ["TEAM_MODEL_SOLVER"] = solver
     import contextlib
     import io
 
@@ -36,12 +35,11 @@ def one_term(path, seconds, solver, threads):
         before = json.load(f)
     record = dict(term=re.search(r"\d{6}", os.path.basename(path)).group(), solver=None)
     with contextlib.redirect_stdout(io.StringIO()):
-        if solver != "highs":
-            M.gurobi_env().setParam("Threads", threads)
+        M.gurobi_env().setParam("Threads", threads)
         record["publishedClashes"] = len(check_workspace(before, before))
         t0 = time.monotonic()
         try:
-            result = process(dict(kind="courses", state=json.loads(json.dumps(before)), settings=dict(engine="team", seconds=seconds)))
+            result = process(dict(kind="courses", state=json.loads(json.dumps(before)), settings=dict(engine="team", seconds=seconds, leaveOut=not strict)))
         except Exception as exc:
             record.update(error=f"{type(exc).__name__}: {exc}"[:600], seconds=round(time.monotonic() - t0, 1))
             return record
@@ -64,13 +62,13 @@ def main():
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--seconds", type=int, default=150)
     ap.add_argument("--only", default="")
-    ap.add_argument("--solver", default="gurobi", choices=("gurobi", "highs", "auto"))
+    ap.add_argument("--strict", action="store_true", help="without the leaveOut setting")
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--out", default=os.path.join(HERE, "results", "past-semesters.json"))
     ap.add_argument("--term", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.term:
-        print("\nRESULT " + json.dumps(one_term(a.term, a.seconds, a.solver, a.threads)), flush=True)
+        print("\nRESULT " + json.dumps(one_term(a.term, a.seconds, a.threads, a.strict)), flush=True)
         return
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
@@ -87,14 +85,14 @@ def main():
 
     def run(name):
         args = [sys.executable, os.path.abspath(__file__), "--term", os.path.join(ARCHIVE, name), "--seconds", str(a.seconds),
-                "--solver", a.solver, "--threads", str(a.threads)]
+                "--threads", str(a.threads), *(["--strict"] if a.strict else [])]
         p = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONUTF8="1"))
         line = next((x for x in reversed(p.stdout.splitlines()) if x.startswith("RESULT ")), None)
         term = re.search(r"\d{6}", name).group()
         r = json.loads(line[7:]) if line else dict(term=term, error=f"exit {p.returncode}: {p.stderr[-400:]}")
         done[term] = r
         with open(a.out, "w", encoding="utf-8") as f:
-            json.dump(dict(solver=a.solver, seconds=a.seconds, threads=a.threads, jobs=a.jobs,
+            json.dump(dict(leaveOut=not a.strict, seconds=a.seconds, threads=a.threads, jobs=a.jobs,
                            terms=[done[k] for k in sorted(done)]), f, ensure_ascii=False, indent=1)
         print(term, r.get("error") or f"{r['placed']}/{r['sections']} violations {r['violations']} (site {r['websiteViolations']}) "
               f"obj {r['objective']} gap {r['gap']} {r['seconds']} s {r['solver']}", flush=True)

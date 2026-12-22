@@ -1,38 +1,85 @@
-/* Defterdar UI Enhancements: Light/Dark theme toggle, EN/TR localization, and live sidebar badges. */
+/* Defterdar UI Enhancements: the theme menu, EN/TR localization, and live sidebar badges. */
 import { afterRender, beforeRender, data, render } from './app.ts';
 import { scheduleIssues } from './staff.ts';
 import { examIsAssigned } from './exams.ts';
+import { DEFAULT_THEME, THEME_KEY, THEMES, isThemeChoice, type ThemeChoice, type ThemeId } from './themes.ts';
 import { getLang, isMessageKey, setLang, t } from '../i18n.ts';
 
 (function () {
-  const THEME_KEY = 'defterdar-theme';
+  const themeChoices = document.getElementById('theme-choices');
+  // jsdom and very old browsers have no matchMedia; Match device is then the light theme.
+  const deviceDark = window.matchMedia?.('(prefers-color-scheme: dark)');
 
-  let currentTheme = 'light';
+  let themeChoice: ThemeChoice = DEFAULT_THEME;
 
   try {
-    const savedTheme = localStorage.getItem(THEME_KEY);
-    if (savedTheme === 'dark' || savedTheme === 'light') currentTheme = savedTheme;
+    const saved = localStorage.getItem(THEME_KEY);
+    if (isThemeChoice(saved)) themeChoice = saved;
   } catch (_) {}
 
-  function applyTheme(theme: string) {
-    currentTheme = theme === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = currentTheme;
-    try { localStorage.setItem(THEME_KEY, currentTheme); } catch (_) {}
-    const btn = document.getElementById('theme-toggle');
-    if (btn) {
-      btn.textContent = t(currentTheme === 'dark' ? 'header.themeLight' : 'header.themeDark');
-      btn.setAttribute('aria-pressed', String(currentTheme === 'dark'));
+  function applyTheme() {
+    document.documentElement.dataset.theme = themeChoice === 'auto' ? (deviceDark?.matches ? 'dark' : 'light') : themeChoice;
+  }
+
+  function chooseTheme(choice: ThemeChoice) {
+    themeChoice = choice;
+    applyTheme();
+    try { localStorage.setItem(THEME_KEY, choice); } catch (_) {}
+  }
+
+  deviceDark?.addEventListener('change', applyTheme);
+
+  // A preview is a tiny timetable; its data-theme gives it that theme's colours from palette.css.
+  function themePreview(id: ThemeId) {
+    const preview = document.createElement('span');
+    preview.className = 'theme-preview';
+    preview.dataset.theme = id;
+    for (const block of ['', 'lecture', '', 'free', 'lab', '', '', '']) {
+      const cell = document.createElement('i');
+      cell.className = block;
+      preview.append(cell);
+    }
+    return preview;
+  }
+
+  function drawThemeChoices() {
+    if (!themeChoices) return;
+    themeChoices.setAttribute('aria-label', t('header.themeLabel'));
+    if (!themeChoices.childElementCount) {
+      for (const choice of ['auto', ...THEMES] as const) {
+        const label = document.createElement('label');
+        label.className = 'theme-choice';
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'theme';
+        radio.value = choice;
+        radio.checked = choice === themeChoice;
+        const previews = document.createElement('span');
+        previews.className = 'theme-previews';
+        previews.setAttribute('aria-hidden', 'true');
+        previews.append(...(choice === 'auto' ? [themePreview('light'), themePreview('dark')] : [themePreview(choice)]));
+        const name = document.createElement('span');
+        name.dataset.i18n = 'theme.' + choice;
+        label.append(radio, previews, name);
+        themeChoices.append(label);
+      }
     }
   }
 
-  // Print on light colours: dark-theme variables would print light text on white paper.
-  window.addEventListener('beforeprint', () => { if (currentTheme === 'dark') document.documentElement.dataset.theme = 'light'; });
-  window.addEventListener('afterprint', () => { document.documentElement.dataset.theme = currentTheme; });
+  themeChoices?.addEventListener('change', (ev) => {
+    const value = (ev.target as HTMLInputElement).value;
+    if (isThemeChoice(value)) chooseTheme(value);
+  });
+
+  // Print in the default theme: a dark one would print light text on white paper.
+  window.addEventListener('beforeprint', () => { document.documentElement.dataset.theme = DEFAULT_THEME; });
+  window.addEventListener('afterprint', applyTheme);
 
   // The sidebar and header (index.html) name their labels' keys in data-i18n (and tooltips' in
   // data-i18n-title); React draws the rest.
   function translatePageChrome() {
     document.documentElement.lang = getLang();
+    drawThemeChoices();
     document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
       const key = el.dataset.i18n || '';
       if (isMessageKey(key)) el.textContent = t(key);
@@ -44,7 +91,6 @@ import { getLang, isMessageKey, setLang, t } from '../i18n.ts';
     document.querySelectorAll<HTMLElement>('#lang-toggle button').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.lang === getLang());
     });
-    applyTheme(currentTheme);
   }
 
   let issuesTimer: ReturnType<typeof setTimeout> | undefined;
@@ -82,13 +128,6 @@ import { getLang, isMessageKey, setLang, t } from '../i18n.ts';
     }
   }
 
-  const themeBtn = document.getElementById('theme-toggle');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', () => {
-      applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
-    });
-  }
-
   const langToggle = document.getElementById('lang-toggle');
   if (langToggle) {
     langToggle.addEventListener('click', (ev) => {
@@ -100,14 +139,23 @@ import { getLang, isMessageKey, setLang, t } from '../i18n.ts';
     });
   }
 
+  // A click outside an open header menu closes it, as does choosing an item of the Data menu. The
+  // theme menu stays open while themes are tried.
+  const dataMenu = document.getElementById('header-data-menu') as HTMLDetailsElement | null;
+  const themeMenu = document.getElementById('theme-menu') as HTMLDetailsElement | null;
   document.addEventListener('click', (ev) => {
-    const menu = document.getElementById('header-data-menu') as HTMLDetailsElement | null;
     const target = ev.target as Element | null;
-    if (menu && menu.open && !menu.contains(target)) {
-      menu.open = false;
+    for (const menu of [dataMenu, themeMenu]) {
+      if (menu?.open && !menu.contains(target)) menu.open = false;
     }
-    if (menu && target?.closest?.('#header-data-menu button')) {
+    if (dataMenu && target?.closest?.('#header-data-menu button')) dataMenu.open = false;
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape') return;
+    for (const menu of [dataMenu, themeMenu]) {
+      if (!menu?.open) continue;
       menu.open = false;
+      menu.querySelector('summary')?.focus();
     }
   });
 
@@ -120,7 +168,7 @@ import { getLang, isMessageKey, setLang, t } from '../i18n.ts';
     translatePageChrome();
   });
 
-  applyTheme(currentTheme);
+  applyTheme();
   updateSidebarBadges();
   translatePageChrome();
 })();

@@ -297,8 +297,7 @@ def process(job):
         result["method"] = (
             "Team model (model/comet_sighted.py): Stage 1 chooses every meeting's time and room class, "
             f"Stage 2 picks rooms; solved with {result['teamModel']['solver']}"
-            + (" (free fallback, no full Gurobi licence found)" if result["teamModel"]["solver"] == "highs" else "")
-            + ". Every section the model accepts is placed or the run reports why."
+            ". Every section the model accepts is placed or the run reports why."
             if team_engine(kind, settings)
             else f"Best scenario found within {budget_display} seconds using bounded time-placement search with hypothetical constraint relaxations, followed by fixed-time room optimization (not approved university policy)."
             if active_labels

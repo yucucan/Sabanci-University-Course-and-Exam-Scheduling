@@ -1,5 +1,7 @@
 # Defterdar backend and scheduling implementation plan
 
+**This is the original plan, kept for background.** The backend, the shared semesters and the scheduling worker it describes are built. For the current state, results and open work, read the [handoff](./TEAM_HANDOFF.md).
+
 **Railway & React update.** Defterdar runs both locally (embedded PGlite on `127.0.0.1`) and in the cloud as a single-container Railway deployment (`Dockerfile`, PostgreSQL via `DATABASE_URL`, and `APP_PASSWORD` gate). See [Local implementation](./LOCAL_IMPLEMENTATION.md) for local setup, recovery, and benchmarks.
 
 The first release should let two friends open the same website, submit feedback from different devices, and download one complete feedback archive. The second should let invited planners edit the same semester safely. Course and exam optimization should follow once the database can reproduce exactly which inputs a planner used for a run.

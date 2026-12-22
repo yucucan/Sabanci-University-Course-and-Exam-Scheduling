@@ -32,20 +32,18 @@ Colab'da kullanım:
      yükleyip DATA_FILE'a o dosyanın adını yazın.
 
 Kurulum (Colab'da bir hücrede):  !pip install gurobipy pandas openpyxl
-Bilgisayarda:                    pip install gurobipy pandas openpyxl highspy
+Bilgisayarda:                    pip install gurobipy pandas openpyxl
 Lisans bilgisi koda YAZILMAZ. Sırasıyla şunlar denenir: defterde açılmış bir
 gp.Env, GUROBI_WLS / GUROBI_LICENSE_FILE ayarları, GRB_WLSACCESSID +
 GRB_WLSSECRET + GRB_LICENSEID ortam değişkenleri, sonra Gurobi'nin kendi
-gurobi.lic araması. Tam lisans yoksa (pip ile gelen sınırlı lisans) ve
-SOLVER = "auto" ise model aynen kurulur ve ücretsiz HiGHS çözücüsüyle çözülür
-(daha yavaş; IIS raporu yoktur).
+gurobi.lic araması. Çözücü yalnızca Gurobi'dir: tam lisans bulunamazsa (pip ile
+gelen sınırlı lisans büyük modelleri çözmez) kod durur ve bunu açıkça söyler.
 
 Web sitesi (Defterdar) bu dosyayı prototype/team_model.py üzerinden çalıştırır.
 """
 
 import math
 import os
-import tempfile
 import time
 
 import pandas as pd
@@ -75,6 +73,7 @@ TIME_LIMIT = 300         # saniye, her aşama için
 MIP_GAP = 0.001          # %0,1
 WARM_START = None        # {(şube, toplantı_no_0dan): (gün, slot[, derslik])}: çözücüye başlangıç
                          #   önerisi (sert değil). None iken re-plan modunda yayınlanan program kullanılır
+MAY_LEAVE_OUT = False    # web sitesi: planlayıcı, sığmayan şubelerin dışarıda kalmasına izin verdi
 START_PROVEN = False     # WARM_START bir önceki çözümün programı mı (LeftOut.where)
 REPAIR_MAX_VARS = 400_000
 LEAVE_OUT = False        # web sitesi: program yoksa en az şubeyi dışarıda bırakan çözüm aranır (LeftOut)
@@ -82,7 +81,6 @@ EXPLAIN = True           # çözümsüzlükte IIS hesaplanıp yazdırılsın mı
 MAX_ROOM_CLASSES = None  # örn. 8: her şube yalnızca kendisine uyan en küçük 8 derslik sınıfını
                          #   dener (gerçek derslik listesinde ~40 sınıf var; modeli çok küçültür,
                          #   Stage 2 garantisi bozulmaz). None = bütün uygun sınıflar
-SOLVER = "auto"          # "auto": Gurobi, tam lisans yoksa HiGHS | "gurobi" | "highs"
 DEADLINE = None          # time.monotonic() cinsinden son an; None = yalnızca TIME_LIMIT
 VERBOSE = True           # False: çözücü günlüğünü ve uzun tabloyu yazdırma
 WEIGHT_OVERRIDES = {}    # örnek: {"empty": 0.2, "morning": 0}
@@ -113,6 +111,7 @@ DEFAULT_WEIGHTS = {      # belgedeki "Weights" tablosu
     "samecode": 1,       # aynı ön ekli iki farklı dersin çakıştığı her slot (5d) [EKİP]
     "spread_lec": 0.5,   # aynı dersin aynı saatteki her fazla lecture şubesi (5e) [EKİP]
     "spread_other": 0.2, # aynı dersin aynı saatteki her fazla recitation/lab şubesi (5e) [EKİP]
+    "soft_block": 1,     # yumuşak blokta (soft_blocks sayfası) her çakışan slot x blok ağırlığı/100
 }
 
 
@@ -360,6 +359,20 @@ def prepare_data(xl):
         b, c = _text(r.block), _text(r.course)
         if c not in D["blocks"].setdefault(b, []):
             D["blocks"][b].append(c)
+    # soft_blocks (isteğe bağlı): bu sayfadaki bloklar sert (4a, 4b-c) kurala girmez;
+    # zorunlu şubelerinin çakıştığı her slot weight/100 x w["soft_block"] ile cezalanır.
+    D["soft_blocks"] = {}
+    for i, r in enumerate(sheet("soft_blocks", ["block", "weight"]).itertuples(), 2):
+        b = _text(r.block)
+        weight = _int(r.weight, f"soft_blocks satır {i} weight")
+        if b in D["soft_blocks"]:
+            problems.append(f"soft_blocks satır {i}: blok '{b}' iki kez yazılmış")
+        elif b not in D["blocks"]:
+            problems.append(f"soft_blocks satır {i}: blok '{b}' academic_blocks sayfasında yok")
+        elif not 0 <= weight <= 100:
+            problems.append(f"soft_blocks satır {i}: weight 0 ile 100 arasında olmalı ({weight})")
+        else:
+            D["soft_blocks"][b] = (D["blocks"].pop(b), weight)
     D["nb_raw"] = {}
     for i, r in enumerate(sheet("block_enrollment", ["block", "section", "students"]).itertuples(), 2):
         s = _text(r.section)
@@ -528,12 +541,21 @@ def warn_published_conflicts(D):
 
 
 _ENV = None
-_LICENCE_NOTE = None     # kullanılamayan lisansın hata mesajı
+
+
+def _start_env(params):
+    env = gp.Env(empty=True)
+    if not VERBOSE:
+        env.setParam("OutputFlag", 0)
+    for k, v in params.items():
+        env.setParam(k, v)
+    env.start()
+    return env
 
 
 def gurobi_env():
     """Lisansı ayarlardaki bilgiyle bir kez başlatır; bütün modeller bunu kullanır."""
-    global _ENV, _LICENCE_NOTE
+    global _ENV
     if _ENV is None:
         # Defterde (aynı hücrede ya da üstteki bir hücrede) açılmış bir Gurobi
         # lisansı varsa, adı ne olursa olsun (env, grb_env, ...) onu kullan.
@@ -552,39 +574,17 @@ def gurobi_env():
             if not os.path.exists(GUROBI_LICENSE_FILE):
                 raise FileNotFoundError(f"Lisans dosyası bulunamadı: {GUROBI_LICENSE_FILE}")
             os.environ["GRB_LICENSE_FILE"] = GUROBI_LICENSE_FILE
-        def begin(params):
-            env = gp.Env(empty=True)
-            if not VERBOSE:
-                env.setParam("OutputFlag", 0)
-            for k, v in params.items():
-                env.setParam(k, v)
-            env.start()
-            return env
-
         try:
-            _ENV = begin(params)
+            _ENV = _start_env(params)
         except gp.GurobiError as err:
-            # Süresi dolmuş ya da bu bilgisayara ait olmayan lisans: HiGHS'e izin varsa modeller
-            # gurobipy ile gelen sınırlı lisansla kurulur, HiGHS ile çözülür.
-            bundled = os.path.join(os.path.dirname(gp.__file__), "gurobi.lic")
-            if SOLVER == "gurobi" or getattr(err, "errno", None) != 10009 or not os.path.exists(bundled):
-                raise
-            before = os.environ.get("GRB_LICENSE_FILE")
-            os.environ["GRB_LICENSE_FILE"] = bundled
-            try:
-                _ENV = begin({})
-            finally:
-                if before is None:
-                    del os.environ["GRB_LICENSE_FILE"]
-                else:
-                    os.environ["GRB_LICENSE_FILE"] = before
-            _LICENCE_NOTE = str(err)
-            print(f"UYARI - Gurobi lisansı kullanılamadı ({err}); modeller HiGHS ile çözülecek.")
+            # Süresi dolmuş ya da bozuk bir lisans (ör. ev klasöründeki eski gurobi.lic)
+            raise RuntimeError(f"Gurobi lisansı kullanılamadı: {err}. Çözücü yalnızca "
+                               f"Gurobi'dir; geçerli bir lisans verin.") from None
     return _ENV
 
 
 class Solution:
-    """Çözücüden bağımsız sonuç: Gurobi ya da HiGHS aynı biçimde okunur."""
+    """Gurobi'nin sonucu: sol.ok, sol.obj, sol.gap, sol[değişken] (değeri)."""
 
     def __init__(self, solver, status, values=None, obj=None, gap=None):
         self.solver, self.status = solver, status
@@ -598,18 +598,9 @@ class Solution:
         return self.values(var)
 
 
-_USE_HIGHS = None        # sınırlı lisans görülünce True olur (sonraki modeller doğrudan HiGHS)
-DROP_UNSTARTED = False   # web sitesi (HiGHS): başlangıç önerisine sığmayan şubeler bildirilir
-
-
 class UnstartedSections(RuntimeError):
-    """Başlangıç önerisinde yeri olmayan şubeler, öneri sabitken de yerleşemedi.
-    DROP_UNSTARTED açıkken fırlatılır; çağıran bu şubeleri çıkarıp modeli yeniden kurar."""
-
-    def __init__(self, sections, hopeless=()):
-        super().__init__(f"Başlangıç programına sığmayan şubeler: {', '.join(sections[:10])}")
-        self.sections = sections
-        self.hopeless = list(hopeless)   # açgözlü tahminin de yer bulamadığı şubeler
+    """MAY_LEAVE_OUT açıkken: başlangıç önerisi eksik ve onarılamadı ya da model onarım için çok
+    büyük; çağıran en az şubeyi dışarıda bırakan çözümü (LEAVE_OUT) arar."""
 
 
 class InfeasibleProgram(ValueError, RuntimeError):
@@ -629,36 +620,13 @@ def _size_limited(err):
     return getattr(err, "errno", None) == 10010 or "size-limited" in str(err)
 
 
-def highs_needed():
-    """Modeller HiGHS ile mi çözülecek? SOLVER="auto" iken küçük bir deneme modeli
-    (2001 değişken) sınırlı lisansın sınırını aşar; tam lisans yoksa hata verir."""
-    global _USE_HIGHS
-    if SOLVER != "auto":
-        return SOLVER == "highs"
-    if _USE_HIGHS is None:
-        try:
-            probe = gp.Model("lisans_denemesi", env=gurobi_env())
-            probe.Params.OutputFlag = 0
-            probe.addVars(2001)
-            probe.optimize()
-            _USE_HIGHS = False
-        except gp.GurobiError as err:
-            if not _size_limited(err):
-                raise
-            _USE_HIGHS = True
-    return _USE_HIGHS
-
-
 def solve(m, time_limit=None, start=None):
-    """Modeli çözer. SOLVER="auto" iken Gurobi tam lisans bulamazsa HiGHS kullanılır.
-    start: 1 yapılması önerilen değişkenler (kısmi başlangıç çözümü; çözücü tamamlar).
+    """Modeli Gurobi ile çözer.
+    start: 1 yapılması önerilen değişkenler (kısmi başlangıç çözümü; Gurobi tamamlar).
     Dönen Solution nesnesi: sol.ok, sol.obj, sol.gap, sol[var] (değişkenin değeri)."""
-    global _USE_HIGHS
     limit = TIME_LIMIT if time_limit is None else time_limit
     if DEADLINE is not None:     # web sitesi: toplam süre sınırı (model kurma süresi dahil)
         limit = max(2.0, min(limit, DEADLINE - time.monotonic()))
-    if SOLVER == "highs" or (SOLVER == "auto" and _USE_HIGHS):
-        return _solve_highs(m, limit, start)
     m.Params.TimeLimit = limit
     for v in start or []:
         v.Start = 1
@@ -666,10 +634,10 @@ def solve(m, time_limit=None, start=None):
     try:
         m.optimize()
     except gp.GurobiError as err:
-        if SOLVER == "auto" and _size_limited(err):
-            _USE_HIGHS = True
-            print("Gurobi: tam lisans bulunamadı (sınırlı lisans); model HiGHS ile çözülecek.")
-            return _solve_highs(m, limit, start)
+        if _size_limited(err):
+            raise RuntimeError("Gurobi: tam lisans bulunamadı. pip ile gelen sınırlı lisans bu "
+                               "büyüklükteki modeli çözemez; lisansı defterde (gp.Env), ayarlarda "
+                               "ya da GRB_WLS* ortam değişkenlerinde verin.") from None
         raise
     if m.SolCount == 0:
         return Solution("gurobi", m.Status)
@@ -680,153 +648,6 @@ def solve(m, time_limit=None, start=None):
 def _finite_gap(gap):
     """Alt sınır yoksa (ör. süre kök LP bitmeden doldu) gap bilinmiyor: None."""
     return gap if math.isfinite(gap) and gap < 1e30 else None
-
-
-def _names(m, attr, objs):
-    """Adlar; gurobipy Türkçe karakterli bazı adları (ör. "Karaköy") geri okuyamıyor.
-    O durumda None döner ve geçici sade adlar kalır (adlar yalnızca raporlarda kullanılır)."""
-    try:
-        return m.getAttr(attr, objs)
-    except UnicodeDecodeError:
-        return None
-
-
-def _to_highs(m):
-    """Gurobi modelini MPS dosyası üzerinden bir HiGHS nesnesine aktarır (lisans gerekmez).
-    Döner: (HiGHS nesnesi, {Gurobi değişken sırası: HiGHS sütunu})."""
-    try:
-        import highspy
-    except ImportError:
-        raise RuntimeError("Tam Gurobi lisansı yok ve HiGHS kurulu değil: pip install highspy")
-    m.update()
-    vs = m.getVars()
-    index = {v.index: i for i, v in enumerate(vs)}
-    # Adlarda boşluk/parantez olabilir; MPS için geçici olarak sade adlar ver
-    cons = m.getConstrs()
-    names, cnames = _names(m, "VarName", vs), _names(m, "ConstrName", cons)
-    m.setAttr("VarName", vs, [f"v{i}" for i in range(len(vs))])
-    m.setAttr("ConstrName", cons, [f"c{i}" for i in range(len(cons))])
-    m.update()
-    fd, path = tempfile.mkstemp(suffix=".mps")
-    os.close(fd)
-    try:
-        m.write(path)
-        h = highspy.Highs()
-        h.setOptionValue("output_flag", bool(VERBOSE))
-        h.setOptionValue("mip_rel_gap", float(MIP_GAP))
-        h.readModel(path)
-    finally:
-        os.remove(path)
-        if names is not None:
-            m.setAttr("VarName", vs, names)
-        if cnames is not None:
-            m.setAttr("ConstrName", cons, cnames)
-        m.update()
-    return h, index
-
-
-def _highs_result(h, index):
-    status = h.modelStatusToString(h.getModelStatus())
-    info = h.getInfo()
-    if info.primal_solution_status != 2:          # 2 = uygun çözüm var
-        return Solution("highs", status)
-    col = list(h.getSolution().col_value)
-    obj = info.objective_function_value
-    gap = _finite_gap(info.mip_gap)
-    return Solution("highs", status, values=lambda v: col[index[v.index]], obj=obj, gap=gap)
-
-
-def _solve_highs(m, limit, start=None):
-    """Gurobi modelini MPS dosyasına yazar ve HiGHS ile çözer (lisans gerekmez)."""
-    h, index = _to_highs(m)
-    h.setOptionValue("time_limit", float(limit))
-    if start:
-        import numpy as np
-        idx = np.array(sorted(index[v.index] for v in start), dtype=np.int32)
-        h.setSolution(len(idx), idx, np.ones(len(idx)))   # eksik kısmı HiGHS tamamlar
-    h.run()
-    return _highs_result(h, index)
-
-
-# Büyük modellerde (web sitesindeki tam dönemler) HiGHS'in ön çözümü (presolve) bütün
-# modelde dakikalarca sürüyor ve süre sınırına bakmıyor: ör. 202301'de 150 sn'lik bir
-# çalıştırmada 280 sn presolve, sonunda da başlangıç programını değiştirmeden döndü.
-# Bu yüzden HiGHS ile, elde uygun ve TAM bir başlangıç programı varken ve model bu
-# sınırdan büyükken bütün model yerine komşuluk aramasıyla (LNS) iyileştirilir: model
-# HiGHS'e bir kez aktarılır, her turda birkaç bölümün şubeleri serbest kalır, geri
-# kalanı sabitlenir ve küçük model saniyeler içinde çözülür. Daha iyi sonuç tutulur.
-LNS_MIN_NONZEROS = 1_000_000
-LNS_ROUND = 20           # bir turun en fazla süresi (sn)
-LNS_FREE = 0.04          # bir turda serbest kalan şube oranı (yaklaşık)
-
-
-def improve_highs(D, m, x, xkeys, chosen, limit):
-    """Uygun bir tam başlangıç programını (chosen: değeri 1 olan x değişkenleri) komşuluk
-    aramasıyla iyileştirir. Başlangıç uygun değilse None döner (çağıran bütün modeli
-    çözer). Döner: Solution (en iyi bulunan program)."""
-    import numpy as np
-    import random
-
-    t_end = time.monotonic() + limit
-    h, index = _to_highs(m)
-    key_of = {x[key].index: key for key in xkeys}
-    by_sec = {}
-    for key in xkeys:
-        by_sec.setdefault(key[0], []).append(index[x[key].index])
-    current = {key_of[v.index] for v in chosen}
-
-    def run(free, seconds):
-        """free dışındaki şubeler mevcut programa sabitlenir; çözüm uygunsa döner."""
-        fix = np.array(sorted(index[x[key].index] for key in current if key[0] not in free), dtype=np.int32)
-        h.changeColsBounds(len(fix), fix, np.ones(len(fix)), np.ones(len(fix)))
-        idx = np.array(sorted(index[x[key].index] for key in current), dtype=np.int32)
-        h.setSolution(len(idx), idx, np.ones(len(idx)))
-        h.setOptionValue("time_limit", float(max(1.0, seconds)))
-        try:
-            h.run()
-            return _highs_result(h, index)
-        finally:
-            h.changeColsBounds(len(fix), fix, np.zeros(len(fix)), np.ones(len(fix)))
-            h.clearSolver()
-
-    # 0. tur: her şey sabit -> başlangıç programı gerçekten uygun mu, amaç değeri ne?
-    sol = run(set(), max(5.0, t_end - time.monotonic()))
-    if not sol.ok:
-        print(f"Komşuluk araması: başlangıç programı uygun değil ({sol.status}); bütün model çözülecek.")
-        return None
-    best, rounds, better = sol, 0, 0
-    print(f"Komşuluk araması: başlangıç amaç değeri {sol.obj:.2f}")
-    # Komşuluklar: bölüm kodları (ör. CS, MATH) karışık sırayla; her tur yaklaşık LNS_FREE
-    # oranında şube serbest kalır. Aynı bölümün dersleri birbirine en çok etki eder (5d, 5e).
-    subjects = {}
-    for s in D["S"]:
-        subjects.setdefault(str(D["course"][s]).split()[0], []).append(s)
-    order = sorted(subjects)
-    rng = random.Random(0)
-    rng.shuffle(order)
-    target = max(20, int(LNS_FREE * len(D["S"])))
-    pos, longest, last_better = 0, 0.0, 0
-    # HiGHS presolve süre sınırına bakmadığı için bir tur, en uzun tur kadar süre kalmışsa başlar.
-    # Bütün bölümler bir kez iyileşmeden geçilince durur.
-    while time.monotonic() + max(3.0, longest) < t_end and pos - last_better < len(order):
-        free = set()
-        start_pos = pos
-        while len(free) < target:
-            free.update(subjects[order[pos % len(order)]])
-            pos += 1
-            if pos - start_pos >= len(order):
-                break
-        t0 = time.monotonic()
-        sol = run(free, min(LNS_ROUND, t_end - time.monotonic()))
-        longest = max(longest, time.monotonic() - t0)
-        rounds += 1
-        if sol.ok and sol.obj < best.obj - 1e-6:
-            better += 1
-            last_better = pos
-            best = sol
-            current = {key for key in xkeys if sol[x[key]] > 0.5}
-    print(f"Komşuluk araması: {rounds} tur, {better} iyileşme, amaç {best.obj:.2f}")
-    return Solution("highs", best.status, values=best.values, obj=best.obj, gap=None)
 
 
 # ---------------------------------------------------------------------------
@@ -880,8 +701,7 @@ def allowed_starts(D):
 def complete_start(D, m, x, A, start_of, guess=None):
     """Eksik bir başlangıç önerisini tamamlar: önerilen toplantılar sabitlenir, eksik
     toplantıların dersleri (gerekirse onlarla hoca, blok ya da derslik sınıfı paylaşan
-    şubeler de) serbest bırakılıp küçük bir model çözülür. HiGHS kısmi bir öneriyi kendisi
-    tamamlayamayınca hiç uygun çözüm bulamadan süreyi bitirebiliyor. Bulunamazsa None."""
+    şubeler de) serbest bırakılıp küçük bir model çözülür. Bulunamazsa None."""
     guess = guess or {}
     missing = {s for (s, k) in A if (s, k) not in start_of}
     print(f"Başlangıç önerisinde yeri olmayan şubeler ({len(missing)}): {', '.join(sorted(missing)[:12])}"
@@ -917,11 +737,8 @@ def complete_start(D, m, x, A, start_of, guess=None):
         if chosen:
             print(f"Başlangıç önerisi tamamlandı ({len(free)} şube serbest bırakıldı).")
             return chosen
-        if DROP_UNSTARTED:
-            # Önce açgözlü tahminin de yerleştiremediği şubeler, olmazsa hepsi bildirilir.
-            hopeless = sorted(s for s in missing if any(
-                (s, k) not in start_of and (s, k) not in guess for k in range(len(D["K"][s]))))
-            raise UnstartedSections(sorted(missing), hopeless)
+        if MAY_LEAVE_OUT:
+            raise UnstartedSections("Başlangıç önerisi tamamlanamadı.")
     print("Başlangıç önerisi tamamlanamadı; çözücü kendi başına arayacak.")
     return None
 
@@ -1180,6 +997,20 @@ def solve_stage1(D):
                                 q[(i, j, d, h)] = v
         extra_obj += w["samecode"] * gp.quicksum(q.values())
 
+    # Yumuşak bloklar (soft_blocks): (4a) ile aynı şubeler, ama çakışma yasak değil;
+    # o saatteki her FAZLA zorunlu şube weight/100 x w["soft_block"] ile cezalı.
+    for b, (courses, weight) in D["soft_blocks"].items():
+        if weight <= 0:
+            continue
+        single = block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)])
+        for d in DAYS:
+            for h in range(n):
+                terms = [v for s in single for v in occ.get((s, d, h), [])]
+                if len(terms) > 1:
+                    v = m.addVar(lb=0, name=f"sb[{b},{d},{h}]")
+                    m.addConstr(v >= gp.quicksum(terms) - 1)
+                    extra_obj += w["soft_block"] * weight / 100 * v
+
     # (5e) Aynı dersin şubeleri farklı saatlerde olsun (soft, ceza) [EKİP KARARI]
     # Bir şubeyi alamayan öğrencinin başka bir saatte alternatifi olsun diye.
     # Gruplar: (ders, tür) -> örn. CS 201'in lecture'ları, MATH 201'in recitation'ları.
@@ -1375,23 +1206,13 @@ def solve_stage1(D):
     if START_PROVEN and len(start_of) == len(A):
         proven = start_vars
     elif start_vars and len(start_of) < len(A):
-        if DROP_UNSTARTED and not highs_needed() and len(xkeys) >= REPAIR_MAX_VARS:
+        if MAY_LEAVE_OUT and len(xkeys) >= REPAIR_MAX_VARS:
             # Tam dönemde onarım, süreyi bitirip sonuç vermiyor; doğrudan en az şube dışarıda bırakılır.
-            raise UnstartedSections(sorted({s for (s, k) in A if (s, k) not in start_of}))
+            raise UnstartedSections("Başlangıç önerisi eksik.")
         proven = complete_start(D, m, x, A, start_of, guess)
         start_vars = proven or start_vars
 
-    sol = None
-    # Başlangıç programı bütün toplantıları kapsıyor mu (tamamlanmış ya da baştan tam)?
-    m.update()
-    covered = {v.index for v in start_vars}
-    full = sum(1 for key in xkeys if x[key].index in covered) == len(A)
-    if full and DEADLINE is not None and m.NumNZs >= LNS_MIN_NONZEROS and \
-            (SOLVER == "highs" or (SOLVER == "auto" and _USE_HIGHS)):
-        limit = max(5.0, min(TIME_LIMIT, DEADLINE - time.monotonic()))
-        sol = improve_highs(D, m, x, xkeys, start_vars, limit)
-    if sol is None:
-        sol = solve(m, start=start_vars)
+    sol = solve(m, start=start_vars)
     if not sol.ok and proven:
         # Süre ana çözüme yetmedi; tamamlanmış (uygun) başlangıç programı kullanılır.
         chosen = {v.index for v in proven}
@@ -1536,19 +1357,16 @@ def explain_failure(m, stage, sol):
     """Çözüm yoksa sebebini raporlar: Gurobi'nin IIS'i (birbiriyle çelişen en küçük
     kısıt kümesi) bulunur ve kısıtların adları yazdırılır."""
     out_of_time = DEADLINE is not None and time.monotonic() >= DEADLINE - 5
-    if sol.status in (GRB.TIME_LIMIT, "Time limit reached") or out_of_time:
+    if sol.status == GRB.TIME_LIMIT or out_of_time:
         raise RuntimeError(f"{stage}: zaman sınırında ({TIME_LIMIT} sn) uygun bir program "
                            f"bulunamadı. TIME_LIMIT'i artırmayı deneyin.")
-    if sol.solver == "highs" and sol.status != "Infeasible":
-        raise RuntimeError(f"{stage}: HiGHS çözüm bulamadı (durum: {sol.status}).")
-    if sol.solver == "gurobi" and sol.status not in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
+    if sol.status not in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
         raise RuntimeError(f"{stage}: Gurobi çözüm bulamadı (durum: {sol.status}).")
     print(f"\n{stage}: UYGUN PROGRAM YOK - bütün sert kurallar birlikte sağlanamıyor.")
     if not EXPLAIN:
         raise InfeasibleProgram(f"{stage} çözümsüz.")
-    if sol.solver == "highs":
-        raise InfeasibleProgram(f"{stage} çözümsüz (HiGHS). Çelişen kuralların listesi (IIS) için "
-                           f"modeli tam Gurobi lisansıyla çalıştırın.")
+    if DEADLINE is not None:     # web sitesi: IIS araması da süre sınırına uyar
+        m.Params.TimeLimit = max(5.0, DEADLINE - time.monotonic())
     try:
         m.computeIIS()
         names = [c.ConstrName for c in m.getConstrs() if c.IISConstr]
@@ -1747,6 +1565,14 @@ def soft_summary(D, df):
             spread[key] = spread.get(key, 0) + 1
     spread_lec = sum(v - 1 for (c, t, d, h), v in spread.items() if v > 1 and t == LECTURE)
     spread_oth = sum(v - 1 for (c, t, d, h), v in spread.items() if v > 1 and t != LECTURE)
+    soft_block = 0
+    for b, (courses, weight) in D["soft_blocks"].items():
+        single = block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)])
+        count = {}
+        for s_ in single:
+            for dh in slots.get(s_, ()):
+                count[dh] = count.get(dh, 0) + 1
+        soft_block += sum(v - 1 for v in count.values() if v > 1)
     print("\nSoft kurallar özeti:")
     print(f"  Hoca istek cezası (toplam puan):          {pref:g}")
     print(f"  12:40'tan önce başlayan recitation/lab:   {morning}")
@@ -1755,10 +1581,12 @@ def soft_summary(D, df):
     print(f"  Aynı ön ekli farklı derslerin çakıştığı slot (5d): {samecode}")
     print(f"  Aynı dersin aynı saatteki fazla şubeleri (5e): lecture {spread_lec}, "
           f"recitation/lab {spread_oth}")
+    print(f"  Yumuşak bloklarda çakışan fazla şube-slot:  {soft_block}")
     print(f"  Boş koltuk-saat:                          {empty}")
     return {"instructor_pref": pref, "morning": morning, "prereq_shared_slots": shared,
             "order_violations": order_bad, "samecode_slots": samecode,
-            "spread_lecture": spread_lec, "spread_other": spread_oth, "empty_seat_slots": empty}
+            "spread_lecture": spread_lec, "spread_other": spread_oth, "empty_seat_slots": empty,
+            "soft_block_slots": soft_block}
 
 
 # ---------------------------------------------------------------------------
@@ -1786,7 +1614,7 @@ def run_model(D):
     soft = soft_summary(D, df)
     return {"timetable": df, "objective": total, "stage1": obj1, "stage2": obj2,
             "gap": D.get("stage1_gap"), "errors": errors, "blocks_ok": blocks_ok, "soft": soft,
-            "solver": "highs" if _USE_HIGHS or SOLVER == "highs" else "gurobi",
+            "solver": "gurobi",
             "seconds": round(time.monotonic() - t0, 2)}
 
 

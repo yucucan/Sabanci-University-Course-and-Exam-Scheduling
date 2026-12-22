@@ -247,10 +247,11 @@ export function plannerHandler(
                   'repairMode',
                   'relaxations',
                   'engine',
+                  'leaveOut',
                 ].includes(k),
             ) ||
             (b.settings.engine !== undefined && !(b.kind === 'courses' && ['builtin', 'team'].includes(b.settings.engine))) ||
-            ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode'].some(
+            ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode', 'leaveOut'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
             )
           )
