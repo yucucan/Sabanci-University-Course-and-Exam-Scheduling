@@ -38,88 +38,80 @@ export default function RunForm({ onSubmit }: { onSubmit: (event: FormEvent<HTML
   }
   const teamOff = (key: string) => team && !TEAM_RELAXATIONS.has(key);
 
+  // Fields the other schedule reads stay in the form, hidden, so a run is sent the same settings.
+  const exams = kind === 'exams';
+
   return (
-    <form className="run-form" onSubmit={onSubmit}>
-      <label>
-        {t('semesters.schedule')}{' '}
-        <select name="kind" value={kind} onChange={(e) => chooseKind(e.target.value)}>
-          <option value="courses">{t('semesters.courses')}</option>
-          <option value="exams">{t('semesters.exams')}</option>
-        </select>
-      </label>{' '}
-      <label>
-        {t('semesters.courseScheduler')}{' '}
-        <select
-          name="engine"
-          value={engine}
-          disabled={kind !== 'courses'}
-          onChange={(e) => chooseEngine(e.target.value)}
-        >
-          <option value="builtin">{t('semesters.builtinSearch')}</option>
-          <option value="team">{t('semesters.teamModelOption')}</option>
-        </select>
-      </label>{' '}
-      <label>
-        {t('semesters.searchSeconds')}{' '}
-        <input
-          name="seconds"
-          type="number"
-          min="1"
-          max={maxSeconds}
-          value={seconds}
-          onChange={(e) => setSeconds(e.target.value)}
-          required
-        />
-      </label>{' '}
-      <label>
-        {t('semesters.courseSeatMargin')} <input name="capacityMargin" type="number" min="0" max="100" defaultValue="0" />
-      </label>{' '}
-      <label>
-        <input name="freezeTimes" type="checkbox" /> {t('semesters.freezeCourseTimes')}
-      </label>{' '}
-      <label>
-        <input name="repairMode" type="checkbox" disabled={team} /> {t('semesters.repairPublished')}
-      </label>{' '}
-      <label>
-        <input name="avoidTeaching" type="checkbox" defaultChecked /> {t('semesters.avoidTeachingDuringExams')}
-      </label>{' '}
-      <label>
-        <input name="reschedule" type="checkbox" /> {t('semesters.reallocateExams')}
-      </label>{' '}
-      <label>
-        <input name="fitAll" type="checkbox" disabled={team} /> {t('semesters.fitAllSessions')}
-      </label>
-      {team && (
-        <p className="team-engine-note">{t('semesters.teamEngineNote')}</p>
-      )}
-      <details>
+    <form className="run-form sem-form" onSubmit={onSubmit}>
+      <div className="run-fields">
+        <label>
+          {t('semesters.schedule')}{' '}
+          <select name="kind" value={kind} onChange={(e) => chooseKind(e.target.value)}>
+            <option value="courses">{t('semesters.courses')}</option>
+            <option value="exams">{t('semesters.exams')}</option>
+          </select>
+        </label>
+        <label hidden={exams}>
+          {t('semesters.courseScheduler')}{' '}
+          <select name="engine" value={engine} disabled={exams} onChange={(e) => chooseEngine(e.target.value)}>
+            <option value="builtin">{t('semesters.builtinSearch')}</option>
+            <option value="team">{t('semesters.teamModelOption')}</option>
+          </select>
+        </label>
+        <label>
+          {t('semesters.searchSeconds')}{' '}
+          <input name="seconds" type="number" min="1" max={maxSeconds} value={seconds} onChange={(e) => setSeconds(e.target.value)} required />
+        </label>
+        <label hidden={exams}>
+          {t('semesters.courseSeatMargin')} <input name="capacityMargin" type="number" min="0" max="100" defaultValue="0" />
+        </label>
+      </div>
+      {team && <p className="team-engine-note">{t('semesters.teamEngineNote')}</p>}
+      <div className="run-options">
+        <label className="sem-check" hidden={exams}>
+          <input name="freezeTimes" type="checkbox" /> {t('semesters.freezeCourseTimes')}
+        </label>
+        <label className="sem-check" hidden={exams}>
+          <input name="repairMode" type="checkbox" disabled={team} /> {t('semesters.repairPublished')}
+        </label>
+        <label className="sem-check" hidden={!exams}>
+          <input name="avoidTeaching" type="checkbox" defaultChecked /> {t('semesters.avoidTeachingDuringExams')}
+        </label>
+        <label className="sem-check" hidden={!exams}>
+          <input name="reschedule" type="checkbox" /> {t('semesters.reallocateExams')}
+        </label>
+        <label className="sem-check">
+          <input name="fitAll" type="checkbox" disabled={team} /> {t('semesters.fitAllSessions')}
+        </label>
+      </div>
+      <details className="relax-details">
         <summary>{t('semesters.constraintRelaxations')}</summary>
+        <label className="run-blocks" hidden={exams}>
+          {t('semesters.academicBlocks')}{' '}
+          <select name="rel_academicBlocks" disabled={team}>
+            <option value="lectures_single">{t('semesters.blocksTeamRule')}</option>
+            <option value="strict">{t('semesters.blocksStrict')}</option>
+            <option value="soft">{t('semesters.blocksSoft')}</option>
+          </select>
+        </label>
         <div className="relax-controls">
-          <label>
-            {t('semesters.academicBlocks')}{' '}
-            <select name="rel_academicBlocks" disabled={team}>
-              <option value="lectures_single">{t('semesters.blocksTeamRule')}</option>
-              <option value="strict">{t('semesters.blocksStrict')}</option>
-              <option value="soft">{t('semesters.blocksSoft')}</option>
-            </select>
-          </label>{' '}
-          {RELAXATIONS.map(([key, label]) => (
-            <span key={key}>
-              <label>
-                <input name={'rel_' + key} type="checkbox" disabled={teamOff(key)} /> {t(label)}
-              </label>{' '}
-            </span>
+          {RELAXATIONS.map(([key, label, use]) => (
+            <label key={key} hidden={use !== 'both' && use !== kind}>
+              <input name={'rel_' + key} type="checkbox" disabled={teamOff(key)} /> {t(label)}
+            </label>
           ))}
         </div>
       </details>
-      <details>
+      <details className="relax-details">
         <summary>{t('semesters.scenarioWeights')}</summary>
         <label>
           {t('semesters.weightOverrides')} <textarea name="weights" rows={2} placeholder='{"unplaced":1000}' />
         </label>
-        <p>{t('semesters.weightsHelp')}</p>
-      </details>{' '}
-      <button className="primary">{t('semesters.generatePreview')}</button>
+        <p className="muted">{t('semesters.weightsHelp')}</p>
+      </details>
+      <div className="sem-actions">
+        <button className="primary">{t('semesters.generatePreview')}</button>
+      </div>
     </form>
   );
 }

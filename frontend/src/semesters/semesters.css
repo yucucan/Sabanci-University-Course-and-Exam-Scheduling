@@ -39,8 +39,152 @@
   overflow: auto;
   font-size: 0.8rem;
 }
-.run-form input:disabled + *,
-.run-form label:has(> input:disabled),
-.run-form label:has(> select:disabled) {
-  opacity: 0.55;
+/* Options the team model does not read. */
+.run-form label:has(> :disabled) { color: var(--muted); cursor: not-allowed; }
+.run-form :is(input, select):disabled { opacity: 0.5; }
+
+/* A form: one field under the other, its buttons at the end. */
+.sem-form {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.sem-form h2 { margin: 0; }
+.sem-form label[hidden] { display: none; }
+.sem-form select, .sem-form input { min-width: 0; }
+.sem-form .sem-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.sem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.page-heading .sem-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--ink);
+}
+.sem-sign-in { max-width: 460px; }
+.sem-sign-in h2 { margin-top: 0; }
+
+/* Ways into a semester. */
+.sem-access {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 30px 44px;
+}
+
+/* The open semester. */
+.sem-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px 32px;
+}
+.sem-open h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+}
+.sem-open p { margin: 2px 0 14px; color: var(--muted); }
+.sem-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.sem-invite select { min-width: 130px; }
+.sem-invite button { min-height: 40px; }
+.sem-work {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.sem-work h2 { margin-top: 0; }
+.sem-work .panel-content > .muted { margin: 4px 0 16px; }
+.run-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+}
+.run-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 11px 18px;
+}
+.run-form .relax-details, .run-form .team-engine-note { margin: 0; }
+.run-form .relax-details > label { margin-top: 10px; }
+
+/* Runs and revisions. */
+#semester-jobs { margin-top: 12px; }
+.sem-table td { vertical-align: middle; }
+.sem-table .tag { margin-left: 8px; }
+.sem-table td small { display: block; margin-top: 3px; }
+.sem-table .is-reviewed td { background: var(--turquoise-tint); }
+.sem-word { display: inline-block; font-weight: 600; }
+.sem-word::first-letter, .run-status::first-letter { text-transform: uppercase; }
+.run-status { display: inline-block; font-weight: 600; color: var(--muted); }
+.run-status.is-ready { color: var(--blue); }
+.run-status.is-applied { color: var(--emerald); }
+.run-status.is-failed { color: var(--pink); }
+.run-status.is-queued, .run-status.is-running { color: var(--amber); }
+.sem-more { margin-top: 12px; }
+
+.run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+.run-head h2 { margin: 0; scroll-margin-top: 130px; }
+.run-head h2:focus { outline: none; }
+.run-head p { margin: 2px 0 0; color: var(--muted); }
+.run-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px 20px;
+  margin: 18px 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--border);
+}
+.run-metrics div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.run-metrics dt { color: var(--muted); font-size: 12.5px; }
+.run-metrics dt::first-letter { text-transform: uppercase; }
+.run-metrics dd {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1100px) {
+  .sem-work { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 600px) {
+  .run-fields { grid-template-columns: minmax(0, 1fr); }
+  /* A run or revision is a small block here, so its buttons need no sideways scrolling. */
+  .sem-table, .sem-table tbody { display: block; }
+  .sem-table thead { display: none; }
+  .sem-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 13px 14px;
+  }
+  .sem-table tr + tr { border-top: 1px solid var(--border); }
+  .sem-table tr.is-reviewed { background: var(--turquoise-tint); }
+  .sem-table td { padding: 0; border: 0; background: none; }
+  .sem-table td:last-child { flex-basis: 100%; margin-top: 6px; }
+  .sem-table td[data-label]::before { content: attr(data-label) ' '; color: var(--muted); }
 }

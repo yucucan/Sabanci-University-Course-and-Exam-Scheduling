@@ -53,6 +53,7 @@ export interface Job {
   kind: 'courses' | 'exams' | string;
   revision: number;
   status: string;
+  created_at?: string;
   error?: string;
   metrics?: Record<string, number> & { sections?: number; exams?: number; placed?: number };
   settings?: RunSettings;
