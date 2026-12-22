@@ -148,7 +148,7 @@ describe('ways to fit everything', () => {
     expect(core.data.standardRules.find((r) => r.name === 'Keep unrelated hard rule')!.enforcement).toBe('Hard');
     click('#undo');
     expect(snapshot()).toBe(before);
-  });
+  }, 20_000); // runs the whole Fit all search: about 3 s locally, over 5 s on a busy CI runner
 });
 
 test('Repair fixes a room clash by changing rooms only, and its scorecard says so', () => {
