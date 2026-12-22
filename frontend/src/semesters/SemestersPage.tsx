@@ -1,5 +1,6 @@
 import { handle, useShared } from './store.ts';
 import { t } from '../i18n.ts';
+import { tLabel, tServer } from '../serverText.ts';
 import RunForm from './RunForm.tsx';
 import RunReview, { ComparisonView } from './RunReview.tsx';
 import type { FormEvent, ReactNode } from 'react';
@@ -42,7 +43,7 @@ export default function SemestersPage() {
       {head}
       {s.error && (
         <p className="notice" role="alert">
-          {s.error}
+          {tServer(s.error)}
         </p>
       )}
       {s.message && (
@@ -109,7 +110,7 @@ function Access({ s, user }: S & { user: NonNullable<SemesterSnapshot['user']> }
                 <select name="id" key={s.term || ''} defaultValue={s.term || undefined}>
                   {s.terms.map((term) => (
                     <option key={term.id} value={term.id}>
-                      {term.name + ' · ' + term.role}
+                      {term.name + ' · ' + tLabel(term.role)}
                     </option>
                   ))}
                 </select>
@@ -176,7 +177,7 @@ function Semester({ s }: S) {
       <section className="panel">
         <div className="panel-content">
           <h2>{s.savedName}</h2>
-          <p>{t('semesters.roleRevision', { role: s.role ?? '', revision: s.revision ?? '' })}</p>
+          <p>{t('semesters.roleRevision', { role: tLabel(s.role ?? ''), revision: s.revision ?? '' })}</p>
           {s.pending ? (
             <>
               <Button action="retry">{t('semesters.retrySave')}</Button>
@@ -231,7 +232,7 @@ function Semester({ s }: S) {
         <div className="panel-content">
           {s.revisions.map((r) => (
             <p key={r.revision}>
-              {r.revision + ' · ' + r.label + ' · ' + r.email + ' · ' + new Date(r.saved_at).toLocaleString()}{' '}
+              {r.revision + ' · ' + tServer(r.label) + ' · ' + r.email + ' · ' + new Date(r.saved_at).toLocaleString()}{' '}
               <Button action="export-revision" id={String(r.revision)}>
                 {t('semesters.downloadRevision')}
               </Button>
@@ -256,20 +257,20 @@ function Jobs({ s }: S) {
         jobs.map((j) => {
           const total = j.metrics?.sections || j.metrics?.exams;
           const text =
-            j.kind +
+            tLabel(j.kind) +
             ' · ' +
             t('semesters.revision') +
             ' ' +
             j.revision +
             ' · ' +
-            j.status +
+            tLabel(j.status) +
             (j.metrics?.placed !== undefined && total ? ' · ' + t('semesters.placedOf', { placed: j.metrics.placed, total }) : '') +
             (j.settings?.fitAll ? ' · ' + t('semesters.fitAll') : '') +
             (j.settings?.engine === 'team' ? ' · ' + t('semesters.teamModel') : '');
           return (
             <p key={j.id}>
               {text}
-              {j.error ? ' · ' + j.error : ''}{' '}
+              {j.error ? ' · ' + tServer(j.error) : ''}{' '}
               <Button action="review" id={j.id}>
                 {t('semesters.review')}
               </Button>
