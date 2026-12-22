@@ -40,8 +40,6 @@ export function ask({ text, action, danger }: Question, yes: () => void, no: () 
   dialog.showModal();
 }
 
-/** The same question for code that awaits its answer. */
-export const asked = (question: Question): Promise<boolean> =>
-  new Promise((resolve) => ask(question, () => resolve(true), () => resolve(false)));
+
 
 window.addEventListener('hashchange', () => cancelOpen?.());

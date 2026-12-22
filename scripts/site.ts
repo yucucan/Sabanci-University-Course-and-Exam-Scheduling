@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Database } from '../server/database';
@@ -16,6 +16,7 @@ const assets: Record<string, string> = {
   '.woff': 'font/woff',
 };
 import { plannerHandler } from '../server/planner';
+import { newConflicts, solverStatus } from './worker';
 
 export interface SiteOptions {
   allowRemoteHost?: boolean;
@@ -52,6 +53,7 @@ export function site(
     operatorKey,
     requireSignIn,
     Boolean(options?.allowRemoteHost && options?.cookieSecure !== false),
+    newConflicts,
   );
   const feedback = feedbackHandler(
     () => db,
@@ -64,7 +66,7 @@ export function site(
     cookieSecure: options?.cookieSecure,
     required: options?.requireAppPassword,
   });
-  return createServer(async (req, res) => {
+  const answer = async (req: IncomingMessage, res: ServerResponse) => {
     const [pathname, rawQuery = ''] = (req.url || '/').split('?');
     if (pathname === '/health' && ['GET', 'HEAD'].includes(req.method || '')) {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -85,36 +87,10 @@ export function site(
       return;
     }
     if (await appGate(req, res, pathname, rawQuery)) return;
-    if (pathname === '/api/historical-semesters' && ['GET', 'HEAD'].includes(req.method || '')) {
-      const params = new URLSearchParams(rawQuery);
-      const termCode = params.get('term');
-      const archiveRoot = path.join(__dirname, '../local-imports/past-semesters');
-      try {
-        if (termCode) {
-          if (!/^\d{6}$/.test(termCode)) {
-            res.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Invalid term code.' }));
-            return;
-          }
-          const body = await readFile(path.join(archiveRoot, 'defterdar', `semester-${termCode}.json`));
-          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-          res.end(req.method === 'HEAD' ? undefined : body);
-          return;
-        }
-        const indexRaw = JSON.parse(await readFile(path.join(archiveRoot, 'index.json'), 'utf8'));
-        let benchmarkSummary = null;
-        try {
-          const benchRaw = JSON.parse(await readFile(path.join(archiveRoot, 'benchmark-report.json'), 'utf8'));
-          const { semesters: _omit, ...rest } = benchRaw;
-          benchmarkSummary = rest;
-        } catch {}
-        const payload = JSON.stringify({ ...indexRaw, benchmarkSummary });
-        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-        res.end(req.method === 'HEAD' ? undefined : payload);
-        return;
-      } catch {
-        res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Historical semester archive not found.' }));
-        return;
-      }
+    if (pathname === '/api/solver' && req.method === 'GET') {
+      const status = await solverStatus(new URLSearchParams(rawQuery).has('fresh'));
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(status));
+      return;
     }
     if (pathname === '/api/planner') return planner(req, res);
     if (pathname === '/api/feedback') return feedback(req, res);
@@ -131,5 +107,13 @@ export function site(
     } catch {
       res.writeHead(404).end();
     }
+  };
+  // An error in one request must not end the process, and with it everyone else's session.
+  return createServer((req, res) => {
+    answer(req, res).catch((error) => {
+      console.error('Request failed:', error);
+      if (res.headersSent) res.destroy();
+      else res.writeHead(500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'Something went wrong. Try again.' }));
+    });
   });
 }

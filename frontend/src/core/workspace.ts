@@ -1,13 +1,12 @@
 /* Additional workspace screens. All records remain local to this browser. */
-import type { BlockPolicy, Classroom, Course, Lab, RecordKey, Section, TableKey, Workspace } from '../../../shared/workspace';
-import type { Issue } from '../IssueCard.tsx';
-import { activeEdit, clone, courseIsEnabled, data, days, dialog, foldSearch, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
+import type { BlockPolicy, Classroom, Lab, RecordKey, Section, TableKey, Workspace } from '../../../shared/workspace';
+import type { Issue } from '../issues.ts';
+import { activeEdit, clone, courseIsEnabled, data, days, dialog, main, notify, options, persist, readFormFields, render, rowsFor, schemas, setData, titles, validate, workspaceHooks } from './app.ts';
 import type { FormRecord } from './app.ts';
 import { english, getLang, t, type MessageKey } from '../i18n.ts';
 
 // A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
 const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
-import { asked } from './confirm.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -31,7 +30,6 @@ export interface Timed { day?: string; start?: string; end?: string }
 export type WorkspaceIssue = Issue;
 
 const undoHistory: Workspace[] = [];
-const undoButton = document.querySelector<HTMLButtonElement>('#undo')!;
 function checkpoint() {
   if(workspaceHooks.checkpoint)return workspaceHooks.checkpoint();
   checkpointLocally();
@@ -39,17 +37,15 @@ function checkpoint() {
 function checkpointLocally() {
   undoHistory.push(clone(data));
   if (undoHistory.length > 20) undoHistory.shift();
-  undoButton.disabled = false;
 }
-undoButton.onclick = () => {
+function undoLocally() {
   if (!undoHistory.length) return;
   setData(undoHistory.pop()!);
   const saved = persist();
   dialog.close();
-  undoButton.disabled = !undoHistory.length;
   render();
   if(saved)notify(t('notice.previousChangeRestored'));
-};
+}
 
 // Follow text references when their source record is renamed.
 /** A place that names a record by text: `record[prop]` holds its `toProp` (or, with `member`, lists
@@ -129,6 +125,9 @@ function renameModelInputs(key: RecordKey, old: FormRecord, next: FormRecord){
   };
   if(key==='courses'){
     rename('course',{academic_blocks:['course'],sections:['course']},old.code,next.code);
+    // The solver finds a section's academic blocks through its (cross-listed) codes, such as "CS 412/ENS 412".
+    if(old.code&&old.code!==next.code)for(const course of data.courses)for(const record of [...course.sections||[],...course.labs||[]])
+      if(record.codes)record.codes=String(record.codes).split('/').map(code=>code.trim()===old.code?next.code:code).join('/');
     // Exams without a workbook id are matched by course code.
     if(!(data.exams||[]).some(e=>e.sourceExam===old.code))
       rename('exam',{exams:['exam'],shared_students:['exam_a','exam_b'],model_schedule:['exam']},old.code,next.code);
@@ -257,6 +256,8 @@ function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
   if(meetings)record.additionalMeetings=[...meetings.children as HTMLCollectionOf<HTMLElement>].map(row=>{
     const meeting: FormRecord=Object.fromEntries([...row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-meeting-field]')].map(input=>[input.dataset.meetingField,input.value]));
     if(row.dataset.fixedTime==='true')meeting.fixedTime=true;
+    // Left without a day: the meeting waits for a time and a room, and keeps its length.
+    if(!meeting.day)Object.assign(meeting,{start:'',end:'',classroom:'',fixedTime:false});
     // The meeting as it was saved (frontend/src/records/RecordDialog.tsx), so fields the form does
     // not show are kept.
     const merged={...JSON.parse(row.dataset.meetingSource||'{}'),...meeting};
@@ -265,24 +266,6 @@ function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
   });
   return record;
 }
-
-// View sorting changes only the visible rows, preserving their edit/delete indices.
-document.addEventListener('click',e=>{
-  const button=(e.target as Element | null)?.closest?.<HTMLElement>('[data-sort]');
-  // React tables (the Courses list) sort in their own models.
-  if(!button||button.closest('[data-react-root]'))return;
-  const wrapper=button.closest<HTMLElement>('.data-table')!,key=wrapper.dataset.key as RecordKey;
-  const parent=wrapper.dataset.parent===undefined?undefined:Number(wrapper.dataset.parent);
-  const records=rowsFor(key,parent),prop=button.dataset.sort!,th=button.closest('th')!;
-  const descending=th.getAttribute('aria-sort')==='ascending';
-  wrapper.querySelectorAll('th[aria-sort]').forEach(h=>h.setAttribute('aria-sort','none'));
-  th.setAttribute('aria-sort',descending?'descending':'ascending');
-  const tbody=wrapper.querySelector('tbody')!;
-  [...tbody.rows].sort((a,b)=>{
-    const x=records[Number(a.dataset.rowIndex)][prop],y=records[Number(b.dataset.rowIndex)][prop];
-    return (typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*(descending?-1:1);
-  }).forEach(row=>tbody.append(row));
-});
 
 function allSessions({includeDisabled=false}={}): Session[] {
   return data.courses.flatMap((course,courseIndex)=>{
@@ -304,7 +287,7 @@ function sessionRecord(workspace: Workspace, session: Pick<Session, 'kind' | 'co
   return session.meetingIndex?record.additionalMeetings![session.meetingIndex-1]:record;
 }
 function sessionLabel(session: Pick<Session, 'name' | 'meetingIndex'>){return session.meetingIndex?`${session.name} · Meeting ${session.meetingIndex+1}`:session.name;}
-function sessionType(session: Pick<Session, 'kind' | 'activityType'>): string {return session.kind==='Lab'?(session.activityType||'Lab'):session.kind;}
+
 function teachingBlockCount(start: string | undefined, end: string | undefined): number {
   if(!/^(?:[01]\d|2[0-3]):40$/.test(start||'')||!/^(?:[01]\d|2[0-3]):30$/.test(end||''))return 0;
   const elapsed=minutes(end!)-minutes(start!);
@@ -352,13 +335,16 @@ function meetingValidation(record: FormRecord, enforceBlocks: boolean): string {
 // date ranges overlap and, for biweekly meetings (week anchors), both run that week.
 // Mirrors dates_overlap in prototype/semester.py for meetings on the same day.
 /** Teaching dates and the biweekly week of the first meeting. */
-interface Calendar { day?: string; fromDate?: string; toDate?: string; weekAnchor?: string }
+interface Calendar { scheduleType?: string; day?: string; fromDate?: string; toDate?: string; weekAnchor?: string }
 function calendarsMeet(a: Calendar, b: Calendar): boolean {
   const lo=[a.fromDate||'0001-01-01',b.fromDate||'0001-01-01'].sort()[1];
   const hi=[a.toDate||'9999-12-31',b.toDate||'9999-12-31'].sort()[0];
   if(lo>hi)return false;
+  // A week anchor may stay on a record that is weekly again: only biweekly meetings skip weeks.
+  const anchorOf=(x: Calendar)=>x.scheduleType==='Biweekly'?x.weekAnchor:undefined;
+  const anchorA=anchorOf(a),anchorB=anchorOf(b);
   const bounded=Boolean(a.fromDate||a.toDate||b.fromDate||b.toDate);
-  if(!bounded&&!a.weekAnchor&&!b.weekAnchor)return true;
+  if(!bounded&&!anchorA&&!anchorB)return true;
   const dayIndex=days.map(d=>d.toUpperCase()).indexOf(a.day||'');
   if(dayIndex<0||a.day!==b.day)return true;
   const toDay=(iso: string)=>{const t=Date.parse(iso+'T00:00:00Z');return Number.isFinite(t)?Math.floor(t/86400000):NaN;};
@@ -367,16 +353,24 @@ function calendarsMeet(a: Calendar, b: Calendar): boolean {
   if(!Number.isFinite(loDay)||!Number.isFinite(hiDay))return true;
   const first=loDay+((dayIndex-weekday(loDay))%7+7)%7;
   if(first>hiDay)return false;
-  if(!a.weekAnchor&&!b.weekAnchor)return true;
+  if(!anchorA&&!anchorB)return true;
   const activeOn=(x: Calendar,n: number)=>{
-    if(!x.weekAnchor)return true;
-    const anchor=toDay(x.weekAnchor);
+    const from=anchorOf(x);
+    if(!from)return true;
+    const anchor=toDay(from);
     if(!Number.isFinite(anchor))return true;
     return (((n-weekday(n))-(anchor-weekday(anchor)))/7)%2===0;
   };
   if(activeOn(a,first)&&activeOn(b,first))return true;
   return first+7<=hiDay&&activeOn(a,first+7)&&activeOn(b,first+7);
 }
+/** Whether a lab's students must attend this lecture: the linked one, or a course's only lecture section. */
+function attendsLecture(lab: Session, lecture: Session): boolean {
+  if(lab.kind!=='Lab'||lecture.kind!=='Section'||lab.courseIndex!==lecture.courseIndex)return false;
+  return lab.linkedSection?lab.linkedSection===lecture.name:data.courses[lab.courseIndex].sections.length===1;
+}
+/** The course codes a section is listed under; academic blocks apply to each of them. */
+const sessionCodes = (s: Session): string[] => String(s.codes||s.course).split('/').map(code=>code.trim());
 /** Whether a meeting has a day and a start before its end. */
 function isScheduled(s: Timed): boolean {return days.map(d=>d.toUpperCase()).includes(s.day||'')&&/^\d\d:\d\d$/.test(s.start||'')&&/^\d\d:\d\d$/.test(s.end||'')&&s.start!<s.end!;}
 function minTravelMinutes(roomA: Pick<Classroom, 'code' | 'building' | 'campus'> | null | undefined, roomB: Pick<Classroom, 'code' | 'building' | 'campus'> | null | undefined): number {
@@ -472,10 +466,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const a=dayList[i],b=dayList[j];
       if(!calendarsMeet(a,b))continue; // e.g. biweekly labs in alternate weeks, or different parts of term
       if(a.start<b.end&&b.start<a.end){
-        if(a.courseIndex===b.courseIndex&&(
-          a.kind==='Section'&&b.kind==='Lab'&&b.linkedSection===a.name||
-          b.kind==='Section'&&a.kind==='Lab'&&a.linkedSection===b.name
-        ))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        if(attendsLecture(a,b)||attendsLecture(b,a))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
         if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity');
         const pairChecked=later.leadPairConflictsChecked(a,b);
         if(a.instructor&&a.instructor===b.instructor&&pairChecked)add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity');
@@ -522,6 +513,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const a=matched[i],b=matched[j];
       if(!tokens.some(token=>(token===a.course||token===a.name)&&
         tokens.some(other=>other!==token&&(other===b.course||other===b.name))))continue;
+      if(!calendarsMeet(a,b))continue;
       if(rule.type==='Different Time'&&bPolicy==='Lectures Only'&&(a.kind!=='Section'||b.kind!=='Section'))continue;
       if(rule.type==='Same Time'&&(a.day!==b.day||a.start!==b.start)){
         add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort');
@@ -556,7 +548,7 @@ function workspaceIssues(): WorkspaceIssue[] {
           add('warning',`Academic block cohort infeasibility: ${blockId}`,'checks.descNoCombination',{courses:cohortCheck.bottleneckCourses.join(', ')||cohortCheck.coursesChecked.join(', ')},{courseIndex:firstIdx},'cohort');
         }
       }
-      const inBlock=scheduled.filter(s=>courseSet.has(s.course));
+      const inBlock=scheduled.filter(s=>sessionCodes(s).some(code=>courseSet.has(code)));
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
         if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
@@ -576,7 +568,7 @@ function workspaceIssues(): WorkspaceIssue[] {
         for(const [single,singleSections] of lectures)if(count(single)===1){
           const singleMeetings=[...singleSections.values()][0];
           for(const [multi,multiSections] of lectures)if(count(multi)>1){
-            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end)));
+            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end&&calendarsMeet(o,m))));
             if(!clear)add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},singleMeetings[0],'cohort');
           }
         }
@@ -589,6 +581,7 @@ function workspaceIssues(): WorkspaceIssue[] {
     const aList=scheduled.filter(s=>afterTokens.includes(s.course)||afterTokens.includes(s.name));
     const dayIdx=(d: string)=>days.map(x=>x.toUpperCase()).indexOf(d);
     for(const b of bList)for(const a of aList){
+      if(!calendarsMeet(a,b))continue;
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
         add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort');
       }
@@ -601,76 +594,7 @@ function workspaceIssues(): WorkspaceIssue[] {
   }
   return issues;
 }
-// A list of records (data[key]) as a React table draws it: the schema's columns, and the rows whose
-// text includes `query`, in `sort` order (a column key, -desc for descending; otherwise `order`, or
-// the records' own order). `cell(record,key)` can show a column differently; search and sorting use
-// what is shown, and a sort by a number column compares numbers.
-export interface RecordTableOptions {
-  query?: string;
-  sort?: string;
-  order?: ((a: FormRecord, b: FormRecord) => number) | null;
-  cell?: ((record: FormRecord, column: string) => unknown) | null;
-  parent?: number;
-  link?: ((record: FormRecord, column: string) => { href: string; text?: string } | null | undefined) | null;
-}
-function recordTableModel(key: RecordKey,{query='',sort='',order=null,cell=null,parent,link=null}: RecordTableOptions={}){
-  const columns=schemas[key].map(spec=>({key:spec.key,label:spec.label}));
-  // `link(record, column)` may make a cell a link: {href, text}.
-  const linked=(record: FormRecord,column: string)=>link?.(record,column)||null;
-  const show=(record: FormRecord,column: string): string=>linked(record,column)?.text??String((cell?cell(record,column):undefined)??record[column]??'');
-  const q=foldSearch(query.trim()),descending=sort.endsWith('-desc'),prop=sort.replace('-desc','');
-  const rows=rowsFor(key,parent).map((record,index)=>({index,record,cells:columns.map(c=>show(record,c.key)),
-    links:link?columns.map(c=>linked(record,c.key)?.href||''):null}))
-    .filter(row=>!q||foldSearch(row.cells.join(' ')).includes(q));
-  if(prop){
-    const column=columns.findIndex(c=>c.key===prop);
-    rows.sort((a,b)=>{
-      const x=a.record[prop],y=b.record[prop];
-      const result=typeof x==='number'&&typeof y==='number'?x-y:a.cells[column].localeCompare(b.cells[column],undefined,{numeric:true});
-      return result*(descending?-1:1)||a.index-b.index;
-    });
-  }else if(order)rows.sort((a,b)=>order(a.record,b.record)||a.index-b.index);
-  return {key,parent,title:titles[key],columns,total:rowsFor(key,parent).length,rows:rows.map(({index,cells,links})=>({index,cells,links}))};
-}
 
-// Orders two records by `sort`: a property, -desc for descending. Hours, capacity, importance
-// and score compare as numbers, with blanks last; ties fall back to the code or name.
-function compareRecords(a: FormRecord, b: FormRecord, sort: string): number {
-  const descending=sort.endsWith('-desc'),key=sort.replace('-desc','');
-  let result;
-  const av=a[key],bv=b[key];
-  if(['hours','capacity','importance','score'].includes(key)){
-    const emptyA=av===''||av===undefined,emptyB=bv===''||bv===undefined;
-    if(emptyA!==emptyB)return emptyA?1:-1;
-    result=Number(av||0)-Number(bv||0);
-  }else result=String(av||'').localeCompare(String(bv||''),'en',{numeric:true,sensitivity:'base'});
-  return result*(descending?-1:1)||String(a.code||a.name||'').localeCompare(String(b.code||b.name||''),'en',{numeric:true});
-}
-
-// General (#general) is drawn by React (frontend/src/general). This is its model: the record
-// counts, then the university's lists and the minimum travel times, each with its search and column
-// order (`tables`, by key; a list not in it is unfiltered).
-const GENERAL_TABLES: TableKey[]=['campuses','buildings','faculties','departments','classroomTypes','courseTypes','timeStructure'];
-const TRAVEL_TABLES: TableKey[]=['campusTravel','buildingTravel','campusBuildingTravel'];
-function generalModel(tables: Partial<Record<string, { query?: string; sort?: string }>>={}){
-  const list=(key: TableKey)=>{const table={query:'',sort:'',...tables[key]};return {...recordTableModel(key,table),...table};};
-  return {
-    stats:(['campuses','instructors','classrooms','courses'] as const).map(key=>({key,label:titles[key],count:data[key].length,href:key==='campuses'?'general':key})),
-    tables:GENERAL_TABLES.map(list),
-    travel:TRAVEL_TABLES.map(list)
-  };
-}
-
-// Schedule checks (#issues) is drawn by React (frontend/src/checks). This is its model: every finding, the counts per category and severity, and the sidebar badge's summary.
-function scheduleChecksModel(){
-  const issues=later.scheduleIssues(),errors=issues.filter(i=>i.severity==='error').length;
-  window.__lastIssuesSummary={len:issues.length,hard:errors};
-  const count=(category: string)=>issues.filter(i=>category==='capacity'?i.category==='capacity'||!i.category:i.category===category).length;
-  return {
-    issues:issues.map((issue,index)=>({...issue,key:index})),
-    counts:{capacity:count('capacity'),travel:count('travel'),cohort:count('cohort'),waste:count('waste'),errors,warnings:issues.length-errors,total:issues.length}
-  };
-}
 // Import uses a strict shape check before replacing any existing browser data.
 // Checks a parsed JSON file and returns the workspace it holds; throws with the first problem.
 function validateImport(input: unknown): Workspace {
@@ -728,23 +652,15 @@ function validateImport(input: unknown): Workspace {
   }
   return Object.fromEntries(expected.map(key=>[key,candidate[key]])) as Workspace;
 }
-const importFile=document.querySelector<HTMLInputElement>('#import-file')!;
-document.querySelector<HTMLButtonElement>('#import')!.onclick=()=>importFile.click();
-importFile.onchange=async ()=>{
-  const file=importFile.files?.[0];if(!file)return;
-  try{
-    const shared=typeof window.sharedSemesterName==='function'?window.sharedSemesterName():'';
-    // A shared semester is saved through the planner API, which accepts requests up to 4 MB.
-    if(file.size>(shared?3.9:5)*1024*1024)throw new Error(shared?t('notice.jsonSharedTooLarge'):t('notice.jsonTooLarge'));
-    const next=validateImport(JSON.parse(await file.text()));
-    if(!await asked({ text: shared?t('notice.replaceSharedWithImport', { name: shared }):t('notice.replaceWithImport'), action: 'notice.replaceData' }))return;
-    checkpoint();setData(clone(next));const saved=persist();location.hash='dashboard';render();if(saved)notify(t('notice.workspaceImported'));
-  }catch(error){notify(t('notice.importFailed', { reason: (error as Error).message }));}finally{importFile.value='';}
-};
 window.addEventListener('hashchange',()=>{if(dialog.open)dialog.close();main.focus({preventScroll:true});});
 render();
 
-
-export { undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport };
-// For the scripts and checks that still read these as globals.
-expose({ undoHistory, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs, recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement, meetingValidation, calendarsMeet, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, recordTableModel, compareRecords, GENERAL_TABLES, TRAVEL_TABLES, generalModel, scheduleChecksModel, validateImport });
+export {
+  undoHistory, undoLocally, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs,
+  recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
+  sessionLabel, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
+  meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
+  workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
+};
+// For the modules that load earlier (late.ts).
+expose({ checkpoint, renameReferences, recordIdentity, deletionBlock, validateRecordFields, readForm, validateTeachingPlacement });

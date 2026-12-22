@@ -96,7 +96,7 @@ def _part_blocks(p, pattern_parts, idx):
         return int(p["blocks"])
     if p.get("end") and p.get("start"):
         return max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
-    if idx < len(pattern_parts) and pattern_parts[idx].strip().isdigit():
+    if idx < len(pattern_parts) and pattern_parts[idx].strip().isdecimal():
         return max(1, int(pattern_parts[idx].strip()))
     return 1
 
@@ -579,7 +579,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
     standard = any(s["start"].endswith(":40") for s in candidate.get("timeStructure", []))
     margin = max(0, min(100, float((settings or {}).get("capacityMargin", 0)))) / 100
     types = {t["name"] for t in candidate.get("classroomTypes", [])}
-    rules = [] if rel["hardRulesToSoft"] else relationship_rules(candidate)
+    rules = [] if rel["hardRulesToSoft"] else relationship_rules(candidate, rel)
     travel = {} if rel["hardRulesToSoft"] else travel_times(candidate)
     freeze = bool((settings or {}).get("freezeTimes"))
     team_caps = published_team_caps(candidate, source)

@@ -15,6 +15,7 @@ from relaxations import (
     normalize_relaxations,
     published_team_caps,
 )
+from keep_places import keep_run
 from room_stage import changes, refine
 from scenario_report import add_report
 from section_evidence import compute_input_hash, compute_state_hash, solver_versions
@@ -54,13 +55,17 @@ def solve_team(original, settings, final_deadline):
         ),
         "elapsedSeconds": info["seconds"],
     }
-    return result, run_settings, verify_courses(result["candidate"], run_settings)
+    return result, run_settings, verify_courses(result["candidate"], run_settings, original)
 
 
 def solve_once(kind, original, settings, stage1_deadline, final_deadline):
     if team_engine(kind, settings):
         return solve_team(original, settings, final_deadline)
-    generate, verify = (course_run, verify_courses) if kind == "courses" else (exam_run, verify_exams)
+    generate = course_run if kind == "courses" else exam_run
+
+    def verify(candidate, used):
+        return verify_courses(candidate, used, original) if kind == "courses" else verify_exams(candidate, used)
+
     run_settings = deepcopy(settings)
     if kind == "courses" and normalize_relaxations(run_settings)["teamLectures"]:
         run_settings["_teamCap"] = published_team_caps(original, original)
@@ -160,13 +165,16 @@ def process(job):
         starting_labels = active_relaxation_labels(kind, settings)
         starting_was_strict = not bool(starting_labels)
         first_budget = seconds * (0.35 if fit_all else 1.0)
-        result, effective_settings, errors = solve_once(
-            kind,
-            original,
-            settings,
-            start + first_budget * 0.8,
-            start + first_budget,
-        )
+        if kind == "courses" and settings.get("keep"):
+            result, effective_settings, errors = keep_run(original, settings, start, seconds, solve_once)
+        else:
+            result, effective_settings, errors = solve_once(
+                kind,
+                original,
+                settings,
+                start + first_budget * 0.8,
+                start + first_budget,
+            )
         diagnose = diagnose_course_gaps if kind == "courses" else diagnose_exam_gaps
         starting_unplaced = result["metrics"]["unplaced"]
         strict_baseline_unplaced = starting_unplaced if starting_was_strict else None
@@ -294,7 +302,7 @@ def process(job):
             "Team model (model/comet_sighted.py): Stage 1 chooses every meeting's time and room class, "
             f"Stage 2 picks rooms; solved with {result['teamModel']['solver']}"
             ". Every section the model accepts is placed or the run reports why."
-            if team_engine(kind, settings)
+            if result.get("teamModel")
             else f"Best scenario found within {budget_display} seconds using bounded time-placement search with hypothetical constraint relaxations, followed by fixed-time room optimization (not approved university policy)."
             if active_labels
             else "Bounded time-placement search, followed by fixed-time room optimization. Whole-schedule optimality is unproven."

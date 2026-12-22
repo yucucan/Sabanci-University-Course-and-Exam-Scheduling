@@ -1,14 +1,28 @@
-/* The colour themes, in the order the theme menu shows them. Each id is a [data-theme="…"] block of
-   palette.css and a theme.<id> label in src/i18n. */
-export const THEMES = ['light', 'iznik', 'erguvan', 'contrast', 'dark', 'bosphorus', 'coffee'] as const;
-export type ThemeId = (typeof THEMES)[number];
+// Light or dark colours (site.css), or whichever the computer uses. index.html reads the same key
+// before the first paint.
+export const THEMES = ['light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number] | 'auto';
 
-/** What the menu saves: a theme, or 'auto' to follow the device between light and dark. */
-export type ThemeChoice = ThemeId | 'auto';
+const KEY = 'defterdar-theme';
+const device = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-color-scheme: dark)') : undefined;
 
-/** index.html reads the same key and default before the first paint. */
-export const THEME_KEY = 'defterdar-theme';
-export const DEFAULT_THEME: ThemeId = 'light';
-
-export const isThemeChoice = (value: string | null): value is ThemeChoice =>
-  value === 'auto' || (THEMES as readonly (string | null)[]).includes(value);
+export function theme(): Theme {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved === 'dark' || saved === 'auto') return saved;
+  } catch (_) {}
+  return 'light';
+}
+function apply(value: Theme) {
+  document.documentElement.dataset.theme = value === 'auto' ? (device?.matches ? 'dark' : 'light') : value;
+}
+export function setTheme(value: Theme) {
+  apply(value);
+  try { localStorage.setItem(KEY, value); } catch (_) {}
+}
+/** Follows the computer, and prints dark pages in light colours. */
+export function followTheme() {
+  device?.addEventListener('change', () => apply(theme()));
+  window.addEventListener('beforeprint', () => apply('light'));
+  window.addEventListener('afterprint', () => apply(theme()));
+}

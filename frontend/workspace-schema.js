@@ -31,6 +31,15 @@
     'softConstraints'
   ];
 
+  // Columns the scheduler reads from every row of an imported workbook table.
+  const TABLE_COLUMNS = {
+    academic_blocks: ['block', 'course'],
+    instructor_preferences: ['instructor', 'day', 'slot', 'penalty'],
+    fixed_times: ['section', 'part', 'day', 'start_slot'],
+    weights: ['name', 'weight'],
+    shared_students: ['exam_a', 'exam_b', 'shared_students']
+  };
+
   const DEFAULT_PLANNING_RULES = {
     hardConstraints: [
       {name:'Academic conflict blocks (Cross-faculty)', scope:'University-wide · related courses & same-term cohorts', requirement:'Prevent faculty-designated academic conflict blocks and same-department/term compulsory courses from overlapping, evaluated across all faculties simultaneously.'},
@@ -345,6 +354,7 @@
   function meetingValidation(ws, record, enforceBlocks) {
     if (record.additionalMeetings !== undefined && !Array.isArray(record.additionalMeetings)) return 'Additional meetings must be a list.';
     const meetings = record.additionalMeetings || [];
+    if ([record, ...meetings].some(m => m && m.blocks !== undefined && m.blocks !== null && !(Number.isInteger(m.blocks) && m.blocks >= 0))) return 'The number of teaching blocks must be a whole number.';
     for (const meeting of meetings) {
       if (meeting?.blocks > 0 && !meeting.day && !meeting.start && !meeting.end && !meeting.classroom) continue;
       if (!meeting || !isScheduled(meeting) || !windowValid(meeting.start, meeting.end)) return 'Each additional meeting needs a valid day, start time, and end time.';
@@ -398,9 +408,10 @@
       for (const dk of ['fromDate', 'toDate', 'weekAnchor']) {
         if (record[dk]) {
           const d = new Date(record[dk] + 'T00:00:00Z');
-          if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== record[dk]) return 'Enter valid teaching dates.';
+          if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0, 10) !== record[dk] || record[dk].startsWith('0000')) return 'Enter valid teaching dates.';
         }
       }
+      if (['equipment', 'pattern', 'codes', 'sourceType'].some(k => record[k] !== undefined && record[k] !== null && typeof record[k] !== 'string')) return 'Equipment, pattern, course codes and source type must be text.';
       if (record.fromDate && record.toDate && record.fromDate > record.toDate) return 'The first teaching date must precede the last.';
       const time = [record.day, record.start, record.end];
       if (time.some(Boolean) && !time.every(Boolean)) return 'Enter the day, start, and end together, or leave them blank.';
@@ -416,6 +427,8 @@
       if (key === 'exams') {
         if (!Number.isInteger(record.duration) || record.duration < 1 || record.duration >= 1440) return 'Duration must be between 1 and 1,439 minutes.';
         if (record.demand < 1) return 'Expected students must be at least 1.';
+        if (record.sourceExam !== undefined && record.sourceExam !== null && typeof record.sourceExam !== 'string') return 'The source exam must be text.';
+        if (record.gradingLoad !== undefined && record.gradingLoad !== null && record.gradingLoad !== '' && !(Number.isFinite(record.gradingLoad) && record.gradingLoad >= 0)) return 'The grading load must be a nonnegative number.';
         if (record.extraRooms !== undefined && (!Array.isArray(record.extraRooms) || new Set(record.extraRooms).size !== record.extraRooms.length || record.extraRooms.some(code => !record.classroom || code === record.classroom || !ws.classrooms.some(room => room.code === code)))) {
           return 'Choose distinct existing rooms for the sitting.';
         }
@@ -541,8 +554,12 @@
         if (!isObj(mi[side])) throw new Error('Invalid workbook inputs.');
         if (mi[side].tables !== undefined) {
           if (!isObj(mi[side].tables)) throw new Error('Invalid workbook tables.');
-          for (const rows of Object.values(mi[side].tables)) {
+          for (const [name, rows] of Object.entries(mi[side].tables)) {
             if (!Array.isArray(rows) || rows.some(row => !isObj(row))) throw new Error('Invalid workbook tables.');
+            const needed = TABLE_COLUMNS[name] || [];
+            if (rows.some(row => needed.some(column => row[column] === undefined || row[column] === null))) {
+              throw new Error(`Invalid workbook tables: every ${name} row needs ${needed.join(', ')}.`);
+            }
           }
         }
       }

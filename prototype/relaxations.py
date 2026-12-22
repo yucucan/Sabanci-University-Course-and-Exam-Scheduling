@@ -126,7 +126,9 @@ def published_team_caps(state, original=None):
             srow = sec_rows.get(row["section"])
             if not srow or srow.get("type") != "lecture" or not srow.get("instructor"):
                 continue
-            email = names.get(srow["instructor"] + " (coded)") or (srow["instructor"].lower() + "@import.invalid")
+            # Only the lead of a team-taught section ("I11;I12"), written as the workbook writes it.
+            lead = " ".join(str(srow["instructor"]).split(";")[0].split())
+            email = names.get(lead) or names.get(lead + " (coded)") or (lead.lower() + "@import.invalid")
             for offset in range(int(row["length"])):
                 occ[(srow["course"], email, row["day"], int(row["start_slot"]) + offset)] += 1
         for (ccode, email, _, _), cnt in occ.items():
@@ -431,7 +433,7 @@ def diagnose_exam_gaps(candidate, original, settings, search_meta=None):
         )
     ways = []
     if (settings or {}).get("avoidTeaching", True):
-        ways.append("Clear 'Avoid teaching during exams' when scheduling finals after weekly classes end.")
+        ways.append("Switch off 'Classes continue during the exams' when the exams are after the last week of classes.")
     if not (settings or {}).get("reschedule", False) and any(e.get("date") for e in original["exams"]):
         ways.append("Enable 'Reallocate assigned exams' so earlier sittings can shift to make room.")
     ways.append(
@@ -616,6 +618,7 @@ def audit_exam_relaxations(state, original, settings, base_settings=None):
     from semester import DAY, active_on, confirmed_groups, context, exam_rooms, parts, proctors, section_info, sections, tables, unavailable
 
     active = active_relaxation_labels("exams", settings, base_settings)
+    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     rooms = {r["code"]: r for r in state["classrooms"]}
     groups = confirmed_groups(state)
     pairs = {
@@ -651,8 +654,8 @@ def audit_exam_relaxations(state, original, settings, base_settings=None):
             buckets["Exam seat capacity shortfall"].append(
                 f"{label(e)} ({e['demand']} students vs {cap} seats)"
             )
-        if any(unavailable(rooms[r], day, start, end) for r in booked if r in rooms) or any(
-            unavailable(ctx[1].get(t, {}), day, start, end) for t in proctors(e)
+        if any(unavailable(rooms[r], day, start, end, standard) for r in booked if r in rooms) or any(
+            unavailable(ctx[1].get(t, {}), day, start, end, standard) for t in proctors(e)
         ):
             buckets["Room or invigilator unavailability override"].append(f"{label(e)} ({d} {e['start']})")
         for p, info in teaching:

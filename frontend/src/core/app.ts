@@ -1,10 +1,9 @@
 // The workspace store: the data (saved in this browser), the record fields and their checks, and
-// render(), which the rest of the app hooks into. No server is needed; shared semesters
+// render(), which the rest of the app hooks into. Semesters kept on the server
 // (shared.ts) save through workspaceHooks instead.
 import type { CourseTableKey, RecordKey, TableKey, WeekDay, Workspace } from '../../../shared/workspace';
 import { t, type MessageKey } from '../i18n.ts';
 import { ask } from './confirm.ts';
-import { expose } from './expose.ts';
 import { later } from './late.ts';
 
 /** A record as the dialog, the forms and the checks handle it: the fields of any table. */
@@ -54,8 +53,7 @@ try {
 
 const main = document.querySelector<HTMLElement>('#main')!;
 const dialog = document.querySelector<HTMLDialogElement>('#editor')!;
-const esc = (value: unknown): string =>
-  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
 // Search ignores case and accents (Turkish dotless i included).
 const foldSearch = (value: unknown): string =>
   String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').toLowerCase();
@@ -79,14 +77,14 @@ const schemas = {
   buildingTravel: [f('from', 'field.fromBuilding', 'select', 'buildings'), f('to', 'field.toBuilding', 'select', 'buildings'), f('minutes', 'field.minimumMinutes', 'number')],
   campusBuildingTravel: [f('from', 'field.fromCampus', 'select', 'campuses'), f('to', 'field.toBuilding', 'select', 'buildings'), f('minutes', 'field.minimumMinutes', 'number')],
   instructors: [
-    f('name', 'field.name'), f('surname', 'field.surname'), f('email', 'field.email', 'email'), f('faculty', 'staff.faculty', 'select', 'faculties'),
-    f('department', 'common.department', 'select', 'departmentCodes'), f('min', 'field.minWorkingHoursPerDay', 'number'), f('max', 'field.maxWorkingHoursPerDay', 'number'),
+    f('name', 'field.name'), f('surname', 'field.surname'), { ...f('email', 'field.email', 'email'), optional: true }, f('faculty', 'staff.faculty', 'select', 'faculties'),
+    f('department', 'common.department', 'select', 'departmentCodes'), f('min', 'field.minWorkingHoursPerDay', 'number'), { ...f('max', 'field.maxWorkingHoursPerDay', 'number'), default: 24 },
   ],
   classrooms: [
-    f('code', 'field.code'), f('name', 'field.name'), f('capacity', 'field.capacity', 'number'), f('type', 'feedback.type', 'select', 'classroomTypes'),
+    f('code', 'common.classroom'), { ...f('name', 'field.name'), optional: true }, f('capacity', 'field.seats', 'number'), f('type', 'feedback.type', 'select', 'classroomTypes'),
     f('campus', 'occupancy.campus', 'select', 'campuses'), f('building', 'occupancy.building', 'select', 'buildings'), f('gap', 'field.minimumMinutesBetweenClasses', 'number'),
   ],
-  courses: [f('code', 'field.courseCode'), f('name', 'field.courseName'), f('department', 'common.department', 'select', 'departmentCodes'), f('patterns', 'field.patternsCommaSeparated')],
+  courses: [f('code', 'field.courseCode'), { ...f('name', 'field.courseName'), optional: true }, f('department', 'common.department', 'select', 'departmentCodes'), { ...f('patterns', 'field.patternsCommaSeparated'), optional: true }],
   standardRules: [f('name', 'field.ruleName'), f('type', 'field.ruleType', 'select', ['Same Time', 'Different Time', 'Same Day', 'Different Day']), f('elements', 'field.courseSectionElementsCommaSeparated')],
   orderRules: [f('name', 'field.ruleName'), f('before', 'field.beforeElementsCommaSeparated'), f('after', 'field.afterElementsCommaSeparated')],
   sections: [
@@ -138,6 +136,16 @@ for (const key of ['sections', 'labs'] as const)
   schemas[key].push({ ...f('fromDate', 'field.firstTeachingDate', 'date'), optional: true }, { ...f('toDate', 'field.lastTeachingDate', 'date'), optional: true });
 schemas.labs.push({ ...f('weekAnchor', 'field.weekContainingFirstBiweeklyMeeting', 'date'), optional: true });
 
+/** People are told apart by email. Someone without one gets a made-up address that is never shown. */
+const NO_EMAIL = '@import.invalid';
+function placeholderEmail(name: string): string {
+  const base = name.toLowerCase().normalize('NFKD').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, '') || 'person';
+  const used = new Set(data.instructors.map((p) => p.email.toLowerCase()));
+  let email = base, n = 2;
+  while (used.has(email + NO_EMAIL)) email = base + n++;
+  return email + NO_EMAIL;
+}
+
 /** The record the dialog is editing (set by edit()). */
 let activeEdit: EditTarget | null = null;
 
@@ -168,7 +176,7 @@ function notify(message: string): void {
   toast.textContent = message;
   toast.style.display = 'block';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (toast.style.display = 'none'), 3000);
+  toastTimer = setTimeout(() => (toast.style.display = 'none'), 4500);
 }
 
 // An open shared semester (shared.ts) saves to the server instead: it sets workspaceHooks.persist,
@@ -215,34 +223,18 @@ function edit(key: RecordKey, index?: number, parent?: number): void {
   else dialog.showModal();
 }
 
-// The app's frame for the current route: the sidebar and the workspace margin. React draws #main
-// (react-shell.ts) and names the tab. The older route #exams/allocate is renamed, and the planning
-// fields are filled in for workspaces saved, restored or imported before they existed.
-// Shared semesters (shared.ts), the React app (react-shell.ts) and the sidebar (ui-enhancements.ts)
-// add their own steps around it, in that order.
+// Draws the page again after a change of the data or the route. React draws it (react-shell.ts); the
+// semesters (shared.ts) add their own step. Planning fields are filled in for workspaces saved or
+// imported before they existed.
 const renderHooks: { before: (() => void)[]; after: (() => void)[] } = { before: [], after: [] };
-function beforeRender(hook: () => void): void {
-  renderHooks.before.push(hook);
-}
+
 function afterRender(hook: () => void): void {
   renderHooks.after.push(hook);
 }
 function render(): void {
   for (const hook of renderHooks.before) hook();
-  if (location.hash === '#exams/allocate') history.replaceState(null, '', '#exam-allocation');
   // planning.ts loads after this module, which draws once as it loads.
   if (typeof later.normalizePlanningData === 'function') later.normalizePlanningData(data);
-  const page = location.hash.slice(1).split('/')[0] || 'dashboard';
-  document.querySelectorAll<HTMLAnchorElement>('nav a').forEach((a) => {
-    const selected = a.hash === '#' + page;
-    a.classList.toggle('active', selected);
-    if (selected) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  document.querySelector<HTMLElement>('#sidebar')!.hidden = page === 'login';
-  const workspace = document.querySelector<HTMLElement>('#workspace')!;
-  workspace.style.marginLeft = page === 'login' ? '0' : '';
-  workspace.classList.toggle('login-workspace', page === 'login');
   for (const hook of renderHooks.after) hook();
 }
 
@@ -283,15 +275,19 @@ function validateBasics(record: FormRecord, key: RecordKey): string {
 
 // Saving the record dialog (#edit-form) or a record page's details (#detail-form).
 document.addEventListener('submit', (e) => {
-  e.preventDefault();
   const form = e.target as HTMLFormElement;
   const ctx: EditTarget | null =
     form.id === 'edit-form' ? activeEdit
     : form.id === 'detail-form' ? { key: form.dataset.key as RecordKey, index: Number(form.dataset.index) }
     : null;
   if (!ctx) return;
+  e.preventDefault();
   const { key, index, parent } = ctx;
   const record = later.readForm(form, key);
+  // A course is known by its code; a title of its own is optional.
+  if (key === 'classrooms' && !record.name) record.name = record.code;
+  if (key === 'instructors' && !record.email) record.email = (index !== undefined && String(rowsFor(key)[index].email).endsWith(NO_EMAIL) && rowsFor(key)[index].email) || placeholderEmail(record.name + ' ' + record.surname);
+  if (key === 'courses' && (!record.name || (index !== undefined && record.name === rowsFor(key)[index].code))) record.name = record.code;
   const error = validate(record, key, index, parent) || (typeof later.validateTeachingPlacement === 'function' ? later.validateTeachingPlacement(record, key) : '');
   if (error) {
     notify(error);
@@ -356,34 +352,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Search boxes of tables outside the React pages (the React tables filter their own rows).
-document.addEventListener('input', (e) => {
-  const input = e.target as HTMLInputElement;
-  if (!input.matches('.search') || input.closest('[data-react-root]')) return;
-  const wrapper = input.closest('.data-table')!;
-  const q = foldSearch(input.value);
-  let count = 0;
-  wrapper.querySelectorAll<HTMLTableRowElement>('tbody tr').forEach((row) => {
-    row.hidden = !foldSearch(row.textContent).includes(q);
-    if (!row.hidden) count++;
-  });
-  wrapper.querySelector('.row-count')!.textContent = count + ' matching records';
-});
-
-document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => {
-  const shared = typeof window.sharedSemesterName === 'function' ? window.sharedSemesterName() : '';
-  const question = shared
-    ? t('notice.replaceSharedWithDefault', { name: shared })
-    : t('notice.replaceWithDefault');
-  ask({ text: question, action: 'notice.replaceData' }, () => {
-    if (typeof later.checkpoint === 'function') later.checkpoint();
-    data = clone(window.EXAMPLE_DATA);
-    const saved = persist();
-    render();
-    if (saved) notify(t('notice.defaultRestored'));
-  });
-};
-
 function downloadJson(filename: string, value: unknown): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
@@ -392,36 +360,16 @@ function downloadJson(filename: string, value: unknown): void {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-document.querySelector<HTMLButtonElement>('#export')!.onclick = () => downloadJson('defterdar-data.json', data);
 window.addEventListener('hashchange', () => render());
 render();
-if (typeof fetch === 'function' && typeof location !== 'undefined' && location.protocol.startsWith('http')) {
-  fetch('/api/health')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((info) => {
-      const form = document.querySelector<HTMLFormElement>('#cloud-logout-form');
-      if (form && info?.mode === 'cloud') form.hidden = false;
-    })
-    .catch(() => {});
-}
-
-/** Replaces the whole workspace (Undo, imports, examples, shared semesters). */
+/** Replaces the whole workspace (Undo, imports, semesters). */
 function setData(value: Workspace): Workspace {
   data = value;
   return value;
 }
 
 export {
-  editHooks, STORAGE_KEY, clone, data, savedWorkspaceFits, main, dialog, esc, foldSearch, days, courseIsEnabled, field, f, schemas,
-  titles, activeEdit, notify, workspaceHooks, persist, persistLocally, options, rowsFor, edit, renderHooks, beforeRender,
-  afterRender, render, readFormFields, validate, validateBasics, downloadJson, setData,
+  NO_EMAIL, editHooks, STORAGE_KEY, clone, data, savedWorkspaceFits, main, dialog, foldSearch, days, courseIsEnabled, field, f, schemas,
+  titles, activeEdit, notify, workspaceHooks, persist, persistLocally, options, rowsFor, edit, renderHooks, afterRender,
+  render, readFormFields, validate, validateBasics, downloadJson, setData,
 };
-// For the scripts and checks that still read these as globals.
-expose({
-  editHooks, STORAGE_KEY, clone, savedWorkspaceFits, main, dialog, esc, foldSearch, days, courseIsEnabled, field, f, schemas, titles,
-  notify, workspaceHooks, persist, persistLocally, options, rowsFor, edit, renderHooks, beforeRender, afterRender, render,
-  readFormFields, validate, validateBasics, downloadJson, setData,
-}, {
-  data: [() => data, (value) => { data = value; }],
-  activeEdit: [() => activeEdit, (value) => { activeEdit = value; }],
-});

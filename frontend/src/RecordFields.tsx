@@ -1,40 +1,38 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { flushSync } from 'react-dom';
 import { t, tOption } from './i18n.ts';
 import type { RecordField } from './core/record-models.ts';
 
-type OnSelect = (key: string, element: HTMLSelectElement) => void;
-interface Props {
-  fields: RecordField[];
-  custom?: Record<string, (field: RecordField) => ReactNode>;
-  onSelect?: OnSelect;
-}
-
-// The fields of a record form (recordFieldsModel in records.ts). The fields are uncontrolled: the
-// form is read by name when it is saved (readForm in app.ts). Building and Department offer the
-// choices of the chosen campus and faculty. `custom` draws some fields itself (by key), and
-// `onSelect(key, element)` hears every list's change.
-export default function RecordFields({ fields, custom = {}, onSelect }: Props) {
-  const [parents, setParents] = useState<Record<string, string | string[]>>(() => Object.fromEntries(fields.filter((f) => fields.some((g) => g.dependsOn === f.key)).map((f) => [f.key, f.value])));
-  return fields.map((field) =>
-    custom[field.key] ? (
-      <Custom key={field.key} render={custom[field.key]} field={field} />
-    ) : (
-      <Field field={field} key={field.key} parents={parents} onSelect={onSelect} setParent={(value: string) => setParents((p) => ({ ...p, [field.key]: value }))} />
-    ),
+// The fields of a record form (recordFieldsModel in records.ts), the less common ones under "More
+// details". The fields are uncontrolled: the form is read by name when it is saved (readForm in
+// app.ts). Building and Department offer the choices of the chosen campus and faculty.
+export default function RecordFields({ fields }: { fields: RecordField[] }) {
+  const [parents, setParents] = useState<Record<string, string | string[]>>(() => Object.fromEntries(fields.filter((f) => fields.some((g) => g.dependsOn === f.key)).map((f) => [f.key, f.value || f.options?.[0]?.value || ''])));
+  const draw = (field: RecordField) => (
+    <Field field={field} key={field.key} parents={parents} setParent={(value: string) => setParents((p) => ({ ...p, [field.key]: value }))} />
+  );
+  const more = fields.filter((f) => f.more);
+  return (
+    <>
+      {fields.filter((f) => !f.more).map(draw)}
+      {more.length > 0 && (
+        // A field that stops the save must be seen, so its section opens.
+        <details onInvalidCapture={(e) => { e.currentTarget.open = true; }}>
+          <summary>{t('records.moreDetails')}</summary>
+          <div className="form-grid">{more.map(draw)}</div>
+        </details>
+      )}
+    </>
   );
 }
-
-const Custom = ({ render, field }: { render: (field: RecordField) => ReactNode; field: RecordField }) => render(field);
 
 interface FieldProps {
   field: RecordField;
   parents: Record<string, string | string[]>;
   setParent: (value: string) => void;
-  onSelect?: OnSelect;
 }
 
-function Field({ field, parents, setParent, onSelect }: FieldProps) {
+function Field({ field, parents, setParent }: FieldProps) {
   const label = t(field.label);
   if (field.type === 'textarea')
     return (
@@ -68,7 +66,6 @@ function Field({ field, parents, setParent, onSelect }: FieldProps) {
         onChange={(e) => {
           // Drawn at once, so the dependent list is ready for whoever reads the form next.
           if (isParent) flushSync(() => setParent(e.target.value));
-          onSelect?.(field.key, e.target);
         }}
       >
         {field.empty != null && !field.dependsOn && <option value="">{t(field.empty)}</option>}

@@ -21,6 +21,3 @@ export function type(selector: string, value: string) {
 export function click(selector: string) {
   fireEvent.click(one(selector));
 }
-/** Names sorted the way the pages sort them. */
-export const sortedNames = (names: string[], descending = false) =>
-  [...names].sort((a, b) => (descending ? -1 : 1) * a.localeCompare(b, 'en', { numeric: true, sensitivity: 'base' }));

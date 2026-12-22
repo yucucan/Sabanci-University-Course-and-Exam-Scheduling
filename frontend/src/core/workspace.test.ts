@@ -1,6 +1,6 @@
 // The workspace models on the Sabancı starting workspace, without drawing pages: the catalogue, import,
-// the starting checks, teaching blocks, staff and block policies, equality rules, exam proctors, the shared
-// fixture, and the spreadsheets.
+// the starting checks, teaching blocks, staff and block policies, equality rules, exam proctors and the shared
+// fixture.
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,23 +10,29 @@ import type { Exam, ExamWindow } from '../../../shared/workspace';
 
 let core: typeof import('../core/app.ts');
 let workspace: typeof import('./workspace.ts');
-let review: typeof import('./schedule-review.ts');
+let review: typeof import('./placement.ts');
 let exams: typeof import('./exams.ts');
-let sheets: typeof import('./spreadsheet-io.ts');
 let scheduleIssues: typeof import('./staff.ts').scheduleIssues;
 beforeAll(async () => {
   await boot();
   core = await import('./app.ts');
   workspace = await import('./workspace.ts');
-  review = await import('./schedule-review.ts');
+  review = await import('./placement.ts');
   exams = await import('./exams.ts');
-  sheets = await import('./spreadsheet-io.ts');
   ({ scheduleIssues } = await import('./staff.ts'));
 });
 
 const course = (code: string) => core.data.courses.find((c) => c.code === code)!;
 /** Runs a change on a copy of the workspace, and gives back what it returns. */
-const onCopy = <T>(change: () => T): T => review.inspectWorkspace(core.clone(core.data), change);
+const onCopy = <T>(change: () => T): T => {
+  const live = core.data;
+  core.setData(core.clone(live));
+  try {
+    return change();
+  } finally {
+    core.setData(live);
+  }
+};
 
 describe('the starting workspace', () => {
   test('holds the 40 foundational courses, with their catalogue details', () => {
@@ -61,10 +67,13 @@ describe('the starting workspace', () => {
     })).toBe(true);
   });
 
-  test('teaching blocks: three blocks run 08:40–11:30, and nothing is four blocks long', () => {
+  test('teaching blocks: three blocks run 08:40–11:30, and a four-hour lab of the Excel file can move too', () => {
     expect(workspace.teachingBlockCount('08:40', '11:30')).toBe(3);
     expect(review.configuredBlocks(170).some((s) => s.start === '08:40' && s.end === '11:30')).toBe(true);
-    expect(review.configuredBlocks(230)).toHaveLength(0);
+    expect(workspace.teachingBlockCount('08:40', '12:30')).toBe(0); // not offered for new classes
+    expect(review.unplacedMeetingDuration({ kind: 'Lab', pattern: '4', courseIndex: 0, blocks: 4 } as never)).toBe(230);
+    expect(review.unplacedMeetingDuration({ kind: 'Lab', pattern: '4', courseIndex: 0 } as never)).toBe(230);
+    expect(review.configuredBlocks(230).some((s) => s.start === '08:40' && s.end === '12:30')).toBe(true);
   });
 });
 
@@ -110,10 +119,7 @@ describe('schedule checks', () => {
     expect(findings.some((i) => i.title.includes('Match starts') && i.severity === 'warning')).toBe(true);
   });
 
-  test('surname ranges split the alphabet, and an unplaced 2+1 pattern splits into its meetings', () => {
-    const ranges = exams.splitSurnameRanges([{ examCapacity: 50 }, { examCapacity: 50 }] as Parameters<typeof exams.splitSurnameRanges>[0]);
-    expect(ranges).toHaveLength(2);
-    expect(ranges[1].endsWith('Z')).toBe(true);
+  test('an unplaced 2+1 pattern splits into its meetings', () => {
     const parts = review.unplacedPatternParts({ kind: 'Section', courseIndex: core.data.courses.findIndex((c) => c.code === 'CS201'), pattern: '2+1' } as Parameters<typeof review.unplacedPatternParts>[0]);
     expect(parts).toEqual([110, 50]);
   });
@@ -138,9 +144,3 @@ test('the shared two-room fixture: one proctor for two rooms is refused, two are
   expect(result.findings).toHaveLength(0);
 });
 
-test('the complete spreadsheets read back without errors', () => {
-  expect(sheets.universityCsvRows().filter((r) => r[0] === 'Time_Structure')).toHaveLength(75);
-  expect(sheets.stageSpreadsheet('inventory', sheets.csvString(sheets.inventoryColumns, sheets.universityCsvRows())).errors).toHaveLength(0);
-  const intake = sheets.csvString(sheets.intakeCsvFields.map(([label]) => label), sheets.departmentCsvRows());
-  expect(sheets.stageSpreadsheet('intake', intake).errors).toHaveLength(0);
-});

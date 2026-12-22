@@ -235,17 +235,19 @@ def section_info(c, kind, r, ctx):
         fromDate=r.get("fromDate") or c.get("fromDate"),
         toDate=r.get("toDate") or c.get("toDate"),
         weekAnchor=r.get("weekAnchor") if r.get("scheduleType") == "Biweekly" else None,
-        equipment=r.get("equipment", ""),
+        equipment=r.get("equipment") or "",
         roomType=c.get("classRequirements", "") if kind == "sections" else "",
         cohorts={(x["department"], x["term"]) for x in c.get("distributions", []) if x["percentage"] >= 50},
     )
 
 
-def relationship_rules(state):
+def relationship_rules(state, rel=None):
+    """Hard rules between classes. With academic blocks relaxed, groups added on the website are too."""
+    blocks_off = bool(rel) and rel["academicBlocks"] == "soft"
     rules = []
     for r in state["standardRules"]:
         bpol = r.get("blockPolicy") or "All-Pairs"
-        if r["type"] == "Different Time" and bpol in ("Off", "Soft (Weighted)"):
+        if r["type"] == "Different Time" and (blocks_off or bpol in ("Off", "Soft (Weighted)")):
             continue
         if r.get("enforcement", "Hard") == "Hard":
             rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), {bpol}))
@@ -504,7 +506,8 @@ def team_rule_breaks(course_rows, placed_lecs, block_courses, lec_counts):
 def course_run(state, settings, deadline):
     ctx = context(state)
     _, people, _, rooms = ctx
-    rules = relationship_rules(state)
+    rel = normalize_relaxations(settings)
+    rules = relationship_rules(state, rel)
     travel = travel_times(state)
     options = grid_options(state)
     w = weights(state, "course", settings, COURSE_WEIGHTS)
@@ -524,7 +527,6 @@ def course_run(state, settings, deadline):
         for r in tables(state, "course").get("time_grid", [])
     }
     margin = max(0, min(100, float(settings.get("capacityMargin", 0)))) / 100
-    rel = normalize_relaxations(settings)
     course_inputs = state.get("modelInputs", {}).get("course") or {}
     block_policies = course_inputs.get("blockPolicies") or {}
     block_weights = course_inputs.get("blockWeights") or {}
@@ -559,7 +561,7 @@ def course_run(state, settings, deadline):
         inf["_lecCount"] = lec_counts.get(c["code"], 1)
         infos[id(r)] = inf
         pattern_parts = str(r.get("pattern") or c.get("patterns") or "1").split(",")[0].split("+")
-        default_lengths = [int(v) for v in pattern_parts if v.strip().isdigit() and int(v) > 0]
+        default_lengths = [int(v) for v in pattern_parts if v.strip().isdecimal() and int(v) > 0]
         raw_parts = parts(r)
         if not r.get("day") and not r.get("additionalMeetings") and not r.get("blocks") and default_lengths:
             tot_b = sum(default_lengths)
@@ -570,7 +572,7 @@ def course_run(state, settings, deadline):
                 or (
                     max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
                     if p.get("end") and p.get("start")
-                    else (int(pattern_parts[idx]) if idx < len(pattern_parts) and pattern_parts[idx].strip().isdigit() else 1)
+                    else (int(pattern_parts[idx]) if idx < len(pattern_parts) and pattern_parts[idx].strip().isdecimal() else 1)
                 )
                 for idx, p in enumerate(raw_parts)
             ]
@@ -661,7 +663,7 @@ def course_run(state, settings, deadline):
             not has_fixed,
             (c["code"], k, r["name"]) not in boosted,
             sum(
-                room["capacity"] >= ceil(r["demand"] * (1 + margin))
+                room["capacity"] >= ceil(r["demand"] * (1 + margin) - 1e-9)
                 and set(filter(None, (r.get("equipment") or "").split(";")))
                 <= set(str(room.get("equipment", "")).split(";"))
                 for room in rooms.values()
@@ -694,7 +696,7 @@ def course_run(state, settings, deadline):
                     block_courses[g].add(c_item["code"])
     for c, kind, r in course_rows:
         base = infos[id(r)]
-        needed_seats = ceil(r["demand"] * (1 + margin))
+        needed_seats = ceil(r["demand"] * (1 + margin) - 1e-9)
         equip_req = set(filter(None, base["equipment"].split(";")))
         matching_rooms = [
             room
@@ -714,7 +716,7 @@ def course_run(state, settings, deadline):
                 key=lambda v: (-v["capacity"], v["code"]),
             )
         pattern = str(r.get("pattern") or c.get("patterns") or "1").split(",")[0].split("+")
-        lengths = [int(v) for v in pattern if v.strip().isdigit() and int(v) > 0]
+        lengths = [int(v) for v in pattern if v.strip().isdecimal() and int(v) > 0]
         if not r.get("day") and not r.get("additionalMeetings") and not r.get("blocks") and lengths:
             r["blocks"] = lengths[0]
             if len(lengths) > 1:
@@ -730,7 +732,7 @@ def course_run(state, settings, deadline):
                 max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
                 if p.get("end") and p.get("start")
                 else p.get("blocks")
-                or (int(pattern[idx]) if idx < len(pattern) and pattern[idx].strip().isdigit() else 1)
+                or (int(pattern[idx]) if idx < len(pattern) and pattern[idx].strip().isdecimal() else 1)
             )
             p["blocks"] = length
             # Earlier versions stored the lock on the record, where it outlived later moves.
@@ -1296,6 +1298,7 @@ def exam_run(state, settings, deadline):
                             info,
                         )
                     )
+    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
     exam_inputs = state.get("modelInputs", {}).get("exam") or {}
     grading_deadline = settings.get("gradingDeadline") or exam_inputs.get("gradingDeadline")
     max_grading_load = (
@@ -1346,7 +1349,7 @@ def exam_run(state, settings, deadline):
                 )
                 if shared_clash and not rel["examSoftConflicts"]:
                     continue
-                if inv and unavailable(people.get(inv, {}), day, start, end) and not rel["ignoreUnavailability"]:
+                if inv and unavailable(people.get(inv, {}), day, start, end, standard) and not rel["ignoreUnavailability"]:
                     continue
                 classes = [x for x in teaching[day] if x[0] < end and start < x[1] and active_on(x[5], d)]
                 if any(e["course"] == x[4] or inv and inv in x[3] for x in classes):
@@ -1355,7 +1358,7 @@ def exam_run(state, settings, deadline):
                 free = [
                     r
                     for r in rooms.values()
-                    if r["code"] not in taken and (rel["ignoreUnavailability"] or not unavailable(r, day, start, end))
+                    if r["code"] not in taken and (rel["ignoreUnavailability"] or not unavailable(r, day, start, end, standard))
                 ]
 
                 def cap(rm):
@@ -1386,7 +1389,7 @@ def exam_run(state, settings, deadline):
                     if entry.get("staff") and entry["room"] in secondary
                 }
                 if any(
-                    (not rel["ignoreUnavailability"] and unavailable(people.get(t, {}), day, start, end))
+                    (not rel["ignoreUnavailability"] and unavailable(people.get(t, {}), day, start, end, standard))
                     or any(t in proctors(o) for o in over)
                     or any(t in x[3] for x in classes)
                     for t in assigned_staff

@@ -119,7 +119,16 @@ class TeamModelTests(unittest.TestCase):
         again = process(dict(kind="import", state=result["candidate"], settings={}, upload=rooms))
         self.assertEqual(again["metrics"]["changed"], 0)
 
+    def _require_gurobi_env(self):
+        import gurobipy as gp
+
+        try:
+            M.gurobi_env()
+        except gp.GurobiError as err:
+            self.skipTest(f"Gurobi environment unavailable on host: {err}")
+
     def test_team_engine_places_everything_and_passes_the_website_checker(self):
+        self._require_gurobi_env()
         state = imported(team_sheets())
         result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
         self.assertEqual(result["metrics"]["unplaced"], 0)
@@ -204,6 +213,7 @@ class TeamModelTests(unittest.TestCase):
         self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
 
     def test_team_engine_keeps_builtin_weekend_placement_it_cannot_plan(self):
+        self._require_gurobi_env()
         # One person teaches six 3-hour sections; a 4-slot day holds one, so Monday to
         # Friday holds five. The built-in search may also use Saturday; the team model plans
         # weekdays only, and the sixth section keeps the built-in search's Saturday time.
@@ -277,6 +287,30 @@ class TeamModelTests(unittest.TestCase):
         sheets_soft = build_tables(state, {})[0]
         self.assertIn("B1", set(sheets_soft["academic_blocks"]["block"]))
         self.assertEqual(sheets_soft["soft_blocks"].to_dict("records"), [dict(block="B1", weight=80)])
+
+    def test_real_names_are_split_and_get_a_plain_address(self):
+        sheets = team_sheets()
+        sheets["sections"][1][3], sheets["sections"][2][3], sheets["sections"][3][3] = "Işıl Örnek", "Isil Ornek", "Işıl  Örnek"
+        people = imported(sheets)["instructors"]
+        self.assertEqual([(p["name"], p["surname"], p["email"]) for p in people], [
+            ("Işıl", "Örnek", "isil.ornek@import.invalid"), ("Isil", "Ornek", "isil.ornek.2@import.invalid"),
+        ])
+
+    def test_clash_weights_become_weighted_pairs(self):
+        from team_model import build_tables
+
+        state = imported(team_sheets())
+        state["modelInputs"]["course"]["clashWeights"] = [
+            {"courseA": "C1", "courseB": "C2", "weight": 70},
+            {"courseA": "C2", "courseB": "C1", "weight": 40},
+            {"courseA": "C1", "courseB": "GONE", "weight": 90},
+        ]
+        sheets = build_tables(state, {})[0]
+        self.assertEqual(sheets["soft_blocks"].to_dict("records"), [{"block": "CLASH C1 C2", "weight": 70}])
+        pair = sheets["academic_blocks"].query("block == 'CLASH C1 C2'")
+        self.assertEqual(sorted(pair["course"]), ["C1", "C2"])
+        result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 20}))
+        self.assertEqual(result["metrics"]["unplaced"], 0)
 
     def test_soft_block_allows_a_penalised_overlap(self):
         # C1 and C2 are single-section courses in block B1, fixed at the same time. As a hard

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createHmac } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -131,11 +132,27 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
     );
     assert.equal(unauthApi.status, 401);
 
-    // The sign-in page carries every theme and the script that applies the saved one.
+    // The sign-in page is in Turkish, or in English when that was chosen on the site.
+    const signIn = async (cookie: string) => (await request(port, 'GET', '/login', { Host: 'course-scheduling-dashboard.up.railway.app', Cookie: cookie })).body;
+    assert.match(await signIn(''), /<html lang="tr"[\s\S]*<h1>Giriş</);
+    assert.match(await signIn('defterdar-lang=en'), /<html lang="en"[\s\S]*<h1>Sign in</);
+    assert.match(await signIn('defterdar-lang=en'), /lang="en" aria-pressed="true"/);
+    // It carries every theme and the script that applies the saved one.
     const loginPage = await request(port, 'GET', '/login', hostHeader);
+    // The policy lets exactly this page's own style and script run.
+    const policy = String(loginPage.headers['content-security-policy']);
+    const own = [...loginPage.body.matchAll(/<(style|script)>([^]*?)<\/\1>/g)];
+    assert.equal(own.length, 4);
+    for (const [, tag, code] of own) assert.ok(policy.includes(createHash('sha256').update(code).digest('base64')), tag);
     assert.equal(loginPage.status, 200);
-    for (const theme of THEMES) assert.ok(loginPage.body.includes(`[data-theme="${theme}"] {`), theme);
+    for (const theme of THEMES) assert.ok(loginPage.body.includes(theme === 'light' ? ':root {' : `[data-theme="${theme}"] {`), theme);
     assert.match(loginPage.body, /localStorage\.getItem\('defterdar-theme'\)/);
+    // Its picture is open to everyone; nothing else under /login is.
+    const cover = await request(port, 'GET', '/login/cover.webp', hostHeader);
+    assert.equal(cover.status, 200);
+    assert.equal(cover.headers['content-type'], 'image/webp');
+    assert.equal((await request(port, 'GET', '/login/../index.html', hostHeader)).status, 302);
+    assert.equal((await request(port, 'GET', '/login/other', hostHeader)).status, 302);
 
     // 5 wrong password attempts trigger 429 throttle on 6th attempt using rightmost X-Forwarded-For IP
     // even when the leftmost spoofed IP changes on every request.

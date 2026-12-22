@@ -10,7 +10,7 @@ A local installation is one application instance per database folder on one comp
 
 | Area | Implementation |
 | --- | --- |
-| Website | React and TypeScript pages in English and Turkish. The course, classroom, teaching staff, rule, timetable, exam and feedback screens share the same navigation. Shared semesters supplies sign-in, invitations, imports, run review and revision history. |
+| Website | React and TypeScript pages in English: overview, timetable, problems, exams, courses, classrooms, teaching staff, rules, settings and help. |
 | Access | The app opens directly as **Local planner**. Browser profiles on this installation share semesters created under that identity. Optional named accounts have separate memberships. The API checks the active planner’s role for each semester operation. |
 | Storage | SQL tables hold access controls, job leases and revision metadata. Each revision contains a complete workspace in JSONB. Stable IDs identify editable records when concurrent changes are merged. |
 | Collaboration | The server merges edits to different records and reports conflicts on overlapping edits. A browser draft can be retried or exported. Undo records a new revision and retains unrelated changes when possible. |
@@ -30,17 +30,16 @@ npm run setup:local
 npm start
 ```
 
-Open [Shared semesters](http://127.0.0.1:3000/#semesters). Keep the terminal open. Once the dependencies are installed, ordinary use, workbook imports, scheduling and sign-in all run offline. Stop the application with Ctrl+C before closing the terminal. On later visits use `npm start`.
+Open http://127.0.0.1:3000. Keep the terminal open. Once the dependencies are installed, everything runs offline. Stop the application with Ctrl+C before closing the terminal. On later visits use `npm start`.
 
-1. Open **Shared semesters**. On a fresh browser, **Local planner** is ready to use immediately. On the first start an empty database is filled with a Fall 2026 semester: the prepared workbook semester when it exists (see the next section), otherwise the BannerWeb timetable of Fall 2026-2027. Choose it and select **Open semester**. A browser already signed in to a named account keeps that account until sign-out or session expiry.
-2. To start another one, create a semester. Leave **Copy current workspace** unchecked for a clean import. **Historical BannerWeb archive** loads any past term. Select it to migrate the open demo or an existing browser workspace.
-3. To share a semester with a named account, the owner creates a single-use editor or viewer invitation. In another profile, choose **Use a planner account**, sign in, paste the code under **Invitation code**, and click **Join semester**. The same invitation flow lets a named owner grant **Local planner** access to an older semester. Invitations expire after seven days.
-4. Open **Courses**, **Teaching staff**, **Classrooms**, **Rules** or **Exams** to edit records. The header identifies the active semester and saved revision. **Refresh semester** loads changes made by another profile. **Return to local workspace** reopens the personal browser demo.
-5. If a save conflicts, download the draft before choosing **Discard draft and reload**. For a temporary connection failure, keep the tab open and retry. A pending draft is retained in that tab's session storage when the browser permits it.
+1. The open semester's name is at the top left. Its menu switches between semesters and holds **New semester**, **Update from Excel**, **Change history**, **Rename** and **Delete semester**.
+2. **New semester** reads a course file, or a course and an exam file dropped together. **Download the sample file** gives one to try or to fill in.
+3. Every change is saved at once. If one cannot be saved, the page says so and offers **Save again**. **Undo** takes back the last change.
+4. **Settings**, **Backup** downloads all semesters as one file, and loads them on another computer.
 
 ## Start with the supplied Fall 2026 data
 
-The two November workbooks, `Course_Data_Fall2026.xlsx` and `Exam_Data_Fall2026.xlsx`, can be turned into one starter workspace with the command below. It writes `local-imports/semester-874cb788d0b0.json`. When this file exists before the first start, the app opens it as **Fall 2026 · Sabancı University**. Otherwise, in **Shared semesters**, type a semester name, choose this file under **Or choose workspace JSON**, then select **Create semester**. The database records the current planner as its owner. The starter preserves published course placements and unassigned exams. Candidate schedules still require review and Apply.
+The two November workbooks, `Course_Data_Fall2026.xlsx` and `Exam_Data_Fall2026.xlsx`, can be turned into one starter workspace with the command below. It writes `local-imports/semester-874cb788d0b0.json`. When this file exists before the first start, the app opens it as **Fall 2026 · Sabancı University**. Otherwise load it under **Settings**, **Backup**, **Load a backup**. The starter preserves published course placements and unassigned exams. Candidate schedules still require review and Apply.
 
 The generated starter is excluded from Git. The source workbooks are included in the November reference directory. From the repository root, run the following in PowerShell. The command prints the path to select in the browser.
 
@@ -50,13 +49,11 @@ npm run semester:prepare -- "25 november new models data codes/Course_Data_Fall2
 
 ## Import, schedule, compare and recover a revision
 
-1. In **Shared semesters**, choose a workbook (course, exam, team model or the university's room list) and select **Preview workbook**. The import limits are 2 MB compressed and 32 MB expanded. The workbook and its data stay on this computer.
-2. Open **Review** when the worker finishes. Examine source row counts, changed records and findings. **Apply reviewed result** creates a revision. An invalid workbook leaves the prior revision intact. Reimport of identical source bytes reports zero changes.
-3. Course runs read the enabled sections and connected activities. In **Schedule planning**, generate a shared candidate. In **Shared semesters** you can choose the scheduler, set the time budget, freeze course times, provide a seat margin, and override scheduling weights. The course report includes placement counts, moved times and rooms, unused seat-blocks and the input baseline.
-4. Add midterms and finals under **Exams**. Enter demand, duration, room preference and any confirmed cohort identifiers. Allowed exam windows are under the exam list. The Fall 2026 preset adds four final periods per day from January 4 through January 13, 2027.
-5. Use **Allocate rooms and times** for exam placement. Weekly teaching conflict checks are on by default. For a finals-only period after teaching has ended, clear this option. The report shows per-room seats, student counts and uncovered proctor assignments. Pairwise enrollment estimates support spacing decisions. Confirmed group membership enables daily-limit checks for the covered groups.
-6. Two runs of the same kind against the same revision can be compared. Review the first, then select **Compare** on the other. A later edit invalidates the earlier preview for Apply. Generation, cancellation, comparison and review do not change the semester.
-7. **Revision history** records the actor and timestamp. **Download revision** exports a specific state with its schema version, revision and time zone. **Undo change** reverses a revision where later edits allow it. Whole-workspace JSON imports and existing inventory and intake CSV workflows remain available.
+1. Load a workbook through **New semester** or **Update from Excel** (course, exam, team model or the university's room list; at most 2 MB compressed and 32 MB expanded). The page shows what was read, and nothing changes until it is accepted. A meeting without a time, a room outside the room list and a section without an instructor are accepted and reported.
+2. **Create timetable** on the Timetable page starts a run. By default published places stay, and only classes in a conflict or without a place move; starting again from nothing is the other choice. The Rules page holds what the run must follow and how much each preference counts.
+3. The result is compared with the present timetable. **Use the new timetable** applies it as one change that Undo takes back; **Keep the current timetable** drops it.
+4. On the Exams page set the **Exam periods**, add exams or load them from Excel, then **Place exams**.
+5. **Change history** lists every change. **Export** gives the semester as Excel in the layout it came in, the timetable as PDF, and the exam list as Excel. Midterms, placed exam times and proctors are only in the exam list and the backup.
 
 ### Optional planner sign-in
 
@@ -81,12 +78,12 @@ Expand **Room optimization** in the run review to see the model size, solver ver
 
 ### Team model engine and team workbooks
 
-A course run can use one of two schedulers. Choose it under **Course scheduler** in **Shared semesters**.
+A course run can use one of two schedulers. The site uses the team model when Gurobi has a licence here (**Settings**, **Timetable maker**), and the built-in search otherwise.
 
 * **Built-in search (fast)** is the time search and HiGHS room stage described above. Its default rules now match the team model (**Team model rule**). Within an academic block, the sections every block student must attend never overlap: the only lecture of a single-section course, and a course's only recitation, lab or discussion of its type. For multi-section courses, block students must find seats in lecture sections that do not clash with each other. A recitation, lab or discussion never overlaps a lecture of its own course. **Stricter** keeps the earlier rule that covered every section and every pair. **Soft** turns block overlaps into penalties. Single blocks can be set to **Soft (Weighted)** or **Off** under **Rules**, and both schedulers follow that.
 * **Team model** runs `model/comet_sighted.py` (see [model/README.md](../model/README.md)) through `prototype/team_model.py`. It uses Gurobi only and needs a full licence (the `GRB_WLSACCESSID`, `GRB_WLSSECRET` and `GRB_LICENSEID` environment variables, or `gurobi.lic`). Without a usable licence the run stops and the review says why. The time limit is up to 900 seconds, and choosing the team model suggests 300. A quick built-in search runs first and gives the solver a starting timetable, so even a short run returns a usable timetable. More time lowers the objective. The review shows a **Team model** panel with the solver, objective, gap, the model's own check, block feasibility and soft-rule counts. The website's independent checker still runs before **Apply**. `TEAM_MODEL_ROOM_CLASSES` (default 8) limits each section to its smallest fitting room classes.
 
-**Preview workbook** also accepts the team model's workbook (`veri_s*.xlsx`: `time_grid` with `slot`/`start`, `sections` with `distribution`/`enrollment`/`room_req`, `meeting` numbered from 1). It also accepts the university classroom list (`BUILDING CODE`, `ROOM CODE`, `CATEGORY`, `CAPACITY`). A team workbook creates unplaced sections. The team model engine reads its `prerequisites`, `block_enrollment`, `order_required`, `order_exceptions` and `faculty_hours` sheets. The room list updates or adds rooms as `BUILDING CODE` (for example `FENS G032`), with the official capacity and category. Laboratories get the `lab` equipment. Rooms already used in the semester but missing from the list are kept and reported.
+**New semester** also accepts the team model's workbook (`veri_s*.xlsx`: `time_grid` with `slot`/`start`, `sections` with `distribution`/`enrollment`/`room_req`, `meeting` numbered from 1). It also accepts the university classroom list (`BUILDING CODE`, `ROOM CODE`, `CATEGORY`, `CAPACITY`). A team workbook creates unplaced sections. The team model engine reads its `prerequisites`, `block_enrollment`, `order_required`, `order_exceptions` and `faculty_hours` sheets. The room list updates or adds rooms as `BUILDING CODE` (for example `FENS G032`), with the official capacity and category. Laboratories get the `lab` equipment. Rooms already used in the semester but missing from the list are kept and reported.
 
 Verified on December 13, 2026: `veri_s0.4.xlsx` with the 79 real classrooms placed 348/348 sections with the built-in search (0 violations). The team model placed 348/348 with HiGHS in about 9 minutes (0 website violations, model check passed, all blocks feasible). `veri_s1.0.xlsx` (632 sections) placed 632/632 with both engines. With HiGHS and 600 seconds, the team model kept the built-in start, because HiGHS did not finish the root LP. A full Gurobi licence is needed to improve the start. With the 79 real classrooms, `veri_s1.0` cannot be scheduled at all. The precheck shows this in about a second: 70 lab sections have more than 24 students, need 140 lab hours, and fit only in the two large labs (FENS 1033 and FENS G049/G050), which offer 2 × 54 = 108 hours. The built-in search places 612/632 sections.
 

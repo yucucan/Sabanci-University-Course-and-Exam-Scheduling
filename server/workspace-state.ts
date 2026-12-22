@@ -35,8 +35,21 @@ export function emptyWorkspace(): Workspace {
   return Object.fromEntries(workspaceSchema.WORKSPACE_TABLE_KEYS.map((k) => [k, []])) as unknown as Workspace;
 }
 
+// PostgreSQL cannot store a NUL character or half of a surrogate pair.
+export const storable = (text: string) => !text.includes('\0') && !/\p{Surrogate}/u.test(text);
+function assertStorable(value: unknown): void {
+  if (typeof value === 'string') {
+    if (!storable(value)) throw Error('A text contains an invalid character: ' + JSON.stringify(value.slice(0, 60)));
+  } else if (value && typeof value === 'object')
+    for (const [key, item] of Object.entries(value)) {
+      assertStorable(key);
+      assertStorable(item);
+    }
+}
+
 export function checked(input: unknown): Workspace {
   try {
+    assertStorable(input);
     const state = JSON.parse(
       JSON.stringify(
         workspaceSchema.validateWorkspaceImport(input, { exampleCourses: getExampleCourses() }),

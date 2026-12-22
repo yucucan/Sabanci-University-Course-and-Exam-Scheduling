@@ -32,6 +32,7 @@ export async function boot(fixture: Fixture = 'sabanci', storage: Storage = {}) 
   // The data scripts set window.EXAMPLE_DATA and the rest, as classic scripts do.
   for (const script of fixture === 'small' ? ['data.js'] : scripts) (0, eval)(readFileSync(join(FRONTEND, script), 'utf8'));
   localStorage.clear();
+  localStorage.setItem('defterdar-lang', 'en');
   const saved = typeof storage === 'function' ? storage(JSON.parse(JSON.stringify(window.EXAMPLE_DATA))) : storage;
   for (const [key, value] of Object.entries(saved)) localStorage.setItem(key, value);
   await import('../main.tsx');

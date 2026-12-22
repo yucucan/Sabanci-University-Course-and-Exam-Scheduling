@@ -8,6 +8,8 @@ from openpyxl import Workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import relaxations
+import room_stage
 import scenario_report
 import section_evidence
 import semester
@@ -125,6 +127,36 @@ class TeacherFeaturesTest(unittest.TestCase):
         placed = state["exams"][0]
         self.assertEqual(placed.get("date"), "2027-01-05")
         self.assertEqual(semester_check.verify_exams(state, {}), [])
+
+    def test_exam_availability_follows_an_hourly_grid(self):
+        # On an hourly grid "1-9" blocks Tuesday 09:00-10:00, so it reaches an exam that ends at 09:30.
+        def semester_with(blocked, **exam):
+            state = _base_course_state()
+            state["timeStructure"] = [
+                {"day": d, "start": f"{h:02}:00", "end": f"{h + 1:02}:00"} for d in ("Monday", "Tuesday") for h in range(8, 17)
+            ]
+            state["classrooms"] = state["classrooms"][:1]
+            state["instructors"] = state["instructors"][:1]
+            state[blocked][0]["availability"] = {"1-9": "Unavailable"}
+            state["examWindows"] = [{"type": "Final", "date": "2027-01-05", "start": "08:00", "end": "09:30"}]
+            email = state["instructors"][0]["email"]
+            state["exams"] = [{"course": "CS201", "type": "Final", "duration": 90, "demand": 10, "invigilator": email, **exam}]
+            return state
+
+        room = _base_course_state()["classrooms"][0]["code"]
+        at = {"date": "2027-01-05", "start": "08:00", "end": "09:30", "classroom": room}
+        for blocked in ("classrooms", "instructors"):
+            with self.subTest(blocked=blocked):
+                self.assertTrue(any("unavailable" in e for e in semester_check.verify_exams(semester_with(blocked, **at), {})))
+                state = semester_with(blocked)
+                semester.exam_run(state, {"avoidTeaching": False}, float("inf"))
+                self.assertFalse(state["exams"][0].get("date"))
+                placed = semester_with(blocked, **at)
+                report = relaxations.audit_exam_relaxations(placed, placed, {"relaxations": {"ignoreUnavailability": True}})
+                self.assertEqual(report["totalExceptions"], 1)
+        placed = semester_with("classrooms", **at)
+        item = next(room_stage.exam_items(placed, placed, {"avoidTeaching": False}, {"room": 1}))
+        self.assertEqual(item["costs"], {})
 
     def test_block_policy_off_and_soft_weighted_and_clash_weights(self):
         state = _base_course_state()

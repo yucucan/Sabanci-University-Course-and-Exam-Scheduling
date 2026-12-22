@@ -14,7 +14,29 @@ function interpreter() {
   );
 }
 const ERROR_MARK = 'DEFTERDAR-ERROR: ';
-export function calculate(input: unknown, signal: AbortSignal): Promise<Record<string, any>> {
+export const calculate = (input: unknown, signal: AbortSignal) => python('prototype/run_job.py', input, signal);
+/** The rules a result breaks once it is merged with later edits, without those broken before. */
+export const newConflicts = async (input: unknown): Promise<string[]> =>
+  (await python('prototype/check_merge.py', input, AbortSignal.timeout(60_000))).conflicts;
+
+type SolverStatus = Record<string, any>;
+let checking: Promise<SolverStatus> | null = null;
+let known: { status: SolverStatus; until: number } | null = null;
+/** Whether the timetable maker (Gurobi) can run here: { ready, reason }. The check starts a process that
+ *  takes a licence, so callers share one check, and its answer is kept for a while. */
+export function solverStatus(fresh = false): Promise<SolverStatus> {
+  if (checking) return checking;
+  if (!fresh && known && Date.now() < known.until) return Promise.resolve(known.status);
+  checking = python('prototype/solver_status.py', null, AbortSignal.timeout(60_000))
+    .catch((): SolverStatus => ({ ready: false, reason: 'missing' }))
+    .then((status) => {
+      known = { status, until: Date.now() + (status.ready ? 600_000 : 60_000) };
+      return status;
+    })
+    .finally(() => { checking = null; });
+  return checking;
+}
+function python(script: string, input: unknown, signal: AbortSignal): Promise<Record<string, any>> {
   return new Promise((resolve, reject) => {
     const env: NodeJS.ProcessEnv = { PYTHONUTF8: '1' };
     for (const k of [
@@ -37,7 +59,7 @@ export function calculate(input: unknown, signal: AbortSignal): Promise<Record<s
       'TEAM_MODEL_ROOM_CLASSES',
     ])
       if (process.env[k]) env[k] = process.env[k];
-    const proc = spawn(interpreter(), ['prototype/run_job.py'], { signal, windowsHide: true, env });
+    const proc = spawn(interpreter(), [script], { signal, windowsHide: true, env });
     const output: Buffer[] = [];
     let size = 0,
       detail = '';
@@ -91,6 +113,7 @@ export async function runNext(db: Database, stop?: AbortSignal) {
   // Shutting down (Ctrl+C) stops the solver at once; the job is handed back for the next start.
   const shutdown = () => controller.abort();
   stop?.addEventListener('abort', shutdown, { once: true });
+  if (stop?.aborted) shutdown(); // it arrived while the job was being claimed
   // The lease lasts 60 seconds and is renewed every 10: a few failed renewals in a row (a busy or
   // briefly unreachable database) are tolerated; a lost lease (another worker) stops at once.
   let missedBeats = 0;
@@ -107,6 +130,7 @@ export async function runNext(db: Database, stop?: AbortSignal) {
     }
   }, 10_000);
   try {
+    controller.signal.throwIfAborted();
     const revision = await db.query('SELECT state FROM defterdar.revisions WHERE term=$1 AND revision=$2', [
       job.term,
       job.revision,

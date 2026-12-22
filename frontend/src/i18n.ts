@@ -1,27 +1,28 @@
 // The app's language and its labels. Every label has a key in the English catalogue
-// (src/i18n/en.ts), and the Turkish catalogue (src/i18n/tr.ts) gives the text it has; anything it
-// lacks is shown in English. Pages call t('key') while they draw, so a language change redraws
-// them (render(), from the EN/TR switch in src/core/ui-enhancements.ts).
+// (src/i18n/en.ts) and in the Turkish one (src/i18n/tr.ts). The workspace and the record dialog call
+// t('key'); the pages' own texts are in src/site/text.ts.
 import { en, type MessageKey } from './i18n/en.ts';
 import { tr } from './i18n/tr.ts';
 
 export type { MessageKey };
 export type Lang = 'en' | 'tr';
 
-const LANG_KEY = 'defterdar-lang';
-let lang: Lang = 'en';
-try {
-  const saved = localStorage.getItem(LANG_KEY);
-  if (saved === 'en' || saved === 'tr') lang = saved;
-} catch (_) {}
-
-export const getLang = (): Lang => lang;
-
-/** Shows the app in this language from the next render() on, and remembers it in this browser. */
-export function setLang(next: Lang) {
-  lang = next;
-  try { localStorage.setItem(LANG_KEY, next); } catch (_) {}
+// The site opens in Turkish until English is chosen in Settings. index.html reads the same key before
+// the first paint, and the sign-in page (server/app-gate.ts) the cookie of the same name.
+const KEY = 'defterdar-lang';
+function saved(): Lang {
+  try { return localStorage.getItem(KEY) === 'en' ? 'en' : 'tr'; } catch (_) { return 'tr'; }
 }
+let lang: Lang = saved();
+export const setLang = (next: Lang): void => { lang = next; };
+/** Settings: changes the language and keeps the choice. */
+export function chooseLang(next: Lang): void {
+  setLang(next);
+  document.documentElement.lang = next;
+  try { localStorage.setItem(KEY, next); } catch (_) {}
+  document.cookie = `${KEY}=${next}; path=/; max-age=31536000; samesite=lax`;
+}
+export const getLang = (): Lang => lang;
 
 /** The label for key in the current language; {name} in it is replaced by params.name. */
 export function t(key: MessageKey, params?: Record<string, string | number>): string {
@@ -64,12 +65,6 @@ const ROLE_KEYS: Record<string, MessageKey> = {
 /** A staff role or class assignment (a StaffRole, or Lead instructor) in the current language. */
 export const tRole = (role: string): string => (ROLE_KEYS[role] ? t(ROLE_KEYS[role]) : role);
 
-const AVAILABILITY_KEYS: Record<string, MessageKey> = {
-  Available: 'availability.available',
-  Preferred: 'availability.preferred',
-  Unavailable: 'availability.unavailable',
-};
-
 const OPTION_KEYS: Record<string, MessageKey> = {
   'Not specified': 'field.optNotSpecified', Planned: 'field.optPlanned', Open: 'field.optOpen', Closed: 'field.optClosed',
   Required: 'field.optRequired', 'Not required': 'field.optNotRequired',
@@ -89,5 +84,3 @@ const OPTION_KEYS: Record<string, MessageKey> = {
 export const tOption = (value: string): string =>
   OPTION_KEYS[value] ? t(OPTION_KEYS[value]) : ROLE_KEYS[value] ? t(ROLE_KEYS[value]) : DAY_KEYS[value] || /^[A-Z]+DAY$/.test(value) ? tDay(value) : value;
 
-/** A weekly availability value (Available, Preferred or Unavailable) in the current language. */
-export const tAvailability = (state: string): string => (AVAILABILITY_KEYS[state] ? t(AVAILABILITY_KEYS[state]) : state);

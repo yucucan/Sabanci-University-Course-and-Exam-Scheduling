@@ -7,6 +7,9 @@ tests
 docs
 25 november new models data codes
 local-imports/past-semesters/suchedule
+local-backups
+local-restored*
+.local-runtime
 **/__pycache__
 *.zip
 *.pdf
