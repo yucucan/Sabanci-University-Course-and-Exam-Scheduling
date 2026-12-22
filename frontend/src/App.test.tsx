@@ -57,7 +57,7 @@ describe('language', () => {
     expect(localStorage.getItem('defterdar-lang')).toBe('tr');
     expect(document.documentElement.lang).toBe('tr');
     expect(sidebarCourses()).toBe('Dersler');
-    expect(document.getElementById('theme-toggle')!.textContent).toBe('☾ Koyu');
+    expect(document.getElementById('theme-toggle')!.textContent).toBe('Tema ▾');
 
     app.route('courses');
     expect(heading()).toBe('Dersler');

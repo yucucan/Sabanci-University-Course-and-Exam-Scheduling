@@ -1,60 +1,318 @@
-/* Sabancı University · Defterdar Ledger — Warm Limestone, Anatolian Ink-Navy, Mineral Cobalt & Botanical Sage. */
-:root {
+/* Sabancı University · Defterdar. Every colour on the site is a token below, and a theme is one block of
+   tokens: to add one, copy a block, name it in src/core/themes.ts and give it a label in src/i18n.
+   src/core/themes.test.ts checks that each block is complete and that its text is readable.
+
+   The names come from the first palette; what they are for:
+     --blue            the accent: buttons, links, lectures       --on-accent     text on the accent
+     --turquoise-tint  the accent's pale fill                     --navy          strong text
+     --violet          labs          --emerald  free, available, saved
+     --amber           warnings      --pink     errors, delete, conflicts
+     --hero-1..3       the Overview banner, light text on it      --heat-1..4     emptiest to fullest */
+/* Ledger: warm limestone, ink navy, mineral cobalt and sage. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
   --ink: #171c26;
   --navy: #142136;
-  --sidebar-bg: #111b2b;
-  --sidebar-bg-end: #192940;
+  --muted: #626773;
+  --surface: #f5f4ef;
+  --card: #ffffff;
+  --card-subtle: #faf9f5;
+  --header-bg: #faf9f5eb;
+  --border: #e3e0d6;
+  --border-strong: #cdc8ba;
   --blue: #244f9e;
   --blue-hover: #1d4082;
+  --on-accent: #ffffff;
   --turquoise-tint: #eef3fb;
-  --pink: #b9382c;
-  --pink-tint: #fdf1ef;
+  --ice: #9fbce8;
   --violet: #5e4396;
   --violet-tint: #f5f2fc;
   --emerald: #1f6f5c;
   --emerald-tint: #eef7f4;
   --amber: #b45309;
   --amber-tint: #fef6ea;
-  --surface: #f5f4ef;
-  --card: #ffffff;
-  --card-subtle: #faf9f5;
-  --header-bg: rgba(250, 249, 245, 0.92);
-  --border: #e3e0d6;
-  --border-strong: #cdc8ba;
-  --muted: #626773;
-  --on-accent: #ffffff;
-  --ice: #9fbce8;
-  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'Newsreader Variable', 'Newsreader', 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  font-family: var(--font-sans);
-  font-size: 14px;
-  -webkit-font-smoothing: antialiased;
+  --pink: #b9382c;
+  --pink-tint: #fdf1ef;
+  --sidebar-bg: #111b2b;
+  --sidebar-bg-end: #192940;
+  --sidebar-ink: #cbd5e1;
+  --sidebar-muted: #8f9db2;
+  --sidebar-accent: #7aa3f0;
+  --hero-1: #111b2b;
+  --hero-2: #192b47;
+  --hero-3: #244f9e;
+  --heat-1: #dbeafe;
+  --heat-2: #93c5fd;
+  --heat-3: #244f9e;
+  --heat-4: #142136;
+  --heat-low-ink: #1e3a8a;
+  --heat-high-ink: #ffffff;
+  --toast: #182334;
 }
 
-:root[data-theme="dark"] {
+/* İznik: white glaze, cobalt line and turquoise fill, after the tiles. */
+[data-theme="iznik"] {
+  color-scheme: light;
+  --ink: #12263a;
+  --navy: #0f3560;
+  --muted: #546774;
+  --surface: #eff5f6;
+  --card: #ffffff;
+  --card-subtle: #f6fafb;
+  --header-bg: #f8fbfceb;
+  --border: #d3e1e5;
+  --border-strong: #aec5cc;
+  --blue: #0a6f82;
+  --blue-hover: #07596a;
+  --on-accent: #ffffff;
+  --turquoise-tint: #e4f3f5;
+  --ice: #a5dbe3;
+  --violet: #33519f;
+  --violet-tint: #eef1fa;
+  --emerald: #2c6e36;
+  --emerald-tint: #ecf6ec;
+  --amber: #9a5200;
+  --amber-tint: #fdf4e3;
+  --pink: #b5361f;
+  --pink-tint: #fdf0ec;
+  --sidebar-bg: #0e2f63;
+  --sidebar-bg-end: #0d4574;
+  --sidebar-ink: #d5e4f0;
+  --sidebar-muted: #a3bcd3;
+  --sidebar-accent: #5fd0dc;
+  --hero-1: #0e2f63;
+  --hero-2: #0d4a78;
+  --hero-3: #0a6f82;
+  --heat-1: #d3edf0;
+  --heat-2: #8fd0d9;
+  --heat-3: #0a6f82;
+  --heat-4: #0e2f63;
+  --heat-low-ink: #0f3560;
+  --heat-high-ink: #ffffff;
+  --toast: #0e2f63;
+}
+
+/* Erguvan: the Judas-tree blossom of an Istanbul spring, on plum bark. */
+[data-theme="erguvan"] {
+  color-scheme: light;
+  --ink: #2a1524;
+  --navy: #4d1a3e;
+  --muted: #715f6b;
+  --surface: #faf5f8;
+  --card: #ffffff;
+  --card-subtle: #fcf8fa;
+  --header-bg: #fdf9fbeb;
+  --border: #ead9e3;
+  --border-strong: #d3b6c7;
+  --blue: #9c2468;
+  --blue-hover: #7f1b54;
+  --on-accent: #ffffff;
+  --turquoise-tint: #fbebf4;
+  --ice: #edb8d5;
+  --violet: #3c5a9c;
+  --violet-tint: #eef2fb;
+  --emerald: #2a6b50;
+  --emerald-tint: #edf6f1;
+  --amber: #96540a;
+  --amber-tint: #fdf4e6;
+  --pink: #b03a14;
+  --pink-tint: #fdf0ea;
+  --sidebar-bg: #35132b;
+  --sidebar-bg-end: #551d45;
+  --sidebar-ink: #ecd6e3;
+  --sidebar-muted: #c39db3;
+  --sidebar-accent: #f08fc0;
+  --hero-1: #35132b;
+  --hero-2: #5c1e4a;
+  --hero-3: #9c2468;
+  --heat-1: #f8d9e9;
+  --heat-2: #eba3c8;
+  --heat-3: #9c2468;
+  --heat-4: #4d1a3e;
+  --heat-low-ink: #4d1a3e;
+  --heat-high-ink: #ffffff;
+  --toast: #4d1a3e;
+}
+
+/* High contrast: black on white, with strong borders for low vision and projectors. */
+[data-theme="contrast"] {
+  color-scheme: light;
+  --ink: #000000;
+  --navy: #000000;
+  --muted: #333333;
+  --surface: #ffffff;
+  --card: #ffffff;
+  --card-subtle: #f2f2f2;
+  --header-bg: #ffffff;
+  --border: #6b6b6b;
+  --border-strong: #000000;
+  --blue: #0a35a8;
+  --blue-hover: #062270;
+  --on-accent: #ffffff;
+  --turquoise-tint: #e6ecff;
+  --ice: #ffffff;
+  --violet: #5a1a8c;
+  --violet-tint: #f5eaff;
+  --emerald: #00542e;
+  --emerald-tint: #e3f7ec;
+  --amber: #7a3b00;
+  --amber-tint: #fff3dc;
+  --pink: #a30000;
+  --pink-tint: #ffeaea;
+  --sidebar-bg: #000000;
+  --sidebar-bg-end: #000000;
+  --sidebar-ink: #ffffff;
+  --sidebar-muted: #dedede;
+  --sidebar-accent: #ffd60a;
+  --hero-1: #000000;
+  --hero-2: #000000;
+  --hero-3: #0a35a8;
+  --heat-1: #d6e0ff;
+  --heat-2: #9db6ff;
+  --heat-3: #0a35a8;
+  --heat-4: #000000;
+  --heat-low-ink: #000000;
+  --heat-high-ink: #ffffff;
+  --toast: #000000;
+}
+
+/* Night: the ledger after hours. */
+[data-theme="dark"] {
+  color-scheme: dark;
   --ink: #e8ecf2;
   --navy: #dce6f7;
-  --sidebar-bg: #0a1019;
-  --sidebar-bg-end: #101928;
-  --blue: #5f8fe8;
-  --blue-hover: #7aa3f0;
-  --turquoise-tint: rgba(95, 143, 232, 0.16);
-  --pink: #eb6b5e;
-  --pink-tint: rgba(235, 107, 94, 0.16);
-  --violet: #a98ef0;
-  --violet-tint: rgba(169, 142, 240, 0.16);
-  --emerald: #44b59a;
-  --emerald-tint: rgba(68, 181, 154, 0.16);
-  --amber: #eab308;
-  --amber-tint: rgba(234, 179, 8, 0.14);
+  --muted: #98a4b8;
   --surface: #0e131b;
   --card: #151d29;
   --card-subtle: #1a2433;
-  --header-bg: rgba(21, 29, 41, 0.92);
+  --header-bg: #151d29eb;
   --border: #253042;
   --border-strong: #36455e;
-  --muted: #98a4b8;
+  --blue: #6b98ec;
+  --blue-hover: #8ab0f4;
+  --on-accent: #0b1424;
+  --turquoise-tint: #1f2f4c;
   --ice: #8bb0e8;
+  --violet: #b39bf3;
+  --violet-tint: #2b2946;
+  --emerald: #4fc0a5;
+  --emerald-tint: #1b3539;
+  --amber: #eab308;
+  --amber-tint: #332f25;
+  --pink: #f07d71;
+  --pink-tint: #37282f;
+  --sidebar-bg: #0a1019;
+  --sidebar-bg-end: #101928;
+  --sidebar-ink: #cbd5e1;
+  --sidebar-muted: #8593aa;
+  --sidebar-accent: #7aa3f0;
+  --hero-1: #111b2b;
+  --hero-2: #192b47;
+  --hero-3: #244f9e;
+  --heat-1: #223556;
+  --heat-2: #35558f;
+  --heat-3: #6b98ec;
+  --heat-4: #bcd3fb;
+  --heat-low-ink: #eff6ff;
+  --heat-high-ink: #0b1424;
+  --toast: #26344b;
+}
+
+/* Bosphorus: deep water at dusk, with a ferry-light turquoise. */
+[data-theme="bosphorus"] {
+  color-scheme: dark;
+  --ink: #e2f0f0;
+  --navy: #d0ecec;
+  --muted: #95b5b7;
+  --surface: #07191c;
+  --card: #0d2428;
+  --card-subtle: #123036;
+  --header-bg: #0d2428eb;
+  --border: #1f444b;
+  --border-strong: #346770;
+  --blue: #45c4c3;
+  --blue-hover: #74d8d6;
+  --on-accent: #04211f;
+  --turquoise-tint: #15393d;
+  --ice: #8ad9d8;
+  --violet: #b9a8f4;
+  --violet-tint: #28304a;
+  --emerald: #86d183;
+  --emerald-tint: #1c3d30;
+  --amber: #e8b84a;
+  --amber-tint: #333420;
+  --pink: #f38c7c;
+  --pink-tint: #392c2e;
+  --sidebar-bg: #041114;
+  --sidebar-bg-end: #0a2429;
+  --sidebar-ink: #cbe0e0;
+  --sidebar-muted: #80a0a3;
+  --sidebar-accent: #45c4c3;
+  --hero-1: #06181c;
+  --hero-2: #0b3238;
+  --hero-3: #116068;
+  --heat-1: #17434a;
+  --heat-2: #1f656b;
+  --heat-3: #45c4c3;
+  --heat-4: #b4efec;
+  --heat-low-ink: #e2f7f6;
+  --heat-high-ink: #04211f;
+  --toast: #184048;
+}
+
+/* Turkish coffee: dark roast and foam, with a copper cezve. */
+[data-theme="coffee"] {
+  color-scheme: dark;
+  --ink: #f3e8dc;
+  --navy: #f7dfc2;
+  --muted: #bfab98;
+  --surface: #1a1310;
+  --card: #251b16;
+  --card-subtle: #2f231c;
+  --header-bg: #251b16eb;
+  --border: #45352b;
+  --border-strong: #6b5648;
+  --blue: #e0a458;
+  --blue-hover: #ecbb7c;
+  --on-accent: #2a1705;
+  --turquoise-tint: #3e2c1c;
+  --ice: #ecc48f;
+  --violet: #c1aeee;
+  --violet-tint: #372d3a;
+  --emerald: #95c793;
+  --emerald-tint: #2b3526;
+  --amber: #f1d35f;
+  --amber-tint: #3b3220;
+  --pink: #f39280;
+  --pink-tint: #42291f;
+  --sidebar-bg: #120c09;
+  --sidebar-bg-end: #241812;
+  --sidebar-ink: #e6d8ca;
+  --sidebar-muted: #a8927f;
+  --sidebar-accent: #e0a458;
+  --hero-1: #1d120c;
+  --hero-2: #3f2617;
+  --hero-3: #774722;
+  --heat-1: #4b3420;
+  --heat-2: #7a5128;
+  --heat-3: #e0a458;
+  --heat-4: #f8deb8;
+  --heat-low-ink: #fdf1e0;
+  --heat-high-ink: #2a1705;
+  --toast: #4a362a;
+}
+
+:root {
+  --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-serif: 'Newsreader Variable', 'Newsreader', 'Source Serif 4', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --green: var(--blue);
+  --dark: var(--sidebar-bg);
+  color: var(--ink);
+  background: var(--surface);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
@@ -68,7 +326,7 @@ body {
 #sidebar {
   width: 244px;
   background: linear-gradient(180deg, var(--sidebar-bg) 0%, var(--sidebar-bg-end) 100%);
-  color: #cbd5e1;
+  color: var(--sidebar-ink);
   border-right: 1px solid rgba(255, 255, 255, 0.07);
   overflow-y: auto;
   z-index: 20;
@@ -103,7 +361,7 @@ body {
 .brand span {
   font-size: 11px;
   letter-spacing: 0.02em;
-  color: #94a3b8;
+  color: var(--sidebar-muted);
   display: block;
 }
 
@@ -125,7 +383,7 @@ nav {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #7c8ca3;
+  color: var(--sidebar-muted);
   padding: 6px 11px 3px;
 }
 
@@ -138,7 +396,7 @@ nav a {
   border-left: none;
   font-size: 13px;
   font-weight: 500;
-  color: #cbd5e1;
+  color: var(--sidebar-ink);
   transition: background 0.14s ease, color 0.14s ease;
 }
 
@@ -163,10 +421,10 @@ nav a:hover {
 }
 
 nav a.active {
-  background: rgba(95, 143, 232, 0.22);
+  background: color-mix(in srgb, var(--sidebar-accent) 22%, transparent);
   color: #ffffff;
   font-weight: 600;
-  box-shadow: inset 3px 0 0 #7aa3f0;
+  box-shadow: inset 3px 0 0 var(--sidebar-accent);
 }
 
 .nav-badge {
@@ -175,13 +433,13 @@ nav a.active {
   padding: 1px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
+  color: var(--sidebar-ink);
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
 
 .nav-badge.is-warn {
-  background: rgba(185, 56, 44, 0.38);
+  background: rgba(235, 107, 94, 0.3);
   color: #fecaca;
 }
 
@@ -192,7 +450,7 @@ nav a.active {
 }
 
 .sidebar-bottom a {
-  color: #a9c5f5;
+  color: var(--ice);
   font-size: 12px;
   font-weight: 500;
 }
@@ -263,20 +521,16 @@ header small {
 
 .lang-toggle button.is-active {
   background: var(--blue);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
-#theme-toggle {
-  padding: 6.5px 11px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.header-data-menu {
+.header-data-menu,
+#theme-menu {
   position: relative;
 }
 
-.header-data-menu summary {
+.header-data-menu summary,
+#theme-menu summary {
   list-style: none;
   display: inline-flex;
   align-items: center;
@@ -291,11 +545,13 @@ header small {
   cursor: pointer;
 }
 
-.header-data-menu summary::-webkit-details-marker {
+.header-data-menu summary::-webkit-details-marker,
+#theme-menu summary::-webkit-details-marker {
   display: none;
 }
 
-.header-data-menu[open] summary {
+.header-data-menu[open] summary,
+#theme-menu[open] summary {
   border-color: var(--blue);
   background: var(--turquoise-tint);
 }
@@ -332,8 +588,113 @@ header small {
   box-shadow: none;
 }
 
-.header-data-dropdown .danger-item {
+.header-data-dropdown #reset {
   color: var(--pink);
+}
+
+/* The theme menu. Each choice is a small timetable drawn in that theme's own colours. */
+.theme-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 372px;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16);
+  padding: 12px;
+  z-index: 40;
+}
+
+.theme-dropdown fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.theme-choice {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 5px 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-choice > span:last-child { padding: 0 4px; }
+.theme-choice:hover { border-color: var(--blue); }
+
+.theme-choice:has(input:checked) {
+  border-color: var(--blue);
+  background: var(--turquoise-tint);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+
+.theme-choice:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.theme-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-previews {
+  position: relative;
+  display: block;
+  height: 58px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.theme-preview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 16% repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 4px;
+  padding: 6px 6px 6px 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* Match device shows the light theme on one side and the dark one on the other. */
+.theme-preview + .theme-preview { clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%); }
+
+.theme-preview i {
+  border-radius: 3px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.theme-preview i:first-child {
+  grid-row: 1 / -1;
+  margin: -6px 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--sidebar-bg);
+}
+
+.theme-preview i.lecture { grid-row: span 2; background: var(--blue); border-color: var(--blue); }
+.theme-preview i.lab { background: var(--violet); border-color: var(--violet); }
+.theme-preview i.free { background: var(--emerald); border-color: var(--emerald); }
+
+@media (max-width: 1100px) {
+  .theme-dropdown { right: auto; left: 0; }
 }
 
 main {
@@ -383,7 +744,8 @@ h3 {
 .overview-view-tabs {
   display: inline-flex;
   flex-direction: row;
-  background: var(--border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   padding: 3px;
   border-radius: 9px;
   gap: 3px;
@@ -434,25 +796,25 @@ button:disabled {
 .primary, .button.primary, .welcome .primary {
   background: var(--blue);
   border-color: var(--blue);
-  color: #ffffff;
+  color: var(--on-accent);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(36, 79, 158, 0.22);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
 .primary:hover:not(:disabled), .button.primary:hover, .welcome .primary:hover {
   background: var(--blue-hover);
   border-color: var(--blue-hover);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .danger {
   color: var(--pink);
   background: var(--pink-tint);
-  border-color: rgba(185, 56, 44, 0.35);
+  border-color: color-mix(in srgb, var(--pink) 35%, transparent);
 }
 
 .danger:hover:not(:disabled) {
-  background: rgba(185, 56, 44, 0.18);
+  background: color-mix(in srgb, var(--pink) 18%, transparent);
   border-color: var(--pink);
 }
 
@@ -492,7 +854,7 @@ input:not([type=checkbox]):not([type=range]), select, textarea {
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(36, 79, 158, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 15%, transparent);
 }
 
 :focus-visible {
@@ -571,7 +933,7 @@ details.panel > summary {
 }
 
 .welcome, .proposal-welcome {
-  background: linear-gradient(135deg, #111b2b 0%, #192b47 60%, #244f9e 100%);
+  background: linear-gradient(135deg, var(--hero-1) 0%, var(--hero-2) 60%, var(--hero-3) 100%);
   border-radius: 13px;
   padding: 24px 28px;
   color: #ffffff;
@@ -594,7 +956,7 @@ details.panel > summary {
 }
 
 .welcome p {
-  color: #dbeafe;
+  color: rgba(255, 255, 255, 0.88);
   margin: 0 0 14px;
 }
 
@@ -622,7 +984,7 @@ details.panel > summary {
   align-items: center;
   font-size: 11px;
   font-weight: 600;
-  color: #bfdbfe;
+  color: rgba(255, 255, 255, 0.8);
   margin-bottom: 10px;
 }
 
@@ -642,12 +1004,12 @@ details.panel > summary {
   text-align: center;
   font-size: 10.5px;
   font-weight: 700;
-  color: #dbeafe;
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .mini-time {
   font-size: 10.5px;
-  color: #a9c5f5;
+  color: rgba(255, 255, 255, 0.76);
   font-variant-numeric: tabular-nums;
 }
 
@@ -664,10 +1026,10 @@ details.panel > summary {
   filter: brightness(1.12);
 }
 
-.mini-cell.l1 { background: rgba(122, 163, 240, 0.38); }
-.mini-cell.l2 { background: rgba(95, 143, 232, 0.68); }
-.mini-cell.l3 { background: #3b74d6; }
-.mini-cell.warn { background: rgba(235, 107, 94, 0.85); }
+.mini-cell.l1 { background: color-mix(in srgb, var(--sidebar-accent) 36%, transparent); }
+.mini-cell.l2 { background: color-mix(in srgb, var(--sidebar-accent) 66%, transparent); }
+.mini-cell.l3 { background: var(--sidebar-accent); }
+.mini-cell.warn { background: rgba(235, 107, 94, 0.9); }
 
 .stats {
   gap: 14px;
@@ -818,7 +1180,7 @@ tbody tr:hover td {
   align-items: center;
   background: var(--turquoise-tint);
   color: var(--blue);
-  border: 1px solid rgba(36, 79, 158, 0.25);
+  border: 1px solid color-mix(in srgb, var(--blue) 25%, transparent);
   border-radius: 999px;
   padding: 2.5px 9px;
   font-size: 11.5px;
@@ -828,7 +1190,7 @@ tbody tr:hover td {
 .avatar {
   background: var(--turquoise-tint);
   color: var(--blue);
-  border: 1px solid rgba(36, 79, 158, 0.25);
+  border: 1px solid color-mix(in srgb, var(--blue) 25%, transparent);
   padding: 8px 10px;
   font-size: 12px;
 }
@@ -855,7 +1217,7 @@ tbody tr:hover td {
 /* Weekly Timetable, Occupancy Heatmaps & Room Events */
 .session-card {
   background: var(--turquoise-tint);
-  border: 1px solid rgba(36, 79, 158, 0.24);
+  border: 1px solid color-mix(in srgb, var(--blue) 24%, transparent);
   border-left: 3.5px solid var(--blue);
   border-radius: 7px;
   color: var(--ink);
@@ -871,7 +1233,7 @@ tbody tr:hover td {
 
 .session-card.lab {
   background: var(--violet-tint);
-  border-color: rgba(94, 67, 150, 0.28);
+  border-color: color-mix(in srgb, var(--violet) 28%, transparent);
   border-left: 3.5px solid var(--violet);
   color: var(--ink);
 }
@@ -902,18 +1264,17 @@ tbody tr:hover td {
 }
 
 .heat-0 { background: var(--card-subtle); color: var(--ink); }
-.heat-1 { background: #dbeafe; color: #1e3a8a; }
-.heat-2 { background: #93c5fd; color: #1e3a8a; }
-.heat-3, .heat-cell.heat-3 { background: #244f9e; color: #ffffff; }
-.heat-4, .heat-cell.heat-4 { background: #142136; color: #ffffff; }
-:root[data-theme="dark"] .heat-1 { background: rgba(95, 143, 232, 0.2); color: #dbeafe; }
-:root[data-theme="dark"] .heat-2 { background: rgba(95, 143, 232, 0.42); color: #eff6ff; }
+.heat-1, .heat-cell.heat-1 { background: var(--heat-1); color: var(--heat-low-ink); }
+.heat-2, .heat-cell.heat-2 { background: var(--heat-2); color: var(--heat-low-ink); }
+.heat-3, .heat-cell.heat-3 { background: var(--heat-3); color: var(--heat-high-ink); }
+.heat-4, .heat-cell.heat-4 { background: var(--heat-4); color: var(--heat-high-ink); }
+.heat-legend i { border-color: var(--border-strong); }
 .heat-cell:hover { filter: brightness(0.96); }
 
 .room-status.free, .calendar button.available {
   background: var(--emerald-tint);
   color: var(--emerald);
-  border-color: rgba(31, 111, 92, 0.35);
+  border-color: color-mix(in srgb, var(--emerald) 35%, transparent);
 }
 
 .calendar button.preferred, .type-chip:has(input:checked) {
@@ -925,7 +1286,7 @@ tbody tr:hover td {
 .room-status.conflict {
   background: var(--pink-tint);
   color: var(--pink);
-  border-color: rgba(185, 56, 44, 0.4);
+  border-color: color-mix(in srgb, var(--pink) 40%, transparent);
 }
 
 .issue-card {
@@ -947,70 +1308,91 @@ tbody tr:hover td {
 .soft .constraint-card { border-top: 3px solid var(--blue); background: var(--card); }
 .course-schedule-switch.is-on .switch-track { background: var(--blue); }
 
-:root[data-theme="dark"] #view-filter-panel:not([hidden]),
-:root[data-theme="dark"] .sort-panel:not([hidden]),
-:root[data-theme="dark"] .importance-editor,
-:root[data-theme="dark"] .spreadsheet-card,
-:root[data-theme="dark"] .type-chip {
+:root[data-theme] #view-filter-panel:not([hidden]),
+:root[data-theme] .sort-panel:not([hidden]),
+:root[data-theme] .importance-editor,
+:root[data-theme] .spreadsheet-card,
+:root[data-theme] .type-chip {
   background: var(--card-subtle);
   border-color: var(--border);
   color: var(--ink);
 }
 
-:root[data-theme="dark"] .slot-room:hover,
-:root[data-theme="dark"] .room-shortcuts > a:hover {
+:root[data-theme] .slot-room:hover,
+:root[data-theme] .room-shortcuts > a:hover {
   background: var(--card-subtle);
 }
 
-:root[data-theme="dark"] .text-link,
-:root[data-theme="dark"] .back {
-  color: var(--ice);
+:root[data-theme] .text-link,
+:root[data-theme] .back {
+  color: var(--blue);
 }
 
-:root[data-theme="dark"] footer,
-:root[data-theme="dark"] .login,
-:root[data-theme="dark"] .view-switch > a,
-:root[data-theme="dark"] .slot-room,
-:root[data-theme="dark"] .room-shortcuts > a,
-:root[data-theme="dark"] .unscheduled-row {
+:root[data-theme] .login,
+:root[data-theme] .view-switch > a,
+:root[data-theme] .slot-room,
+:root[data-theme] .room-shortcuts > a,
+:root[data-theme] .unscheduled-row {
   background: var(--card);
   border-color: var(--border);
   color: var(--ink);
 }
 
-:root[data-theme="dark"] .view-switch > a.selected,
-:root[data-theme="dark"] .view-switch > button.selected {
+:root[data-theme] .view-switch > a.selected,
+:root[data-theme] .view-switch > button.selected {
   background: var(--blue);
   border-color: var(--blue);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
-:root[data-theme="dark"] .toolbar input,
-:root[data-theme="dark"] .course-excluded td,
-:root[data-theme="dark"] .constraint-staff-members li,
-:root[data-theme="dark"] .slot-hint,
-:root[data-theme="dark"] .empty {
+:root[data-theme] .toolbar input,
+:root[data-theme] .course-excluded td,
+:root[data-theme] .constraint-staff-members li,
+:root[data-theme] .slot-hint,
+:root[data-theme] .empty {
   background: var(--card-subtle);
   border-color: var(--border);
   color: var(--ink);
 }
 
-:root[data-theme="dark"] label,
-:root[data-theme="dark"] small,
-:root[data-theme="dark"] .reason,
-:root[data-theme="dark"] .page-heading p {
+footer {
+  background: var(--card);
+}
+
+label,
+small,
+.reason,
+.muted,
+.issue-card p,
+.guide-grid p,
+.timetable-summary,
+.sort-button span,
+footer {
   color: var(--muted);
 }
 
-:root[data-theme="dark"] .timetable-summary b,
-:root[data-theme="dark"] .issue-card strong,
-:root[data-theme="dark"] .room-name strong,
-:root[data-theme="dark"] .room-shortcuts > a > strong,
-:root[data-theme="dark"] .proposal-time-axis > span,
-:root[data-theme="dark"] .class-link,
-:root[data-theme="dark"] .course-schedule-switch.is-on,
-:root[data-theme="dark"] .skip-link {
+tbody th {
+  background: var(--card-subtle);
+}
+
+.issue-symbol {
+  background: var(--amber-tint);
+  color: var(--amber);
+}
+
+:root[data-theme] .timetable-summary b,
+:root[data-theme] .issue-card strong,
+:root[data-theme] .room-name strong,
+:root[data-theme] .room-shortcuts > a > strong,
+:root[data-theme] .proposal-time-axis > span,
+:root[data-theme] .class-link,
+:root[data-theme] .course-schedule-switch.is-on,
+:root[data-theme] .skip-link {
   color: var(--ink);
+}
+
+.skip-link {
+  background: var(--card);
 }
 
 .class-link,
@@ -1036,14 +1418,14 @@ tbody tr:hover td {
 .calendar button.unavailable {
   background: var(--pink-tint);
   color: var(--pink);
-  border: 1px solid rgba(185, 56, 44, 0.35);
+  border: 1px solid color-mix(in srgb, var(--pink) 35%, transparent);
 }
 
 .room-status.occupied,
 .view-control-buttons button[aria-expanded=true] {
   background: var(--blue);
   border-color: var(--blue);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .panel-content > .toolbar {
@@ -1188,7 +1570,7 @@ tbody tr:hover td {
 
 .studio-mode-tabs button.is-active {
   background: var(--blue);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .studio-building-pills {
@@ -1326,7 +1708,7 @@ tbody tr:hover td {
 .session-card.is-selected {
   outline: 2.5px solid var(--blue);
   outline-offset: 1px;
-  box-shadow: 0 6px 14px rgba(36, 79, 158, 0.22);
+  box-shadow: 0 6px 14px color-mix(in srgb, var(--blue) 22%, transparent);
 }
 
 .proposal-empty-slot {
@@ -1336,12 +1718,12 @@ tbody tr:hover td {
 
 .proposal-empty-slot.slot-drop-ok {
   background: var(--emerald-tint);
-  outline: 1px dashed rgba(31, 111, 92, 0.45);
+  outline: 1px dashed color-mix(in srgb, var(--emerald) 45%, transparent);
   outline-offset: -2px;
 }
 
 .proposal-empty-slot.slot-drop-ok:hover {
-  background: rgba(31, 111, 92, 0.2);
+  background: color-mix(in srgb, var(--emerald) 20%, transparent);
 }
 
 .proposal-empty-slot.slot-drop-busy {
@@ -1382,7 +1764,7 @@ dialog::backdrop {
 }
 
 #toast {
-  background: #182334;
+  background: var(--toast);
   color: #ffffff;
   border-radius: 10px;
   box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
@@ -1417,8 +1799,9 @@ dialog::backdrop {
     max-width: 100vw;
     overflow-x: clip;
   }
+  /* Not sticky on a phone, but its menus still open over the page. */
   header {
-    position: static;
+    position: relative;
     padding: 8px 14px;
   }
   /* The sidebar's brand already names the app: the header keeps its controls and the semester status. */
@@ -1430,7 +1813,18 @@ dialog::backdrop {
   header > div:first-child:not(:has(> :not(strong, small, [hidden], :empty))) {
     display: none;
   }
+  /* The theme menu spans the header's row instead of hanging off its button. */
+  #theme-menu {
+    position: static;
+  }
+  .theme-dropdown {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 70vh;
+  }
   .header-actions {
+    position: relative;
     width: 100%;
     flex-wrap: wrap;
     gap: 6px;
