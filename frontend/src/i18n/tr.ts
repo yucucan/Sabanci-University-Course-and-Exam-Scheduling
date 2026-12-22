@@ -1441,7 +1441,7 @@ export const tr: Record<MessageKey, string> = {
   'semesters.blocksSoft': 'Esnek (cezayla çakışmaya izin ver)',
   'semesters.scenarioWeights': 'Senaryo ağırlıkları',
   'semesters.weightOverrides': 'Ağırlık değişiklikleri (JSON)',
-  'semesters.weightsHelp': 'Dersler unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility ve soft_rule kullanır. Ekip modeli ayrıca faculty_hour, order, samecode, spread_lec ve spread_other kullanır. Sınavlar unplaced, same_day, next_day, grading ve room kullanır.',
+  'semesters.weightsHelp': 'Dersler unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility ve soft_rule kullanır. Ekip modeli ayrıca faculty_hour, order, samecode, spread_lec, spread_other ve soft_block (Esnek (Ağırlıklı) olarak ayarlanan akademik bloklar) kullanır. Sınavlar unplaced, same_day, next_day, grading ve room kullanır.',
   'semesters.generatePreview': 'Önizleme oluştur',
   'semesters.searchAttempts': '{n} arama denemesi',
   'semesters.secondsCount': '{n} saniye',

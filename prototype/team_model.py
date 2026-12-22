@@ -194,10 +194,25 @@ def build_tables(state, settings):
         email = by_code.get(str(row.get("instructor")))
         if email and row.get("day") in SHORT and isinstance(row.get("slot"), int) and row["slot"] < len(starts):
             prefs.append(dict(instructor=email, day=row["day"], slot=row["slot"], penalty=row.get("penalty", 0)))
-    block_policies = (state.get("modelInputs", {}).get("course") or {}).get("blockPolicies") or {}
-    disabled_blocks = {
-        blk for blk, pol in block_policies.items() if pol in ("Off", "Soft (Weighted)")
-    }
+    course_inputs = state.get("modelInputs", {}).get("course") or {}
+    block_policies = course_inputs.get("blockPolicies") or {}
+    block_weights = course_inputs.get("blockWeights") or {}
+    # "Off" blocks are left out. "Soft (Weighted)" blocks go to the model's soft_blocks sheet:
+    # overlaps of their required sections are penalised by the block's weight (default 50, as
+    # in the website's report) instead of being forbidden.
+    disabled_blocks = {blk for blk, pol in block_policies.items() if pol == "Off"}
+    listed_blocks = {b["block"] for b in source.get("academic_blocks", [])}
+    def block_weight(blk):
+        try:
+            return int(round(max(0.0, min(100.0, float(block_weights.get(blk, 50))))))
+        except (TypeError, ValueError):
+            return 50
+
+    soft_blocks = [
+        dict(block=blk, weight=block_weight(blk))
+        for blk, pol in sorted(block_policies.items())
+        if pol == "Soft (Weighted)" and blk in listed_blocks
+    ]
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
         "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
@@ -217,6 +232,7 @@ def build_tables(state, settings):
             columns=["block", "course"],
         ),
         "published_meetings": pd.DataFrame(published, columns=["section", "meeting", "day", "slot", "room"]),
+        "soft_blocks": pd.DataFrame(soft_blocks, columns=["block", "weight"]),
     }
     known = set(sheets["sections"]["section"])
     for name in EXTRA_TABLES:

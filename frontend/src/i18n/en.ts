@@ -1441,7 +1441,7 @@ export const en = {
   'semesters.blocksSoft': 'Soft (allow overlaps with penalty)',
   'semesters.scenarioWeights': 'Scenario weights',
   'semesters.weightOverrides': 'Weight overrides (JSON)',
-  'semesters.weightsHelp': 'Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. The team model also uses faculty_hour, order, samecode, spread_lec and spread_other. Exams use unplaced, same_day, next_day, grading and room.',
+  'semesters.weightsHelp': 'Courses use unplaced, moved, room_change, empty_seats, morning_rec, instructor_pref, preferred_calendar, room_request, accessibility and soft_rule. The team model also uses faculty_hour, order, samecode, spread_lec, spread_other and soft_block (academic blocks set to Soft (Weighted)). Exams use unplaced, same_day, next_day, grading and room.',
   'semesters.generatePreview': 'Generate preview',
   'semesters.searchAttempts': '{n} search attempts',
   'semesters.secondsCount': '{n} seconds',

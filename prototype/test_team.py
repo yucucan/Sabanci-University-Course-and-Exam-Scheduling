@@ -278,20 +278,44 @@ class TeamModelTests(unittest.TestCase):
         self.assertEqual(result["teamModel"]["solver"], "highs")
         self.assertTrue(any("Gurobi licence could not be used" in f for f in result["findings"]))
 
-    def test_build_tables_excludes_off_and_soft_weighted_block_policies(self):
+    def test_build_tables_leaves_out_off_blocks_and_sends_soft_blocks_with_weights(self):
         from team_model import build_tables
 
         state = imported(team_sheets())
         sheets_default = build_tables(state, {})[0]
         self.assertIn("B1", set(sheets_default["academic_blocks"]["block"]))
         self.assertIn("B1", set(sheets_default["block_enrollment"]["block"]))
+        self.assertTrue(sheets_default["soft_blocks"].empty)
 
-        for policy in ("Off", "Soft (Weighted)"):
-            state["modelInputs"]["course"]["blockPolicies"] = {"B1": policy}
-            sheets_filtered = build_tables(state, {})[0]
-            self.assertNotIn("B1", set(sheets_filtered["academic_blocks"]["block"]))
-            self.assertNotIn("B1", set(sheets_filtered["block_enrollment"]["block"]))
+        state["modelInputs"]["course"]["blockPolicies"] = {"B1": "Off"}
+        sheets_off = build_tables(state, {})[0]
+        self.assertNotIn("B1", set(sheets_off["academic_blocks"]["block"]))
+        self.assertNotIn("B1", set(sheets_off["block_enrollment"]["block"]))
 
+        state["modelInputs"]["course"]["blockPolicies"] = {"B1": "Soft (Weighted)"}
+        state["modelInputs"]["course"]["blockWeights"] = {"B1": 80}
+        sheets_soft = build_tables(state, {})[0]
+        self.assertIn("B1", set(sheets_soft["academic_blocks"]["block"]))
+        self.assertEqual(sheets_soft["soft_blocks"].to_dict("records"), [dict(block="B1", weight=80)])
+
+    def test_soft_block_allows_a_penalised_overlap(self):
+        # C1 and C2 are single-section courses in block B1, fixed at the same time. As a hard
+        # block (two lecture rooms) that cannot be placed; as a Soft (Weighted) block both are placed and the
+        # overlap is counted.
+        sheets = team_sheets()
+        sheets["sections"][3][3] = "ins3"
+        sheets["fixed_times"].append(["C1-0", 1, "Wed", 1])
+        sheets["rooms"].append(["R2", 50, "none", "FENS"])
+        state = imported(sheets)
+        state["modelInputs"]["course"]["blockPolicies"] = {"B1": "Soft (Weighted)"}
+        result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
+        self.assertEqual(result["metrics"]["unplaced"], 0)
+        self.assertGreaterEqual(result["teamModel"]["soft"]["soft_block_slots"], 1)
+        self.assertEqual(verify_courses(result["candidate"], {}), [])
+
+        hard = imported(sheets)
+        result = process(dict(kind="courses", state=hard, settings={"engine": "team", "seconds": 60}))
+        self.assertGreater(result["metrics"]["unplaced"], 0)
 
 if __name__ == "__main__":
     unittest.main()
