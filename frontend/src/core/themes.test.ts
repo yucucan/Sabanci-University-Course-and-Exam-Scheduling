@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // The themes of palette.css: each block is complete, its text is readable, and the menu applies and
 // remembers it.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import userEvent from '@testing-library/user-event';
 import { within } from '@testing-library/dom';
@@ -63,6 +63,36 @@ describe.each(THEMES)('theme %s', (theme) => {
     }
     expect(low).toEqual([]);
   });
+});
+
+// A fixed colour looks right in one theme and wrong in the others. White is allowed as text, on the
+// sidebar, the banner and the toast, which are dark in every theme; so are see-through black and white.
+test('no stylesheet has a fixed colour outside the themes', () => {
+  const root = join(__dirname, '../..');
+  const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('.css') && !f.startsWith('build'));
+  expect(files.length).toBeGreaterThan(8);
+  const fixed = files.flatMap((file) => {
+    const rules = readFileSync(join(root, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\[data-theme="[\w-]+"\] \{[^}]*\}/g, '')
+      .replace(/rgba\((?:15, 23, 42|255, 255, 255), [\d.]+\)/g, '')
+      .replace(/([\s;{]color:\s*)#ffffff/g, '$1');
+    return (rules.match(/:[^;{}]*(?:#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b(?!-))[^;{}]*/gi) ?? []).filter((v) => !v.includes('white-space')).map((v) => file + v);
+  });
+  expect(fixed).toEqual([]);
+});
+
+test('pages ask through the themed dialog, and their stylesheets name parts that exist', () => {
+  const src = join(__dirname, '..');
+  const files = readdirSync(src, { recursive: true }).map(String);
+  const read = (file: string) => readFileSync(join(src, file), 'utf8');
+  const code = files.filter((file) => /\.tsx?$/.test(file) && !/\.test\.|(^|[\\/])test[\\/]/.test(file));
+  // The browser's own boxes ignore the theme: ask with confirm.ts instead.
+  expect(code.filter((file) => /(^|[^.\w])(window\.)?(confirm|alert|prompt)\(/m.test(read(file)))).toEqual([]);
+  const markup = code.map(read).join('\n');
+  const missing = files.filter((file) => file.endsWith('.css')).flatMap((file) =>
+    [...read(file).replace(/\{[^}]*\}/g, '{}').matchAll(/#([\w-]+)/g)].filter(([, id]) => !markup.includes(`id="${id}"`)).map(([id]) => file + ' ' + id));
+  expect(missing).toEqual([]);
 });
 
 describe('theme menu', () => {

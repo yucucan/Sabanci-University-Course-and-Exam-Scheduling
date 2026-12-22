@@ -104,6 +104,14 @@
   <!-- The record dialog; its form is drawn by React (frontend/src/records/RecordDialog.tsx). -->
   <dialog id="editor" aria-labelledby="dialog-title"></dialog>
   <dialog id="spreadsheet-dialog" aria-labelledby="spreadsheet-dialog-title"></dialog>
+  <!-- "Are you sure?" questions (frontend/src/core/confirm.ts). -->
+  <dialog id="confirm-dialog" role="alertdialog" aria-labelledby="confirm-question">
+    <p id="confirm-question"></p>
+    <div class="dialog-actions">
+      <button type="button" id="confirm-no"></button>
+      <button type="button" id="confirm-yes" autofocus></button>
+    </div>
+  </dialog>
   <div id="toast" role="status"></div>
   <!-- Edit data.js to change the starting examples. The workspace itself (frontend/src/core) and the
        React pages are one bundle, built by npm run build into frontend/build. -->

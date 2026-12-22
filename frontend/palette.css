@@ -438,9 +438,14 @@ nav a.active {
   line-height: 1.4;
 }
 
-.nav-badge.is-warn {
-  background: rgba(235, 107, 94, 0.3);
-  color: #fecaca;
+nav a.active .nav-badge {
+  background: var(--sidebar-bg);
+  color: #ffffff;
+}
+
+.nav-badge.is-warn, nav a.active .nav-badge.is-warn {
+  background: color-mix(in srgb, var(--pink) 40%, transparent);
+  color: #ffffff;
 }
 
 .sidebar-bottom {
@@ -522,6 +527,10 @@ header small {
 .lang-toggle button.is-active {
   background: var(--blue);
   color: var(--on-accent);
+}
+
+.lang-toggle button.is-active:hover {
+  background: var(--blue-hover);
 }
 
 .header-data-menu,
@@ -733,38 +742,6 @@ h3 {
   color: var(--muted);
 }
 
-.overview-page-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.overview-view-tabs {
-  display: inline-flex;
-  flex-direction: row;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 3px;
-  border-radius: 9px;
-  gap: 3px;
-}
-
-.overview-view-tabs a {
-  padding: 6px 13px;
-  border-radius: 7px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.overview-view-tabs a.is-active {
-  background: var(--card);
-  color: var(--ink);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
 /* Buttons & Inputs */
 button, .button {
   display: inline-flex;
@@ -814,7 +791,7 @@ button:disabled {
 }
 
 .danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--pink) 18%, transparent);
+  background: var(--pink-tint);
   border-color: var(--pink);
 }
 
@@ -851,7 +828,7 @@ input:not([type=checkbox]):not([type=range]), select, textarea {
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
-input:focus, select:focus, textarea:focus {
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--blue);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 15%, transparent);
@@ -860,6 +837,27 @@ input:focus, select:focus, textarea:focus {
 :focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+
+/* The accent is too dark to see on the sidebar and the Overview banner. */
+#sidebar :focus-visible,
+.welcome :focus-visible {
+  outline-color: var(--sidebar-ink);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+::file-selector-button {
+  background: var(--card-subtle);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 4px 10px;
+  margin-right: 10px;
+  font: inherit;
 }
 
 input[type=checkbox], input[type=radio] {
@@ -967,69 +965,10 @@ details.panel > summary {
 }
 
 .welcome .welcome-secondary:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--sidebar-ink);
   color: #ffffff;
 }
-
-.hero-mini-load {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 11px;
-  padding: 14px 16px;
-}
-
-.hero-mini-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.8);
-  margin-bottom: 10px;
-}
-
-.hero-mini-head strong {
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-}
-
-.mini-grid {
-  display: grid;
-  grid-template-columns: 40px repeat(5, 1fr);
-  gap: 5px;
-  align-items: center;
-}
-
-.mini-day {
-  text-align: center;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.88);
-}
-
-.mini-time {
-  font-size: 10.5px;
-  color: rgba(255, 255, 255, 0.76);
-  font-variant-numeric: tabular-nums;
-}
-
-.mini-cell {
-  display: block;
-  height: 20px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
-  transition: transform 0.1s ease, filter 0.1s ease;
-}
-
-.mini-cell:hover {
-  transform: scale(1.06);
-  filter: brightness(1.12);
-}
-
-.mini-cell.l1 { background: color-mix(in srgb, var(--sidebar-accent) 36%, transparent); }
-.mini-cell.l2 { background: color-mix(in srgb, var(--sidebar-accent) 66%, transparent); }
-.mini-cell.l3 { background: var(--sidebar-accent); }
-.mini-cell.warn { background: rgba(235, 107, 94, 0.9); }
 
 .stats {
   gap: 14px;
@@ -1088,39 +1027,6 @@ a.stat:hover {
 
 .stat.is-emerald .stat-progress i { background: var(--emerald); }
 .stat.is-crimson .stat-progress i { background: var(--pink); }
-
-.overview-action-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.overview-action-card {
-  display: block;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px;
-  background: var(--card);
-  transition: border-color 0.14s ease, background 0.14s ease;
-}
-
-.overview-action-card:hover {
-  border-color: var(--blue);
-  background: var(--turquoise-tint);
-}
-
-.overview-action-card h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  color: var(--ink);
-}
-
-.overview-action-card p {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.5;
-}
 
 /* Tables, Badges & Notices */
 .table-wrap {
@@ -1259,17 +1165,18 @@ tbody tr:hover td {
 }
 
 .unavailable-block, .room-status.blocked {
-  background: repeating-linear-gradient(135deg, var(--card-subtle), var(--card-subtle) 5px, var(--border) 5px, var(--border) 10px);
+  background: repeating-linear-gradient(135deg, var(--card-subtle), var(--card-subtle) 5px, color-mix(in srgb, var(--border) 45%, var(--card-subtle)) 5px, color-mix(in srgb, var(--border) 45%, var(--card-subtle)) 10px);
   color: var(--muted);
 }
 
 .heat-0 { background: var(--card-subtle); color: var(--ink); }
-.heat-1, .heat-cell.heat-1 { background: var(--heat-1); color: var(--heat-low-ink); }
-.heat-2, .heat-cell.heat-2 { background: var(--heat-2); color: var(--heat-low-ink); }
-.heat-3, .heat-cell.heat-3 { background: var(--heat-3); color: var(--heat-high-ink); }
-.heat-4, .heat-cell.heat-4 { background: var(--heat-4); color: var(--heat-high-ink); }
+.heat-1, .heat-cell.heat-1, .heat-cell.heat-1:hover:not(:disabled) { background: var(--heat-1); color: var(--heat-low-ink); }
+.heat-2, .heat-cell.heat-2, .heat-cell.heat-2:hover:not(:disabled) { background: var(--heat-2); color: var(--heat-low-ink); }
+.heat-3, .heat-cell.heat-3, .heat-cell.heat-3:hover:not(:disabled) { background: var(--heat-3); color: var(--heat-high-ink); }
+.heat-4, .heat-cell.heat-4, .heat-cell.heat-4:hover:not(:disabled) { background: var(--heat-4); color: var(--heat-high-ink); }
 .heat-legend i { border-color: var(--border-strong); }
-.heat-cell:hover { filter: brightness(0.96); }
+/* A cell keeps its colour, which its number is written for, when it is pointed at. */
+.heat-cell:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--border-strong); }
 
 .room-status.free, .calendar button.available {
   background: var(--emerald-tint);
@@ -1763,6 +1670,18 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 
+/* "Are you sure?" (src/core/confirm.ts) */
+#confirm-dialog {
+  width: min(460px, 92vw);
+}
+
+#confirm-question {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
 #toast {
   background: var(--toast);
   color: #ffffff;
@@ -1832,7 +1751,7 @@ dialog::backdrop {
   main {
     padding: 16px 14px;
   }
-  .stats, .overview-action-grid {
+  .stats {
     grid-template-columns: 1fr 1fr;
   }
 }

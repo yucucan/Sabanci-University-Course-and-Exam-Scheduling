@@ -18,6 +18,7 @@ import '@fontsource-variable/newsreader/opsz.css';
 import './semesters/semesters.css';
 import './planning/planning.css';
 import './occupancy/occupancy.css';
+import './overview/overview.css';
 
 function show(element: HTMLElement, Component: ComponentType) {
   const root = createRoot(element);

@@ -3,6 +3,7 @@
 // (shared.ts) save through workspaceHooks instead.
 import type { CourseTableKey, RecordKey, TableKey, WeekDay, Workspace } from '../../../shared/workspace';
 import { t, type MessageKey } from '../i18n.ts';
+import { ask } from './confirm.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -342,12 +343,16 @@ document.addEventListener('click', (e) => {
         return;
       }
     }
-    if (!confirm(t('notice.confirmDelete'))) return;
-    if (typeof later.checkpoint === 'function') later.checkpoint();
-    rowsFor(key, parent).splice(index!, 1);
-    const saved = persist();
-    render();
-    if (saved) notify(t('notice.recordDeleted'));
+    const row = rowsFor(key, parent)[index!];
+    ask({ text: t('notice.confirmDelete'), action: 'common.delete', danger: true }, () => {
+      // The workspace may have been reloaded while the question was open.
+      if (rowsFor(key, parent)[index!] !== row) return;
+      if (typeof later.checkpoint === 'function') later.checkpoint();
+      rowsFor(key, parent).splice(index!, 1);
+      const saved = persist();
+      render();
+      if (saved) notify(t('notice.recordDeleted'));
+    });
   }
 });
 
@@ -370,13 +375,13 @@ document.querySelector<HTMLButtonElement>('#reset')!.onclick = () => {
   const question = shared
     ? t('notice.replaceSharedWithDefault', { name: shared })
     : t('notice.replaceWithDefault');
-  if (confirm(question)) {
+  ask({ text: question, action: 'notice.replaceData' }, () => {
     if (typeof later.checkpoint === 'function') later.checkpoint();
     data = clone(window.EXAMPLE_DATA);
     const saved = persist();
     render();
     if (saved) notify(t('notice.defaultRestored'));
-  }
+  });
 };
 
 function downloadJson(filename: string, value: unknown): void {

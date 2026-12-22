@@ -26,7 +26,6 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
       const ctx = await browser.newContext({ viewport: { width, height: 900 } });
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errors.push(e.message));
-      page.on('dialog', (d) => d.accept());
       await page.goto(url + '/#semesters');
       await page.waitForLoadState('networkidle');
       await page.getByRole('button', { name: 'Use a planner account' }).click();
@@ -101,11 +100,13 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
     await editor.getByRole('button', { name: 'Refresh semester' }).click();
     await editor.getByRole('button', { name: 'Review', exact: true }).click();
     await editor.getByRole('button', { name: 'Apply reviewed result' }).click();
+    await editor.locator('#confirm-yes').click();
     await editor.getByText('editor · revision 3', { exact: true }).waitFor();
     await owner.getByRole('button', { name: 'Refresh semester' }).click();
     await owner.getByText('owner · revision 3', { exact: true }).waitFor();
     await owner.getByText('Revision history', { exact: true }).click();
     await owner.getByRole('button', { name: 'Undo change' }).first().click();
+    await owner.locator('#confirm-yes').click();
     await owner.getByText('owner · revision 4', { exact: true }).waitFor();
     await editor.locator('nav a[href="#general"]').click();
     await editor.route('**/api/planner', (route) =>
@@ -128,6 +129,7 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
     await owner.locator('#edit-form button[type="submit"]').click();
     await owner.getByText(/Saved revision 6/).waitFor();
     await editor.locator('#undo').click();
+    await editor.locator('#confirm-yes').click();
     await editor.getByText(/Saved revision 7/).waitFor();
     await editor.locator('nav a[href="#general"]').click();
     await editor.getByText('Owner campus after retry', { exact: true }).first().waitFor();
@@ -146,6 +148,7 @@ test('two browsers edit a semester, review a worker result, apply and undo', asy
           .filter({ hasText: 'import · revision ' + revision + ' · ready' });
         await row.getByRole('button', { name: 'Review', exact: true }).click();
         await owner.getByRole('button', { name: 'Apply reviewed result' }).click();
+        await owner.locator('#confirm-yes').click();
         await owner.getByText('owner · revision ' + ++revision, { exact: true }).waitFor();
       }
       await owner.locator('nav a[href="#exams"]').click();

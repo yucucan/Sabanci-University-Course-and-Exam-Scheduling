@@ -228,14 +228,15 @@ function clearSelection() {
   timetableStudio.selectedKey = '';
   timetableStudio.targetSlot = null;
 }
-// Records the change made by mutate if studioCommit accepts it, then saves and reports.
+// Records the change made by mutate if studioCommit accepts it, then saves and reports. False when the
+// change was refused or waits for an answer.
 function commit(session: Session, mutate: (workspace: Workspace) => void, message: string, after?: () => void) {
-  if (!studioCommit(session, mutate)) return false;
-  const saved = persist();
-  after?.();
-  render();
-  if (saved) notify(message);
-  return true;
+  return studioCommit(session, mutate, () => {
+    const saved = persist();
+    after?.();
+    render();
+    if (saved) notify(message);
+  });
 }
 
 export const studio = {

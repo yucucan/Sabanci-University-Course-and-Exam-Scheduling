@@ -1,7 +1,7 @@
 /* Defterdar proposal experience. UI state is separate from saved academic records. */
 import { STORAGE_KEY, clone, courseIsEnabled, data, days, f, foldSearch, main, notify, persist, render, schemas, setData, validate } from './app.ts';
 import { allSessions, checkpoint, clock, compareRecords, configuredTeachingStarts, isScheduled, minutes, sessionLabel, sessionType, teachingBlockCount, usesSabanciBlocks, validateImport, validateTeachingPlacement } from './workspace.ts';
-import { layoutEvents, planningView, roomWindow, scheduledSessions, sessionKey, slotOccupancy, timeBounds } from './occupancy.ts';
+import { layoutEvents, occupancyModel, planningView, roomWindow, scheduledSessions, sessionKey, timeBounds } from './occupancy.ts';
 import { leadConflictsChecked, scheduleIssues, staffName, staffWindow } from './staff.ts';
 import { intakeColumns, intakeRegisterModel, normalizePlanningData, planningStages } from './planning.ts';
 import { buildFastPlacementIndex, issueIdentity, probeSessionSlotFast, setScheduleReview, unplacedMeetingDuration } from './schedule-review.ts';
@@ -13,6 +13,7 @@ import { num, t, tDay, tOption, type MessageKey } from '../i18n.ts';
 import type { FormRecord } from './app.ts';
 import type { Session } from './workspace.ts';
 import type { Relax } from './schedule-review.ts';
+import { ask } from './confirm.ts';
 import { expose } from './expose.ts';
 
 // Upgrade the earlier full-catalogue example once at load; explicit imports remain unrestricted.
@@ -122,7 +123,7 @@ function studioBrowserAutoFocus(){
 
 // Apply a Timetable Studio change only when the record stays valid (the server's schema check would
 // otherwise refuse the shared save) and outside closed teaching hours; ask before adding other conflicts.
-function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIndex'>, mutate: (workspace: Workspace) => void): boolean{
+function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIndex'>, mutate: (workspace: Workspace) => void, done: () => void): boolean{
   const kind=session.kind==='Lab'?'labs':'sections';
   const hardBefore=new Set(scheduleIssues().filter(i=>i.severity==='error').map(issueIdentity));
   const live=data;
@@ -139,10 +140,15 @@ function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIn
     }
   }finally{setData(live);}
   if(problem){notify(t('notice.notSaved', { problem }));return false;}
-  if(added.length&&!confirm(t(added.length===1?'notice.addsConflict':'notice.addsConflicts', { n: num(added.length), title: issueTitle(added[0].title), description: issueDescription(added[0]) })+'\n\n'+t('notice.saveAnyway')))return false;
-  checkpoint();
-  mutate(data);
-  return true;
+  const apply=()=>{checkpoint();mutate(data);done();};
+  if(!added.length){apply();return true;}
+  let applied=false;
+  ask({ text: t(added.length===1?'notice.addsConflict':'notice.addsConflicts', { n: num(added.length), title: issueTitle(added[0].title), description: issueDescription(added[0]) })+'\n\n'+t('notice.saveAnyway'), action: 'notice.saveAnywayButton' },()=>{
+    // The workspace may have been reloaded while the question was open.
+    if(data!==live)return;
+    apply();applied=true;
+  });
+  return applied;
 }
 function studioSlotDropMap(selectedSession: Session | null, displayedDays: string[], slots: number[], availabilityOffset?: number){
   const map=new Map<string, string>();
@@ -286,8 +292,6 @@ function computeScheduleMetrics(precomputedIssues: Issue[] | null=null){
 // The Overview (#dashboard) is drawn by React (frontend/src/overview). This is
 // its model: the headline numbers, a weekday room-load grid, the KPI cards, the first schedule
 // findings, the planning cycle, and notices about earlier workspaces kept in this browser.
-const OVERVIEW_DAYS=[['MONDAY','Mon'],['TUESDAY','Tue'],['WEDNESDAY','Wed'],['THURSDAY','Thu'],['FRIDAY','Fri']];
-const OVERVIEW_SLOTS=[['08:40','10:30'],['10:40','12:30'],['13:40','15:30'],['15:40','17:30']];
 const WORKSPACE_BACKUPS: {suffix: string, id: string, filename: string, title: MessageKey, button: MessageKey}[]=[
   {suffix:'-before-intro-catalogue',id:'download-catalogue-backup',filename:'defterdar-before-intro-catalogue.json',
     title:'courses.yourCatalogueWasReducedTo',button:'courses.downloadEarlierCatalogueBackup'},
@@ -295,34 +299,39 @@ const WORKSPACE_BACKUPS: {suffix: string, id: string, filename: string, title: M
     title:'courses.theDemonstrationWorkspaceWasReplaced',button:'courses.downloadEarlierWorkspace'}
 ];
 /** A KPI card of the Overview: its label, figure, link and note. */
-interface OverviewStat {label: MessageKey, value: string | number, href: string, note: string, pct?: number, tone: string}
+interface OverviewStat {label: MessageKey, value: string, href: string, note: string, pct?: number}
 const LEGACY_WORKSPACE_KEY='kitai-static-demo-v1';
 const storedItem=(key: string)=>{try{return localStorage.getItem(key);}catch(_){return null;}};
+// Findings of one kind (one title), hard conflicts first, then the commonest.
+function groupFindings(issues: Issue[]){
+  const groups=new Map<string,{title: string, severity: Issue['severity'], issues: Issue[]}>();
+  for(const issue of issues){
+    const key=issue.severity+issue.title;
+    if(!groups.has(key))groups.set(key,{title:issue.title,severity:issue.severity,issues:[]});
+    groups.get(key)!.issues.push(issue);
+  }
+  return [...groups.values()].sort((a,b)=>Number(b.severity==='error')-Number(a.severity==='error')||b.issues.length-a.issues.length);
+}
 function overviewModel(){
-  const sessions=allSessions(),scheduled=sessions.filter(isScheduled),issues=scheduleIssues(),m=computeScheduleMetrics(issues);
+  const issues=scheduleIssues(),m=computeScheduleMetrics(issues),load=occupancyModel();
   window.__lastIssuesSummary={len:issues.length,hard:m.hardErrors};
   const seats=data.classrooms.reduce((n,r)=>n+r.capacity,0);
   const enabledCourses=data.courses.filter(courseIsEnabled).length;
-  let peak=0;
-  const rows=OVERVIEW_SLOTS.map(([start,end])=>({start,end,cells:OVERVIEW_DAYS.map(([day,short])=>{
-    const occ=slotOccupancy(data.classrooms,day,start,end);
-    peak=Math.max(peak,occ.percent);
-    return {day,short,occupied:occ.occupied,total:occ.total,percent:occ.percent,collisions:occ.collisions,
-      level:occ.collisions?'warn':occ.percent>=65?'l3':occ.percent>=35?'l2':occ.percent>0?'l1':''};
-  })}));
-  const pct=(part: number,whole: number)=>whole?Math.round(part/whole*100):0;
+  const allocatedExams=data.exams.filter(examIsAssigned).length;
+  // What the semester needs next: sessions come before conflicts, and conflicts before exams.
+  const next=!m.totalSessions?'empty':m.unplacedSessions?'unplaced':m.hardErrors?'conflicts':allocatedExams<data.exams.length?'exams':'done';
   return {
-    sessions:sessions.length,scheduled:scheduled.length,rooms:data.classrooms.length,seats,
-    exams:data.exams.length,allocatedExams:data.exams.filter(examIsAssigned).length,
-    load:{days:OVERVIEW_DAYS.map(([,short])=>short),rows,peak},
+    next:next as 'empty'|'unplaced'|'conflicts'|'exams'|'done',
+    sessions:m.totalSessions,scheduled:m.scheduledCount,unplaced:m.unplacedSessions,hardErrors:m.hardErrors,
+    exams:data.exams.length,allocatedExams,
+    load:{days:load.days,rows:load.rows,peak:load.peak},
+    findings:{total:issues.length,groups:groupFindings(issues)},
     stats:([
-      {label:'overview.activeCourses',value:enabledCourses+' / '+data.courses.length,href:'courses',note:t('overview.teachingSessionsCount',{n:num(sessions.length)}),pct:pct(enabledCourses,data.courses.length),tone:''},
-      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:t('overview.unusedSeatHoursCount',{n:num(m.wastedSeatHours)}),pct:Math.min(100,Math.max(0,m.seatFillPct)),tone:'is-emerald'},
-      {label:'overview.classroomsLabs',value:data.classrooms.length,href:'classrooms',note:t('overview.seatsInAll',{n:num(seats)}),tone:''},
-      {label:'common.scheduleChecks',value:issues.length,href:'issues',note:m.hardErrors?(m.hardErrors===1?t('overview.oneHardConflict'):t('overview.hardConflictsCount',{n:num(m.hardErrors)})):t('overview.noHardConflicts'),
-        tone:m.hardErrors?'is-crimson':'is-emerald'}
+      {label:'overview.activeCourses',value:num(enabledCourses),href:'courses',note:t('overview.ofCoursesInCatalogue',{n:num(data.courses.length)})},
+      {label:'overview.teachingStaff',value:num(data.instructors.length),href:'instructors',note:t('overview.teachingSessionsCount',{n:num(m.totalSessions)})},
+      {label:'overview.classroomsLabs',value:num(data.classrooms.length),href:'classrooms',note:t('overview.seatsInAll',{n:num(seats)})},
+      {label:'overview.bookedSeatFill',value:m.seatFillPct+'%',href:'planning/counterfactual',note:t('overview.unusedSeatHoursCount',{n:num(m.wastedSeatHours)}),pct:Math.min(100,Math.max(0,m.seatFillPct))}
     ] satisfies OverviewStat[]) as OverviewStat[],
-    checks:{total:issues.length,unplaced:m.unplacedSessions,hardErrors:m.hardErrors,top:issues.slice(0,5).map((issue,key)=>({...issue,key}))},
     stages:planningStages.map(([title,owner,text])=>({title,owner,text})),
     legacyWorkspace:Boolean(storedItem(LEGACY_WORKSPACE_KEY)),
     backups:WORKSPACE_BACKUPS.filter(b=>storedItem(STORAGE_KEY+b.suffix))
@@ -331,7 +340,7 @@ function overviewModel(){
 // The workspace an older version of this page kept in this browser, after confirmation (Undo restores).
 function restoreLegacyWorkspace(){
   const legacy=storedItem(LEGACY_WORKSPACE_KEY);if(!legacy)return;
-  try{const restored=validateImport(JSON.parse(legacy));if(!confirm(t('notice.confirmRestoreEarlier')))return;checkpoint();setData(restored);const saved=persist();render();if(saved)notify(t('notice.earlierRestored'));}catch(error){notify(t('notice.earlierRestoreFailed', { reason: (error as Error).message }));}
+  try{const restored=validateImport(JSON.parse(legacy));ask({ text: t('notice.confirmRestoreEarlier'), action: 'notice.restoreWorkspace' },()=>{checkpoint();setData(restored);const saved=persist();render();if(saved)notify(t('notice.earlierRestored'));});}catch(error){notify(t('notice.earlierRestoreFailed', { reason: (error as Error).message }));}
 }
 function downloadWorkspaceBackup(suffix: string){
   const backup=storedItem(STORAGE_KEY+suffix),entry=WORKSPACE_BACKUPS.find(b=>b.suffix===suffix);if(!backup||!entry)return;
@@ -343,7 +352,7 @@ function loadPresentationExample(skipConfirm=false){
   if(typeof window.sharedSemesterName==='function'&&window.sharedSemesterName()){
     notify(t('notice.practiceNeedsLocal'));return;
   }
-  if(!skipConfirm&&!confirm(t('notice.confirmPracticeScenario')))return;
+  if(!skipConfirm){ask({ text: t('notice.confirmPracticeScenario'), action: 'notice.loadScenario' },()=>loadPresentationExample(true));return;}
   // The scenario is written for the demonstration catalogue (IE311, DEMO-102, …), not the Fall 2026 data.
   checkpoint();setData(clone(window.SABANCI_DEMO_DATA||window.EXAMPLE_DATA));
   normalizePlanningData(data);
@@ -409,9 +418,9 @@ function setTimetableFilters(value: typeof timetableFilters) {
   return value;
 }
 
-export { trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, introMigrationPending, timetableView, timetableFilters, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample, setTimetableFilters };
+export { trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, introMigrationPending, timetableView, timetableFilters, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample, setTimetableFilters };
 // For the scripts and checks that still read these as globals.
-expose({ trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, timetableView, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, OVERVIEW_DAYS, OVERVIEW_SLOTS, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample, setTimetableFilters }, {
+expose({ trimEarlierCatalogue, INTRO_CATALOGUE_REVISION, timetableView, resetViewFilters, currentRoute, filteredCourseIndices, courseListColumns, courseListModel, timetableStudio, studioBrowserAutoFocus, studioCommit, studioSlotDropMap, sessionCardModel, calendarModel, scheduleSettings, computeScheduleMetrics, WORKSPACE_BACKUPS, LEGACY_WORKSPACE_KEY, storedItem, overviewModel, restoreLegacyWorkspace, downloadWorkspaceBackup, loadPresentationExample, setTimetableFilters }, {
   introMigrationPending: [() => introMigrationPending, (value) => { introMigrationPending = value; }],
   timetableFilters: [() => timetableFilters, (value) => { timetableFilters = value; }],
 });

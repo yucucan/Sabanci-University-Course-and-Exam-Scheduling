@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { PGlite } from '@electric-sql/pglite';
 import { migrate } from '../scripts/migrations';
+import { THEMES } from '../frontend/src/core/themes';
 import { site } from '../scripts/site';
 
 function request(
@@ -129,6 +130,12 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
       JSON.stringify({ action: 'session' }),
     );
     assert.equal(unauthApi.status, 401);
+
+    // The sign-in page carries every theme and the script that applies the saved one.
+    const loginPage = await request(port, 'GET', '/login', hostHeader);
+    assert.equal(loginPage.status, 200);
+    for (const theme of THEMES) assert.ok(loginPage.body.includes(`[data-theme="${theme}"] {`), theme);
+    assert.match(loginPage.body, /localStorage\.getItem\('defterdar-theme'\)/);
 
     // 5 wrong password attempts trigger 429 throttle on 6th attempt using rightmost X-Forwarded-For IP
     // even when the leftmost spoofed IP changes on every request.

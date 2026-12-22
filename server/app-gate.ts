@@ -1,4 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const COOKIE_NAME = 'defterdar_gate';
@@ -54,25 +56,38 @@ async function readFormBody(req: IncomingMessage): Promise<URLSearchParams> {
   return new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
 }
 
+// The sign-in page follows the theme chosen on the site. Its files are behind the password, so the page
+// carries the theme colours of palette.css and index.html's script that applies the saved theme.
+function readTheme(): { css: string; script: string } {
+  const read = (file: string) => readFileSync(path.join(__dirname, '../frontend', file), 'utf8');
+  const css = (read('palette.css').match(/(?::root,\s*)?\[data-theme="[\w-]+"\] \{[^}]*\}/g) || []).join('\n');
+  const script = read('index.html').match(/<script>[^<]*defterdar-theme[^<]*<\/script>/)?.[0] || '';
+  return { css, script };
+}
+let theme: ReturnType<typeof readTheme> | undefined;
+
 function loginHtml(nextPath: string, errorMessage: string | null, unconfigured = false): string {
   const action = nextPath && nextPath !== '/' ? `/login?next=${encodeURIComponent(nextPath)}` : '/login';
+  theme ??= readTheme();
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Defterdar · Sign in / Giriş</title>
+  ${theme.script}
   <style>
-    :root { color-scheme: light; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f3f1ec; color: #162332; }
-    .card { width: min(380px, 92vw); background: #fff; border: 1px solid #d9d4c9; border-radius: 12px; padding: 28px; box-shadow: 0 10px 30px rgba(22,35,50,0.08); }
+    ${theme.css}
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--surface); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .card { width: min(380px, 92vw); box-sizing: border-box; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
     h1 { margin: 0 0 6px; font-size: 20px; }
-    p { margin: 0 0 18px; color: #526173; font-size: 14px; }
+    p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
     label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-    input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #c5ccd6; border-radius: 8px; font-size: 15px; margin-bottom: 14px; }
-    button { width: 100%; padding: 10px 14px; border: 0; border-radius: 8px; background: #19385a; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-    button:hover { background: #122a44; }
-    .error { background: #fdecec; color: #9c2424; border: 1px solid #f5bcbc; border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 14px; }
+    input[type="password"] { width: 100%; box-sizing: border-box; padding: 10px 12px; background: var(--card); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 8px; font-size: 15px; margin-bottom: 14px; }
+    button { width: 100%; padding: 10px 14px; border: 0; border-radius: 8px; background: var(--blue); color: var(--on-accent); font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:hover { background: var(--blue-hover); }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .error { background: var(--pink-tint); color: var(--pink); border: 1px solid var(--pink); border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 14px; }
   </style>
 </head>
 <body>
