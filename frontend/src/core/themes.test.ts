@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // The themes of palette.css: each block is complete, its text is readable, and the menu applies and
 // remembers it.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import userEvent from '@testing-library/user-event';
 import { within } from '@testing-library/dom';
@@ -63,6 +63,23 @@ describe.each(THEMES)('theme %s', (theme) => {
     }
     expect(low).toEqual([]);
   });
+});
+
+// A fixed colour looks right in one theme and wrong in the others. White is allowed as text, on the
+// sidebar, the banner and the toast, which are dark in every theme; so are see-through black and white.
+test('no stylesheet has a fixed colour outside the themes', () => {
+  const root = join(__dirname, '../..');
+  const files = (readdirSync(root, { recursive: true }) as string[]).filter((f) => f.endsWith('.css') && !f.startsWith('build'));
+  expect(files.length).toBeGreaterThan(8);
+  const fixed = files.flatMap((file) => {
+    const rules = readFileSync(join(root, file), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\[data-theme="[\w-]+"\] \{[^}]*\}/g, '')
+      .replace(/rgba\((?:15, 23, 42|255, 255, 255), [\d.]+\)/g, '')
+      .replace(/([\s;{]color:\s*)#ffffff/g, '$1');
+    return (rules.match(/:[^;{}]*(?:#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b(?!-))[^;{}]*/gi) ?? []).filter((v) => !v.includes('white-space')).map((v) => file + v);
+  });
+  expect(fixed).toEqual([]);
 });
 
 describe('theme menu', () => {
