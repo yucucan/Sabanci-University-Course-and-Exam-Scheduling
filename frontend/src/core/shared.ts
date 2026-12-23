@@ -172,6 +172,7 @@ async function flush() {
   try {
     const { first: _first, ...request } = draft;
     const saved = await api('save', request);
+    if (!pending) return; // given up meanwhile (discardEdits)
     delete pending.first;
     revision = saved.revision;
     baseline = saved.state;
@@ -288,6 +289,7 @@ function hideRun(id: string) {
   try { localStorage.setItem(HIDDEN_RUNS, JSON.stringify([...hiddenRuns(), id].slice(-50))); } catch {}
 }
 let pollTimer: ReturnType<typeof setTimeout> | undefined;
+let polling = false;
 let pollFailures = 0;
 /** The list of runs could not be read yet, so what runs is not known. */
 let unread = false;
@@ -321,20 +323,30 @@ async function refreshRuns() {
   // Last: while a result could not be read, its run still counts as working and is asked for again.
   jobs = list;
   unread = false;
+  if (pollFailures) stopPolling(); // the answers come again: no more long pauses
+  pollFailures = 0;
   const queued = list.find((job) => job.kind !== 'import' && job.status === 'queued')?.id || '';
   if (queued !== waiting.id) waiting = { id: queued, since: Date.now() };
 }
 /** After something that worked: a list that cannot be read now is read again soon (poll). */
 const followRuns = () => refreshRuns().catch(() => {});
-function poll() {
+function stopPolling() {
   clearTimeout(pollTimer);
-  if (!term || !unread && !jobs.some((job) => job.kind !== 'import' && working(job))) return;
+  pollTimer = undefined;
+}
+/** Called after every drawing of the page: a question that is due or on its way stays as it is. */
+function poll() {
+  if (!term || !unread && !jobs.some((job) => job.kind !== 'import' && working(job))) return stopPolling();
+  if (pollTimer || polling) return;
   pollTimer = setTimeout(async () => {
+    pollTimer = undefined;
+    polling = true;
     try {
       await refreshRuns();
-      pollFailures = 0;
     } catch {
       pollFailures++;
+    } finally {
+      polling = false;
     }
     render();
   }, Math.min(30_000, 1800 * 2 ** pollFailures));
@@ -552,6 +564,8 @@ export const semesters = {
     act(async () => {
       store.drop(draftKey());
       pending = null;
+      // What is on its way to the server may still arrive there: read the semester after that.
+      for (let i = 0; saving && i < 300; i++) await new Promise((done) => setTimeout(done, 100));
       await open(term!);
     }),
   /** Every semester as one file, and back from it. */

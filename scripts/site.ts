@@ -104,7 +104,7 @@ export function site(
     }
     try {
       const body = await readFile(path.join(__dirname, '../frontend', filename));
-      res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff' });
+      res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin' });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch {
       res.writeHead(404).end();

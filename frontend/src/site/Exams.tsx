@@ -5,6 +5,7 @@ import { checkpoint, clock, minutes } from '../core/workspace.ts';
 import {
   computeProctorWorkloadMap, eligibleProctorsForBooking, examCohortIndex, examFindings, examGradingViolation, examIsAssigned, examOverlap, examProctors, examRoomList, examSeats,
   examTeachingSessions, setGradingRule,
+  examAssistants, examGradingDays,
 } from '../core/exams.ts';
 import { semesters } from '../core/shared.ts';
 import type { Exam, ExamWindow } from '../../../shared/workspace.ts';
@@ -47,7 +48,7 @@ export function Exams({ view }: { view: string }) {
       {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
       {!total.exams ? <Empty title={T('No exams yet')} action={<button type="button" className="primary" onClick={() => setOpen('new')}>{T('Add exam')}</button>}>{T('Add them one by one, or update the semester from your exam file in the semester menu.')}</Empty>
         : page === 'list' ? <List open={open} onOpen={setOpen} /> : page === 'grading' ? <Grading open={open} onOpen={setOpen} /> : <Calendar onOpen={setOpen} onPeriods={() => setPeriods(true)} />}
-      {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open} index={open} onClose={() => setOpen(null)} />}
+      {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open + (open === 'new' ? '' : JSON.stringify(formOf(data.exams[open])))} index={open} onClose={() => setOpen(null)} />}
       {placing && <PlaceDialog onClose={() => setPlacing(false)} placed={total.placed} />}
       {periods && <Periods onClose={() => setPeriods(false)} />}
     </>
@@ -176,7 +177,7 @@ function Grading({ open, onOpen }: { open: number | 'new' | null; onOpen: (i: nu
   const m = useModel(() => {
     const rules = data.modelInputs?.exam, deadline = String(rules?.gradingDeadline || ''), limit = Number(rules?.maxGradingLoad || 0);
     const rows = data.exams.map((exam, index) => ({ exam, index })).filter(({ exam }) => exam.type === 'Final' && examIsAssigned(exam)).map(({ exam, index }) => {
-      const days = deadline ? Math.round((Date.parse(deadline) - Date.parse(exam.date!)) / 86_400_000) : null, helpers = Number(exam.taCount || 0);
+      const days = examGradingDays(exam, exam.date!), helpers = examAssistants(exam);
       return { exam, index, days, helpers, load: helpers && days && days > 0 ? exam.demand / (helpers * days) : null, wrong: examGradingViolation(exam, exam.date) };
     }).sort((a, b) => Number(Boolean(b.wrong)) - Number(Boolean(a.wrong)) || (b.load ?? 0) - (a.load ?? 0));
     return { deadline, limit, rows, over: rows.filter((r) => r.wrong).length, alone: rows.filter((r) => !r.helpers).length, most: Math.max(limit * 1.3, 1, ...rows.map((r) => r.load || 0)) };
@@ -187,7 +188,7 @@ function Grading({ open, onOpen }: { open: number | 'new' | null; onOpen: (i: nu
       <div className="tools" style={{ alignItems: 'flex-end', gap: 24, marginBottom: 18 }}>
         <label className="f" style={{ margin: 0 }}>{T('Grades are due on')}<input type="date" key={m.deadline} defaultValue={m.deadline} onKeyDown={saveOnEnter} style={{ width: 200 }} onBlur={(e) => saveRule(e.target, 'gradingDeadline', m.deadline)} /></label>
         <label className="f" style={{ margin: 0 }}>{T('Most papers for one assistant a day')}<input type="number" min={1} key={m.limit} defaultValue={m.limit || ''} onKeyDown={saveOnEnter} style={{ width: 200, display: 'block' }} onBlur={(e) => saveRule(e.target, 'maxGradingLoad', String(m.limit || ''))} /></label>
-        {m.rows.length > 0 && m.deadline && m.limit > 0 && <span className={m.over ? 'no' : m.alone ? 'muted' : 'yes'} style={{ fontSize: 17, paddingBottom: 9 }}>{m.over ? N(m.over, '{n} exam is over the limit', '{n} exams are over the limit') : m.alone ? N(m.alone, '{n} exam has no assistants to grade it', '{n} exams have no assistants to grade them') : T('Every exam is under the limit')}</span>}
+        {m.rows.length > 0 && m.limit > 0 && (m.over > 0 || m.rows.every((r) => r.days !== null)) && <span className={m.over ? 'no' : m.alone ? 'muted' : 'yes'} style={{ fontSize: 17, paddingBottom: 9 }}>{m.over ? N(m.over, '{n} exam is over the limit', '{n} exams are over the limit') : m.alone ? N(m.alone, '{n} exam has no assistants to grade it', '{n} exams have no assistants to grade them') : T('Every exam is under the limit')}</span>}
       </div>
       {!m.rows.length ? <Empty title={T('No final exam has a date yet')}>{T('Place the exams first. Then this page shows how much there is to grade each day.')}</Empty> : (
         <div className="scroll"><table>

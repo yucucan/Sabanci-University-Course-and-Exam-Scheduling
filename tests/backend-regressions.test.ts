@@ -85,6 +85,18 @@ test('login: guesses whose body arrives late still count towards the attempt lim
   });
 });
 
+test('login: another site can neither use up the guesses nor sign anyone out', async () => {
+  await withGate(async (port) => {
+    const from = (site: string, path: string) =>
+      fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', redirect: 'manual', headers: { 'sec-fetch-site': site }, body: new URLSearchParams({ password: 'wrong' }) });
+    for (let i = 0; i < 8; i++) assert.equal((await from('cross-site', '/login')).status, 403);
+    const out = await from('cross-site', '/logout');
+    assert.deepEqual([out.status, out.headers.get('set-cookie')], [403, null]);
+    assert.equal((await login(port)).status, 303);
+    assert.equal((await from('same-origin', '/logout')).status, 303);
+  });
+});
+
 test('login: changing the password ends earlier sessions', async () => {
   const cookie = await withGate(async (port) => (await login(port)).headers.get('set-cookie')!.split(';')[0]);
   const visit = (port: number) => fetch(`http://127.0.0.1:${port}/`, { headers: { cookie }, redirect: 'manual' });
@@ -293,6 +305,16 @@ test('accepting a run: checked with the settings it ended with, and a check that
   }
 });
 
+test('a proctor named for a room that the exam has just left is a conflict, not a hidden name', () => {
+  const exam = { _id: 'E1', type: 'Final', course: 'CS101', demand: 60, duration: 120, date: '2027-01-04', start: '09:00', end: '11:00', classroom: 'R1', extraRooms: ['R2'], invigilator: '', roomDetails: [] };
+  const withExam = (change: object) => ({ ...emptyWorkspace(), exams: [{ ...exam, ...change }] }) as never;
+  const merged = (mine: object, theirs: object) => (mergeState(withExam({}), withExam(mine), withExam(theirs)) as never as { exams: (typeof exam)[] }).exams[0];
+  const named = { roomDetails: [{ room: 'R2', staff: 'p@x.invalid' }] };
+  assert.throws(() => merged({ extraRooms: [] }, named), /Another planner changed/);
+  assert.throws(() => merged(named, { extraRooms: ['R3'] }), /Another planner changed/);
+  assert.deepEqual(merged({ extraRooms: ['R2', 'R3'] }, named).roomDetails, named.roomDetails);
+});
+
 test('moves of two meetings of one class are never combined either', () => {
   // Found by api-fuzz.test.ts: both saves were accepted and the class met twice at the same hour.
   const second = { _id: 'm', day: 'TUESDAY', start: '08:40', end: '09:30', classroom: 'R1', fixedTime: false };
@@ -318,7 +340,7 @@ test('requests to the planner: one run ID in two semesters, and the rule an acce
   try {
     const create = async () => (await call('create', { name: 'T', operation: randomUUID(), state: emptyWorkspace() })).value.term;
     const term = await create(), other = await create(), job = randomUUID();
-    const settings = { seconds: 5, avoidTeaching: true, fitAll: true };
+    const settings = { seconds: 5, avoidTeaching: true, fitAll: true, weights: { back_to_back: 3, empty_seats: 0.01, crowding: 1 } };
     assert.equal((await call('enqueue', { term, kind: 'exams', revision: 1, operation: job, settings })).code, 200);
     assert.equal((await call('enqueue', { term: other, kind: 'exams', revision: 1, operation: job, settings })).code, 409);
     const { state } = (await call('open', { term })).value;

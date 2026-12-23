@@ -5,7 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { THEMES } from '../frontend/src/core/themes';
 import { faults } from './helpers/audit';
-import { addRun, FAILED, openBusyTerm, RESULTS, results, SCENES, show } from './helpers/scenes';
+import { addRun, FAILED, openBusyTerm, RESULTS, results, SCENES, show, useLanguage } from './helpers/scenes';
 import { withSite } from './helpers/site';
 
 // Every page, panel, menu, dialog and message in every theme: all text can be read, every control has a name,
@@ -37,7 +37,7 @@ test('every part of the site in every theme', async () => {
   }, { worker: false });
 });
 
-/** The scenes at the width of a phone, and the pages in Turkish, whose words are longer. */
+/** The scenes at the width of a phone, and in Turkish, whose words are longer. */
 test('every part of the site on a phone, and in Turkish', async () => {
   await withSite(async (site) => {
     const { page, url } = site, wrong: string[] = [], keep = process.env.THEME_PICTURES;
@@ -49,10 +49,11 @@ test('every part of the site on a phone, and in Turkish', async () => {
     };
     await page.setViewportSize({ width: 375, height: 760 });
     for (const scene of SCENES) await look(scene, 'phone');
-    await page.evaluate(() => localStorage.setItem('defterdar-lang', 'tr'));
-    for (const scene of SCENES.filter((s) => !s.open)) await look(scene, 'Turkish phone');
+    await useLanguage(page, 'tr');
+    for (const scene of SCENES) await look(scene, 'Turkish phone');
     await page.setViewportSize({ width: 1100, height: 800 });
-    for (const scene of SCENES.filter((s) => !s.open)) await look(scene, 'Turkish');
+    for (const scene of SCENES) await look(scene, 'Turkish');
+    await useLanguage(page, 'en');
     assert.deepEqual(wrong, []);
     assert.deepEqual(site.errors, []);
   }, { worker: false });

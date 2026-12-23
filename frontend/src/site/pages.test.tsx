@@ -172,6 +172,37 @@ describe('exams', () => {
     expect(all('.side')).toHaveLength(0);
   });
 
+  test('the grading page measures what the rule measures: the days an exam needs, and assistants from the import', () => {
+    const place = { classroom: core.data.classrooms[0].code, demand: 100, minGradingDays: 2 };
+    core.data.exams = [{ ...final, ...place, taCount: '', assistantCount: 1 }, { ...final, course: 'CS204', ...place, taCount: 10 }] as never;
+    core.data.modelInputs = { exam: { maxGradingLoad: 20 } } as never;
+    app.route('exams/grading');
+    const rows = all('#main tbody tr').map((r) => r.textContent!);
+    expect(rows[0]).toContain('CS201');
+    expect(rows[0]).toMatch(/250$/);
+    expect(rows[1]).toMatch(/25$/);
+    expect(one('#main').textContent).toContain('1 exam is over the limit');
+    expect(one('#main').textContent).not.toContain('Enter the date grades are due');
+  });
+
+  test('an open exam follows an undo, and does not write the old values back', () => {
+    core.data.exams = [{ ...final, date: '', start: '', end: '' }] as never;
+    app.route('exams/list');
+    fireEvent.click(one('#main tbody tr'));
+    core.data.exams[0].demand = 55;
+    core.render();
+    expect(input('Students').value).toBe('55');
+  });
+
+  test('the exam list is in the language of the page', async () => {
+    const { examList } = await import('./book.ts');
+    const { chooseLang } = await import('../i18n.ts');
+    core.data.exams = [{ ...final, type: 'Midterm' }] as never;
+    chooseLang('tr');
+    try { expect(examList().rows[1].slice(1, 4)).toEqual(['Ara sınav', '2028-01-10', 'Pzt']); }
+    finally { chooseLang('en'); }
+  });
+
   test('an exam without assistants has no load, and the page does not call all fine', () => {
     core.data.exams = [{ ...final, classroom: core.data.classrooms[0].code }] as never;
     core.data.modelInputs = { exam: { gradingDeadline: '2028-01-20', maxGradingLoad: 1 } } as never;

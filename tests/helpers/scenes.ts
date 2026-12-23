@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from 'playwright-core';
+import { en } from '../../frontend/src/i18n/en';
+import { site as pageTexts } from '../../frontend/src/i18n/site.tr';
+import { tr } from '../../frontend/src/i18n/tr';
 import { fallTerm, openTerm, type TestSite } from './site';
 
 // Everything the site can show, for checks that go over all of it.
@@ -43,8 +46,17 @@ export async function addRun({ db }: TestSite, term: string, kind: 'courses' | '
   return id;
 }
 
+const turkish = new Map<string, string>([...Object.entries(en).map(([key, text]) => [text, tr[key as keyof typeof tr]] as [string, string]), ...Object.entries(pageTexts)]);
+let language = 'en';
+/** The language in which the scenes look for buttons. The names in this file are the English ones. */
+export async function useLanguage(page: Page, lang: 'en' | 'tr'): Promise<void> {
+  language = lang;
+  await page.evaluate((l) => localStorage.setItem('defterdar-lang', l), lang);
+}
+const say = (name: string): string => (language === 'tr' && turkish.get(name)) || name;
+
 export interface Scene { name: string; route: string; open?: (page: Page) => Promise<unknown> }
-const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', { name, exact: typeof name === 'string' }).first().click();
+const press = (name: string | RegExp) => (page: Page) => page.getByRole('button', typeof name === 'string' ? { name: say(name), exact: true } : { name }).first().click();
 const seen = async (page: Page, selector: string) => { await page.locator(selector).first().waitFor(); };
 const opens = (name: string | RegExp, selector = 'dialog[open]') => async (page: Page) => { await press(name)(page); await seen(page, selector); };
 
@@ -59,8 +71,8 @@ export const SCENES: Scene[] = [
   { name: 'update dialog', route: 'overview', open: async (p) => { await p.locator('.r1 button.sem').click(); await opens('Update from Excel')(p); } },
   { name: 'delete question', route: 'overview', open: async (p) => { await p.locator('.r1 button.sem').click(); await opens('Delete semester')(p); } },
   { name: 'class panel', route: 'timetable', open: async (p) => { await p.locator('.week .cls').first().click(); await seen(p, '.side'); } },
-  { name: 'class panel, choosing a room', route: 'timetable', open: async (p) => { await p.locator('.week .cls').first().click(); await p.locator('.side').getByRole('combobox', { name: 'Classroom' }).click(); await seen(p, '.options'); } },
-  { name: 'classes without a time', route: 'timetable', open: opens(/without a time/, '.side') },
+  { name: 'class panel, choosing a room', route: 'timetable', open: async (p) => { await p.locator('.week .cls').first().click(); await p.locator('.side').getByRole('combobox', { name: say('Classroom') }).click(); await seen(p, '.options'); } },
+  { name: 'classes without a time', route: 'timetable', open: opens(/without a time|Saati olmayan/, '.side') },
   { name: 'a person’s week', route: 'timetable', open: async (p) => { await press('Person')(p); await seen(p, '.week'); } },
   { name: 'create dialog', route: 'timetable', open: async (p) => { await opens('Create timetable')(p); await press('Other options')(p); } },
   { name: 'exam panel', route: 'exams/list', open: async (p) => { await p.locator('tbody tr').first().click(); await seen(p, '.side'); } },
@@ -71,10 +83,10 @@ export const SCENES: Scene[] = [
   { name: 'add pair dialog', route: 'rules/weights', open: opens('Add pair') },
   { name: 'add course dialog', route: 'courses', open: opens('Add course') },
   { name: 'edit section dialog', route: 'courses/0', open: async (p) => { await p.locator('[data-action=edit][data-key=sections]').first().click(); await seen(p, 'dialog[open]'); } },
-  { name: 'a refused record', route: 'courses', open: async (p) => { await opens('Add course')(p); const d = p.locator('dialog[open]'); await d.locator('[name=code]').fill(await p.evaluate(() => 'MAT 100')); await d.locator('select').first().selectOption({ index: 1 }).catch(() => {}); await d.getByRole('button', { name: 'Save', exact: true }).click(); } },
+  { name: 'a refused record', route: 'courses', open: async (p) => { await opens('Add course')(p); const d = p.locator('dialog[open]'); await d.locator('[name=code]').fill(await p.evaluate(() => 'MAT 100')); await d.locator('select').first().selectOption({ index: 1 }).catch(() => {}); await d.getByRole('button', { name: say('Save'), exact: true }).click(); } },
   { name: 'add person dialog', route: 'staff', open: opens('Add person') },
   { name: 'add classroom dialog', route: 'classrooms', open: opens('Add classroom') },
-  { name: 'delete record question', route: 'settings/buildings', open: async (p) => { await p.locator('[data-action=add][data-key=campuses]').click(); await p.locator('dialog[open] [name=name]').fill('Second campus'); await p.locator('dialog[open]').getByRole('button', { name: 'Save', exact: true }).click(); await p.locator('[data-action=delete][data-key=campuses]').last().click(); await seen(p, '#confirm-dialog[open]'); } },
+  { name: 'delete record question', route: 'settings/buildings', open: async (p) => { await p.locator('[data-action=add][data-key=campuses]').click(); await p.locator('dialog[open] [name=name]').fill('Campus ' + Math.random()); await p.locator('dialog[open]').getByRole('button', { name: say('Save'), exact: true }).click(); await p.locator('[data-action=delete][data-key=campuses]').last().click(); await seen(p, '#confirm-dialog[open]'); } },
   { name: 'message', route: 'settings/buildings', open: async (p) => { await p.locator('[data-action=delete][data-key=campuses]').first().click(); await seen(p, '#toast'); } },
 ];
 export const RESULTS: Scene[] = [

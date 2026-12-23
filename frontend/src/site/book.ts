@@ -6,7 +6,7 @@ import { staffName } from '../core/staff.ts';
 import type { Classroom, Exam, Meeting, Session as Section, WorkbookRow } from '../../../shared/workspace.ts';
 import { personName, who } from './model.ts';
 import { download, workbook, type Cell, type Sheet } from './xlsx.ts';
-import { getLang } from '../i18n.ts';
+import { getLang, t, type MessageKey } from '../i18n.ts';
 import { N, T } from './text.ts';
 
 // The Excel files the site hands out. The whole semester goes back into the sheets and columns of the
@@ -199,7 +199,7 @@ export function examList(): Sheet {
     name: T('Exams'),
     rows: [
       [T('Exam'), T('Type'), T('Date'), T('Day'), T('Start'), T('End'), T('Classrooms'), T('Students'), T('Proctors')],
-      ...rows.map((e): Cell[] => [e.sourceExam || e.course, e.type, e.date || '', e.date ? weekday(e.date) : '', e.start || '', e.end || '', examRoomList(e).join(', '), e.demand, examProctors(e).map((email) => who(byEmail.has(email) ? staffName(byEmail.get(email)!) : email)).join(', ')]),
+      ...rows.map((e): Cell[] => [e.sourceExam || e.course, T(e.type), e.date || '', e.date ? t(('day.' + weekday(e.date).toLowerCase()) as MessageKey) : '', e.start || '', e.end || '', examRoomList(e).join(', '), e.demand, examProctors(e).map((email) => who(byEmail.has(email) ? staffName(byEmail.get(email)!) : email)).join(', ')]),
     ],
   };
 }

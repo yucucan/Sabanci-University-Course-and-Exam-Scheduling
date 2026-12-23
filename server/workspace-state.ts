@@ -96,6 +96,13 @@ const place = (row: Row): unknown[] => [
   // The other meetings of the class are part of the same decision.
   isRowList(row.additionalMeetings) ? row.additionalMeetings.map(place) : null,
 ];
+/** An exam whose proctors do not fit its rooms: one named for a room it is not in, or twice. */
+const strayProctor = (exam: Row): boolean => {
+  if (!isRowList(exam.roomDetails) || !Array.isArray(exam.extraRooms)) return false;
+  const rooms = [exam.classroom, ...exam.extraRooms];
+  const staff = [exam.invigilator, ...exam.roomDetails.map((row) => row.staff)].filter(Boolean);
+  return new Set(staff).size < staff.length || exam.roomDetails.some((row) => !rooms.includes(row.room));
+};
 function mergeValue(base: unknown, edited: unknown, current: unknown, where: string): unknown {
   if (equal(base, edited)) return current;
   if (equal(base, current) || equal(current, edited)) return edited;
@@ -110,6 +117,8 @@ function mergeValue(base: unknown, edited: unknown, current: unknown, where: str
       if (value === undefined) delete result[key];
       else result[key] = value;
     }
+    if (strayProctor(result) && !strayProctor(edited) && !strayProctor(current))
+      throw new Problem(409, 'Another planner changed ' + where + '. Your draft is available to export.');
     return result;
   }
   throw new Problem(409, 'Another planner changed ' + where + '. Your draft is available to export.');

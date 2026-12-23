@@ -145,9 +145,9 @@ export function plannerHandler(
             id = randomUUID();
           const draft = b.draft === true;
           if (draft) {
-            // Only one Excel file is being read at a time: an abandoned draft makes way for the next.
+            // A draft that nobody came back to for an hour makes way; another tab may still be reading a newer one.
             const old = await client.query(
-              "SELECT t.id FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.draft AND m.planner=$1 AND m.role='owner'",
+              "SELECT t.id FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.draft AND m.planner=$1 AND m.role='owner' AND NOT EXISTS (SELECT 1 FROM defterdar.revisions r WHERE r.term=t.id AND r.saved_at>now()-interval '1 hour')",
               [user.id],
             );
             for (const row of old.rows) await remove(client, String(row.id));
@@ -340,7 +340,7 @@ export function plannerHandler(
                       'spread_lec',
                       'spread_other',
                     ]
-                  : ['unplaced', 'same_day', 'next_day', 'grading', 'room'];
+                  : ['unplaced', 'same_day', 'next_day', 'back_to_back', 'grading', 'room', 'empty_seats', 'crowding'];
             const maxSeconds = s.engine === 'team' ? 900 : 120;
             if (
               (s.seconds !== undefined &&

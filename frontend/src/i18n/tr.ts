@@ -345,7 +345,7 @@ export const tr: Record<MessageKey, string> = {
   'records.remove': 'Kaldır',
   'records.removeMeeting': 'Ders saatini kaldır',
   'records.room': 'Derslik',
-  'records.saveChanges': 'Değişiklikleri kaydet',
+  'records.saveChanges': 'Kaydet',
   'records.start': 'Başlangıç',
   'records.useASeparateMeetingFor': '2 + 1 veya 2 + 2 gibi bölünmüş derslerde her parça için ayrı bir ders saati ekleyin. Her parça art arda bir, iki veya üç blok sürebilir.',
   'records.youCanAssignTheInstructor': 'Öğretim görevlisini, dersliği ve saati sonra atayabilirsiniz.',

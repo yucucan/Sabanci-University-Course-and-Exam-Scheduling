@@ -311,6 +311,11 @@ export function createAppGate(options: AppGateOptions = {}) {
     }
 
     if (sendSignInFile(res, method, pathname)) return true;
+    // Another site could otherwise use up the guesses of its visitors, or sign them out.
+    if (method === 'POST' && (pathname === '/login' || pathname === '/logout') && req.headers['sec-fetch-site'] === 'cross-site') {
+      res.writeHead(403, gateHeaders()).end();
+      return true;
+    }
     if (pathname === '/login') {
       const params = new URLSearchParams(rawQuery);
       const nextPath = safeNextPath(params.get('next'));

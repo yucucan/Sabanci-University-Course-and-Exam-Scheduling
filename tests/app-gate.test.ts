@@ -49,6 +49,10 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
     });
     assert.equal(remoteDenied.status, 403);
 
+    // No other site may show this one in a frame.
+    const page = await request(localPort, 'GET', '/');
+    assert.deepEqual([page.status, page.headers['x-frame-options'], page.headers['referrer-policy']], [200, 'DENY', 'same-origin']);
+
     const healthLocal = await request(localPort, 'GET', '/health');
     assert.equal(healthLocal.status, 200);
     assert.deepEqual(JSON.parse(healthLocal.body), { status: 'ok' });

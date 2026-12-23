@@ -166,6 +166,28 @@ test('the connection is lost while something is saved, opened or read', async ()
     assert.equal(await lock().isChecked(), was);
     assert.equal(await revisions(site, term), first + 2);
 
+    // Given up while it is being saved again: no error, and the page shows what the server has.
+    await context.setOffline(true);
+    await change(!was);
+    await page.getByText('Your last change is not saved.').waitFor();
+    await context.setOffline(false);
+    await page.route('**/api/planner', async (route) => {
+      if (route.request().postDataJSON().action === 'save') await new Promise((done) => setTimeout(done, 1500));
+      await route.continue();
+    });
+    await button(page, 'Save again').click();
+    await button(page, 'Give up the change').click();
+    await page.locator('#confirm-dialog[open] #confirm-yes').click();
+    await page.getByText('Your last change is not saved.').waitFor({ state: 'hidden' });
+    await page.waitForTimeout(1800);
+    assert.equal(await page.getByText(/Your last change is not saved|undefined|null/).count(), 0);
+    await page.unroute('**/api/planner');
+    await page.reload();
+    await open();
+    if ((await lock().isChecked()) !== was) await change(was);
+    await page.waitForTimeout(500);
+    const now = await revisions(site, term);
+
     // An unsaved change is still there after a reload.
     await page.route('**/api/planner', (route) => (route.request().postDataJSON().action === 'save' ? route.abort() : route.continue()));
     await change(!was);
@@ -174,7 +196,7 @@ test('the connection is lost while something is saved, opened or read', async ()
     await page.reload();
     await open();
     assert.equal(await lock().isChecked(), !was);
-    assert.equal(await revisions(site, term), first + 3);
+    assert.equal(await revisions(site, term), now + 1);
 
     // The semesters cannot be read when the page opens.
     await page.route('**/api/planner', (route) => route.abort());
