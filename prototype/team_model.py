@@ -667,9 +667,12 @@ def warm_start(state, settings, starts, budget):
     """A quick built-in search gives the solver a starting timetable. The built-in rules are
     close to the team model's, so most of it is usually feasible; the solver repairs the
     rest. Without a start, the solver can spend minutes before it finds any feasible timetable.
+    It searches Monday to Friday only, like the model: a class it put on a weekend would have
+    no start, and a full term is too large to complete a start without moving other classes.
     Returns the hint and the built-in timetable itself (None, None when there is none)."""
     if budget < 2:
         return None, None
+    state = dict(state, timeStructure=[s for s in state["timeStructure"] if s["day"].upper() in DAY[:5]])
     slot_of = {st: h for h, st in enumerate(starts)}
     quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
     try:

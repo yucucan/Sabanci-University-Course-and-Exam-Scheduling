@@ -825,6 +825,15 @@ def solve_stage1(D):
         # artık Stage 1'de kesin olarak biliniyor
         return time_cost(s, k, d, t) + w["empty"] * K[s][k] * (c[0] - D["enr"][s])
 
+    # Başlangıç önerisi: WARM_START ya da (re-plan modunda) yayınlanan program.
+    hint = dict(WARM_START if WARM_START is not None else (D["pub"] if KEEP_PUBLISHED else {}))
+    # Önerilen derslik, MAX_ROOM_CLASSES sınırı yüzünden seçenek dışı kalmasın: kalırsa öneri
+    # eksik olur ve onu tamamlamak öteki şubeleri de gereksiz yere oynatır.
+    for (s, k), where in hint.items():
+        c = D["class_of"].get(where[2]) if len(where) > 2 else None
+        if s in K and c and c not in D["compatible_classes"][s] and c[0] >= D["enr"][s] and D["suits"](s, c[1]):
+            D["compatible_classes"][s].append(c)
+
     if not LEAVE_OUT:
         precheck(D, A)
 
@@ -839,8 +848,6 @@ def solve_stage1(D):
         by_sk.setdefault(key[:2], []).append(key)
 
     # Model kurulmadan önce, çünkü tam dönemde kurulum uzun sürer.
-    # Başlangıç önerisi: WARM_START ya da (re-plan modunda) yayınlanan program.
-    hint = dict(WARM_START if WARM_START is not None else (D["pub"] if KEEP_PUBLISHED else {}))
     if ORDER:
         # Sert sıra kuralını (order_required) bozan öneriler atılır; o toplantıları çözücü yerleştirir.
         T_of = lambda d, t: DAYS.index(d) * n + t

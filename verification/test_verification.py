@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
@@ -758,6 +759,36 @@ class FoundByFuzzing(unittest.TestCase):
             for empty in row:
                 with self.subTest(f"{sheet} {empty}"), self.assertRaisesRegex(ValueError, f"^{sheet} row 3: {empty} is empty$"):
                     self.read(**{sheet: [row, {**row, empty: None}]})
+
+
+class LargeTerms(unittest.TestCase):
+    """The scaling benchmark showed longer runs of a large term ending in worse timetables: the start was
+    incomplete, and the step that then looks for room for every section moves the others without need."""
+
+    def built(self, state, **settings):
+        """The run's result, and whether each time model it built was the one that may leave sections out."""
+        built, model, limit = [], M.gp.Model, M.REPAIR_MAX_VARS
+        M.REPAIR_MAX_VARS = 0  # as in a large term
+        M.gp.Model = lambda name, **k: built.append((name, M.LEAVE_OUT)) or model(name, **k)
+        try:
+            return run(state, seconds=30, **settings), [leave_out for name, leave_out in built if name == "stage1_times"]
+        finally:
+            M.gp.Model, M.REPAIR_MAX_VARS = model, limit
+
+    def test_a_class_published_on_saturday_starts_on_a_weekday(self):
+        state = workspace(3, [room("R1", 40)], [web(sec("A 1-0", "A 1"), **on(8)), web(sec("B 1-0", "B 1", staff="T2"), **on(9, day="SATURDAY")),
+                                                sec("C 1-0", "C 1", staff="T3")])
+        state["timeStructure"] += [dict(x, day="Saturday") for x in state["timeStructure"] if x["day"] == "Monday"]
+        result, built = self.built(state)
+        self.assertEqual((result["metrics"]["placed"], check_workspace(state, result["candidate"])), (3, []))
+        self.assertEqual(built, [False])
+        self.assertEqual({k: rows(result["candidate"])["A 1-0"][k] for k in ("day", "start")}, dict(day="MONDAY", start="08:40"))
+
+    def test_a_class_may_keep_a_room_beyond_the_smallest_ones(self):
+        state = workspace(2, [room("R1", 30), room("R2", 40)], [web(sec(f"{c} 1-0", f"{c} 1", staff=f"T{c}"), **on(8, r)) for c, r in (("A", "R1"), ("B", "R2"))])
+        with mock.patch.dict(os.environ, TEAM_MODEL_ROOM_CLASSES="1"):
+            result, built = self.built(state)
+        self.assertEqual((built, result["metrics"]["changedMeetings"], check_workspace(state, result["candidate"])), ([False], 0, []))
 
 
 if __name__ == "__main__":
