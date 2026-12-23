@@ -72,7 +72,8 @@ class _Section:
             def activity(r):
                 return str(r.get("activityType") or r.get("sourceType") or "Lab").strip().lower()
 
-            self.required = [activity(r) for r in siblings].count(activity(row)) == 1
+            self.activity = activity(row)
+            self.required = [activity(r) for r in siblings].count(self.activity) == 1
         self.first = row.get("fromDate") or course.get("fromDate")
         self.last = row.get("toDate") or course.get("toDate")
         self.anchor = row.get("weekAnchor") if row.get("scheduleType") == "Biweekly" else None
@@ -395,13 +396,15 @@ def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=
     if team:
         first = {r["course"] for r in tables.get("order_required") or []} - {r["course"] for r in tables.get("order_exceptions") or []}
         for lab in sections:
-            if lab.lecture or lab.course not in first or not lab.meetings:
+            if lab.lecture or lab.activity == "discussion" or lab.course not in first or not lab.meetings:
                 continue
             starts = min((e.day, e.lo) for e in lab.meetings)
             for lec in sections:
                 if lec.lecture and lec.course == lab.course and lec.meetings and min((e.day, e.hi) for e in lec.meetings) > starts:
                     found("order", f"{lab.name} starts before {lec.name} has met")
-        _block_seats(tables, sections, found)
+        # The Rules page can give a block another rule, which has no seats in it.
+        own_rule = {b for b, p in policies.items() if p in ("Off", "All-Pairs", "Lectures Only", "Soft (Weighted)")}
+        _block_seats(dict(tables, academic_blocks=[r for r in tables.get("academic_blocks") or [] if r["block"] not in own_rule]), sections, found)
     if claimed:
         for key, value in (("sections", total), ("placed", placed), ("unplaced", total - placed)):
             if key in claimed and claimed[key] != value:

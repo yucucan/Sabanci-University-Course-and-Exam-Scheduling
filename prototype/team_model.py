@@ -32,6 +32,7 @@ from semester import (
     dates_overlap,
     meets_within_term,
     parts,
+    practice_type,
     preference_ids,
     relationship_rules,
     section_info,
@@ -404,14 +405,14 @@ def build_tables(state, settings):
     )
     listed_blocks = {b["block"] for b in blocks}
 
-    def block_weight(blk):
+    def weight_of(value, usual):
         try:
-            return int(round(max(0.0, min(100.0, float(block_weights.get(blk, 50))))))
+            return int(round(max(0.0, min(100.0, float(value)))))
         except (TypeError, ValueError):
-            return 50
+            return usual
 
     soft_blocks = [
-        dict(block=blk, weight=block_weight(blk))
+        dict(block=blk, weight=weight_of(block_weights.get(blk, 50), 50))
         for blk in sorted(listed_blocks - disabled_blocks)
         if is_soft(blk)
     ]
@@ -420,8 +421,9 @@ def build_tables(state, settings):
     clash_rows = []
     pairs = [
         r for r in course_inputs.get("clashWeights") or []
-        if {r.get("courseA"), r.get("courseB")} <= lectured and r.get("courseA") != r.get("courseB") and r.get("weight", 0) > 0
+        if isinstance(r, dict) and {r.get("courseA"), r.get("courseB")} <= lectured and r.get("courseA") != r.get("courseB")
     ]
+    pairs = [r for r in (dict(r, weight=weight_of(r.get("weight"), 0)) for r in pairs) if r["weight"] > 0]
     # A pair written both ways round counts once, with its higher weight.
     unique = {}
     for r in sorted(pairs, key=lambda r: (-r["weight"], r["courseA"], r["courseB"])):
@@ -435,7 +437,7 @@ def build_tables(state, settings):
         )
     for r in list(unique.values())[:500]:
         name = f"CLASH {r['courseA']} {r['courseB']}"
-        soft_blocks.append(dict(block=name, weight=int(r["weight"])))
+        soft_blocks.append(dict(block=name, weight=r["weight"]))
         clash_rows += [dict(block=name, course=r["courseA"]), dict(block=name, course=r["courseB"])]
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
@@ -728,6 +730,8 @@ def order_broken(state):
             continue
         lectures = [[when(p, "end") for p in parts(r) if p.get("day")] for r in c["sections"]]
         for r in c["labs"]:
+            if practice_type(r) == "discussion":  # the model orders labs and recitations only
+                continue
             starts = [when(p, "start") for p in parts(r) if p.get("day")]
             if starts and any(ends and min(ends) > min(starts) for ends in lectures):
                 broken.add(r["name"] + " starts before a lecture of its course")
@@ -770,8 +774,9 @@ def seats_short(state, D):
 def fill_from_builtin(state, builtin, unplaced, settings, D):
     """Sections the team model left out keep the quick built-in search's placement when
     that adds no clash to the team model's timetable (checked with the website's own
-    checker). The built-in search may use weekend blocks, which the team model never
-    plans, so a run never places fewer sections than the built-in search it started from.
+    checker). The search around the team timetable (around_team) may use weekend blocks, which
+    the team model never plans. In a term with far too few rooms the built-in search alone,
+    which plans the weekend from the beginning, can still place a few sections more.
     Returns the names of the sections it filled."""
     if not builtin or not unplaced:
         return set()
@@ -958,6 +963,9 @@ def course_run_team(state, settings, deadline):
                 r.setdefault("additionalMeetings", []).extend(
                     dict(day="", start="", end="", classroom="", blocks=0) for _ in range(k_count - len(meetings))
                 )
+                meetings = parts(r)
+            elif k_count < len(meetings):  # an empty class with more meetings than its pattern has
+                del r["additionalMeetings"][k_count - 1:]
                 meetings = parts(r)
             after_rows = []
             for k in range(len(meetings)):

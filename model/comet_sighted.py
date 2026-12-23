@@ -822,14 +822,16 @@ def solve_stage1(D):
 
     def cost(s, k, d, t, c):
         # derslik sınıfı içinde kapasiteler eşit, bu yüzden boş koltuk-saat (R17)
-        # artık Stage 1'de kesin olarak biliniyor
-        return time_cost(s, k, d, t) + w["empty"] * K[s][k] * (c[0] - D["enr"][s])
+        # artık Stage 1'de kesin olarak biliniyor; yayınlanan dersliğin sınıfından çıkmanın
+        # bedeli (R19) de öyle (aynı sınıfın içinde derslik değiştirmek Stage 2'de cezalı)
+        left = KEEP_PUBLISHED and (s, k) in D["pub"] and D["class_of"].get(D["pub"][(s, k)][2]) != c
+        return time_cost(s, k, d, t) + w["empty"] * K[s][k] * (c[0] - D["enr"][s]) + w["room"] * left
 
     # Başlangıç önerisi: WARM_START ya da (re-plan modunda) yayınlanan program.
     hint = dict(WARM_START if WARM_START is not None else (D["pub"] if KEEP_PUBLISHED else {}))
     # Önerilen derslik, MAX_ROOM_CLASSES sınırı yüzünden seçenek dışı kalmasın: kalırsa öneri
     # eksik olur ve onu tamamlamak öteki şubeleri de gereksiz yere oynatır.
-    for (s, k), where in hint.items():
+    for (s, k), where in [*hint.items(), *(D["pub"].items() if KEEP_PUBLISHED else ())]:
         c = D["class_of"].get(where[2]) if len(where) > 2 else None
         if s in K and c and c not in D["compatible_classes"][s] and c[0] >= D["enr"][s] and D["suits"](s, c[1]):
             D["compatible_classes"][s].append(c)
@@ -1341,11 +1343,13 @@ def solve_stage1(D):
         start_vars = [x[key] for key in start_of.values() if key[0] in whole] + [out[s] for s in S if s not in whole]
         BUILD_SECONDS = time.monotonic() - built_from
         sol = solve(m, start=start_vars, time_limit=None if DEADLINE is None else 0.4 * (DEADLINE - time.monotonic()))
-        if not sol.ok and sol.status not in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
-            # Çözücü başlangıcı okumaya bile vakit bulamadı; koltuk kuralını bozan şubeler çıkarılınca
-            # başlangıç kurallara uyan bir programdır.
+        if sol.status not in (GRB.OPTIMAL, GRB.INFEASIBLE, GRB.INF_OR_UNBD):
+            # Çözücü başlangıcı okumaya bile vakit bulamadı ya da süre bitince elinde çok daha kötü bir
+            # program kaldı; koltuk kuralını bozan şubeler çıkarılınca başlangıç kurallara uyan bir programdır.
             whole = seated(D, whole, start_of)
-            if D["stay"] & set(S) <= whole:
+            missing = lambda some: sum(1 + 0.5 * (s in known_) + (s in locked) for s in some)
+            if D["stay"] & set(S) <= whole and (
+                    not sol.ok or missing(set(S) - whole) < missing(s for s in S if sol[out[s]] > 0.5)):
                 chosen = {x[key].index for key in start_of.values() if key[0] in whole} | {out[s].index for s in S if s not in whole}
                 sol = Solution(sol.solver, sol.status, values=lambda v: 1.0 if v.index in chosen else 0.0)
         if not sol.ok:
@@ -1420,7 +1424,9 @@ def solve_stage2(D, start, cls):
 
         def rcost(s, k, r):
             # boş koltuk cezası Stage 1'e taşındı (sınıf içinde kapasiteler eşit)
-            if KEEP_PUBLISHED and (s, k) in D["pub"] and D["pub"][(s, k)][2] != r:
+            # yayınlanan derslik başka sınıftaysa bedeli Stage 1'de sayıldı
+            if KEEP_PUBLISHED and (s, k) in D["pub"] and D["pub"][(s, k)][2] != r \
+                    and D["class_of"].get(D["pub"][(s, k)][2]) == cls[(s, k)]:
                 return w["room"]                                       # derslik değişti (R19)
             return 0.0
 

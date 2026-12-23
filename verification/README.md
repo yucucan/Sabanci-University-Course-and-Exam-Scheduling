@@ -10,9 +10,13 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `synthetic.py` | 472 instances: random small ones, planted (known to be feasible), packed (no spare hour), impossible for one known reason, edge cases, invalid input, website semesters, soft blocks, runs that keep the timetable, exam plans, the settings of the Create timetable button, and groups that need one free combination. |
 | `run_synthetic.py` | Runs them all (about 4 minutes) and reports every disagreement. |
 | `run_past_semesters.py` | Re-plans the 83 archived semesters (about two hours at 120 seconds each). `--site` uses the settings the website sends; `--resume` continues an interrupted run. |
+| `quality.py` | How good a finished timetable or exam plan is, apart from the rules: exams back to back, exams a day, preferences of instructors, empty seats, fairness between proctors. Shares no code with the planner. |
+| `scale.py` | Invented terms as large as Fall 2026, with students who are known one by one. `python verification/scale.py` prints one as a semester. |
+| `sweep.py` | Plans the same terms with many weights and keeps the settings that nothing else beats. The findings are in [SCORING_REPORT.md](../docs/SCORING_REPORT.md). |
 | `benchmark.py` | Time, model size, gap and memory against the number of sections. |
 | `fuzzing.py` | Random semesters, exam plans and workbooks for [Hypothesis](https://hypothesis.works): rooms and people booked twice, overlapping meetings, few proctors, the first and last hour of the day, empty and single-record tables, names in many scripts. |
 | `test_fuzz.py` | Properties that must hold for all of them: both checkers agree, every run gives a valid result, a run that keeps the timetable keeps it, any workbook is read or refused with a reason. |
+| `test_quality.py` | Tests of the quality numbers, worked out by hand, and of what the sweep found wrong in the planners. |
 | `test_verification.py` | Tests of the checker itself, and regression tests for the bugs it found. |
 
 ```powershell
@@ -21,6 +25,8 @@ $env:PYTHONUTF8 = 1
 .venv\Scripts\python verification\run_synthetic.py --jobs 6
 .venv\Scripts\python verification\run_past_semesters.py --site --seconds 120 --jobs 2 --threads 8
 .venv\Scripts\python verification\benchmark.py
+.venv\Scripts\python verification\sweep.py exams --jobs 6
+.venv\Scripts\python verification\sweep.py courses --jobs 1
 ```
 
 ## Random tests
@@ -38,6 +44,6 @@ The second command does the same for the server (`tests/api-fuzz.test.ts`, with 
 ## Results
 
 Results go to `verification/results/`. The runners need a full Gurobi licence, and use
-the `leaveOut` run setting unless `--strict` is given. Run the benchmark on an otherwise idle computer; a full term needs about 3 GB of memory.
+the `leaveOut` run setting unless `--strict` is given. Run the benchmark on an otherwise idle computer; a full term needs about 5 GB of memory.
 
-**Not covered:** the wording of findings and reports, and the preferences of exam plans (only their hard rules are checked). The checker counts a clash weight only where the team model uses it: between courses with one lecture each.
+**Not covered:** the wording of findings and reports. The checker counts a clash weight only where the team model uses it: between courses with one lecture each.

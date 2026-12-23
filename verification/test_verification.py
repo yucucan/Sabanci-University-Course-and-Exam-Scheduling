@@ -48,7 +48,7 @@ def place(state, **where):
 
 class Independence(unittest.TestCase):
     def test_checker_and_oracle_import_nothing_from_the_project(self):
-        for name in ("feasibility_checker.py", "exact_oracle.py", "exam_checker.py"):
+        for name in ("feasibility_checker.py", "exact_oracle.py", "exam_checker.py", "quality.py"):
             with open(os.path.join(HERE, name), encoding="utf-8") as f:
                 tree = ast.parse(f.read())
             used = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
@@ -632,6 +632,122 @@ class MergedResults(unittest.TestCase):
 
         self.assertTrue(new_conflicts("exams", state("2027-01-05"), state("2027-01-04"), {}))
         self.assertEqual(new_conflicts("exams", state("2027-01-04"), state("2027-01-04"), {}), [])
+
+
+class SecondReview2026(unittest.TestCase):
+    """What the score sweep and a second reviewer found on 23 December 2026."""
+
+    def test_a_poor_answer_at_the_end_of_the_time_does_not_replace_a_good_start(self):
+        # Fall 2026: 645 of 786 classes were left out, although the start had nearly all of them.
+        state = workspace(2, [room("R0", 40)], [sec(f"{c} 1-0", f"{c} 1") for c in "ABC"], days=("Mon",))
+        solve, left = M.solve, []
+
+        def hurried(m, *args, **kwargs):
+            m.update()
+            if not m.ModelName.startswith("stage1"):
+                return solve(m, *args, **kwargs)
+            if M.LEAVE_OUT:
+                return M.Solution("gurobi", M.GRB.TIME_LIMIT, values=lambda v: float(v.VarName.startswith("out")), obj=3.0, gap=1.0)
+            return M.Solution("gurobi", M.GRB.INFEASIBLE) if not left else solve(m, *args, **kwargs)
+
+        stage1 = M.solve_stage1
+
+        def watched(D):
+            try:
+                return stage1(D)
+            except M.LeftOut as best:
+                left.append(len(best.sections))
+                raise
+
+        with mock.patch.object(M, "solve", hurried), mock.patch.object(M, "solve_stage1", watched):
+            result = run(state, seconds=30)
+        self.assertEqual((left, result["metrics"]["placed"], check_workspace(state, result["candidate"])), ([1], 2, []))
+
+    LECTURE_FIRST = dict(course=dict(tables=dict(order_required=[dict(course="A 1")])))
+
+    def test_the_lecture_first_rule_is_not_for_discussions(self):
+        state = workspace(2, [room("R0", 40)], [web(sec("A 1-0", "A 1", staff="TA"), **on(9, "R0")), web(sec("A 1-D", "A 1", "discussion", staff="TB"), **on(8, "R0"))],
+                          days=("Mon",), modelInputs=self.LECTURE_FIRST)
+        self.assertEqual((check_workspace(state, state, team=True), order_broken(state)), ([], set()))
+
+    def test_a_clash_weight_that_is_not_a_number_from_0_to_100_does_not_stop_a_run(self):
+        classes = [sec(f"{c} 1-0", f"{c} 1", staff=f"T{c}") for c in "AB"]
+        for weight in (None, "", "80", 0.5, 500, -3, True):
+            inputs = dict(course=dict(tables={}, clashWeights=[dict(courseA="A 1", courseB="B 1", weight=weight)]))
+            with self.subTest(weight):
+                self.assertEqual(run(workspace(2, [room("R0", 40), room("R1", 40)], classes, modelInputs=inputs))["metrics"]["placed"], 2)
+
+    def test_a_class_with_more_empty_meetings_than_its_pattern_is_planned(self):
+        state = workspace(3, [room("R0", 40)], [sec("A 1-0", "A 1", dist="1+1")])
+        row = rows(state)["A 1-0"]
+        for m in (row, *row["additionalMeetings"]):
+            m.pop("blocks", None)
+        row["additionalMeetings"].append(dict(row["additionalMeetings"][0]))
+        for engine in ("builtin", "team"):
+            with self.subTest(engine):
+                result = run(state, engine)
+                self.assertEqual((result["metrics"]["placed"], result["violations"]), (1, []))
+
+    def test_a_block_that_is_off_has_no_seat_rule(self):
+        block = [dict(block="X", course=c) for c in ("A 1", "B 1")]
+        classes = [web(sec("A 1-0", "A 1", staff="TA"), **on(8, "R0")), web(sec("B 1-0", "B 1", staff="TB"), **on(8, "R1")), web(sec("B 1-1", "B 1", staff="TC"), **on(8, "R2"))]
+        for policy, broken in (("Multi-Section Choice", True), ("Off", False), ("Soft (Weighted)", False)):
+            state = workspace(2, [room(f"R{i}", 40) for i in range(3)], classes, days=("Mon",),
+                              modelInputs=dict(course=dict(tables=dict(academic_blocks=block), blockPolicies=dict(X=policy))))
+            with self.subTest(policy):
+                self.assertEqual("block-seats" in {v.code for v in check_workspace(state, state, team=True)}, broken)
+
+    def test_a_run_that_keeps_the_timetable_says_which_planner_made_it(self):
+        # The merge check after later edits follows these settings.
+        state = workspace(2, [room("R0", 40)], [sec("A 1-0", "A 1")], days=("Mon",))
+        from keep_places import keep_run
+        from run_job import solve_once
+        import time
+
+        def first_pass_fails(kind, s, settings, a, b):
+            out = solve_once(kind, s, settings, a, b)
+            if settings.get("engine") != "team":
+                result = out[0]
+                for r in rows(result["candidate"]).values():
+                    r.update(day="", start="", end="", classroom="")
+                result["metrics"].update(placed=0, unplaced=1)
+                result["metrics"]["sections"] = 2
+            return out
+
+        settings = dict(engine="team", keep="fix", leaveOut=True, seconds=30, relaxations=dict(academicBlocks="strict"))
+        result, used, errors = keep_run(state, settings, time.monotonic(), 30, first_pass_fails)
+        self.assertEqual((result["metrics"]["placed"], errors, used.get("engine"), used["relaxations"]["academicBlocks"]), (1, [], "team", "lectures_single"))
+
+    def test_no_limit_in_a_run_wins_over_the_limit_of_the_semester(self):
+        from exam_checker import check_exams
+        from synthetic import exam, exam_term, period
+
+        state = exam_term([room("R1", 400)], [exam("A 1", 300, taCount=1)], [period("2027-01-05")], inputs=dict(gradingDeadline="2027-01-06", maxGradingLoad=10))
+        after = deepcopy(state)
+        after["exams"][0].update(date="2027-01-05", start="09:00", end="11:00", classroom="R1")
+        self.assertTrue(check_exams(state, after, {}))
+        self.assertEqual(check_exams(state, after, dict(maxGradingLoad=0)), [])
+        result = process(dict(kind="exams", state=deepcopy(state), settings=dict(seconds=1, maxGradingLoad=0)))
+        self.assertEqual(result["metrics"]["placed"], 1)
+
+    def test_one_person_named_for_two_rooms_of_an_exam_does_not_stop_the_run(self):
+        from synthetic import exam, exam_term, period
+
+        state = exam_term([room("R1", 40), room("R2", 40)], [exam("A 1", 70)], [period("2027-01-05")], people=dict(P={}))
+        for named in (dict(invigilator="p@x.invalid", roomDetails=[dict(room="R2", staff="p@x.invalid")]), dict(roomDetails=[dict(room=r, staff="p@x.invalid") for r in ("R1", "R2")])):
+            state["exams"][0].update(dict(date="2027-01-05", start="09:00", end="11:00", classroom="R1", extraRooms=["R2"], invigilator=""), **named)
+            with self.subTest(named):
+                result = process(dict(kind="exams", state=deepcopy(state), settings=dict(seconds=1, reschedule=True)))
+                self.assertEqual((result["metrics"]["placed"], result["violations"]), (1, []))
+
+    def test_shared_students_listed_both_ways_count_once(self):
+        from scenario_report import add_report
+        from synthetic import exam, exam_term, period
+
+        state = exam_term([room("R1", 40), room("R2", 40)], [exam("A 1"), exam("B 1")], [period("2027-01-05"), period("2027-01-06")], shared=[("A 1", "B 1", 7), ("B 1", "A 1", 7)])
+        result = process(dict(kind="exams", state=deepcopy(state), settings=dict(seconds=1)))
+        text = repr(result["comparisons"])
+        self.assertIn("'shared students, next day': 7", text.replace("consecutive days", "next day"))
 
 
 class FoundByFuzzing(unittest.TestCase):

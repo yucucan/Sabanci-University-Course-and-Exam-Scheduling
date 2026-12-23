@@ -54,7 +54,8 @@ class _Rules:
         for e in state["exams"]:
             self.groups[_name(e)] |= {g.strip() for g in (e.get("confirmedGroups") or "").split(",") if g.strip()}
         self.deadline = settings.get("gradingDeadline") or info.get("gradingDeadline")
-        self.most_load = _number(settings.get("maxGradingLoad")) or _number(info.get("maxGradingLoad"))
+        own = _number(settings.get("maxGradingLoad"))  # 0: no limit in this run
+        self.most_load = _number(info.get("maxGradingLoad")) if own is None else own
         self.classes = []
         if settings.get("avoidTeaching", True):
             emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}

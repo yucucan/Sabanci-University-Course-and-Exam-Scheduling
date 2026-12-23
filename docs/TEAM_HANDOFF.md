@@ -64,7 +64,7 @@ The course and exam runs below were measured on December 22, 2026 on the prepare
 | Courses with **Stricter** academic blocks | 701/786 sections and 918 meetings placed. This is the rule used before December 13, when the result was 704. At most 704 can be placed under it. |
 | Exams, 10-second budget, **Avoid teaching during exams** cleared | All 296 exams placed in 305 room bookings, including eight multi-room exams. Zero hard violations and unseated students. All 305 room bookings still need proctor names. |
 | Real BannerWeb terms, built-in search | Fall 2026 975/975 and Fall 2025 938/938 sections, no conflicts. All 83 terms: [PAST_TERMS_CHECK.md](./PAST_TERMS_CHECK.md). |
-| Courses, team model on the prepared semester | Without a Gurobi licence (HiGHS), 60 seconds ends with “no timetable found” and 300 seconds places 565/786 with zero hard violations. Use the built-in search for this semester. On the BannerWeb Fall 2026 term the team model places 975/975. |
+| Courses, team model on the prepared semester (Gurobi, December 23, Windows computer, 8 threads) | Default rules: 751/786 in 60 seconds, 750/786 with a better score in 300. With TA-staffed groups: **786/786** in 60 seconds, and with 300 set it finishes after 108. No broken rules in any run. On the BannerWeb Fall 2026 term it places 975/975. |
 
 The full time-assignment problem uses a bounded search. Solver optimality and the reported gap apply to the restricted room-assignment stage. Actual student-level daily counts require confirmed enrollment or cohort membership. The [operator guide](./LOCAL_IMPLEMENTATION.md#fall-2026-course-placement-limit) explains the 37 unplaced sections and keeps the older measurements.
 
@@ -86,7 +86,7 @@ The uploaded course timetable (`timetable_base.csv`) covers **786 sections and 1
 1. **Policy answers from the planning team.** (a) Who teaches the recitations and discussions that BannerWeb lists under one coordinator? The 37 sections left out of the Fall 2026 workbook run are all of this kind: 27 `SPS 101` discussions under `INS218` and 10 `MATH 101` recitations under `INS155`. (b) How do academic blocks apply to recitations, discussions, labs and pairs of multi-section courses? The default follows the team model. (c) How should team-taught simultaneous lectures (`NS 101` under `INS182`, `NS 102` under `INS183`, `PHYS 113` under `INS198`) be recorded?
 2. **Laboratory shortage in `veri_s1.0.xlsx`.** With the 79 real classrooms, 70 lab sections have more than 24 students and need 140 hours a week, and the two labs that are large enough offer 108.
 3. **Exam data.** Verified proctor assignments, exam seating capacities and student or cohort membership are needed to check the daily limit for real students.
-4. **Team model.** It plans Monday to Friday only and does not combine rooms. A full Gurobi licence is needed to improve large terms. Its own solver notes are written in Turkish and appear in Turkish in both languages.
+4. **Team model.** It plans Monday to Friday only and does not combine rooms. It needs a full Gurobi licence. On large terms it often cannot prove how good its timetable is within two minutes. [SCORING_REPORT.md](./SCORING_REPORT.md) recommends weights. Its own solver notes are written in Turkish and appear in Turkish in both languages.
 
 Keep the evidence for any policy decision alongside the benchmark. Update this page and the operator guide when behavior or verified numbers change.
 

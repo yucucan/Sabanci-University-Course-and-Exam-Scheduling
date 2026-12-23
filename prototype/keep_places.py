@@ -123,7 +123,7 @@ def keep_run(original, settings, start, seconds, solve_once):
                 if old.get("fixedTime") and old.get("day") and not p.get("day"):
                     p.update({k: old.get(k) or "" for k in PLACE}, fixedTime=True)
         try:
-            other, _, wrong = solve_once("courses", restore(around) if fix else around, wide, time.monotonic() + left, time.monotonic() + left)
+            other, used, wrong = solve_once("courses", restore(around) if fix else around, wide, time.monotonic() + left, time.monotonic() + left)
         except ValueError:  # no better timetable in the time given: the first one stands
             other = None
         now = {r["name"]: _place(r) for _, _, r in sections(other["candidate"])} if other else {}
@@ -131,6 +131,8 @@ def keep_run(original, settings, start, seconds, solve_once):
             not all(map(all, now.get(n, [[""]]))) if fix else now.get(n) != place)]
         if other and not wrong and not lost and other["metrics"]["placed"] > result["metrics"]["placed"]:
             result = other
+            # The team model has its own block rule: the result is checked with it, now and when it is accepted.
+            base = dict(base, engine="team", **({"relaxations": used["relaxations"]} if "relaxations" in used else {}))
             errors = verify_courses(restore(other["candidate"]), base, original)
     restore(result["candidate"])
     # A class that waits for a person or for its other meetings, and found no place, stays as it was.

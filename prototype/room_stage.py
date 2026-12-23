@@ -111,6 +111,7 @@ def exam_items(state, original, settings, weights):
         # A run that relaxed room unavailability may keep such a room; it then costs extra here.
         costs = {
             code: weights["room"]
+            + weights["empty_seats"] * capacities[code]
             + bool(e.get("preferredClassroomType") and e["preferredClassroomType"] != r["type"])
             + (260.0 if unavailable(r, day, a, b, standard) else 0.0)
             for code, r in rooms.items()
@@ -166,7 +167,11 @@ def refine(kind, state, original, settings, weights, deadline):
         if kind == "courses":
             shortlist = sorted(costs, key=lambda code: (costs[code], code))[:8]
         else:
-            shortlist = sorted(costs, key=lambda code: (costs[code], -item["capacities"][code], code))[:12]
+            # The smallest rooms that hold the exam alone, and the largest ones for a sitting in several rooms.
+            seats, by_price = item["capacities"], sorted(costs, key=lambda code: (costs[code], code))
+            alone = sorted((c for c in by_price if seats[c] >= item["demand"]), key=lambda c: (costs[c], seats[c]))
+            several = sorted((c for c in by_price if seats[c] < item["demand"]), key=lambda c: (round(costs[c]), -seats[c]))
+            shortlist = alone[:6] + several[: 12 - len(alone[:6])]
         allowed = initial if item.get("frozen") else sorted(set(shortlist) | set(initial))
         x = {code: model.add_variable(f"x_{i}_{j}", cat="Binary") for j, code in enumerate(allowed)}
         choices.append((item, x))
