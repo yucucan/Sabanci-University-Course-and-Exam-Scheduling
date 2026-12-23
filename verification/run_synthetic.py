@@ -23,8 +23,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
 
 from exact_oracle import GaveUp, best_objective, is_feasible, most_sections  # noqa: E402
-from feasibility_checker import check_tables, check_workspace, objective  # noqa: E402
-from synthetic import instances, workspace  # noqa: E402
+from exam_checker import GaveUp as ExamsGaveUp, all_exams_fit, check_exams  # noqa: E402
+from feasibility_checker import check_kept, check_tables, check_workspace, objective  # noqa: E402
+from synthetic import SITE, instances, workspace  # noqa: E402
 
 SECONDS = 10
 TOLERANCE = 0.002  # the model's MIPGap is 0.1 %
@@ -65,8 +66,49 @@ def run_model_alone(tables, seconds=SECONDS):
     return "timetable", rows, out
 
 
+def judge_exams(inst, seconds):
+    """Exam runs have one engine: a search for the times, then HiGHS for the rooms."""
+    from run_job import process
+
+    t0, notes, settings = time.monotonic(), [], inst.get("settings") or {}
+    note = lambda code, text: notes.append(dict(code=code, text=str(text)[:600]))
+    expect, before = inst["expect"], inst["state"]
+    truth = expect
+    try:
+        truth = "feasible" if all_exams_fit(before, settings) else "infeasible"
+        if expect and truth != expect:
+            note("bad-instance", f"built as {expect}, the search says {truth}")
+    except ExamsGaveUp:
+        pass
+    record = dict(id=inst["id"], family=inst["family"], why=inst["why"], expect=truth, notes=notes)
+    try:
+        result = process(dict(kind="exams", state=deepcopy(before), settings=dict(settings, seconds=min(seconds, 5))))
+    except Exception as exc:
+        record["website"] = "crash"
+        note("exam-crash", f"{type(exc).__name__}: {exc}")
+    else:
+        m = result["metrics"]
+        record["website"] = f"{m['placed']}/{m['exams']}"
+        broken = check_exams(before, result["candidate"], settings, m)
+        for v in broken[:8]:
+            note("exam-violation", v)
+        if bool(broken) != bool(m["hardViolations"]):
+            note("checkers-disagree", f"website checker: {result['violations'][:3]}")
+        if not m["unplaced"] and not broken and truth == "infeasible":
+            note("exams-solve-infeasible", "every exam placed without a violation")
+        # The search is a documented heuristic, so an exam it misses is counted, not an error;
+        # with a single exam there is nothing to be unlucky about.
+        record["missed"] = bool(m["unplaced"] and truth == "feasible")
+        if record["missed"] and m["exams"] == 1:
+            note("exam-unplaced", result["findings"][:2])
+    record["elapsed"] = round(time.monotonic() - t0, 2)
+    return record
+
+
 def judge(job):
     inst, strict, seconds = job
+    if inst.get("kind") == "exams":
+        return judge_exams(inst, seconds)
     from run_job import process
 
     t0, notes = time.monotonic(), []
@@ -100,7 +142,7 @@ def judge(job):
             record["objective"] = cost
             if out["objective"] is not None and abs(cost - out["objective"]) > 1e-4 + 1e-6 * cost:
                 note("model-objective", f"reported {out['objective']}, recomputed {cost}")
-            if inst["family"] == "optimum":
+            if inst["family"] in ("optimum", "soft-block"):
                 best = record["optimum"] = best_objective(tables)
                 if cost > best * (1 + TOLERANCE) + 1e-6:
                     note("model-not-optimal", f"{cost} instead of {best} (gap reported {out['gap']})")
@@ -109,6 +151,9 @@ def judge(job):
             if truth == "feasible":
                 note("model-false-infeasible", got)
     # The website path.
+    extra_settings = inst.get("settings") or {}
+    site = bool(extra_settings.get("relaxations"))
+    keep = extra_settings.get("keep")
     before, announced = inst.get("state"), set()
     if before is None:
         try:
@@ -126,16 +171,24 @@ def judge(job):
     if before is not None:
         try:
             t1 = time.monotonic()
-            result = process(dict(kind="courses", state=deepcopy(before), settings=dict(engine="team", seconds=seconds, leaveOut=not strict)))
+            result = process(dict(kind="courses", state=deepcopy(before), settings=dict(
+                extra_settings, engine="team", seconds=max(20, seconds) if keep else seconds, leaveOut=not strict)))
             record["seconds"] = round(time.monotonic() - t1, 2)
         except Exception as exc:
             record["website"] = "refused" if isinstance(exc, ValueError) else "crash"
             if truth != "invalid" and not (strict and truth == "infeasible" and isinstance(exc, ValueError)):
                 note("website-no-timetable", f"{type(exc).__name__}: {exc}")
         else:
-            m, team = result["metrics"], result["teamModel"]
+            m, team = result["metrics"], result.get("teamModel") or dict(solver="built-in", leftOut=[])
             record.update(website=f"{m['placed']}/{m['sections']}", solver=team["solver"])
-            broken = check_workspace(before, result["candidate"], claimed=m)
+            after = result["candidate"]
+            if (extra_settings.get("relaxations") or {}).get("academicBlocks") == "soft":
+                strip = lambda s: dict(s, modelInputs={})
+                broken = check_workspace(strip(before), strip(after), claimed=m, site_settings=site)
+            else:
+                broken = check_workspace(before, after, claimed=m, site_settings=site)
+            if keep == "fill" or keep and team["solver"] == "built-in":
+                broken += check_kept(before, after)
             if tables and truth != "invalid":
                 announced |= {"block-seats" for f in result["findings"] if "estimated block sizes were used" in f}
                 extra = [v for v in table_rules(tables, result["candidate"]) if v.code not in announced]
@@ -156,8 +209,18 @@ def judge(job):
                         note("website-leaves-too-many", f"{m['placed']} placed, {most} possible")
                 except GaveUp:
                     pass
-            if truth == "invalid":
+            if truth == "invalid" and not (inst["why"] == "no staff" and not m["placed"]):  # the import keeps such a class, to be staffed later
                 note("website-accepts-invalid", record["website"])
+            if tables and inst["family"] in ("random-small", "planted"):
+                # Again with the settings of the Create timetable button.
+                try:
+                    again = process(dict(kind="courses", state=deepcopy(before), settings=dict(SITE, engine="team", seconds=seconds, leaveOut=True)))
+                    for v in check_workspace(before, again["candidate"], claimed=again["metrics"], site_settings=True)[:8]:
+                        note("site-violation", v)
+                    if again["metrics"]["placed"] < m["placed"]:
+                        note("site-places-fewer", f"{again['metrics']['placed']} instead of {m['placed']}")
+                except Exception as exc:
+                    note("site-crash", f"{type(exc).__name__}: {exc}")
     record["elapsed"] = round(time.monotonic() - t0, 2)
     return record
 
@@ -199,6 +262,8 @@ def main():
         for n in r["notes"]:
             print(f"{r['id']} ({r['why']}; {r['expect']}; site {r.get('website')}): {n['code']}: {n['text']}")
     print(f"\n{len(records)} instances", dict(Counter(r["expect"] for r in records)))
+    exams = [r for r in records if "missed" in r]
+    print(f"exam runs: {len(exams)}, feasible ones where the search left an exam out: {[r['id'] for r in exams if r['missed']]}")
     print("clean:", sum(not r["notes"] for r in records), "| notes:", dict(Counter(n["code"] for r in records for n in r["notes"])))
     return any(r["notes"] for r in records)
 

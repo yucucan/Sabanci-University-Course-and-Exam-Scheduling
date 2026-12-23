@@ -90,7 +90,7 @@ class _Search:
         return not any(cells & busy[o] for o in self.apart[s] if o in busy)
 
 
-def is_feasible(tables, limit=400_000):
+def is_feasible(tables, limit=6_000_000):
     """(True, None) / (False, None); raises GaveUp when undecided."""
     x = _Search(tables, limit)
     if any(not x.rooms[s] for s in x.p.sections) or any(not d for d in x.domain.values()):

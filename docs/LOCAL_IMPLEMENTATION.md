@@ -41,10 +41,12 @@ Open http://127.0.0.1:3000. Keep the terminal open. Once the dependencies are in
 
 The two November workbooks, `Course_Data_Fall2026.xlsx` and `Exam_Data_Fall2026.xlsx`, can be turned into one starter workspace with the command below. It writes `local-imports/semester-874cb788d0b0.json`. When this file exists before the first start, the app opens it as **Fall 2026 · Sabancı University**. Otherwise load it under **Settings**, **Backup**, **Load a backup**. The starter preserves published course placements and unassigned exams. Candidate schedules still require review and Apply.
 
-The generated starter is excluded from Git. The source workbooks are included in the November reference directory. From the repository root, run the following in PowerShell. The command prints the path to select in the browser.
+The generated starter is excluded from Git. The source workbooks were removed from the repository on December 23, 2026. The first two commands take them from its history into `local-imports/`, which Git ignores. From the repository root, run the following in PowerShell. The command prints the path to select in the browser.
 
 ```powershell
-npm run semester:prepare -- "25 november new models data codes/Course_Data_Fall2026.xlsx" "25 november new models data codes/Exam_Data_Fall2026.xlsx"
+git archive --format=zip --output=local-imports/november.zip afd80d0 "25 november new models data codes"
+Expand-Archive local-imports/november.zip local-imports
+npm run semester:prepare -- "local-imports/25 november new models data codes/Course_Data_Fall2026.xlsx" "local-imports/25 november new models data codes/Exam_Data_Fall2026.xlsx"
 ```
 
 ## Import, schedule, compare and recover a revision
@@ -55,18 +57,11 @@ npm run semester:prepare -- "25 november new models data codes/Course_Data_Fall2
 4. On the Exams page set the **Exam periods**, add exams or load them from Excel, then **Place exams**.
 5. **Change history** lists every change. **Export** gives the semester as Excel in the layout it came in, the timetable as PDF, and the exam list as Excel. Midterms, placed exam times and proctors are only in the exam list and the backup.
 
-### Optional planner sign-in
+### Planner accounts (server only)
 
-Choose **Use a planner account** to open semesters belonging to an email address. Select **Get sign-in code** and enter the six-digit code printed in the server terminal. It expires after ten minutes. **Sign out** returns to the shared local planner in the default setup.
+The pages have one planner and no account sign-in. The server still supports named accounts for programs that call `/api/planner`: `login` with an email address prints a six-digit code in the server terminal (ten minutes, five guesses), or `npm run local:code -- your-email@example.com` prints one from another terminal in the same folder.
 
-To require a separate account for every planner, stop the app and run these commands in PowerShell. To restore the default, stop the app, run `Remove-Item Env:PLANNER_REQUIRE_SIGN_IN` in that terminal, and restart it. To keep working on a local semester in required-sign-in mode, use an invitation to grant your named account access before switching modes.
-
-```powershell
-$env:PLANNER_REQUIRE_SIGN_IN = '1'
-npm start
-```
-
-If the server is already running in another terminal, enter your email on the sign-in screen first. In a terminal in the same repository, run `npm run local:code -- your-email@example.com`. Enter the newly printed code in the browser. This replaces the previous code. The command uses a per-start operator credential stored in the private `.local-runtime/` folder. The website serves only approved frontend assets. A local planner email does not need an external mailbox.
+`PLANNER_REQUIRE_SIGN_IN=1` refuses every request without such an account, **including the ones the pages send**, so leave it at `0` when the site is used in a browser. To protect a site on the internet, set `APP_PASSWORD` instead (see the table of settings below).
 
 ### What a solver result means
 
@@ -119,6 +114,7 @@ The `Dockerfile` builds one container with Node, Python and the solvers. Set the
 | `SECRET_KEY` | Signs the login cookie. Without it, everyone signs in again after each restart. |
 | `DATABASE_URL` | The PostgreSQL connection string. Without it, data is lost on each deployment unless `LOCAL_DB_DIR` points at a persistent volume. |
 | `ALLOWED_HOST` | The public host name the app accepts. |
+| `TRUST_PROXY` | Set it to `1` only behind a proxy other than Railway's that adds the visitor's address to `X-Forwarded-For`. The limits on wrong passwords and reports then count per visitor. Without it they count per connection, because anybody can write that header. |
 
 The health check address is `/health`. The app counts as a cloud deployment when any of `APP_PASSWORD`, `DATABASE_URL`, `ALLOWED_HOST` or Railway's own variables is set. For a Gurobi licence in the cloud, add the three `GRB_…` variables. Never commit any of these values. The repository only has the empty template in `.env.example`.
 
@@ -142,7 +138,7 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 | `frontend/src/core/shared.ts`, `frontend/src/core/schedule-review.ts`, `frontend/src/core/exams.ts`, `frontend/src/core/feedback.ts` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, multi-strategy ways-to-fit comparison, section splitting, course and exam constraint-relaxation previews (`Fit all`), revisions, and the feedback board. |
 | `frontend/src/serverText.ts`, `frontend/src/i18n/server.tr.json` | Turkish text of server errors and run reports. |
 | `server/app-gate.ts` | The shared password page of a cloud deployment. |
-| `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with Gurobi or HiGHS, and returns a candidate for the same review. |
+| `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with Gurobi, and returns a candidate for the same review. |
 | `scripts/dev.ts`, `scripts/site.ts` | Local and cloud server, same-origin static assets and JSON API, local sign-in delivery, integrated scheduling worker, startup and shutdown. |
 | `server/planner-auth.ts`, `server/planner.ts` | Code verification, session cookies, role checks, invitations, revision and job transactions. |
 | `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Courses and their nested activities are merged as one record when detecting a conflict. |
@@ -249,5 +245,5 @@ Before approving a final timetable, confirm the actual term dates, teaching clos
 | --- | --- | --- |
 | Resolve policy and roster inputs for the 37 unplaced sections of the Fall 2026 workbook | Confirm with the planning team: (1) whether `R2` academic blocks constrain recitations/discussions/labs and pairs of multi-section courses (`PLAN_ALL_S1`); (2) actual TA/discussion-leader assignments for recitations and discussions coded under one lead instructor (`SPS 101`, `MATH 101`, `IF 100`, `CS 201`); and (3) co-instructor records or parallel-section rules for team-taught lectures (`NS 101`, `NS 102`, `PHYS 113`). | Preserve the original Fall 2026 baseline, model approved roster or rule changes in a separate scenario with provenance, and re-run the independent checker. |
 | Validate finals against individual student limits | Supply authorized student or cohort membership, approved exam capacities, and proctor and surname-range information. | Re-run the two-exams-per-day check for each covered student, resolve the outstanding room coverage, and compare the reviewed result with the workbook reference. |
-| Improve large terms with the team model | A full Gurobi licence. HiGHS keeps close to the starting timetable on terms of 600 sections or more. | Compare placed sections, objective, moved meetings and runtime with the built-in search on the same revision. |
+| Improve large terms with the team model | A full Gurobi licence and enough time: building the model of a full term takes about 25 seconds by itself. | Compare placed sections, objective, moved meetings and runtime with the built-in search on the same revision. |
 | Accept the installation where it will be used | A planning operator signs in, imports the intended term, invites a second profile, runs one scenario and restores a backup to a fresh folder. | The operator can reopen the same semester after restart, reproduce its inputs, and export its approved course and exam placements. |

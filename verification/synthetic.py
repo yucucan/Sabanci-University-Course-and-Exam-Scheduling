@@ -7,6 +7,8 @@ instances() returns dicts with
   expect     "feasible" (a timetable was planted), "infeasible" (proved by construction),
              "invalid" (the input must be refused) or None (decided by exact_oracle.py)
   why        what the instance is about
+  kind       "exams" for an exam run (otherwise courses)
+  settings   settings of the run besides the engine and the seconds
 """
 
 import random
@@ -481,6 +483,215 @@ def workspaces():
     return f
 
 
+# ------------------------------------------------------------------ soft blocks
+def soft_blocks(seed):
+    """A tiny instance whose courses share a soft block, small enough for the exact optimum."""
+    r = random.Random(40_000 + seed)
+    t = tiny_optimum(500 + seed)
+    names = sorted({s["course"] for s in t["sections"]})
+    t["academic_blocks"] = [dict(block="SOFT", course=c) for c in names]
+    t["soft_blocks"] = [dict(block="SOFT", weight=r.choice((0, 10, 50, 100)))]
+    t["weights"] = [w for w in t.get("weights", []) if w["name"] != "soft_block"] + [dict(name="soft_block", weight=r.choice((1, 20)))]
+    return t
+
+
+# ------------------------------------------------------------------ runs that keep the timetable
+CLOCK = lambda h, end=False: f"{8 + h:02d}:40" if not end else f"{9 + h:02d}:30"
+
+
+def kept(seed, broken):
+    """A full valid timetable with some classes taken out, and in half of the cases some moved
+    onto others: putting everything back is always possible."""
+    r = random.Random(50_000 + seed)
+    slots, n = r.randint(3, 6), r.randint(6, 16)
+    rooms = [room(f"R{i}", r.choice((20, 30, 40)), building=f"B{i % 2}") for i in range(r.randint(2, 4))]
+    used, taught, rows = set(), set(), []
+    for i in range(n):
+        for _ in range(80):
+            x, teacher, length = r.choice(rooms), f"T{r.randrange(max(2, n // 2))}", r.choice((1, 1, 2))
+            day, h = r.choice(DAYS), r.randrange(slots - length + 1)
+            hours = {(day, h + k) for k in range(length)}
+            if any((x["room"], c) in used for c in hours) or any((teacher, c) in taught for c in hours):
+                continue
+            used |= {(x["room"], c) for c in hours}
+            taught |= {(teacher, c) for c in hours}
+            place = dict(day=FULL[day], start=CLOCK(h), end=CLOCK(h + length - 1, True), classroom=x["room"])
+            rows.append((sec(f"C{i} 1-0", f"C{i} 1", staff=teacher, size=r.randint(5, x["capacity"]), dist=str(length)), place))
+            break
+    order = list(range(len(rows)))
+    r.shuffle(order)
+    gone = set(order[: r.randint(1, 4)])
+    moved = set(order[len(gone): len(gone) + r.randint(1, 2)]) if broken else set()
+    sections = []
+    for i, (row, place) in enumerate(rows):
+        if i in moved:  # onto the place of a class of the same length that stays
+            other = next((p for j, (q, p) in enumerate(rows) if j not in gone | moved and q["distribution"] == row["distribution"]), place)
+            place = dict(other)
+        locked = i not in gone | moved and r.random() < 0.2
+        sections.append(row if i in gone else web(row, **place, fixedTime=locked))
+    return workspace(slots, rooms, sections)
+
+
+# ------------------------------------------------------------------ exams
+def exam(course, seats=20, kind="Final", minutes=120, **more):
+    return dict(dict(course=course, type=kind, sourceExam=course, duration=minutes, demand=seats, gradingLoad=0, assistantCount=0), **more)
+
+
+def period(date, start="09:00", end="11:00", kind="Final", **more):
+    return dict(type=kind, date=date, start=start, end=end, **more)
+
+
+def exam_term(rooms, exams, windows, sections=(), shared=(), groups=None, people=None, exam_rooms=False, inputs=None, **extra):
+    staff = [sec("Z 9-0", "Z 9", staff=p, size=1) for p in sorted(people or {})]
+    state = workspace(3, rooms, [*sections, *staff], people=people, **extra)
+    state["courses"] = [c for c in state["courses"] if c["code"] != "Z 9"]
+    state["exams"], state["examWindows"] = exams, windows
+    tables = dict(shared_students=[dict(exam_a=a, exam_b=b, shared_students=n) for a, b, n in shared])
+    if exam_rooms:
+        tables["exam_rooms"] = [dict(room=x["room"], exam_capacity=x["capacity"]) for x in rooms]
+    state["modelInputs"] = dict(exam=dict(tables=tables, **(inputs or {})), confirmedExamGroups=groups or {})
+    return state
+
+
+MON, TUE, WED = "2027-01-04", "2027-01-05", "2027-01-06"
+
+
+def random_exams(seed):
+    """Up to seven exams in a few periods and rooms: a mix of feasible and infeasible."""
+    r = random.Random(60_000 + seed)
+    rooms = [room(f"R{i}", r.choice((20, 30, 40))) for i in range(r.randint(1, 3))]
+    if r.random() < 0.4:
+        rooms = [dict(x, web=dict(examCapacity=x["capacity"] // 2)) for x in rooms]
+    fixed = r.random() < 0.6
+    windows = [period(d, s, e, workbookPeriod=True) if fixed else period(d, s, e)
+               for d in r.sample((MON, TUE, WED), r.randint(1, 3)) for s, e in (("09:00", "11:00"), ("12:00", "14:30"))[: r.randint(1, 2)]]
+    exams = [exam(f"E{i} 1", r.randint(5, 45), minutes=r.choice((90, 120))) for i in range(r.randint(2, 7))]
+    names = [e["course"] for e in exams]
+    shared = [(*r.sample(names, 2), r.randint(1, 9)) for _ in range(r.randint(0, 4))]
+    groups = {n: ["G1"] for n in r.sample(names, r.randint(0, len(names)))}
+    inputs = dict(gradingDeadline="2027-01-08", maxGradingLoad=r.choice((5, 10, 20))) if r.random() < 0.4 else {}
+    for e in exams if inputs else []:
+        e.update(assistantCount=r.choice((0, 1, 2)), minGradingDays=r.choice((0, 2, 3)))
+    return exam_term(rooms, exams, windows, shared=shared, groups=groups, inputs=inputs)
+
+
+def exam_edges():
+    """(expect, why, state, settings)."""
+    R, Q = room("R1", 40), room("R2", 40)
+    A, B = exam("A 1"), exam("B 1")
+    one, two = [period(MON)], [period(MON), period(MON, "12:00", "14:00")]
+    seats = lambda x, n: dict(x, web=dict(examCapacity=n))
+    busy = lambda cell: dict(availability={cell: "Unavailable"})
+    class_ = lambda c, staff="T1", at="MONDAY", where="R1", **k: web(sec(c + "-0", c, staff=staff), **dict(
+        dict(day=at, start="09:40", end="10:30", classroom=where), **k))
+    placed = dict(date=MON, start="09:00", end="11:00", classroom="R1", extraRooms=[], roomDetails=[])
+    f = []
+
+    def add(expect, why, *a, settings=None, **k):
+        f.append((expect, why, exam_term(*a, **k), settings or {}))
+
+    add("feasible", "two exams, two rooms, one period", [R, Q], [A, B], one)
+    add("infeasible", "two exams, one room, one period", [R], [A, B], one)
+    add("infeasible", "shared students, one period", [R, Q], [A, B], one, shared=[("A 1", "B 1", 3)])
+    add("feasible", "shared students, two periods", [R, Q], [A, B], two, shared=[("A 1", "B 1", 3)])
+    add("feasible", "a pair listed with no students", [R, Q], [A, B], one, shared=[("A 1", "B 1", 0)])
+    add("infeasible", "confirmed group, one period", [R, Q], [A, B], one, groups={"A 1": ["g"], "B 1": ["g"]})
+    three = [period(MON), period(MON, "12:00", "14:00"), period(MON, "15:00", "17:00")]
+    group = {f"E{i} 1": ["g"] for i in range(3)}
+    add("infeasible", "three exams of a group on one day", [R], [exam(n) for n in group], three, groups=group)
+    add("feasible", "three exams of a group on two days", [R], [exam(n) for n in group], [*three, period(TUE)], groups=group)
+    add("feasible", "an exam in two rooms", [R, Q], [exam("A 1", 70)], one)
+    add("infeasible", "an exam larger than every room together", [R, Q], [exam("A 1", 81)], one)
+    add("infeasible", "exam seats fewer than class seats", [seats(R, 10)], [A], one)
+    add("feasible", "exam seats more than class seats", [seats(R, 60)], [exam("A 1", 55)], one)
+    add("infeasible", "a room of the exam list with zero seats", [seats(R, 0)], [A], one, exam_rooms=True)
+    add("infeasible", "only a room outside the exam list is free", [seats(R, 20), Q], [A, B], one, exam_rooms=True)
+    add("infeasible", "no period of the type", [R], [exam("A 1", kind="Midterm")], one)
+    add("feasible", "midterm and final of one course", [R], [A, exam("A 1", kind="Midterm")], [*one, period(TUE, kind="Midterm")])
+    add("infeasible", "exam longer than the period", [R], [exam("A 1", minutes=150)], one)
+    add("feasible", "exam as long as the period", [R], [exam("A 1", minutes=120)], one)
+    add("feasible", "two short exams in one long period", [R], [exam("A 1", minutes=60), exam("B 1", minutes=60)], one)
+    add("infeasible", "two short exams in one official period", [R], [exam("A 1", minutes=60), exam("B 1", minutes=60)],
+        [period(MON, workbookPeriod=True)])
+    add("infeasible", "room closed at the exam", [dict(R, web=busy("0-9"))], [A], one)
+    add("feasible", "room closed the hour after the exam", [dict(R, web=busy("0-11"))], [A], [period(MON, "09:00", "11:00")])
+    add("infeasible", "proctor away", [R], [exam("A 1", invigilator="t1@x.invalid")], one, people=dict(T1=busy("0-9")))
+    add("infeasible", "one proctor for two exams", [R, Q], [exam(c, invigilator="t1@x.invalid") for c in ("A 1", "B 1")], one, people=dict(T1={}))
+    add("infeasible", "the room has a class", [R], [A], one, sections=[class_("K 1")])
+    add("feasible", "the room has a class, classes are over", [R], [A], one, sections=[class_("K 1")], settings=dict(avoidTeaching=False))
+    add("feasible", "the room has a class in another half of the term", [R], [A], one,
+        sections=[class_("K 1", fromDate="2026-09-28", toDate="2026-11-15")])
+    add("infeasible", "the course itself has a class", [R, Q], [A], one, sections=[class_("A 1")])
+    add("infeasible", "the proctor teaches", [R, Q], [exam("A 1", invigilator="t1@x.invalid")], one, sections=[class_("K 1")])
+    add("infeasible", "a class every second week, this week", [R], [A], one, sections=[class_("K 1", scheduleType="Biweekly", weekAnchor="2026-12-21")])
+    add("feasible", "a class every second week, the other week", [R], [A], one, sections=[class_("K 1", scheduleType="Biweekly", weekAnchor="2026-12-28")])
+    grade = lambda **k: [exam("A 1", 40, assistantCount=1, **k)]
+    add("feasible", "grading load within the limit", [R], grade(), one, inputs=dict(gradingDeadline="2027-01-08", maxGradingLoad=10))
+    add("infeasible", "grading load above the limit", [R], grade(), one, inputs=dict(gradingDeadline="2027-01-07", maxGradingLoad=10))
+    add("feasible", "grading limit without a due date", [R], grade(), one, inputs=dict(maxGradingLoad=10))
+    add("feasible", "grading limit with a number of days", [R], grade(minGradingDays=4), one, inputs=dict(maxGradingLoad=10))
+    add("infeasible", "grading limit with too few days", [R], grade(minGradingDays=3), one, inputs=dict(maxGradingLoad=10))
+    add("infeasible", "fewer days than the exam needs", [R], grade(minGradingDays=5), one, inputs=dict(gradingDeadline="2027-01-08"))
+    add("feasible", "a due date and no assistants", [R], [exam("A 1", 40)], one, inputs=dict(gradingDeadline="2027-01-08", maxGradingLoad=1))
+    add("feasible", "a limit for finals leaves midterms alone", [R], [exam("A 1", 40, "Midterm", assistantCount=1)], [period(MON, kind="Midterm")],
+        inputs=dict(gradingDeadline="2027-01-04", maxGradingLoad=1))
+    add("infeasible", "a placed exam holds the only room", [R], [dict(A, **placed), B], one)
+    add("feasible", "placed exams may move", [R], [dict(A, **placed), exam("B 1", minutes=60)], [*one, period(TUE, "09:00", "10:00")],
+        settings=dict(reschedule=True))
+    add("feasible", "no exams", [R], [], one)
+    add("infeasible", "no periods", [R], [A], [])
+    add("infeasible", "no rooms", [], [A], one)
+    add("feasible", "an exam on Saturday", [R], [A], [period("2027-01-09")])
+    add("feasible", "exam with a proctor in its second room", [R, Q], [exam("A 1", 70, roomDetails=[dict(room="R2", staff="t1@x.invalid")])],
+        one, people=dict(T1={}))
+    return f
+
+
+# ------------------------------------------------------------------ the site's own run settings
+SITE = dict(relaxations=dict(nonLectureStaff=True, teamLectures=True))
+
+
+def site_settings():
+    """(expect, why, state, settings): what the Create timetable button sends."""
+    R = [room("R1", 40), room("R2", 40)]
+    mon = lambda x, n=0: web(x, day="MONDAY", start="08:40", end="09:30", classroom=f"R{n + 1}")
+    lecture, lab = sec("A 1-0", "A 1"), sec("B 1-L", "B 1", "lab")
+    twins = [sec(f"A 1-{i}", "A 1") for i in range(2)]
+    pair = lambda **k: dict(modelInputs=dict(course=dict(tables={}, clashWeights=[dict(courseA="A 1", courseB="B 1", **k)])))
+    two = [lecture, sec("B 1-0", "B 1", staff="T2")]
+    return [
+        ("feasible", "an assistant teaches the lab at the lead's hour", workspace(1, R, [lecture, lab], days=("Mon",)), SITE),
+        ("infeasible", "the lead teaches the lab too", workspace(1, R, [lecture, lab], days=("Mon",)), {}),
+        ("infeasible", "one assistant in two labs", workspace(1, R, [web(sec(f"{c} 1-L", f"{c} 1", "lab"), teachingAssistant="t2@x.invalid")
+                                                                    for c in "AB"] + [sec("Z 1-0", "Z 1", staff="T2")], days=("Mon",)), SITE),
+        ("feasible", "two parallel lectures as published", workspace(1, R, [mon(x, i) for i, x in enumerate(twins)], days=("Mon",)), SITE),
+        ("infeasible", "parallel lectures that were never published", workspace(1, R, twins, days=("Mon",)), SITE),
+        ("infeasible", "a third parallel lecture", workspace(1, [*R, room("R3", 40)], [mon(x, i) for i, x in enumerate(twins)]
+                                                             + [sec("A 1-2", "A 1")], days=("Mon",)), SITE),
+        ("feasible", "clash weight, one hour", workspace(1, R, two, days=("Mon",), **pair(weight=80)), SITE),
+        ("feasible", "clash weight, two hours", workspace(2, R, two, days=("Mon",), **pair(weight=80)), SITE),
+        ("feasible", "clash weight of zero", workspace(2, R, two, days=("Mon",), **pair(weight=0)), SITE),
+        ("feasible", "blocks switched off on the Rules page", workspace(1, R, two, days=("Mon",), modelInputs=dict(course=dict(tables=dict(
+            academic_blocks=[dict(block="X", course=c) for c in ("A 1", "B 1")])))), dict(relaxations=dict(SITE["relaxations"], academicBlocks="soft"))),
+    ]
+
+
+def choice_group(seed):
+    """Courses in a "keep one combination free" group of the Rules page. The first section of each
+    course has an hour of its own in the plan it is built from, so everything fits as long as there
+    are as many hours as courses. Returns (expect, why, state)."""
+    r = random.Random(60_000 + seed)
+    n, fits = r.randint(2, 4), seed % 4 != 3
+    counts = [r.choice((1, 2, 2, 3)) for _ in range(n)]
+    lengths = [r.choice((1, 1, 2)) for _ in range(n)]
+    slots = sum(lengths) if fits else sum(lengths) - 1
+    sections = [sec(f"C{i} 1-{j}", f"C{i} 1", staff=f"T{i}{j}", size=30, dist=str(lengths[i])) for i in range(n) for j in range(counts[i])]
+    rule = dict(name="Year 1", type="Different Time", elements=", ".join(f"C{i} 1" for i in range(n)), enforcement="Hard",
+                importance=50, blockPolicy="Multi-Section Choice")
+    state = workspace(slots, [room(f"R{k}", 40) for k in range(len(sections))], sections, days=("Mon",), standardRules=[rule])
+    return "feasible" if fits else "infeasible", f"{n} courses, {slots} hours, seed {seed}", state
+
+
 def instances():
     out = []
 
@@ -503,6 +714,22 @@ def instances():
         add("edge", expect, why, tables=t)
     for expect, why, s in workspaces():
         add("website", expect, why, state=s)
+    for seed in range(70, 90):
+        add("random-small", None, f"seed {seed}", tables=random_small(seed))
+    for seed in range(20):
+        add("soft-block", None, f"seed {seed}", tables=soft_blocks(seed))
+    for seed in range(24):
+        add("keep", "feasible", f"{'fix' if seed % 2 else 'fill'} {seed}", state=kept(seed, seed % 2),
+            settings=dict(SITE, keep="fix" if seed % 2 else "fill"))
+    for seed in range(40):
+        add("exams", None, f"seed {seed}", state=random_exams(seed), kind="exams")
+    for expect, why, s, settings in exam_edges():
+        add("exams", expect, why, state=s, settings=settings, kind="exams")
+    for expect, why, s, settings in site_settings():
+        add("site-settings", expect, why, state=s, settings=settings)
+    for seed in range(20):
+        expect, why, s = choice_group(seed)
+        add("choice-group", expect, why, state=s, settings=SITE)
     return out
 
 

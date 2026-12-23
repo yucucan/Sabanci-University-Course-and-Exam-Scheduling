@@ -43,14 +43,16 @@ def check_block_cohort_feasibility(state, course_codes):
             continue
 
         def ivs(rec):
+            when = {k: rec.get(k) or c.get(k) for k in ("fromDate", "toDate")}
+            when["weekAnchor"] = rec.get("weekAnchor") if rec.get("scheduleType") == "Biweekly" else None
             return [
-                (p["day"], minutes(p["start"]), minutes(p["end"]))
+                (p["day"], minutes(p["start"]), minutes(p["end"]), when)
                 for p in parts(rec)
                 if p.get("day") and p.get("start") and p.get("end")
             ]
 
         def ov(la, lb):
-            return any(da == db and sa < eb and sb < ea for da, sa, ea in la for db, sb, eb in lb)
+            return any(da == db and sa < eb and sb < ea and dates_overlap(wa, wb, da) for da, sa, ea, wa in la for db, sb, eb, wb in lb)
 
         bundles = []
         if lecs and labs:
@@ -81,10 +83,10 @@ def check_block_cohort_feasibility(state, course_codes):
             if steps[0] > 200_000:
                 return True  # undecided: do not reject a timetable that may be fine
             if any(
-                da == db and sa < eb and sb < ea
+                da == db and sa < eb and sb < ea and dates_overlap(wa, wb, da)
                 for prev in chosen
-                for da, sa, ea in prev
-                for db, sb, eb in b
+                for da, sa, ea, wa in prev
+                for db, sb, eb, wb in b
             ):
                 continue
             chosen.append(b)
@@ -96,6 +98,38 @@ def check_block_cohort_feasibility(state, course_codes):
     return dfs(0)
 
 
+def blamed(error, state, rows):
+    """The sections (names in rows) that a message of verify_courses is about."""
+    hit = {n for n in rows if error.startswith(n + " ") or error.endswith(" " + n)}
+    if hit:
+        return hit
+    for rule in state["standardRules"]:
+        if error.startswith(f"Block {rule['name']} has no "):
+            named = {v.strip() for v in rule["elements"].split(",")}
+            return {n for n, (code, _) in rows.items() if code in named or n in named}
+    # Rules reported by course or by person.
+    return {n for n, (code, r) in rows.items() if f"{code} " in error + " " or r.get("instructor") and r["instructor"] in error}
+
+
+def evict_violators(state, settings, unplaced, original, because):
+    """Takes sections out of the timetable until the website's checker accepts it: travel times
+    and the few other rules a search does not plan (because: the reason to give). One rejected meeting would discard the run."""
+    rows = {r["name"]: (c["code"], r) for c, _, r in sections(state)}
+    out = {}
+    while errors := verify_courses(state, settings, original=original):
+        blame = Counter()
+        for e in errors:
+            blame.update(n for n in blamed(e, state, rows) if rows[n][1].get("day"))
+        if not blame:
+            break
+        worst = max(blame, key=lambda n: (not any(p.get("fixedTime") for p in parts(rows[n][1])), blame[n], -rows[n][1]["demand"], n))
+        out[worst] = because + next((e for e in errors if worst in e), errors[0])
+        for p in parts(rows[worst][1]):
+            p.update(day="", start="", end="", classroom="")
+    unplaced.update(out)
+    return out
+
+
 def verify_courses(state, settings=None, original=None):
     """Hard-rule violations of a timetable. original: the semester the run started from; its
     locked meetings are the ones that must not have moved (without it, the workbook's
@@ -104,7 +138,7 @@ def verify_courses(state, settings=None, original=None):
     block_policies = state.get("modelInputs", {}).get("course", {}).get("blockPolicies") or {}
     team_caps = (settings or {}).get("_teamCap") if rel["teamLectures"] else None
     if rel["teamLectures"] and team_caps is None:
-        team_caps = published_team_caps(state)
+        team_caps = published_team_caps(state if original is None else original)
     ctx = context(state)
     _, people, names, rooms = ctx
     margin = (settings or {}).get("capacityMargin", 0) / 100

@@ -8,11 +8,13 @@ Develop on `main` in `yucucan/Sabanci-University-Course-and-Exam-Scheduling`. Pr
 
 ## First hour on a new computer
 
-1. Install Node.js 24, Python 3.11 or newer with venv, and Google Chrome for the browser suite. Run the following from the checkout root. Setup installs the npm packages from the lockfile and the Python dependencies into a project-local virtual environment. The prepare command turns the two November workbooks into one semester file under `local-imports/`. Run it before the first start.
+1. Install Node.js 24, Python 3.11 or newer with venv, and Google Chrome for the browser suite. Run the following from the checkout root. Setup installs the npm packages from the lockfile and the Python dependencies into a project-local virtual environment. The `git archive` line takes the November files from the history (they are no longer in the repository) and the prepare command turns the two November workbooks into one semester file under `local-imports/`. Run it before the first start.
 
    ```powershell
    npm run setup:local
-   npm run semester:prepare -- "25 november new models data codes/Course_Data_Fall2026.xlsx" "25 november new models data codes/Exam_Data_Fall2026.xlsx"
+   git archive --format=zip --output=local-imports/november.zip afd80d0 "25 november new models data codes"
+   Expand-Archive local-imports/november.zip local-imports
+   npm run semester:prepare -- "local-imports/25 november new models data codes/Course_Data_Fall2026.xlsx" "local-imports/25 november new models data codes/Exam_Data_Fall2026.xlsx"
    npm start
    ```
 
@@ -43,7 +45,7 @@ Use a second terminal at the repository root. The API and browser suites use iso
 npm run typecheck
 npm test
 .venv\Scripts\python.exe -m unittest discover -s prototype
-$env:WORKBOOK_DIR = (Resolve-Path '25 november new models data codes').Path
+$env:WORKBOOK_DIR = (Resolve-Path 'local-imports/25 november new models data codes').Path
 $env:WORKSPACE_JSON = (Resolve-Path 'local-imports/semester-874cb788d0b0.json').Path
 $env:COURSE_SECONDS = '30'
 npm run test:api
@@ -68,13 +70,13 @@ The full time-assignment problem uses a bounded search. Solver optimality and th
 
 ## What the November reference models contribute
 
-The top-level November folder contains the authoritative copies for reproducing this handoff. The four Word files describe scope and requirements. The two Excel workbooks are the app's import inputs. The extracted `model v1/timetabling_v1/` and `model v1/exam_scheduling_v1/` directories include standalone research models, CSV inputs, notebooks, historical comparisons and their already-generated output. Their README files describe their independent Python/SciPy environments. The local app runs the worker in `prototype/`. The small PuLP model at `prototype/model.py` is a third, synthetic control. The team's current course model is newer than these files: it is `model/comet_sighted.py` ([model/README.md](../model/README.md)), and the website runs it through `prototype/team_model.py`. There is no team exam model in the app, so exams always use the built-in search.
+The November folder was removed from the repository on December 23, 2026 and stays in its history (commit `afd80d0`). The setup commands above put a copy in `local-imports/`, for reproducing this handoff. The four Word files describe scope and requirements. The two Excel workbooks are the app's import inputs. The extracted `model v1/timetabling_v1/` and `model v1/exam_scheduling_v1/` directories include standalone research models, CSV inputs, notebooks, historical comparisons and their already-generated output. Their README files describe their independent Python/SciPy environments. The local app runs the worker in `prototype/`. The small PuLP model at `prototype/model.py` is a third, synthetic control. The team's current course model is newer than these files: it is `model/comet_sighted.py` ([model/README.md](../model/README.md)), and the website runs it through `prototype/team_model.py`. There is no team exam model in the app, so exams always use the built-in search.
 
 From the project root these read-only checks validate the uploaded results with their authors' scripts. Inspect printed FAIL and info counts as the scripts print findings without setting a failing exit code for each rule.
 
 ```powershell
-.venv\Scripts\python.exe '25 november new models data codes/model v1/timetabling_v1/validate.py'
-.venv\Scripts\python.exe '25 november new models data codes/model v1/exam_scheduling_v1/validate_exam.py'
+.venv\Scripts\python.exe 'local-imports/25 november new models data codes/model v1/timetabling_v1/validate.py'
+.venv\Scripts\python.exe 'local-imports/25 november new models data codes/model v1/exam_scheduling_v1/validate_exam.py'
 ```
 
 The uploaded course timetable (`timetable_base.csv`) covers **786 sections and 1,006 meetings**, matching the imported Fall 2026 workspace one-for-one with zero unmatched sections, meeting parts or block lengths. Its validator reported zero failures in its listed checks and **two informational instructor overlaps** (`INS182` on Thursday slot 8 `16:40–17:30`, where three `NS 101` lectures `NS101-LEC-H`, `NS101-LEC-B` and `NS101-LEC-D` overlap, and Thursday slot 9 `17:40–18:30`, where `NS101-LEC-B` and `NS101-LEC-D` overlap; the reference model exempted `INS182`, `INS183` and `INS198` from lecture clash checks because BannerWeb's team-taught lecture pairs were collapsed to a single primary instructor). Its R2 academic-block check applies only to lectures and skips pairs of multi-section courses (`PLAN_ALL_S1` is unconstrained), and its R3/R4 instructor checks skip recitations, discussions and labs. Evaluating the mapped 1,006 reference placements in `semester_check.verify_courses` under the stricter block rule produced **936 findings** (932 pairwise overlap conflicts across academic blocks and coded recitation/discussion instructors, plus 4 non-lecture staff unavailability violations on `BAN601-REC-0`, `CIP101-OTH-C`, `MATH204-REC-B2` and `MATH204-REC-C3`). See the [placement limits and policy questions](./LOCAL_IMPLEMENTATION.md#fall-2026-course-placement-limit).
@@ -91,7 +93,7 @@ Keep the evidence for any policy decision alongside the benchmark. Update this p
 ## Copy into the next coding agent
 
 ```text
-Continue the Defterdar course and exam scheduling project from the latest main branch. Read docs/TEAM_HANDOFF.md, docs/LOCAL_IMPLEMENTATION.md, frontend/README.md and model/README.md first. Preserve local edits, the November reference files and the local database. Run the documented setup and acceptance commands using the workbooks in the repository. Keep both ways of running the app (local, and the Railway container behind APP_PASSWORD), code-free Local planner access, optional named accounts, revisioned saves, independent validation and explicit Apply.
+Continue the Defterdar course and exam scheduling project from the latest main branch. Read docs/TEAM_HANDOFF.md, docs/LOCAL_IMPLEMENTATION.md, frontend/README.md and model/README.md first. Preserve local edits and the local database. Run the documented setup and acceptance commands using the November workbooks from the repository's history. Keep both ways of running the app (local, and the Railway container behind APP_PASSWORD), code-free Local planner access, optional named accounts, revisioned saves, independent validation and explicit Apply.
 
 model/comet_sighted.py is the team's course model and is authoritative for the scheduling rules. The built-in search follows the same academic block rule by default. Check a scheduling change against the Fall 2026 workbook (749 of 786 sections with the default rules, 786 of 786 with TA-staffed labs, recitations & discussions, no hard violations) and against the BannerWeb terms (975/975 for Fall 2026, 938/938 for Fall 2025). Every text a user can see needs English and Turkish.
 ```

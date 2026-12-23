@@ -145,7 +145,7 @@ def exam_metrics(state, subset=None):
     by_name = defaultdict(list)
     for e, d in dated:
         by_name[e.get("sourceExam") or e["course"]].append(d)
-    heavy = sorted(dated, key=lambda x: -x[0].get("gradingLoad", 0))[:30]
+    heavy = sorted(dated, key=lambda x: -(x[0].get("gradingLoad") or 0))[:30]
     same = consecutive = 0
     for row in t.get("shared_students", []):
         for a in by_name[row["exam_a"]]:
@@ -165,7 +165,7 @@ def exam_metrics(state, subset=None):
         else 0,
         "last day used": max(((d - first).days for _, d in dated), default=-1) + 1,
         "gradingDelayUnits": round(
-            sum(e.get("gradingLoad", 0) * (d - first).days / 40 for e, d in dated), 3
+            sum((e.get("gradingLoad") or 0) * (d - first).days / 40 for e, d in dated), 3
         ),
     }
 

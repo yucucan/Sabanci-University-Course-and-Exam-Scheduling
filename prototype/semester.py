@@ -173,9 +173,25 @@ def grid_options(state):
     return options
 
 
+def group_courses(state, rule):
+    """The courses of a hard "keep one combination free" group, or an empty list. The Rules page adds
+    groups of this kind; a rule that names single sections is not one."""
+    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or rule.get("enforcement", "Hard") != "Hard":
+        return []
+    names = [v.strip() for v in rule["elements"].split(",") if v.strip()]
+    return names if len(names) > 1 and set(names) <= {c["code"] for c in state["courses"]} else []
+
+
+def block_rows(state):
+    """The academic blocks: those of the workbook and the groups added on the website, which promise
+    their students the same thing."""
+    rows = list(tables(state, "course").get("academic_blocks", []))
+    return rows + [dict(block=r["name"], course=c) for r in state["standardRules"] for c in group_courses(state, r)]
+
+
 def context(state):
     blocks = defaultdict(set)
-    for row in tables(state, "course").get("academic_blocks", []):
+    for row in block_rows(state):
         blocks[row["course"]].add(row["block"])
     people = {p["email"]: p for p in state["instructors"]}
     names = {p["name"] + " " + p["surname"]: p["email"] for p in people.values()}
@@ -231,7 +247,7 @@ def section_info(c, kind, r, ctx):
             )
             if v
         },
-        groups=set().union(*(blocks[k.strip()] for k in str(r.get("codes") or c["code"]).split("/"))),
+        groups=set().union(*(blocks[k.strip()] for k in {c["code"], *str(r.get("codes") or "").split("/")})),
         fromDate=r.get("fromDate") or c.get("fromDate"),
         toDate=r.get("toDate") or c.get("toDate"),
         weekAnchor=r.get("weekAnchor") if r.get("scheduleType") == "Biweekly" else None,
@@ -1227,10 +1243,14 @@ def exam_grading_violation(exam, exam_date, grading_deadline, max_grading_load):
             ).days
         except ValueError:
             return f"invalid grading deadline {grading_deadline}"
+        if avail_days < 0:
+            return f"no grading days available before deadline {grading_deadline}"
         if min_days > 0 and avail_days < min_days:
             return f"only {avail_days} grading days before {grading_deadline} (requires {min_days})"
-    else:
+    elif min_days > 0:
         avail_days = min_days
+    else:
+        return None  # neither a due date nor a number of days: there is no daily load to compare
     try:
         max_load = float(max_grading_load) if max_grading_load not in (None, "") else 0.0
     except (TypeError, ValueError):
@@ -1278,7 +1298,7 @@ def exam_run(state, settings, deadline):
             reserve(e)
         else:
             queue.append(e)
-    queue.sort(key=lambda e: (-len(pairs[label(e)]), -e.get("gradingLoad", 0), -e["demand"], label(e)))
+    queue.sort(key=lambda e: (-len(pairs[label(e)]), -(e.get("gradingLoad") or 0), -e["demand"], label(e)))
     windows = sorted(state["examWindows"], key=lambda r: (r["date"], r["start"]))
     day0 = date.fromisoformat(windows[0]["date"]).toordinal() if windows else 0
     teaching = defaultdict(list)
@@ -1322,7 +1342,7 @@ def exam_run(state, settings, deadline):
             over_daily = sum(cohort_counts[d, m] >= 2 for m in groups.get(label(e), []))
             if over_daily and not rel["examSoftConflicts"]:
                 continue
-            base = w["grading"] * float(e.get("gradingLoad", 0)) / 40 * (ordinal - day0)
+            base = w["grading"] * float(e.get("gradingLoad") or 0) / 40 * (ordinal - day0)
             for bd, others in booked.items():
                 gap = abs(date.fromisoformat(bd).toordinal() - ordinal)
                 if gap <= 1:
