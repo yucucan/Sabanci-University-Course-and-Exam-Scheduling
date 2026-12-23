@@ -15,6 +15,7 @@ across the historical BannerWeb archive (and updates each section's demand/capac
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import os
 from pathlib import Path
 import re
 import time
@@ -26,7 +27,8 @@ from scrape_bannerweb import _http_request, suchedule_to_defterdar_workspace
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PAST_DIR = REPO_ROOT / "local-imports" / "past-semesters"
-WB_DIR = REPO_ROOT / "25 november new models data codes"
+# The November workbooks are only in the repository's history: docs/LOCAL_IMPLEMENTATION.md says how to get them.
+WB_DIR = Path(os.environ.get("WORKBOOK_DIR") or REPO_ROOT / "local-imports" / "25 november new models data codes")
 CACHE_PATH = PAST_DIR / "crn_quota_cache.json"
 
 
@@ -42,6 +44,10 @@ def load_workbook_course_capacities() -> Tuple[Dict[Tuple[str, str], int], Dict[
     sub_caps: Dict[str, int] = defaultdict(int)
 
     course_xlsx = WB_DIR / "Course_Data_Fall2026.xlsx"
+    exam_xlsx = WB_DIR / "Exam_Data_Fall2026.xlsx"
+    for path in (course_xlsx, exam_xlsx):
+        if not path.exists():  # without them every room would silently get another capacity
+            raise SystemExit(f"{path} is missing. docs/LOCAL_IMPLEMENTATION.md says how to get the November workbooks.")
     if course_xlsx.exists():
         wb = openpyxl.load_workbook(course_xlsx, read_only=True, data_only=True)
         if "seats_raw" in wb.sheetnames:
@@ -94,7 +100,6 @@ def load_workbook_course_capacities() -> Tuple[Dict[Tuple[str, str], int], Dict[
                         sub_caps[c] = max(sub_caps[c], q)
         wb.close()
 
-    exam_xlsx = WB_DIR / "Exam_Data_Fall2026.xlsx"
     if exam_xlsx.exists():
         wb = openpyxl.load_workbook(exam_xlsx, read_only=True, data_only=True)
         if "exams" in wb.sheetnames:

@@ -22,7 +22,7 @@ Defterdar turns a semester's Excel file into a timetable of courses and exams, f
 
 The Excel files are described in the Help page and in `prototype/workbooks.py`. **Export** gives the semester back in the same sheets and columns. Midterms, placed exam times and proctors are outside that layout: the exam list and the backup (Settings) hold them.
 
-The code of the pages is described in [frontend/README.md](./frontend/README.md). The November workbooks, model source, notebooks and saved reference results are in [the upstream data and models directory](./25%20november%20new%20models%20data%20codes/). The scheduling worker and its tests are in `prototype/`.
+The code of the pages is described in [frontend/README.md](./frontend/README.md). The November workbooks and the first models are no longer in the repository; [docs/LOCAL_IMPLEMENTATION.md](./docs/LOCAL_IMPLEMENTATION.md#start-with-the-supplied-fall-2026-data) says how to get them from its history. The scheduling worker and its tests are in `prototype/`.
 
 ## Verification
 
