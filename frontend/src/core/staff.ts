@@ -19,9 +19,11 @@ interface TeamFields { instructor?: string; teachingAssistant?: string; learning
 
 const staffRoles: StaffRole[] = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];
 const staffPolicies: StaffPolicy[] = ['Check Conflicts', 'Coordinator Only', 'Team-Taught Pool'];
+/** The answer of assistantsTeach() while the checks run: they ask it for every pair of classes. */
+let settled: boolean | null = null;
 /** Assistants teach the labs and recitations: their lead is not kept free for them. One switch for all of them
  *  (Create timetable), which a run follows as well (site/run.ts, nonLectureStaff). */
-const assistantsTeach = (): boolean => !data.courses.some(c => c.labs.some(l => l.staffPolicy === 'Check Conflicts'));
+const assistantsTeach = (): boolean => settled ?? !data.courses.some(c => c.labs.some(l => l.staffPolicy === 'Check Conflicts'));
 const effectiveStaffPolicy = (session: StaffedSession | null | undefined): string =>
   session && (session.kind === 'Lab' || session.sourceType && session.sourceType !== 'lecture') && assistantsTeach() ? 'Coordinator Only' : session?.staffPolicy || 'Check Conflicts';
 const leadConflictsChecked = (session: StaffedSession): boolean => effectiveStaffPolicy(session) !== 'Coordinator Only';
@@ -89,6 +91,12 @@ function sessionStaff(session: TeamFields): Instructor[] {
   return people;
 }
 
+/** Whether a session has this person in its team, without looking up the whole team of each. */
+function staffedBy(person: Instructor): (session: TeamFields) => boolean {
+  const name = staffName(person);
+  return (session) => session.instructor === name || assistantFields.some(([field]) => session[field] === person.email);
+}
+
 /** The names of the people who have to be at both sessions. */
 function sharedStaff(a: Session, b: Session): string[] {
   const team = (s: Session) => sessionStaff(s).filter(p => leadConflictsChecked(s) || staffName(p) !== s.instructor).map(staffName);
@@ -96,7 +104,7 @@ function sharedStaff(a: Session, b: Session): string[] {
   return team(a).filter(name => there.includes(name));
 }
 function sessionsForStaff(person: Instructor, scheduledOnly = false): Session[] {
-  return (scheduledOnly ? scheduledSessions() : allSessions()).filter(session => sessionStaff(session).some(p => p.email === person.email));
+  return (scheduledOnly ? scheduledSessions() : allSessions()).filter(staffedBy(person));
 }
 function staffAssignment(person: Instructor, session: TeamFields): string {
   if (session.instructor === staffName(person)) return 'Lead instructor';
@@ -142,6 +150,21 @@ function validateStaffRecord(record: FormRecord, key: RecordKey, index?: number)
 
 // Every finding: the workspace's (workspaceIssues, workspace.ts), then the staff's.
 function scheduleIssues(): Issue[] {
+  settled = assistantsTeach();
+  try { return checkSchedule(); } finally { settled = null; }
+}
+const checkedStates: { key: string; issues: Issue[] }[] = [];
+/** The same list for a state of the workspace that was checked just before: an edit asks before and after it, and
+ *  then the page asks again. */
+function knownIssues(key = JSON.stringify(data)): Issue[] {
+  const known = checkedStates.find((s) => s.key === key);
+  if (known) return known.issues;
+  const issues = scheduleIssues();
+  checkedStates.unshift({ key, issues });
+  checkedStates.length = Math.min(3, checkedStates.length);
+  return issues;
+}
+function checkSchedule(): Issue[] {
   const issues=workspaceIssues(),sessions=allSessions();
   const byEmail=new Map(data.instructors.map(p=>[p.email,p]));
   const byName=new Map(data.instructors.map(p=>[staffName(p),p]));
@@ -170,6 +193,7 @@ function scheduleIssues(): Issue[] {
       const roleA=staffAssignment(person,a);
       if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name}),courseIndex:a.courseIndex});
       assigned.slice(i+1).forEach(b=>{
+        if(a.day!==b.day)return;
         const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
         if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!givenTogether(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
@@ -189,7 +213,7 @@ function scheduleIssues(): Issue[] {
 export {
   staffRoles, staffPolicies, assistantsTeach, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, givenTogether, sharedStaff, staffName, staffRole,
   assistantFields, normalizeStaffData, optionLabel, sessionStaff, sessionsForStaff, staffAssignment, occupiedMinutes,
-  staffWindow, validateStaffRecord, scheduleIssues,
+  staffWindow, validateStaffRecord, scheduleIssues, knownIssues, staffedBy,
 };
 // For the modules that load earlier (late.ts).
 expose({ leadConflictsChecked, leadPairConflictsChecked, sharedStaff, staffRole, normalizeStaffData, validateStaffRecord });

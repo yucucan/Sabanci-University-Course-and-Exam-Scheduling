@@ -9,9 +9,12 @@ import math
 import re
 import unicodedata
 import zipfile
+import zlib
 from collections import defaultdict
 from pathlib import Path
+from xml.etree.ElementTree import ParseError
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 
 DAYS = dict(
     zip(
@@ -19,6 +22,10 @@ DAYS = dict(
         ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
     )
 )
+
+
+# What opening something that is not a whole workbook raises, from the zip file down to its sheets.
+DAMAGED = (zipfile.BadZipFile, zlib.error, EOFError, KeyError, InvalidFileException, ParseError)
 
 
 def clock(value):
@@ -373,8 +380,10 @@ def course_tables(state, t):
                 if other is not c or kind != group:
                     other[kind] = [row for row in other[kind] if row["name"] != sid or not row.get("sourceType")]
         merge(c[group], "name", record)
-    if set(parts) != seen or any(s not in seen or p not in parts[s] for s, p in fixed):
-        raise ValueError("published_meetings or fixed_times: unknown section or part")
+    unknown = sorted((set(parts) ^ seen) | {s for s, p in fixed if s not in seen or p not in parts[s]})
+    if unknown:
+        named = ", ".join(unknown[:5]) + (f" (+{len(unknown) - 5} more)" if len(unknown) > 5 else "")
+        raise ValueError(f"published_meetings or fixed_times: unknown section or part: {named}")
     notes = state.setdefault("_importNotes", [])
     if unplaced and not t.get("_unpublished_ok"):
         notes.append(f"{unplaced} meeting(s) have no published time yet. They wait for a place.")
@@ -662,20 +671,25 @@ def import_book(state, raw):
         raise ValueError("Workbook exceeds the 2 MB upload limit")
     checksum = hashlib.sha256(content).hexdigest()
     stream = io.BytesIO(content)
-    with zipfile.ZipFile(stream) as archive:
-        # Count the bytes that really come out: the sizes in the archive's headers can be forged.
-        expanded = 0
-        for member in archive.infolist():
-            with archive.open(member) as part:
-                while chunk := part.read(1 << 16):
-                    expanded += len(chunk)
-                    if expanded > 32_000_000:
-                        raise ValueError("Workbook is too large when expanded")
-    book = load_workbook(stream, read_only=True, data_only=True)
     try:
-        t = rows_of(book)
-    finally:
-        book.close()
+        with zipfile.ZipFile(stream) as archive:
+            # Count the bytes that really come out: the sizes in the archive's headers can be forged.
+            expanded = 0
+            for member in archive.infolist():
+                with archive.open(member) as part:
+                    while chunk := part.read(1 << 16):
+                        expanded += len(chunk)
+                        if expanded > 32_000_000:
+                            raise ValueError("Workbook is too large when expanded")
+        book = load_workbook(stream, read_only=True, data_only=True)
+        try:
+            t = rows_of(book)
+        finally:
+            book.close()
+    except DAMAGED as exc:
+        raise ValueError(
+            "This is not an Excel workbook, or the file is damaged. Open it in Excel, save it as .xlsx and choose it again."
+        ) from exc
     if is_room_list(t):
         checksum_rooms = state.setdefault("modelInputs", {}).get("rooms", {}).get("checksum")
         if checksum_rooms == checksum:

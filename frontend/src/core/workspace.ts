@@ -344,6 +344,8 @@ function meetingValidation(record: FormRecord, enforceBlocks: boolean): string {
 /** Teaching dates and the biweekly week of the first meeting. */
 interface Calendar { scheduleType?: string; day?: string; fromDate?: string; toDate?: string; weekAnchor?: string }
 function calendarsMeet(a: Calendar, b: Calendar): boolean {
+  // Most classes are weekly for the whole term. Asked for every pair of a day, so this answer comes first.
+  if(!a.fromDate&&!a.toDate&&!b.fromDate&&!b.toDate&&a.scheduleType!=='Biweekly'&&b.scheduleType!=='Biweekly')return true;
   const lo=[a.fromDate||'0001-01-01',b.fromDate||'0001-01-01'].sort()[1];
   const hi=[a.toDate||'9999-12-31',b.toDate||'9999-12-31'].sort()[0];
   if(lo>hi)return false;
@@ -379,7 +381,8 @@ function attendsLecture(lab: Session, lecture: Session): boolean {
 /** The course codes a section is listed under; academic blocks apply to each of them. */
 const sessionCodes = (s: Session): string[] => [...new Set([s.course,...String(s.codes||s.course).split('/').map(code=>code.trim())])];
 /** Whether a meeting has a day and a start before its end. */
-function isScheduled(s: Timed): boolean {return days.map(d=>d.toUpperCase()).includes(s.day||'')&&/^\d\d:\d\d$/.test(s.start||'')&&/^\d\d:\d\d$/.test(s.end||'')&&s.start!<s.end!;}
+const DAY_CODES=new Set(days.map(d=>d.toUpperCase()));
+function isScheduled(s: Timed): boolean {return DAY_CODES.has(s.day||'')&&/^\d\d:\d\d$/.test(s.start||'')&&/^\d\d:\d\d$/.test(s.end||'')&&s.start!<s.end!;}
 function minTravelMinutes(roomA: Pick<Classroom, 'code' | 'building' | 'campus'> | null | undefined, roomB: Pick<Classroom, 'code' | 'building' | 'campus'> | null | undefined): number {
   if(!roomA||!roomB||roomA.code===roomB.code)return 0;
   let req=0;
@@ -482,9 +485,12 @@ function workspaceIssues(): WorkspaceIssue[] {
     if(!list){list=[];byDay.set(s.day,list);}
     list.push(s);
   }
+  // Without gaps and travel times, two classes one after the other cannot break a rule.
+  const apart=data.classrooms.some(r=>r.gap>0)||[data.buildingTravel,data.campusTravel,data.campusBuildingTravel].some(rows=>rows?.length);
   for(const dayList of byDay.values()){
     for(let i=0;i<dayList.length;i++)for(let j=i+1;j<dayList.length;j++){
       const a=dayList[i],b=dayList[j];
+      if(!apart&&!(a.start<b.end&&b.start<a.end)&&!(a.courseIndex===b.courseIndex&&a.kind===b.kind&&a.sessionIndex===b.sessionIndex))continue;
       if(!calendarsMeet(a,b))continue; // e.g. biweekly labs in alternate weeks, or different parts of term
       if(a.courseIndex===b.courseIndex&&a.kind===b.kind&&a.sessionIndex===b.sessionIndex){
         add('error','Two meetings of a class on one day','checks.descSameDayMeetings',{a:a.name,b:b.name,day:a.day},a,'cohort');
@@ -558,6 +564,7 @@ function workspaceIssues(): WorkspaceIssue[] {
   }
   const academicBlocks=blockRows();
   if(academicBlocks.length){
+    const coded=scheduled.map(s=>({s,codes:sessionCodes(s)}));
     const byBlock=new Map<string, Set<string>>();
     for(const {block,course} of academicBlocks){
       if(!byBlock.has(block))byBlock.set(block,new Set());
@@ -575,7 +582,7 @@ function workspaceIssues(): WorkspaceIssue[] {
         }
       }
       if(impossible.has(blockId))continue;
-      const inBlock=scheduled.filter(s=>sessionCodes(s).some(code=>courseSet.has(code)));
+      const inBlock=coded.filter(({codes})=>codes.some(code=>courseSet.has(code))).map(({s})=>s);
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
         if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){

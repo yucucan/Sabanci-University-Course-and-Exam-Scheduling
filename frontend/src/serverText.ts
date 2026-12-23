@@ -170,6 +170,9 @@ export function tServer(text: string): string {
   return turkish;
 }
 
+/** Why a run or an import failed: the solver names the kind of error in front, which says nothing to a planner. */
+export const tFailure = (error: unknown): string => tServer(String(error || '').replace(/^\w*Error: /, ''));
+
 /** A report's column, measure, status or role (weightedCost, ready) in the current language. */
 export const tLabel = (name: string): string => (getLang() === 'en' ? name : (labels[name] ?? name));
 

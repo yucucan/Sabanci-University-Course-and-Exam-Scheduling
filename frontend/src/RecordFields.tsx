@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import { t, tOption } from './i18n.ts';
+import { t, tDay, tOption } from './i18n.ts';
 import type { RecordField } from './core/record-models.ts';
+
+/** A session keeps its day in capitals; the form shows it as a word. */
+const optionText = (label: string): string => (/^[A-Z]+DAY$/.test(label) ? tDay(label[0] + label.slice(1).toLowerCase()) : tOption(label));
 
 // The fields of a record form (recordFieldsModel in records.ts), the less common ones under "More
 // details". The fields are uncontrolled: the form is read by name when it is saved (readForm in
@@ -71,7 +74,7 @@ function Field({ field, parents, setParent }: FieldProps) {
         {field.empty != null && !field.dependsOn && <option value="">{t(field.empty)}</option>}
         {choices.map((o) => (
           <option value={o.value} key={o.value}>
-            {tOption(o.label)}
+            {optionText(o.label)}
           </option>
         ))}
       </select>

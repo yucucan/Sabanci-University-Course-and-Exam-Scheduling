@@ -9,7 +9,7 @@ import {
 import { semesters } from '../core/shared.ts';
 import type { Exam, ExamWindow } from '../../../shared/workspace.ts';
 import { getLang } from '../i18n.ts';
-import { tServer } from '../serverText.ts';
+import { tFailure } from '../serverText.ts';
 import { useModel } from '../hooks.ts';
 import { facultyNames, facultyOf, num, personName, seatsText, siteRules, studentsText } from './model.ts';
 import { useSemesters } from './App.tsx';
@@ -31,7 +31,7 @@ export function Exams({ view }: { view: string }) {
   useEffect(() => { if (result) setShowResult(true); }, [result?.id]);
   const page = ['list', 'grading'].includes(view) ? view : 'calendar';
   const total = useModel(() => ({ exams: data.exams.length, placed: data.exams.filter(examIsAssigned).length }), []);
-  if (result && showResult) return <ExamResult now={total} onLook={() => setShowResult(false)} />;
+  if (result && showResult) return <ExamResult now={total} onLook={() => setShowResult(false)} onRetry={() => { setShowResult(false); setPlacing(true); }} />;
   return (
     <>
       <div className="head">
@@ -44,6 +44,7 @@ export function Exams({ view }: { view: string }) {
           : running ? <button type="button" onClick={() => void semesters.stopRun(running.id)}>{T('Stop placing')}</button>
           : <button type="button" className="primary" disabled={!total.exams} onClick={() => (data.examWindows.length ? setPlacing(true) : setPeriods(true))}>{T('Place exams')}</button>}
       </div>
+      {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
       {!total.exams ? <Empty title={T('No exams yet')} action={<button type="button" className="primary" onClick={() => setOpen('new')}>{T('Add exam')}</button>}>{T('Add them one by one, or update the semester from your exam file in the semester menu.')}</Empty>
         : page === 'list' ? <List open={open} onOpen={setOpen} /> : page === 'grading' ? <Grading open={open} onOpen={setOpen} /> : <Calendar onOpen={setOpen} onPeriods={() => setPeriods(true)} />}
       {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open} index={open} onClose={() => setOpen(null)} />}
@@ -388,10 +389,10 @@ function PlaceDialog({ onClose, placed }: { onClose: () => void; placed: number 
   );
 }
 
-function ExamResult({ now, onLook }: { now: { exams: number; placed: number }; onLook: () => void }) {
+function ExamResult({ now, onLook, onRetry }: { now: { exams: number; placed: number }; onLook: () => void; onRetry: () => void }) {
   const run = useSemesters().results.exams!, report = run.report || {}, m = report.metrics || run.metrics || {};
   if (run.status === 'failed')
-    return <div className="result"><h1>{T('The exams could not be placed')}</h1><p className="lead" style={{ margin: '14px 0 26px' }}>{tServer(run.error || '')}</p><div className="acts" style={{ margin: 0 }}><button type="button" className="big" onClick={() => void semesters.drop('exams')}>{T('Close')}</button></div></div>;
+    return <div className="result"><h1>{T('The exams could not be placed')}</h1><p className="lead" style={{ margin: '14px 0 26px' }}>{tFailure(run.error)}</p><div className="acts" style={{ margin: 0 }}><button type="button" className="primary big" onClick={onRetry}>{T('Try again')}</button><button type="button" className="big" onClick={() => void semesters.drop('exams')}>{T('Close')}</button></div></div>;
   const placed = Number(m.placed || 0), wrong = (report.violations || []).length, better = !wrong && placed > now.placed;
   // How the exams spread over the days: one crowded day is worth knowing before accepting.
   const days = new Map<string, number>();

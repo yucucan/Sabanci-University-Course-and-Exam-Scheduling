@@ -20,7 +20,7 @@ A page reads the semester through `useModel(() => …, [])`, which recalculates 
 
 ## Look
 
-Everything is in `src/site/site.css`. The colours are tokens in `:root` and `[data-theme="dark"]`; `src/core/themes.test.ts` checks that both have every token and that text is readable. The typeface is Mona Sans at its normal width, bundled, so it works offline. The password page (`server/app-gate.ts`) reads its colours from the same file.
+Everything is in `src/site/site.css`. The colours are tokens, with one block for each theme: Light, Dark, İznik, Erguvan, Lacivert and High contrast. **Settings, Language and colours** chooses one, for every page, dialog, print preview and the password page; paper is always light. `src/core/themes.test.ts` checks that every theme has every token and that text is readable. To add a theme, copy a block in `site.css`, then add its name to `THEMES` in `src/core/themes.ts`, to the list in `index.html` and to `Look` in `src/site/Settings.tsx`; the tests fail until all of them agree. Outside the theme blocks, use tokens only. The typeface is Mona Sans at its normal width, bundled, so it works offline. The password page (`server/app-gate.ts`) reads its colours from the same file.
 
 ## Translation
 
@@ -30,4 +30,16 @@ The server and the Python worker write and store English: error messages, run st
 
 ## Tests
 
-`npm test` runs the component tests (Vitest, jsdom); they need no build. Each file starts the app as delivered with `boot()` (`src/test/boot.ts`). `src/site/pages.test.tsx` covers the pages, the dialogs and the Excel files; `src/core/*.test.ts` the models. `npm run test:browser` runs the whole way through the site in Chrome.
+`npm test` runs the component tests (Vitest, jsdom); they need no build. Each file starts the app as delivered with `boot()` (`src/test/boot.ts`). `src/site/pages.test.tsx` covers the pages, the dialogs and the Excel files; `src/core/*.test.ts` the models. `npm run test:browser` runs these in Chrome, each with its own database in memory and the real Python solver (about six minutes):
+
+| File in `tests/` | What it checks |
+| --- | --- |
+| `site.browser.ts` | From the example Excel file to a finished semester and back; every page at three widths. |
+| `workflow.browser.ts` | A term as large as Fall 2026 (1,010 meetings, 320 exams): import, solve, a class that fits nowhere, a class moved and locked by hand, solve again, export, and read the export back. |
+| `recovery.browser.ts` | Files that cannot be used, runs that fail, wait or are stopped, and a connection lost while saving, opening or reading. |
+| `keyboard.browser.ts` | Tab reaches every control and shows where it is; what opens takes the focus and gives it back. |
+| `themes.browser.ts` | Every page, menu, panel, dialog and message in every theme, on a phone and in Turkish: readable text, named controls, nothing cut off. `THEME_PICTURES=<folder>` keeps a picture of each. |
+| `print.browser.ts` | Printing at once gives every week, on white paper. |
+| `speed.browser.ts` | How long the large term holds the page up on a processor slowed down four times. |
+
+A new page or dialog goes into `tests/helpers/scenes.ts`; the keyboard and theme checks then cover it.

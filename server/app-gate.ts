@@ -74,7 +74,7 @@ const FRONTEND = path.join(__dirname, '../frontend');
 function readTheme(): { css: string; script: string } {
   // With LF line ends, as the browser reads them: the policy's hashes must match on a Windows checkout too.
   const read = (file: string) => readFileSync(path.join(FRONTEND, file), 'utf8').replace(/\r\n/g, '\n');
-  const css = (read('src/site/site.css').match(/^(?::root|\[data-theme="dark"\]) \{[^}]*\}/gm) || []).join('\n');
+  const css = (read('src/site/site.css').match(/^(?::root, )?\[data-theme="\w+"\] \{[^}]*\}/gm) || []).join('\n');
   const script = read('index.html').match(/<script>[^<]*defterdar-theme[^<]*<\/script>/)?.[0] || '';
   return { css, script };
 }

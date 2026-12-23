@@ -146,7 +146,7 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
     assert.equal(own.length, 4);
     for (const [, tag, code] of own) assert.ok(policy.includes(createHash('sha256').update(code).digest('base64')), tag);
     assert.equal(loginPage.status, 200);
-    for (const theme of THEMES) assert.ok(loginPage.body.includes(theme === 'light' ? ':root {' : `[data-theme="${theme}"] {`), theme);
+    for (const theme of THEMES) assert.ok(loginPage.body.includes(`[data-theme="${theme}"] {`), theme);
     assert.match(loginPage.body, /localStorage\.getItem\('defterdar-theme'\)/);
     // Its picture is open to everyone; nothing else under /login is.
     const cover = await request(port, 'GET', '/login/cover.webp', hostHeader);

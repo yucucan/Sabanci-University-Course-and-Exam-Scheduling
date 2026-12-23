@@ -6,7 +6,7 @@ import { checkpointLocally, undoHistory, undoLocally } from './workspace.ts';
 import type { Workspace } from '../../../shared/workspace';
 import type { Job, ReviewedRun, Revision, RunReport, RunSettings, TermSummary } from './semester-types.ts';
 import { t } from '../i18n.ts';
-import { tServer } from '../serverText.ts';
+import { tFailure, tServer } from '../serverText.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApiReply = Record<string, any>;
@@ -55,6 +55,8 @@ export interface SemesterSnapshot {
   busy: boolean;
   canUndo: boolean;
   jobs: Job[];
+  /** A run has been in the queue for a while: another one is before it, or no solver program is running. */
+  waiting: boolean;
   history: Revision[];
   /** Finished runs that wait for a decision. */
   results: Partial<Record<RunKind, ReviewedRun>>;
@@ -183,7 +185,8 @@ async function flush() {
       again = true;
       store.set(draftKey(), JSON.stringify(pending));
     } else {
-      setData(clone(baseline!));
+      // Usually the answer is what is on the page already: keeping it spares checking the timetable again.
+      if (!sameValue(baseline, data)) setData(clone(baseline!));
       pending = null;
       store.drop(draftKey());
     }
@@ -288,6 +291,9 @@ let pollTimer: ReturnType<typeof setTimeout> | undefined;
 let pollFailures = 0;
 /** The list of runs could not be read yet, so what runs is not known. */
 let unread = false;
+/** The run that no solver has taken yet, and since when this page has seen it wait. */
+let waiting = { id: '', since: 0 };
+const PATIENCE = 12_000;
 async function refreshRuns() {
   const id = term;
   if (!id) return;
@@ -315,6 +321,8 @@ async function refreshRuns() {
   // Last: while a result could not be read, its run still counts as working and is asked for again.
   jobs = list;
   unread = false;
+  const queued = list.find((job) => job.kind !== 'import' && job.status === 'queued')?.id || '';
+  if (queued !== waiting.id) waiting = { id: queued, since: Date.now() };
 }
 /** After something that worked: a list that cannot be read now is read again soon (poll). */
 const followRuns = () => refreshRuns().catch(() => {});
@@ -353,7 +361,7 @@ async function importBook(target: string, base: number, file: File, job = newId(
     const run = await api('run', { term: target, job }).catch((e) => { if (++lost > 5) throw e; });
     if (!run) continue;
     lost = 0;
-    if (run.status === 'failed') throw Error(tServer(String(run.error || '').replace(/^\w*Error: /, '')) || t('notice.workbookReadFailed'));
+    if (run.status === 'failed') throw Error(tFailure(run.error) || t('notice.workbookReadFailed'));
     if (run.status === 'cancelled') throw Error(t('notice.workbookReadFailed'));
     if (run.status === 'ready' || run.status === 'applied') return { job, report: run.report || {} };
   }
@@ -451,6 +459,7 @@ export const semesters = {
     online, ready, error, cloud, terms, term, name, revision, pending: Boolean(pending), saveError, busy,
     canUndo: term ? !pending && !busy && ownRevisions.length > 0 : undoHistory.length > 0,
     jobs, history, results, reading,
+    waiting: Boolean(waiting.id) && jobs.some((job) => job.id === waiting.id) && Date.now() - waiting.since > PATIENCE,
   }),
   subscribe(listener: () => void) {
     listeners.add(listener);

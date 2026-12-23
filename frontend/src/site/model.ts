@@ -1,7 +1,7 @@
 import { data, days } from '../core/app.ts';
 import { allSessions, calendarsMeet, clock, configuredTeachingStarts, isScheduled, minutes, type Session, unavailableHours } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
-import { leadConflictsChecked, scheduleIssues, sessionStaff, staffName } from '../core/staff.ts';
+import { knownIssues, leadConflictsChecked, sessionStaff, staffName } from '../core/staff.ts';
 import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, unplacedMeetingDuration } from '../core/placement.ts';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import type { Classroom, Instructor } from '../../../shared/workspace.ts';
@@ -205,13 +205,13 @@ function describe(issue: Issue, byName: Map<string, Session[]>): Problem {
 let last: { key: string; findings: Findings } | null = null;
 /** Everything wrong or worth a look, worked out once for each state of the workspace. */
 export function findings(): Findings {
-  const key = getLang() + JSON.stringify(data);
+  const state = JSON.stringify(data), key = getLang() + state;
   if (last?.key === key) return last.findings;
   const pool = allSessions();
   const byName = grouped(pool, (s) => [s.name]);
   const problems = new Map<string, Problem>();
   const advice: Advice[] = [];
-  for (const issue of scheduleIssues()) {
+  for (const issue of knownIssues(state)) {
     if (issue.title.startsWith('Unplaced session')) continue;
     // A class that waits for a place is listed as such; that it has no room or person yet is no conflict.
     if (issue.severity === 'error' && issue.title.startsWith('Missing ') && !describe(issue, byName).sessions.some(isScheduled)) continue;
