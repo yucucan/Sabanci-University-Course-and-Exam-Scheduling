@@ -63,6 +63,7 @@ test('everything can be reached and seen with the keyboard alone', async () => {
     for (const scene of SCENES) {
       if (/message|print\//.test(scene.name)) continue;
       await show(site.page, site.url, scene);
+      if (scene.route === 'settings/solver') await site.page.getByRole('button', { name: 'Check again' }).waitFor({ timeout: 20_000 });
       wrong.push(...(await tabbed(site.page)).map((w) => `${scene.name}: ${w}`));
     }
     assert.deepEqual(wrong, []);
