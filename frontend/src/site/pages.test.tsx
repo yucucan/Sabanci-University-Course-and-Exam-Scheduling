@@ -30,6 +30,10 @@ function fill(values: Record<string, string>) {
   for (const [name, value] of Object.entries(values)) (form.elements.namedItem(name) as HTMLInputElement).value = value;
   fireEvent.submit(form);
 }
+const table = (sheets: { name: string; rows: unknown[][] }[], name: string) => {
+  const [head, ...rows] = sheets.find((s) => s.name === name)!.rows;
+  return rows.map((row) => Object.fromEntries(row.map((value, i) => [head[i], value])));
+};
 const course = (code: string) => core.data.courses.find((c) => c.code === code)!;
 
 describe('every page opens', () => {
@@ -185,6 +189,25 @@ describe('exams', () => {
     expect(one('#main').textContent).not.toContain('Enter the date grades are due');
   });
 
+  test('the assistants of an imported exam are in its form, can be cleared, and are exported', async () => {
+    const { examBook } = await import('./book.ts');
+    const start = () => {
+      core.data.exams = [{ ...final, date: '', start: '', end: '', taCount: '', assistantCount: 3 }] as never;
+      app.route('exams/list');
+      fireEvent.click(one('#main tbody tr'));
+    };
+    start();
+    expect(input('Assistants who grade').value).toBe('3');
+    expect(table(examBook(), 'exams')[0].teaching_assistants).toBe(3);
+    fireEvent.change(input('Assistants who grade'), { target: { value: '' } });
+    fireEvent.click(button('Save', '.side'));
+    expect(table(examBook(), 'exams')[0].teaching_assistants).toBe(0);
+    start();
+    fireEvent.change(input('Students'), { target: { value: '41' } });
+    fireEvent.click(button('Save', '.side'));
+    expect(table(examBook(), 'exams')[0]).toMatchObject({ students: 41, teaching_assistants: 3 });
+  });
+
   test('an open exam follows an undo, and does not write the old values back', () => {
     core.data.exams = [{ ...final, date: '', start: '', end: '' }] as never;
     app.route('exams/list');
@@ -304,10 +327,6 @@ describe('courses, classrooms and staff', () => {
 });
 
 describe('the Excel files', () => {
-  const table = (sheets: { name: string; rows: unknown[][] }[], name: string) => {
-    const [head, ...rows] = sheets.find((s) => s.name === name)!.rows;
-    return rows.map((row) => Object.fromEntries(row.map((value, i) => [head[i], value])));
-  };
   test('the exported course file has every class with its place, and leaves out times that are missing', async () => {
     const { courseBook } = await import('./book.ts');
     const s = course('CS201').sections[0];

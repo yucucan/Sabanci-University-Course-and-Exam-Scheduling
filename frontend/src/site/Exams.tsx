@@ -5,7 +5,7 @@ import { checkpoint, clock, minutes } from '../core/workspace.ts';
 import {
   computeProctorWorkloadMap, eligibleProctorsForBooking, examCohortIndex, examFindings, examGradingViolation, examIsAssigned, examOverlap, examProctors, examRoomList, examSeats,
   examTeachingSessions, setGradingRule,
-  examAssistants, examGradingDays,
+  examAssistants, examAssistantsEntered, examGradingDays,
 } from '../core/exams.ts';
 import { semesters } from '../core/shared.ts';
 import type { Exam, ExamWindow } from '../../../shared/workspace.ts';
@@ -212,7 +212,7 @@ interface Form { course: string; type: Exam['type']; demand: string; duration: s
 export function formOf(exam: Exam | undefined): Form {
   if (!exam) return { course: '', type: 'Final', demand: '', duration: '120', taCount: '', days: '', period: '', rooms: [], proctors: {} };
   return {
-    course: exam.course, type: exam.type, demand: String(exam.demand), duration: String(exam.duration), taCount: String(exam.taCount ?? ''), days: String(exam.minGradingDays || ''),
+    course: exam.course, type: exam.type, demand: String(exam.demand), duration: String(exam.duration), taCount: examAssistantsEntered(exam), days: String(exam.minGradingDays || ''),
     period: exam.date && exam.start ? exam.date + ' ' + exam.start : '', rooms: examRoomList(exam),
     proctors: Object.fromEntries([[exam.classroom || '', exam.invigilator || ''], ...(exam.roomDetails || []).map((d) => [d.room, d.staff || ''])].filter(([room]) => room)),
   };
@@ -221,7 +221,7 @@ export function formOf(exam: Exam | undefined): Form {
 export function examFrom(form: Form, old?: Exam): Exam {
   const [date = '', start = ''] = form.period.split(' '), duration = Number(form.duration), [first = '', ...others] = form.rooms;
   const range = (room: string) => old?.roomDetails?.find((d) => d.room === room)?.range || '';
-  const imported = (old as { assistantCount?: number } | undefined)?.assistantCount !== undefined && form.taCount !== String(old!.taCount ?? '');
+  const imported = (old as { assistantCount?: number } | undefined)?.assistantCount !== undefined && form.taCount !== examAssistantsEntered(old!);
   return {
     // An imported exam has its number of assistants twice; a changed one replaces both.
     ...old, ...(imported ? { assistantCount: form.taCount === '' ? undefined : Number(form.taCount) } : {}), course: form.course, type: form.type, demand: Number(form.demand), duration, taCount: form.taCount === '' ? '' : Number(form.taCount), minGradingDays: form.days === '' ? '' : Number(form.days),

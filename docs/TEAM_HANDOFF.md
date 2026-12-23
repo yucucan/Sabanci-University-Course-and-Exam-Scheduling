@@ -54,7 +54,7 @@ npm run test:browser
 
 The JSON filename above is derived from the two shipped workbook contents in course-then-exam order. Regenerating it with different inputs prints a different path. On Linux or macOS, use `.venv/bin/python` and export the corresponding environment variables in the shell. GitHub Actions runs all of these suites on every pull request, without the three workbook variables.
 
-The course and exam runs below were measured on December 22, 2026 on the prepared Fall 2026 semester, on a 4-core Linux machine with HiGHS 1.16.0. The search has a time budget, so counts can differ by a few sections between computers.
+The course and exam runs below were measured on December 22, 2026 on the prepared Fall 2026 semester, on a 4-core Linux machine, unless a row says otherwise. HiGHS 1.16.0 assigned the rooms of the built-in search. The search has a time budget, so counts can differ by a few sections between computers.
 
 | Run | Result |
 | --- | --- |

@@ -718,6 +718,19 @@ class SecondReview2026(unittest.TestCase):
         result, used, errors = keep_run(state, settings, time.monotonic(), 30, first_pass_fails)
         self.assertEqual((result["metrics"]["placed"], errors, used.get("engine"), used["relaxations"]["academicBlocks"]), (1, [], "team", "lectures_single"))
 
+    def test_a_run_that_keeps_the_timetable_leaves_seats_for_the_students_of_a_block(self):
+        # All 20 students of A need B at another hour, and the first section of B has ten seats.
+        counts = [dict(block="X", section=s, students=n) for s, n in (("A 1-0", 20), ("B 1-0", 10), ("B 1-1", 10))]
+        tables = dict(academic_blocks=[dict(block="X", course=c) for c in ("A 1", "B 1")], block_enrollment=counts)
+        state = workspace(3, [room(f"R{i}", 40) for i in range(3)], [
+            web(sec("A 1-0", "A 1", staff="TA"), **on(8, "R0")), web(sec("B 1-0", "B 1", staff="TB"), **on(9, "R1")), sec("B 1-1", "B 1", staff="TC")],
+            days=("Mon",), people=dict(TC=only_at(8)), modelInputs=dict(course=dict(tables=tables)))
+        for keep, placed in (("fill", 2), ("fix", 3)):  # with "fix", A may move to the third hour
+            with self.subTest(keep):
+                result = run(state, seconds=30, keep=keep)
+                self.assertEqual(check_workspace(state, result["candidate"], claimed=result["metrics"], team=True), [])
+                self.assertEqual(result["metrics"]["placed"], placed)
+
     def test_no_limit_in_a_run_wins_over_the_limit_of_the_semester(self):
         from exam_checker import check_exams
         from synthetic import exam, exam_term, period

@@ -1,6 +1,6 @@
 import { courseIsEnabled, data, days, notify } from '../core/app.ts';
 import { isScheduled, minutes } from '../core/workspace.ts';
-import { examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
+import { examAssistants, examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
 import { unplacedPatternParts } from '../core/placement.ts';
 import { staffName } from '../core/staff.ts';
 import type { Classroom, Exam, Meeting, Session as Section, WorkbookRow } from '../../../shared/workspace.ts';
@@ -167,7 +167,7 @@ export function examBook(): Sheet[] {
   const withDays = finals.some((e) => e.minGradingDays);
   const known = (r: WorkbookRow, ...keys: string[]) => keys.every((k) => taken.has(String(r[k])));
   return sheets(EXAM_SHEETS, source, {
-    exams: finals.map((e) => updated(rowOf.get(label(e)), { exam: label(e), students: e.demand, hours: Math.round((e.duration / 60) * 100) / 100, teaching_assistants: Number(e.taCount || 0), ...(withDays || rowOf.get(label(e))?.[daysTitle] ? { [daysTitle]: Number(e.minGradingDays) || null } : {}), ...(rowOf.has(label(e)) ? {} : { grading_load: 0 }) })),
+    exams: finals.map((e) => updated(rowOf.get(label(e)), { exam: label(e), students: e.demand, hours: Math.round((e.duration / 60) * 100) / 100, teaching_assistants: examAssistants(e), ...(withDays || rowOf.get(label(e))?.[daysTitle] ? { [daysTitle]: Number(e.minGradingDays) || null } : {}), ...(rowOf.has(label(e)) ? {} : { grading_load: 0 }) })),
     exam_slots: data.examWindows.filter((w, i, all) => w.type === 'Final' && all.findIndex((o) => o.type === 'Final' && o.date === w.date && o.start === w.start) === i).map((w) => ({ date: w.date, weekday: weekday(w.date), start: w.start })),
     exam_rooms: data.classrooms.filter((r) => roomRow.has(r.code) || used.has(r.code) || !source.exam_rooms?.length).map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: Number.isInteger(r.examCapacity) ? r.examCapacity : r.capacity, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }) })),
     // The file's own rows about exams that were deleted here would make it unreadable.

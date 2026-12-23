@@ -771,6 +771,33 @@ def seats_short(state, D):
     return short
 
 
+def seats_taken(original, candidate, settings):
+    """The classes placed since `original` to leave out again, as few as possible, so that the
+    students of every block find a seat as before (seats_short)."""
+    was = {r["name"] for _, _, r in sections(original) if any(p.get("day") for p in parts(r))}
+    new = {r["name"] for _, kind, r in sections(candidate) if kind == "sections" and r["name"] not in was and any(p.get("day") for p in parts(r))}
+    if not new:
+        return []
+    with contextlib.redirect_stdout(io.StringIO()):
+        sheets, _, _, _, _, rel = build_tables(deepcopy(original), settings)
+        configure(settings, rel, sheets, 5)
+        D = M.prepare_data(sheets)
+    trial, freed = deepcopy(candidate), []
+    before = seats_short(original, D)
+    while short := seats_short(trial, D) - before:
+        blame = Counter(n for _, s, c in short for n in {s, *D["lectures_of_course"][c]} if n in new)
+        if not blame:
+            break
+        worst = max(blame, key=lambda n: (blame[n], n))
+        new.discard(worst)
+        freed.append(worst)
+        for _, _, r in sections(trial):
+            if r["name"] == worst:
+                for p in parts(r):
+                    p.update(day="", start="", end="", classroom="")
+    return freed
+
+
 def fill_from_builtin(state, builtin, unplaced, settings, D):
     """Sections the team model left out keep the quick built-in search's placement when
     that adds no clash to the team model's timetable (checked with the website's own

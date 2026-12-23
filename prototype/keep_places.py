@@ -101,15 +101,19 @@ def keep_run(original, settings, start, seconds, solve_once):
         return candidate
 
     if team and result["metrics"]["unplaced"] != result["metrics"]["sections"]:
-        # The first pass does not know the workbook's lecture-first rule (order_required).
-        from team_model import order_broken
+        # The first pass does not know the workbook's lecture-first rule (order_required), nor
+        # that the students of a block need seats at another hour.
+        from team_model import order_broken, seats_taken
 
         early = {e.removesuffix(" starts before a lecture of its course") for e in order_broken(result["candidate"]) - order_broken(original)}
+        broke = {n: f"{n} starts before a lecture of its course" for n in early}
+        for n in seats_taken(original, result["candidate"], dict(base, engine="team")):
+            broke.setdefault(n, f"{n} leaves students of an academic block without a seat")
         for _, _, r in sections(result["candidate"]):
-            if r["name"] in early:
+            if r["name"] in broke:
                 for p in parts(r):
                     p.update(day="", start="", end="", classroom="", fixedTime=False)
-                result["findings"].insert(0, f"{r['name']} — Its place broke a rule: {r['name']} starts before a lecture of its course")
+                result["findings"].insert(0, f"{r['name']} — Its place broke a rule: {broke[r['name']]}")
                 result["metrics"]["placed"] -= 1
                 result["metrics"]["unplaced"] += 1
     left = seconds - (time.monotonic() - start)

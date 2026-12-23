@@ -68,12 +68,13 @@ function examCohortIndex(){
   };
 }
 
-/** The assistants who grade an exam: the count of the form, or else the imported one. */
-export function examAssistants(exam: Exam): number {
+/** The assistants who grade an exam as they were entered ('' for none): the count of the form, or else the imported one. */
+export function examAssistantsEntered(exam: Exam): string {
   // The exam form saves an untouched count as ''.
   const counts: unknown[] = [exam.taCount, (exam as { assistantCount?: number }).assistantCount];
-  return Number(counts.find((n) => n !== undefined && n !== null && n !== '') ?? 0);
+  return String(counts.find((n) => n !== undefined && n !== null && n !== '') ?? '');
 }
+export const examAssistants = (exam: Exam): number => Number(examAssistantsEntered(exam));
 /** The days for grading an exam of this date: up to the due date, or else the days it needs. Null: neither is known. */
 export function examGradingDays(exam: Exam, examDate: string): number | null {
   const deadline = String(data.modelInputs?.exam?.gradingDeadline || '').trim();
