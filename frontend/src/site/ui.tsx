@@ -132,6 +132,7 @@ export function Combo({ value, onChange, choices, label, width, placeholder, sea
 export function Menu({ button, className = 'plain', right, children, label }: { button: ReactNode; className?: string; right?: boolean; label?: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const shutAndReturn = () => { setOpen(false); box.current?.querySelector('button')?.focus(); };
   useEffect(() => {
     if (!open) return;
     const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
@@ -146,9 +147,9 @@ export function Menu({ button, className = 'plain', right, children, label }: { 
     };
   }, [open]);
   return (
-    <div className="drop-menu" ref={box} onKeyDown={(e) => { if (e.key === 'Escape' && open) { setOpen(false); box.current?.querySelector('button')?.focus(); } }}>
+    <div className="drop-menu" ref={box} onKeyDown={(e) => { if (e.key === 'Escape' && open) shutAndReturn(); }}>
       <button type="button" className={className} aria-expanded={open} aria-label={label} onClick={() => setOpen(!open)}>{button}</button>
-      {open && <div className={'pop' + (right ? ' right' : '')}>{children(() => setOpen(false))}</div>}
+      {open && <div className={'pop' + (right ? ' right' : '')}>{children(shutAndReturn)}</div>}
     </div>
   );
 }
@@ -156,7 +157,8 @@ export function Menu({ button, className = 'plain', right, children, label }: { 
 export function Modal({ title, onClose, children, id }: { title: string; onClose: () => void; children: ReactNode; id?: string }) {
   const box = useRef<HTMLDialogElement>(null);
   const heading = useId();
-  useEffect(() => {
+  // Before the page takes the dialog away: closing then gives the focus back to what opened it.
+  useLayoutEffect(() => {
     const dialog = box.current!;
     dialog.showModal();
     return () => dialog.close();
@@ -169,11 +171,16 @@ export function Modal({ title, onClose, children, id }: { title: string; onClose
   );
 }
 
-/** The panel at the right edge; Escape closes it. */
+/** The panel at the right edge. It takes the focus; Escape closes it, and what opened it has the focus again. */
 export function Side({ title, sub, onClose, children }: { title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLElement>(null);
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
+  useLayoutEffect(() => {
+    const panel = box.current!, opener = document.activeElement as HTMLElement | null;
+    if (!panel.contains(opener)) panel.focus({ preventScroll: true });
+    return () => { if (panel.contains(document.activeElement) && opener?.isConnected) opener.focus({ preventScroll: true }); };
+  }, []);
   useEffect(() => {
     const main = document.getElementById('main')!;
     main.classList.add('with-side');
@@ -182,7 +189,7 @@ export function Side({ title, sub, onClose, children }: { title: ReactNode; sub?
     return () => { main.classList.remove('with-side'); document.removeEventListener('keydown', key); };
   }, []);
   return (
-    <aside className="side" ref={box} aria-label={typeof title === 'string' ? title : undefined}>
+    <aside className="side" ref={box} tabIndex={-1} aria-label={typeof title === 'string' ? title : undefined}>
       <div className="top"><h1>{title}</h1><button type="button" className="icon plain" aria-label={T('Close')} onClick={onClose}>{Icon.close}</button></div>
       <div className="sub">{sub}</div>
       {children}
@@ -234,22 +241,23 @@ export const Bar = ({ value, max, width = 120, over }: { value: number; max: num
 
 const drawn = new Map<string, ImageData>();
 export function Cover({ id, name, width, height, options, className = 'cover' }: { id: string; name: string; width: number; height: number; options?: Marbling; className?: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), wide = options?.strip?.[1] ?? width;
   useEffect(() => {
-    const el = canvas.current!;
+    const context = canvas.current!.getContext('2d');
+    if (!context) return;
     const { seed, palette } = coverOf(id, name);
-    const key = [seed, palette[0], width, height].join();
-    // After the page itself: a large cover takes a moment to draw.
-    const timer = setTimeout(() => {
-      const known = drawn.get(key);
-      if (known) return el.getContext('2d')?.putImageData(known, 0, 0);
-      ebru(el, seed, palette, options);
-      const image = el.getContext('2d')?.getImageData(0, 0, width, height);
-      if (image && drawn.size < 30) drawn.set(key, image);
-    }, 0);
-    return () => clearTimeout(timer);
+    const key = [seed, palette[0], width, height, options?.strip].join();
+    let gone = false;
+    const known = drawn.get(key);
+    if (known) context.putImageData(known, 0, 0);
+    else void ebru(width, height, seed, palette, options).then((pixels) => {
+      const image = new ImageData(pixels, wide, height);
+      if (drawn.size < 30) drawn.set(key, image);
+      if (!gone) context.putImageData(image, 0, 0);
+    });
+    return () => { gone = true; };
   }, [id, name, width, height]);
-  return <canvas ref={canvas} width={width} height={height} className={className} aria-hidden="true" />;
+  return <canvas ref={canvas} width={wide} height={height} className={className} aria-hidden="true" />;
 }
 export const Thumb = ({ id, name }: { id: string; name: string }) => <Cover id={id} name={name} width={88} height={120} options={{ big: 40, small: 30, whirl: 5 }} />;
 

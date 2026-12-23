@@ -86,19 +86,39 @@ export function mergeState(base: Workspace, edited: Workspace, current: Workspac
 }
 const isObject = (value: unknown): value is Row =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const isRowList = (value: unknown): value is Row[] => Array.isArray(value) && value.every(isObject);
 const isRows = (value: unknown): value is Row[] =>
   Array.isArray(value) && value.every((row) => isObject(row) && typeof row._id === 'string');
+// Where a class or exam is: one decision, so two different moves of it are a conflict, never a mix of both.
+const PLACE = ['day', 'date', 'start', 'end', 'classroom', 'extraRooms'];
+const place = (row: Row): unknown[] => [
+  ...PLACE.map((key) => row[key] ?? null),
+  // The other meetings of the class are part of the same decision.
+  isRowList(row.additionalMeetings) ? row.additionalMeetings.map(place) : null,
+];
+/** An exam whose proctors do not fit its rooms: one named for a room it is not in, or twice. */
+const strayProctor = (exam: Row): boolean => {
+  if (!isRowList(exam.roomDetails) || !Array.isArray(exam.extraRooms)) return false;
+  const rooms = [exam.classroom, ...exam.extraRooms];
+  const staff = [exam.invigilator, ...exam.roomDetails.map((row) => row.staff)].filter(Boolean);
+  return new Set(staff).size < staff.length || exam.roomDetails.some((row) => !rooms.includes(row.room));
+};
 function mergeValue(base: unknown, edited: unknown, current: unknown, where: string): unknown {
   if (equal(base, edited)) return current;
   if (equal(base, current) || equal(current, edited)) return edited;
   if (isRows(base) && isRows(edited) && isRows(current)) return mergeRows(base, edited, current, where);
   if (isObject(base) && isObject(edited) && isObject(current)) {
+    const [was, mine, theirs] = [base, edited, current].map(place);
+    if (!equal(was, mine) && !equal(was, theirs) && !equal(mine, theirs))
+      throw new Problem(409, 'Another planner changed ' + where + '. Your draft is available to export.');
     const result: Row = { ...current };
     for (const key of new Set([...Object.keys(base), ...Object.keys(edited), ...Object.keys(current)])) {
       const value = mergeValue(base[key], edited[key], current[key], key);
       if (value === undefined) delete result[key];
       else result[key] = value;
     }
+    if (strayProctor(result) && !strayProctor(edited) && !strayProctor(current))
+      throw new Problem(409, 'Another planner changed ' + where + '. Your draft is available to export.');
     return result;
   }
   throw new Problem(409, 'Another planner changed ' + where + '. Your draft is available to export.');

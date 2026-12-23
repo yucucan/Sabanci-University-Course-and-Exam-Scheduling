@@ -1,4 +1,5 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { clientAddress } from './app-gate';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Database } from './database';
 
@@ -47,16 +48,6 @@ function send(res: ServerResponse, status: number, value: unknown) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
     'x-content-type-options': 'nosniff' });
   res.end(JSON.stringify(value));
-}
-
-function clientAddress(req: IncomingMessage, trustProxy: boolean): string {
-  if (trustProxy) {
-    const forwarded = req.headers['x-forwarded-for'];
-    const raw = Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded;
-    const parts = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
-    if (parts.length) return parts[parts.length - 1];
-  }
-  return req.socket.remoteAddress || 'unknown';
 }
 
 export function feedbackHandler(connection: () => Database, secret: () => string | undefined, trustProxy = false) {

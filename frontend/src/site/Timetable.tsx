@@ -12,7 +12,7 @@ import { assistantsTeach, checkSolver, courseRun, setAssistantsTeach, useSolver 
 import { useSemesters } from './App.tsx';
 import { Combo, Icon, Modal, Segments, Side, Switch, type Choice } from './ui.tsx';
 import { Key, Week } from './week.tsx';
-import { tServer } from '../serverText.ts';
+import { tFailure } from '../serverText.ts';
 import { capital, N, percent, T } from './text.ts';
 
 /** The choices of the picker: rooms with their seats, people, and courses. */
@@ -74,6 +74,7 @@ export function Timetable() {
           : <button type="button" className="primary" onClick={() => setCreating(true)}>{T('Create timetable')}</button>}
       </div>
       <h2 className="sr">{m.view === 'person' ? who(m.value) : m.value}</h2>
+      {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
       <div style={{ height: 12 }} />
       {waiting.length > 0 && m.view !== 'room' && (
         <div className="notice"><span>{T('Without a time yet: {list}', { list: waiting.map(classTitle).join(', ') })}</span>{waiting.length === 1 && <button type="button" onClick={() => timetable.select(sessionKey(waiting[0]))}>{T('Choose a time')}</button>}</div>
@@ -141,7 +142,7 @@ function EditPanel({ session: s, free: canMove, here }: { session: Session; free
         <button type="button" className="primary" disabled={!changed || !edit.day || !edit.classroom || !edit.instructor} onClick={() => timetable.save(s, edit)}>{T('Save')}</button>
         {isScheduled(s) && <button type="button" onClick={() => timetable.unplace(s)}>{T('Remove from timetable')}</button>}
       </div>
-      <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>{canMove ? T('The green hours in the week are free for this class. Choose one to move it there.') : here ? T('No other hour is free for this class in this classroom.') : T('No other hour is free for this class.')}</p>
+      <p className="muted" style={{ marginTop: 18, fontSize: 14 }}>{canMove ? T('The framed hours in the week are free for this class. Choose one to move it there.') : here ? T('No other hour is free for this class in this classroom.') : T('No other hour is free for this class.')}</p>
     </Side>
   );
 }
@@ -170,6 +171,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={async (e) => {
         e.preventDefault();
         setAssistantsTeach(teach);
+        // Whether Gurobi is ready decides what is asked for.
+        if (!solver) await checkSolver();
         if (await semesters.run('courses', courseRun(mode, { minutes: Number(minutesMax), margin: Number(margin) }))) { onClose(); notify(T('Creating the timetable. You can keep working.')); }
       }}>
         <fieldset style={{ margin: '20px 0 14px' }}>
@@ -201,7 +204,7 @@ function Result({ run, onLook, onRetry }: { run: ReviewedRun; onLook: () => void
     return (
       <div className="result">
         <h1>{T('The timetable could not be created')}</h1>
-        <p className="lead" style={{ margin: '14px 0 26px' }}>{tServer(run.error || '')}</p>
+        <p className="lead" style={{ margin: '14px 0 26px' }}>{tFailure(run.error)}</p>
         <div className="acts" style={{ margin: 0 }}><button type="button" className="primary big" onClick={onRetry}>{T('Try again')}</button><button type="button" className="big" onClick={() => void semesters.drop('courses')}>{T('Close')}</button></div>
       </div>
     );

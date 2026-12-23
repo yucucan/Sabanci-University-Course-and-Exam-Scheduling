@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { clone, data, days, downloadJson, notify, persist, render, setData } from '../core/app.ts';
 import { ask } from '../core/confirm.ts';
 import { checkpoint, clock, minutes, validateImport } from '../core/workspace.ts';
 import { semesters } from '../core/shared.ts';
-import { setTheme, theme, type Theme } from '../core/themes.ts';
+import { setTheme, subscribeTheme, theme, type Theme } from '../core/themes.ts';
 import type { TableKey, WeekDay, Workspace } from '../../../shared/workspace.ts';
 import { useModel } from '../hooks.ts';
 import { useSemesters } from './App.tsx';
@@ -38,9 +38,31 @@ export function Settings({ view }: { view: string }) {
 }
 const Row = ({ text, note, children }: { text: ReactNode; note?: ReactNode; children?: ReactNode }) => <div className="li rule"><span>{text}{note && <small>{note}</small>}</span>{children}</div>;
 
+const LOOKS: () => [Theme, string, string][] = () => [
+  ['light', T('Light'), T('White paper and green')], ['dark', T('Dark'), T('Deep green for the evening')],
+  ['iznik', T('İznik'), T('White tile, cobalt and turquoise')], ['erguvan', T('Erguvan'), T('Judas tree purple')],
+  ['lacivert', T('Lacivert'), T('Night blue and gold')], ['contrast', T('High contrast'), T('Black, white and yellow')],
+  ['auto', T('Same as computer'), T('Light by day, dark when the computer is')],
+];
 function Look() {
-  const [value, setValue] = useState<Theme>(theme());
-  return <><h2>{T('Language and colours')}</h2><Row text={T('Language')}><Segments<Lang> label={T('Language')} value={getLang()} choices={[['tr', 'Türkçe'], ['en', 'English']]} onChange={(v) => { chooseLang(v); render(); }} /></Row><Row text={T('Colours')}><Segments<Theme> label={T('Colours')} value={value} choices={[['light', T('Light')], ['dark', T('Dark')], ['auto', T('Same as computer')]]} onChange={(v) => { setTheme(v); setValue(v); }} /></Row></>;
+  const chosen = useSyncExternalStore(subscribeTheme, theme);
+  return (
+    <>
+      <h2>{T('Language and colours')}</h2>
+      <Row text={T('Language')}><Segments<Lang> label={T('Language')} value={getLang()} choices={[['tr', 'Türkçe'], ['en', 'English']]} onChange={(v) => { chooseLang(v); render(); }} /></Row>
+      <h2 className="gap" id="colours">{T('Colours')}</h2>
+      <div className="themes" role="radiogroup" aria-labelledby="colours">
+        {LOOKS().map(([value, name, note]) => (
+          <label key={value}>
+            <input type="radio" name="theme" value={value} checked={chosen === value} aria-label={name} onChange={() => setTheme(value)} />
+            {/* A small page in the theme's own colours. */}
+            <span className="look" aria-hidden="true">{(value === 'auto' ? ['light', 'dark'] : [value]).map((own) => <span key={own} data-theme={own}>{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</span>)}</span>
+            {name}<small>{note}</small>
+          </label>
+        ))}
+      </div>
+    </>
+  );
 }
 
 function Hours() {
@@ -60,7 +82,7 @@ function Hours() {
   return (
     <>
       <h2>{T('Teaching hours')}</h2>
-      <p className="muted">{T('Classes can be placed in the green hours. Choose an hour to open or close it.')}</p>
+      <p className="muted">{T('Classes can be placed in the marked hours. Choose an hour to open or close it.')}</p>
       <div className="hours">
         <span />{days.map((d) => <b key={d} style={{ fontSize: 13, textAlign: 'center' }}>{shortDay(d)}</b>)}
         {m.starts.map((at) => [<span key={at} className="muted" style={{ fontSize: 13, alignSelf: 'center' }}>{clock(at)}</span>, ...days.map((d) => <button type="button" key={d + at} aria-pressed={m.open.has(d + clock(at))} aria-label={`${dayText(d)} ${clock(at)}`} onClick={() => toggle(d, clock(at))}>{m.open.has(d + clock(at)) ? T('Open') : ''}</button>)])}
@@ -123,7 +145,7 @@ function Backup() {
     <>
       <h2>{T('Backup')}</h2>
       <Row text={T('Backup of all semesters')} note={T('Use it when you change computers.')}>
-        <span style={{ display: 'flex', gap: 10 }}><button type="button" onClick={() => void save()}>{T('Download backup')}</button>
+        <span style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}><button type="button" onClick={() => void save()}>{T('Download backup')}</button>
           <label className="btn">{T('Load a backup')}<input type="file" accept=".json,application/json" className="sr" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file); }} /></label></span>
       </Row>
       {cloud && <Row text={T('Session')}><form method="post" action="/logout" onSubmit={(e) => { e.preventDefault(); void fetch('/logout', { method: 'POST' }).finally(() => location.assign('/login')); }}><button>{T('Sign out')}</button></form></Row>}

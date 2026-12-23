@@ -5,11 +5,12 @@ import { checkpoint, clock, minutes } from '../core/workspace.ts';
 import {
   computeProctorWorkloadMap, eligibleProctorsForBooking, examCohortIndex, examFindings, examGradingViolation, examIsAssigned, examOverlap, examProctors, examRoomList, examSeats,
   examTeachingSessions, setGradingRule,
+  examAssistants, examAssistantsEntered, examGradingDays,
 } from '../core/exams.ts';
 import { semesters } from '../core/shared.ts';
 import type { Exam, ExamWindow } from '../../../shared/workspace.ts';
 import { getLang } from '../i18n.ts';
-import { tServer } from '../serverText.ts';
+import { tFailure } from '../serverText.ts';
 import { useModel } from '../hooks.ts';
 import { facultyNames, facultyOf, num, personName, seatsText, siteRules, studentsText } from './model.ts';
 import { useSemesters } from './App.tsx';
@@ -31,7 +32,7 @@ export function Exams({ view }: { view: string }) {
   useEffect(() => { if (result) setShowResult(true); }, [result?.id]);
   const page = ['list', 'grading'].includes(view) ? view : 'calendar';
   const total = useModel(() => ({ exams: data.exams.length, placed: data.exams.filter(examIsAssigned).length }), []);
-  if (result && showResult) return <ExamResult now={total} onLook={() => setShowResult(false)} />;
+  if (result && showResult) return <ExamResult now={total} onLook={() => setShowResult(false)} onRetry={() => { setShowResult(false); setPlacing(true); }} />;
   return (
     <>
       <div className="head">
@@ -44,9 +45,10 @@ export function Exams({ view }: { view: string }) {
           : running ? <button type="button" onClick={() => void semesters.stopRun(running.id)}>{T('Stop placing')}</button>
           : <button type="button" className="primary" disabled={!total.exams} onClick={() => (data.examWindows.length ? setPlacing(true) : setPeriods(true))}>{T('Place exams')}</button>}
       </div>
+      {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
       {!total.exams ? <Empty title={T('No exams yet')} action={<button type="button" className="primary" onClick={() => setOpen('new')}>{T('Add exam')}</button>}>{T('Add them one by one, or update the semester from your exam file in the semester menu.')}</Empty>
         : page === 'list' ? <List open={open} onOpen={setOpen} /> : page === 'grading' ? <Grading open={open} onOpen={setOpen} /> : <Calendar onOpen={setOpen} onPeriods={() => setPeriods(true)} />}
-      {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open} index={open} onClose={() => setOpen(null)} />}
+      {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open + (open === 'new' ? '' : JSON.stringify(formOf(data.exams[open])))} index={open} onClose={() => setOpen(null)} />}
       {placing && <PlaceDialog onClose={() => setPlacing(false)} placed={total.placed} />}
       {periods && <Periods onClose={() => setPeriods(false)} />}
     </>
@@ -175,7 +177,7 @@ function Grading({ open, onOpen }: { open: number | 'new' | null; onOpen: (i: nu
   const m = useModel(() => {
     const rules = data.modelInputs?.exam, deadline = String(rules?.gradingDeadline || ''), limit = Number(rules?.maxGradingLoad || 0);
     const rows = data.exams.map((exam, index) => ({ exam, index })).filter(({ exam }) => exam.type === 'Final' && examIsAssigned(exam)).map(({ exam, index }) => {
-      const days = deadline ? Math.round((Date.parse(deadline) - Date.parse(exam.date!)) / 86_400_000) : null, helpers = Number(exam.taCount || 0);
+      const days = examGradingDays(exam, exam.date!), helpers = examAssistants(exam);
       return { exam, index, days, helpers, load: helpers && days && days > 0 ? exam.demand / (helpers * days) : null, wrong: examGradingViolation(exam, exam.date) };
     }).sort((a, b) => Number(Boolean(b.wrong)) - Number(Boolean(a.wrong)) || (b.load ?? 0) - (a.load ?? 0));
     return { deadline, limit, rows, over: rows.filter((r) => r.wrong).length, alone: rows.filter((r) => !r.helpers).length, most: Math.max(limit * 1.3, 1, ...rows.map((r) => r.load || 0)) };
@@ -186,7 +188,7 @@ function Grading({ open, onOpen }: { open: number | 'new' | null; onOpen: (i: nu
       <div className="tools" style={{ alignItems: 'flex-end', gap: 24, marginBottom: 18 }}>
         <label className="f" style={{ margin: 0 }}>{T('Grades are due on')}<input type="date" key={m.deadline} defaultValue={m.deadline} onKeyDown={saveOnEnter} style={{ width: 200 }} onBlur={(e) => saveRule(e.target, 'gradingDeadline', m.deadline)} /></label>
         <label className="f" style={{ margin: 0 }}>{T('Most papers for one assistant a day')}<input type="number" min={1} key={m.limit} defaultValue={m.limit || ''} onKeyDown={saveOnEnter} style={{ width: 200, display: 'block' }} onBlur={(e) => saveRule(e.target, 'maxGradingLoad', String(m.limit || ''))} /></label>
-        {m.rows.length > 0 && m.deadline && m.limit > 0 && <span className={m.over ? 'no' : m.alone ? 'muted' : 'yes'} style={{ fontSize: 17, paddingBottom: 9 }}>{m.over ? N(m.over, '{n} exam is over the limit', '{n} exams are over the limit') : m.alone ? N(m.alone, '{n} exam has no assistants to grade it', '{n} exams have no assistants to grade them') : T('Every exam is under the limit')}</span>}
+        {m.rows.length > 0 && m.limit > 0 && (m.over > 0 || m.rows.every((r) => r.days !== null)) && <span className={m.over ? 'no' : m.alone ? 'muted' : 'yes'} style={{ fontSize: 17, paddingBottom: 9 }}>{m.over ? N(m.over, '{n} exam is over the limit', '{n} exams are over the limit') : m.alone ? N(m.alone, '{n} exam has no assistants to grade it', '{n} exams have no assistants to grade them') : T('Every exam is under the limit')}</span>}
       </div>
       {!m.rows.length ? <Empty title={T('No final exam has a date yet')}>{T('Place the exams first. Then this page shows how much there is to grade each day.')}</Empty> : (
         <div className="scroll"><table>
@@ -207,20 +209,22 @@ function Grading({ open, onOpen }: { open: number | 'new' | null; onOpen: (i: nu
 // --- The panel of one exam ----------------------------------------------------------------------------
 
 interface Form { course: string; type: Exam['type']; demand: string; duration: string; taCount: string; days: string; period: string; rooms: string[]; proctors: Record<string, string> }
-function formOf(exam: Exam | undefined): Form {
+export function formOf(exam: Exam | undefined): Form {
   if (!exam) return { course: '', type: 'Final', demand: '', duration: '120', taCount: '', days: '', period: '', rooms: [], proctors: {} };
   return {
-    course: exam.course, type: exam.type, demand: String(exam.demand), duration: String(exam.duration), taCount: String(exam.taCount ?? ''), days: String(exam.minGradingDays || ''),
+    course: exam.course, type: exam.type, demand: String(exam.demand), duration: String(exam.duration), taCount: examAssistantsEntered(exam), days: String(exam.minGradingDays || ''),
     period: exam.date && exam.start ? exam.date + ' ' + exam.start : '', rooms: examRoomList(exam),
     proctors: Object.fromEntries([[exam.classroom || '', exam.invigilator || ''], ...(exam.roomDetails || []).map((d) => [d.room, d.staff || ''])].filter(([room]) => room)),
   };
 }
 /** The exam as the panel's form leaves it. */
-function examFrom(form: Form, old?: Exam): Exam {
+export function examFrom(form: Form, old?: Exam): Exam {
   const [date = '', start = ''] = form.period.split(' '), duration = Number(form.duration), [first = '', ...others] = form.rooms;
   const range = (room: string) => old?.roomDetails?.find((d) => d.room === room)?.range || '';
+  const imported = (old as { assistantCount?: number } | undefined)?.assistantCount !== undefined && form.taCount !== examAssistantsEntered(old!);
   return {
-    ...old, course: form.course, type: form.type, demand: Number(form.demand), duration, taCount: form.taCount === '' ? '' : Number(form.taCount), minGradingDays: form.days === '' ? '' : Number(form.days),
+    // An imported exam has its number of assistants twice; a changed one replaces both.
+    ...old, ...(imported ? { assistantCount: form.taCount === '' ? undefined : Number(form.taCount) } : {}), course: form.course, type: form.type, demand: Number(form.demand), duration, taCount: form.taCount === '' ? '' : Number(form.taCount), minGradingDays: form.days === '' ? '' : Number(form.days),
     date, start, end: start ? clock(minutes(start) + duration) : '', classroom: first, extraRooms: others, invigilator: form.proctors[first] || '',
     roomDetails: form.rooms.map((room, i) => ({ room, staff: i ? form.proctors[room] || '' : '', range: range(room) })).filter((d) => d.staff || d.range),
   };
@@ -386,10 +390,10 @@ function PlaceDialog({ onClose, placed }: { onClose: () => void; placed: number 
   );
 }
 
-function ExamResult({ now, onLook }: { now: { exams: number; placed: number }; onLook: () => void }) {
+function ExamResult({ now, onLook, onRetry }: { now: { exams: number; placed: number }; onLook: () => void; onRetry: () => void }) {
   const run = useSemesters().results.exams!, report = run.report || {}, m = report.metrics || run.metrics || {};
   if (run.status === 'failed')
-    return <div className="result"><h1>{T('The exams could not be placed')}</h1><p className="lead" style={{ margin: '14px 0 26px' }}>{tServer(run.error || '')}</p><div className="acts" style={{ margin: 0 }}><button type="button" className="big" onClick={() => void semesters.drop('exams')}>{T('Close')}</button></div></div>;
+    return <div className="result"><h1>{T('The exams could not be placed')}</h1><p className="lead" style={{ margin: '14px 0 26px' }}>{tFailure(run.error)}</p><div className="acts" style={{ margin: 0 }}><button type="button" className="primary big" onClick={onRetry}>{T('Try again')}</button><button type="button" className="big" onClick={() => void semesters.drop('exams')}>{T('Close')}</button></div></div>;
   const placed = Number(m.placed || 0), wrong = (report.violations || []).length, better = !wrong && placed > now.placed;
   // How the exams spread over the days: one crowded day is worth knowing before accepting.
   const days = new Map<string, number>();

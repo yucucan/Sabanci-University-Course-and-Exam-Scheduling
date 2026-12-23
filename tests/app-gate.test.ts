@@ -49,6 +49,10 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
     });
     assert.equal(remoteDenied.status, 403);
 
+    // No other site may show this one in a frame.
+    const page = await request(localPort, 'GET', '/');
+    assert.deepEqual([page.status, page.headers['x-frame-options'], page.headers['referrer-policy']], [200, 'DENY', 'same-origin']);
+
     const healthLocal = await request(localPort, 'GET', '/health');
     assert.equal(healthLocal.status, 200);
     assert.deepEqual(JSON.parse(healthLocal.body), { status: 'ok' });
@@ -90,6 +94,7 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
   // 3. Cloud mode with APP_PASSWORD set and appSecret omitted (random ephemeral secret):
   const TEST_PASSWORD = 'test-only-password-12345';
   const server = site(db, 'test-secret', undefined, undefined, false, {
+    trustProxy: true,
     allowRemoteHost: true,
     allowedHost: 'course-scheduling-dashboard.up.railway.app',
     appPassword: TEST_PASSWORD,
@@ -145,7 +150,7 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
     assert.equal(own.length, 4);
     for (const [, tag, code] of own) assert.ok(policy.includes(createHash('sha256').update(code).digest('base64')), tag);
     assert.equal(loginPage.status, 200);
-    for (const theme of THEMES) assert.ok(loginPage.body.includes(theme === 'light' ? ':root {' : `[data-theme="${theme}"] {`), theme);
+    for (const theme of THEMES) assert.ok(loginPage.body.includes(`[data-theme="${theme}"] {`), theme);
     assert.match(loginPage.body, /localStorage\.getItem\('defterdar-theme'\)/);
     // Its picture is open to everyone; nothing else under /login is.
     const cover = await request(port, 'GET', '/login/cover.webp', hostHeader);

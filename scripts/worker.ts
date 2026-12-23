@@ -71,18 +71,24 @@ function python(script: string, input: unknown, signal: AbortSignal): Promise<Re
     proc.stderr.on('data', (chunk) => {
       detail = (detail + chunk.toString()).slice(-4000);
     });
-    proc.on('error', reject);
+    proc.on('error', (error) =>
+      reject(
+        signal.aborted
+          ? Error('The run took longer than its limit and was stopped. Try again with a longer time.')
+          : Error("The solver could not be started. Python and the site's own programs have to be set up on the server (npm run setup:local)."),
+      ),
+    );
     proc.on('close', (code) => {
       if (code !== 0) {
         // Solvers may print banners on stderr; the worker marks its own error line.
         const marked = detail.lastIndexOf(ERROR_MARK);
         const message = marked >= 0 ? detail.slice(marked + ERROR_MARK.length) : detail;
-        return reject(Error(message.trim().slice(-1500) || 'Worker stopped before producing a preview.'));
+        return reject(Error(message.trim().slice(-1500) || 'The solver stopped before it had a result. Try again.'));
       }
       try {
         resolve(JSON.parse(Buffer.concat(output).toString()));
       } catch {
-        reject(Error('Worker returned an incomplete preview.'));
+        reject(Error('The result of the solver did not arrive whole. Try again.'));
       }
     });
     proc.stdin.on('error', () => {});
@@ -93,7 +99,7 @@ function python(script: string, input: unknown, signal: AbortSignal): Promise<Re
 export async function runNext(db: Database, stop?: AbortSignal) {
   const lease = randomUUID();
   await db.query(
-    "UPDATE defterdar.jobs SET status='failed',error='Worker retry limit reached',lease=NULL,upload=NULL WHERE status='running' AND deadline<now() AND attempts>=3",
+    "UPDATE defterdar.jobs SET status='failed',error='The run stopped three times without a result. Try again.',lease=NULL,upload=NULL WHERE status='running' AND deadline<now() AND attempts>=3",
   );
   const claim = await db.query(
     `WITH next AS (SELECT id FROM defterdar.jobs WHERE status='queued' OR
@@ -156,7 +162,7 @@ export async function runNext(db: Database, stop?: AbortSignal) {
     else
       await db.query(
         "UPDATE defterdar.jobs SET status='failed',error=$3,lease=NULL,upload=NULL WHERE id=$1 AND lease=$2 AND status='running'",
-        [...args, err instanceof Error ? err.message.slice(0, 1500) : 'Worker failed'],
+        [...args, err instanceof Error ? err.message.slice(0, 1500) : 'The solver stopped before it had a result. Try again.'],
       );
   } finally {
     clearInterval(heartbeat);

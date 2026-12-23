@@ -14,6 +14,8 @@ export interface AppGateOptions {
   secret?: string;
   cookieSecure?: boolean;
   required?: boolean;
+  /** A proxy in front adds the visitor's address to X-Forwarded-For. Without one, anybody can write that header. */
+  trustProxy?: boolean;
 }
 
 const esc = (value: string) =>
@@ -36,7 +38,8 @@ function safeNextPath(raw: string | null): string {
   }
 }
 
-function clientIp(req: IncomingMessage): string {
+export function clientAddress(req: IncomingMessage, trustProxy = false): string {
+  if (!trustProxy) return req.socket.remoteAddress || 'unknown';
   const forwarded = req.headers['x-forwarded-for'];
   const raw = Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded;
   const parts = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
@@ -71,7 +74,7 @@ const FRONTEND = path.join(__dirname, '../frontend');
 function readTheme(): { css: string; script: string } {
   // With LF line ends, as the browser reads them: the policy's hashes must match on a Windows checkout too.
   const read = (file: string) => readFileSync(path.join(FRONTEND, file), 'utf8').replace(/\r\n/g, '\n');
-  const css = (read('src/site/site.css').match(/^(?::root|\[data-theme="dark"\]) \{[^}]*\}/gm) || []).join('\n');
+  const css = (read('src/site/site.css').match(/^(?::root, )?\[data-theme="\w+"\] \{[^}]*\}/gm) || []).join('\n');
   const script = read('index.html').match(/<script>[^<]*defterdar-theme[^<]*<\/script>/)?.[0] || '';
   return { css, script };
 }
@@ -308,6 +311,11 @@ export function createAppGate(options: AppGateOptions = {}) {
     }
 
     if (sendSignInFile(res, method, pathname)) return true;
+    // Another site could otherwise use up the guesses of its visitors, or sign them out.
+    if (method === 'POST' && (pathname === '/login' || pathname === '/logout') && req.headers['sec-fetch-site'] === 'cross-site') {
+      res.writeHead(403, gateHeaders()).end();
+      return true;
+    }
     if (pathname === '/login') {
       const params = new URLSearchParams(rawQuery);
       const nextPath = safeNextPath(params.get('next'));
@@ -322,7 +330,7 @@ export function createAppGate(options: AppGateOptions = {}) {
         return true;
       }
       if (method === 'POST') {
-        const ip = clientIp(req);
+        const ip = clientAddress(req, options.trustProxy);
         const tooMany = () => {
           res.writeHead(429, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
           res.end(loginHtml(nextPath, 'Too many attempts. Try again in a few minutes.', false, inEnglish(req)));

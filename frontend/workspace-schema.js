@@ -394,7 +394,8 @@
         return `${spec.label} must be a nonnegative ${spec.step === 'any' ? 'number' : 'whole number'}.`;
       }
       if (spec.type !== 'number' && (typeof value !== 'string' || !value.trim())) return `${spec.label} is required.`;
-      if (spec.type === 'select' && !optionsFor(ws, spec.options, parent).includes(value)) return `Choose an existing ${spec.label.toLowerCase()}.`;
+      // An imported class keeps its second and third teacher in the assistant fields.
+      if (spec.type === 'select' && !optionsFor(ws, record.sourceType && /AssistantEmails$/.test(spec.options) ? 'staffEmails' : spec.options, parent).includes(value)) return `Choose an existing ${spec.label.toLowerCase()}.`;
       if (spec.type === 'time' && !validClock(value)) return `${spec.label} must be a valid time.`;
       if (spec.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Enter a valid email address.';
     }
@@ -416,7 +417,7 @@
       const time = [record.day, record.start, record.end];
       if (time.some(Boolean) && !time.every(Boolean)) return 'Enter the day, start, and end together, or leave them blank.';
       if (time.every(Boolean) && record.start >= record.end) return 'End time must be later than start time.';
-      if ((time.every(Boolean) || record.additionalMeetings?.length) && !record.instructor) return 'Choose an instructor before assigning meeting times.';
+      if ((time.every(Boolean) || record.additionalMeetings?.length) && !record.instructor && !record.sourceType) return 'Choose an instructor before assigning meeting times.';
       if (time.every(Boolean) && !record.classroom && !record.sourceType) return 'Choose a classroom for the first meeting.';
       if ([record.teachingAssistant, record.learningAssistant].every(Boolean) && record.teachingAssistant === record.learningAssistant) {
         return 'Choose different staff members for the teaching and learning assistant roles.';

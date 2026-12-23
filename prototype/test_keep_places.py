@@ -106,6 +106,64 @@ class KeepPlacesTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "exams row 2"):
                 load({**sheets, "exams": [sheets["exams"][0], bad]})
 
+    def test_a_corrected_type_or_course_moves_the_section(self):
+        state = load(COURSE)["candidate"]
+        rows = [list(r) for r in COURSE["sections"]]
+        rows[2][1] = rows[2][2] = "A 102"
+        rows[3][3] = "lab"
+        again = load({**COURSE, "sections": rows}, state)["candidate"]
+        places = sorted((r["name"], c["code"], k) for c in again["courses"] for k in ("sections", "labs") for r in c[k])
+        self.assertEqual(places, [("A-0", "A 101", "sections"), ("B-0", "A 102", "sections"), ("C-0", "C 101", "labs")])
+
+    def test_a_section_made_on_the_website_keeps_its_place_beside_the_file(self):
+        state = load(COURSE)["candidate"]
+        c = next(c for c in state["courses"] if c["code"] == "C 101")
+        own = {k: v for k, v in c["sections"][0].items() if k != "sourceType"}
+        c["sections"].append(dict(own, name="A-0"))
+        again = load(COURSE, state)["candidate"]
+        self.assertEqual(sum(r["name"] == "A-0" for c in again["courses"] for r in c["sections"]), 2)
+
+    def test_the_columns_the_website_adds_come_back(self):
+        rows = [[*COURSE["sections"][0], "linked_section", "alternate_weeks_from"], *([*r, None, None] for r in COURSE["sections"][1:])]
+        rows[1][COURSE["sections"][0].index("instructor")] = ";Ada Kaya"
+        rows[3][3:4] = ["lab"]
+        rows[3][-2:] = ["A-0", "2026-10-05"]
+        halls = [[*COURSE["rooms"][0], "room_type"], *([*r, "Studio"] for r in COURSE["rooms"][1:])]
+        state = load({**COURSE, "sections": rows, "rooms": halls})["candidate"]
+        first = next(c for c in state["courses"] if c["code"] == "A 101")["sections"][0]
+        self.assertEqual((first["instructor"], first["teachingAssistant"] != ""), ("", True))
+        lab = next(c for c in state["courses"] if c["code"] == "C 101")["labs"][0]
+        week = (lab["scheduleType"], lab["weekAnchor"], lab["linkedSection"])
+        self.assertEqual(week, ("Biweekly", "2026-10-05", "A-0"))
+        self.assertEqual({r["type"] for r in state["classrooms"]}, {"Studio"})
+        # A file without these columns leaves what is there alone.
+        plain = [list(r) for r in COURSE["sections"]]
+        plain[3][3] = "lab"
+        again = load({**COURSE, "sections": plain}, state)["candidate"]
+        lab = next(c for c in again["courses"] if c["code"] == "C 101")["labs"][0]
+        self.assertEqual((lab["scheduleType"], lab["weekAnchor"], lab["linkedSection"]), week)
+
+    def test_new_unavailable_hours_reach_a_person_who_is_already_there(self):
+        state = load(COURSE)["candidate"]
+        person = next(p for p in state["instructors"] if p["code"] == "Ada Kaya")
+        person["availability"] = {"1-9": "Preferred"}
+        sheet = [COURSE["instructor_unavailability"][0], ["Ada Kaya", "Mon", 0]]
+        again = load({**COURSE, "instructor_unavailability": sheet}, state)["candidate"]
+        person = next(p for p in again["instructors"] if p["code"] == "Ada Kaya")
+        self.assertEqual(person["availability"], {"1-9": "Preferred", "0-8": "Unavailable"})
+
+    def test_an_old_problem_does_not_hide_a_new_one_of_the_same_class(self):
+        now = load(COURSE)["candidate"]
+        section = next(c for c in now["courses"] if c["code"] == "A 101")["sections"][0]
+        person = next(p for p in now["instructors"] if section["instructor"].startswith(p["name"]))
+        person["availability"] = {f"{d}-{h}": "Unavailable" for d in range(5) for h in range(8, 20)}
+        self.assertEqual(new_conflicts("courses", now, now, {}), [])
+        merged = deepcopy(now)
+        moved = next(c for c in merged["courses"] if c["code"] == "A 101")["sections"][0]
+        other = next(t for t in now["timeStructure"] if (t["day"].upper(), t["start"]) != (moved["day"], moved["start"]))
+        moved.update(day=other["day"].upper(), start=other["start"], end=other["end"])
+        self.assertEqual(new_conflicts("courses", merged, now, {}), ["A-0 violates a time, staff or space requirement"])
+
     def test_merging_reports_only_new_conflicts(self):
         current = load(COURSE)["candidate"]
         clash = deepcopy(current)

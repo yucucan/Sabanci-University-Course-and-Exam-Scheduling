@@ -145,9 +145,9 @@ export function plannerHandler(
             id = randomUUID();
           const draft = b.draft === true;
           if (draft) {
-            // Only one Excel file is being read at a time: an abandoned draft makes way for the next.
+            // A draft that nobody came back to for an hour makes way; another tab may still be reading a newer one.
             const old = await client.query(
-              "SELECT t.id FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.draft AND m.planner=$1 AND m.role='owner'",
+              "SELECT t.id FROM defterdar.terms t JOIN defterdar.members m ON m.term=t.id WHERE t.draft AND m.planner=$1 AND m.role='owner' AND NOT EXISTS (SELECT 1 FROM defterdar.revisions r WHERE r.term=t.id AND r.saved_at>now()-interval '1 hour')",
               [user.id],
             );
             for (const row of old.rows) await remove(client, String(row.id));
@@ -259,11 +259,9 @@ export function plannerHandler(
             JSON.stringify(b.settings).length > 8192
           )
             throw new Problem(400, 'Invalid run parameters.');
-          const existing = await one('SELECT id FROM defterdar.jobs WHERE term=$1 AND id=$2', [
-            b.term,
-            b.operation,
-          ]);
-          if (existing) return existing;
+          const existing = await one('SELECT id,term FROM defterdar.jobs WHERE id=$1', [b.operation]);
+          if (existing?.term === b.term.toLowerCase()) return { id: existing!.id };
+          if (existing) throw new Problem(409, 'This run ID is already in use. Start the run again.');
           if (b.revision !== rev) throw new Problem(409, 'Refresh the semester before starting a run.');
           if (
             Array.isArray(b.settings) ||
@@ -285,6 +283,8 @@ export function plannerHandler(
                 ].includes(k),
             ) ||
             (b.settings.keep !== undefined && !(b.kind === 'courses' && ['fill', 'fix'].includes(b.settings.keep))) ||
+            // Relaxing the rules step by step plans everything again, so it cannot keep the timetable.
+            (b.settings.keep !== undefined && b.settings.fitAll) ||
             (b.settings.engine !== undefined && !(b.kind === 'courses' && ['builtin', 'team'].includes(b.settings.engine))) ||
             ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode', 'leaveOut'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
@@ -340,7 +340,7 @@ export function plannerHandler(
                       'spread_lec',
                       'spread_other',
                     ]
-                  : ['unplaced', 'same_day', 'next_day', 'grading', 'room'];
+                  : ['unplaced', 'same_day', 'next_day', 'back_to_back', 'grading', 'room', 'empty_seats', 'crowding'];
             const maxSeconds = s.engine === 'team' ? 900 : 120;
             if (
               (s.seconds !== undefined &&
@@ -446,11 +446,20 @@ export function plannerHandler(
               throw new Problem(409, 'You changed some of the same classes while this result was being made. Create it again.');
             }
             // Two changes that are fine alone can clash together: a class moved here, and the result in its new place.
-            if (job.kind !== 'import' && newConflicts && (await newConflicts({ kind: job.kind, state, current, settings: job.settings })).length)
-              throw new Problem(409, 'This result clashes with changes you made while it was being made. Create it again.');
+            if (job.kind !== 'import' && newConflicts) {
+              // A run that relaxed rules is checked with the rules it ended with.
+              const settings = job.result.provenance?.effectiveSettings ?? job.settings;
+              const conflicts = await newConflicts({ kind: job.kind, state, current, settings }).catch((e) => {
+                console.error('Could not check a merged result:', e);
+                throw new Problem(503, 'The result could not be checked against your later changes. Try again.');
+              });
+              if (conflicts.length)
+                throw new Problem(409, 'This result clashes with changes you made while it was being made. Create it again.');
+            }
           }
           // The plan's answer to "Classes continue during the exams" comes with the plan, and goes with it on undo.
-          const during = job.settings?.avoidTeaching, rules = (state.modelInputs?.rules || {}) as Record<string, unknown>;
+          // A run that relaxed its rules may have dropped that one: what counts is what it ended with.
+          const during = (job.result.provenance?.effectiveSettings ?? job.settings)?.avoidTeaching, rules = (state.modelInputs?.rules || {}) as Record<string, unknown>;
           if (job.kind === 'exams' && typeof during === 'boolean' && during !== Boolean(rules.classesDuringExams)) {
             state.modelInputs ??= {};
             state.modelInputs.rules = { ...rules, classesDuringExams: during };

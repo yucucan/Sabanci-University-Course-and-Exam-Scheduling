@@ -20,7 +20,7 @@ from room_stage import changes, refine
 from scenario_report import add_report
 from section_evidence import compute_input_hash, compute_state_hash, solver_versions
 from semester import VERSION, course_run, exam_run, sections
-from semester_check import verify_courses, verify_exams
+from semester_check import evict_violators, verify_courses, verify_exams
 from workbooks import import_book
 
 
@@ -34,7 +34,7 @@ def solve_team(original, settings, final_deadline):
 
     run_settings = deepcopy(settings)
     relax = run_settings.get("relaxations") if isinstance(run_settings.get("relaxations"), dict) else {}
-    other_blocks = relax.get("academicBlocks") not in (None, "lectures_single")
+    other_blocks = relax.get("academicBlocks") not in (None, "lectures_single", "soft")
     if other_blocks:
         # The team model has one block rule; check its result against that rule.
         run_settings["relaxations"] = dict(relax, academicBlocks="lectures_single")
@@ -120,6 +120,20 @@ def solve_once(kind, original, settings, stage1_deadline, final_deadline):
             errors = []
     else:
         errors = verify(state, run_settings)
+    if kind == "courses" and any(e.startswith("Block ") for e in errors):
+        # A free combination for a group is a property of the whole timetable, which the search does not plan.
+        out = {}
+        evict_violators(state, run_settings, out, original, "Its place broke a rule: ")
+        errors = verify(state, run_settings)
+        result["findings"] = [f"{n} — {why}" for n, why in sorted(out.items())] + result["findings"]
+        result["metrics"]["placed"] -= len(out)
+        result["metrics"]["unplaced"] += len(out)
+        result["metrics"]["weightedCost"] += len(out) * result["weights"]["unplaced"]
+    if kind == "exams" and not run_settings.get("reschedule"):
+        # The placed exams stay where they are, so what was already wrong with them is not the run's doing.
+        known = set(verify_exams(original, run_settings))
+        result["findings"] = [f"Already so before this run: {e}" for e in errors if e in known] + result["findings"]
+        errors = [e for e in errors if e not in known]
     result["roomStage"] = room_result
     return result, run_settings, errors
 
@@ -155,7 +169,10 @@ def process(job):
     start = time.monotonic()
     kind, state, settings = job["kind"], job["state"], job["settings"]
     if kind == "import":
-        result = import_book(state, job["upload"])
+        try:
+            result = import_book(state, job["upload"])
+        except ValueError as exc:  # a quoted cell can hold a line break
+            raise ValueError(" ".join(str(exc).split())) from exc
     else:
         limit = 900.0 if team_engine(kind, settings) else 120.0
         seconds = max(0.0, min(limit, float(settings.get("seconds", 30))))

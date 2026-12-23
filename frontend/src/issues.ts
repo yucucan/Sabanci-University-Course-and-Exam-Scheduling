@@ -8,6 +8,8 @@ const TITLES: Record<string, MessageKey> = {
   'Distribution total': 'checks.titleDistributionTotal',
   'Instructor overlap': 'checks.titleInstructorOverlap',
   'Linked lecture overlap': 'checks.titleLinkedLectureOverlap',
+  'Two meetings of a class on one day': 'checks.titleSameDayMeetings',
+  'Room without the needed equipment': 'checks.titleMissingEquipment',
   'Meeting outside configured teaching hours': 'checks.titleOutsideHours',
   'Meeting outside teaching block format': 'checks.titleOutsideBlockFormat',
   'Missing classroom': 'checks.titleMissingClassroom',

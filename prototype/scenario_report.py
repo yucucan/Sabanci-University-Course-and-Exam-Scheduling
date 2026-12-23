@@ -2,11 +2,14 @@
 
 from collections import Counter, defaultdict
 from datetime import date
+from itertools import combinations
 from semester import (
     DAY,
     block_policy,
     context,
+    SHORT_BREAK,
     exam_rooms,
+    exam_seats,
     minutes,
     parts,
     preference_ids,
@@ -142,22 +145,41 @@ def exam_metrics(state, subset=None):
         (date.fromisoformat(w["date"]) for w in state["examWindows"]),
         default=min((d for _, d in dated), default=date.today()),
     )
+    # Papers wait from the first day of the same kind of exam: the midterm weeks do not delay the finals.
+    first_of = {}
+    for win in state["examWindows"]:
+        day = date.fromisoformat(win["date"])
+        first_of[win["type"]] = min(first_of.get(win["type"], day), day)
+    rooms = {r["code"]: r for r in state["classrooms"]}
+    empty = sum(max(0, sum(exam_seats(rooms[c]) for c in exam_rooms(e) if c in rooms) - e["demand"]) for e, _ in dated)
     by_name = defaultdict(list)
     for e, d in dated:
-        by_name[e.get("sourceExam") or e["course"]].append(d)
-    heavy = sorted(dated, key=lambda x: -x[0].get("gradingLoad", 0))[:30]
-    same = consecutive = 0
+        by_name[e.get("sourceExam") or e["course"]].append((d, minutes(e["start"]), minutes(e["end"])))
+    heavy = sorted(dated, key=lambda x: -(x[0].get("gradingLoad") or 0))[:30]
+    same = consecutive = close = 0
+    shared = {}  # a pair can be listed more than once: for each course plan, or both ways round
     for row in t.get("shared_students", []):
-        for a in by_name[row["exam_a"]]:
-            for b in by_name[row["exam_b"]]:
-                gap = abs((a - b).days)
-                same += row["shared_students"] * (gap == 0)
-                consecutive += row["shared_students"] * (gap == 1)
+        pair = tuple(sorted((row["exam_a"], row["exam_b"])))
+        shared[pair] = max(shared.get(pair, 0), row["shared_students"])
+    for (one, two), n in shared.items():
+        for a in by_name[one] if one != two else ():
+            for b in by_name[two]:
+                gap = abs((a[0] - b[0]).days)
+                close += n * (gap == 0 and 0 <= max(b[1] - a[2], a[1] - b[2]) < SHORT_BREAK)
+                same += n * (gap == 0)
+                consecutive += n * (gap == 1)
     return {
         "placed": len(dated),
         "unplaced": len(entries) - len(dated),
         "shared students, same day": same,
+        "shared students, back to back": close,
         "shared students, consecutive days": consecutive,
+        "empty seats": empty,
+        "pairs of rooms at one time": sum(
+            len(exam_rooms(a)) * len(exam_rooms(b))
+            for (a, _), (b, _) in combinations(dated, 2)
+            if a["date"] == b["date"] and a["start"] < b["end"] and b["start"] < a["end"]
+        ),
         "avg day of 30 heaviest-grading exams": round(
             sum(1 + (d - first).days for _, d in heavy) / len(heavy), 2
         )
@@ -165,7 +187,7 @@ def exam_metrics(state, subset=None):
         else 0,
         "last day used": max(((d - first).days for _, d in dated), default=-1) + 1,
         "gradingDelayUnits": round(
-            sum(e.get("gradingLoad", 0) * (d - first).days / 40 for e, d in dated), 3
+            sum((e.get("gradingLoad") or 0) * (d - first_of.get(e.get("type"), first)).days / 40 for e, d in dated), 3
         ),
     }
 
@@ -274,11 +296,17 @@ def add_report(kind, result, original):
         unseatedStudents=sum(e["demand"] for e in state["exams"]) - sum(a["students"] for a in allocations),
         roomPreferenceMisses=preference,
         sameDayShared=metrics["shared students, same day"],
+        backToBackShared=metrics["shared students, back to back"],
         consecutiveDayShared=metrics["shared students, consecutive days"],
+        emptySeats=metrics["empty seats"],
+        roomPairsAtOnce=metrics["pairs of rooms at one time"],
         weightedCost=round(
             w["unplaced"] * result["metrics"]["unplaced"]
             + w["same_day"] * metrics["shared students, same day"] / 100
             + w["next_day"] * metrics["shared students, consecutive days"] / 100
+            + w["back_to_back"] * metrics["shared students, back to back"] / 100
+            + w["empty_seats"] * metrics["empty seats"]
+            + w["crowding"] * metrics["pairs of rooms at one time"] / 100
             + w["grading"] * metrics["gradingDelayUnits"]
             + w["room"] * len(allocations)
             + preference,

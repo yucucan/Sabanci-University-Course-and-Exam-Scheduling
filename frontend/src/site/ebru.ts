@@ -7,7 +7,8 @@ const PALETTES: readonly Palette[] = [
   ['#7A2E3A', '#7A2E3A', '#F4E6D8', '#D9A441', '#C06A6F', '#4B1A24', '#EBC9B7', '#94404B'],
   ['#4A3A6B', '#4A3A6B', '#EFE9F4', '#9FC1B5', '#B79BD3', '#2D2147', '#F0C67A', '#6A5792'],
 ];
-export interface Marbling { big?: number; small?: number; whirl?: number }
+/** `strip`: only these columns of the cover are drawn, as [first, how many]. */
+export interface Marbling { big?: number; small?: number; whirl?: number; strip?: readonly [number, number] }
 
 /** A semester's palette and pattern: autumn green for Fall, spring blue for Spring, else by its id. */
 export function coverOf(id: string, name = ''): { seed: number; palette: Palette } {
@@ -17,17 +18,15 @@ export function coverOf(id: string, name = ''): { seed: number; palette: Palette
   return { seed: seed + 1, palette: PALETTES[palette] };
 }
 
-export function ebru(canvas: HTMLCanvasElement, seed: number, palette: Palette, options: Marbling = {}) {
-  const W = canvas.width, H = canvas.height;
-  const context = canvas.getContext('2d');
-  if (!context) return;
+/** The pixels of a cover. It may use nothing from outside itself: the worker below is made from its text. */
+export function marble(W: number, H: number, seed: number, palette: Palette, options: Marbling = {}): Uint8ClampedArray<ArrayBuffer> {
   let state = seed;
   const random = () => (state = (state * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 9; i++) random();
   const unit = Math.min(W, H) / 600;
   const rgb = palette.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
   const drops: { x: number; y: number; r: number; colour: number }[] = [];
-  const { big = 110, small = 150, whirl = 9 } = options;
+  const { big = 110, small = 150, whirl = 9, strip: [from, wide] = [0, W] } = options;
   for (let i = 0; i < big; i++) drops.push({ x: random() * W, y: random() * H, r: (30 + random() * 46) * unit, colour: 1 + Math.floor(random() * (palette.length - 1)) });
   for (let i = 0; i < small; i++) drops.push({ x: random() * W, y: random() * H, r: (6 + random() * 15) * unit, colour: Math.floor(random() * palette.length) });
   type Stroke = { whirl: boolean; x: number; y: number; angle: number; push: number; width: number };
@@ -39,9 +38,9 @@ export function ebru(canvas: HTMLCanvasElement, seed: number, palette: Palette, 
   strokes.reverse();
   drops.reverse();
   const lines = strokes.map((s) => ({ ...s, dx: Math.cos(s.angle), dy: Math.sin(s.angle) }));
-  const image = context.createImageData(W, H), out = image.data;
+  const out = new Uint8ClampedArray(wide * H * 4);
   for (let j = 0; j < H; j++)
-    for (let i = 0; i < W; i++) {
+    for (let i = from; i < from + wide; i++) {
       let X = i, Y = j;
       for (const s of lines) {
         const ox = X - s.x, oy = Y - s.y;
@@ -73,9 +72,34 @@ export function ebru(canvas: HTMLCanvasElement, seed: number, palette: Palette, 
         X = d.x + ox * f;
         Y = d.y + oy * f;
       }
-      const p = (j * W + i) * 4, grain = (random() - 0.5) * 9;
+      const p = (j * wide + i - from) * 4, grain = (random() - 0.5) * 9;
       for (let k = 0; k < 3; k++) out[p + k] = rgb[colour][k] * shade + grain;
       out[p + 3] = 255;
     }
-  context.putImageData(image, 0, 0);
+  return out;
+}
+
+type Pixels = Uint8ClampedArray<ArrayBuffer>;
+let worker: Worker | null | undefined, asked = 0;
+const waiting = new Map<number, { done: (pixels: Pixels) => void; here: () => Pixels }>();
+function startWorker(): Worker | null {
+  try {
+    // From its own text, not a file: the page also opens from disk, where a worker file is refused.
+    const code = `const marble = ${marble}; onmessage = ({ data: [id, ...rest] }) => { const pixels = marble(...rest); postMessage([id, pixels], [pixels.buffer]); };`;
+    const made = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    made.onmessage = ({ data: [id, pixels] }: MessageEvent<[number, Pixels]>) => { waiting.get(id)?.done(pixels); waiting.delete(id); };
+    // A browser that refuses the worker draws here instead.
+    made.onerror = () => { worker = null; for (const { done, here } of waiting.values()) done(here()); waiting.clear(); };
+    return made;
+  } catch { return null; }
+}
+/** A cover's pixels, worked out beside the page: a large one takes seconds on an old computer. */
+export function ebru(W: number, H: number, seed: number, palette: Palette, options: Marbling = {}): Promise<Pixels> {
+  if (worker === undefined) worker = typeof Worker === 'function' ? startWorker() : null;
+  const here = () => marble(W, H, seed, palette, options);
+  return new Promise((done) => {
+    if (!worker) return void setTimeout(() => done(here()));
+    waiting.set(++asked, { done, here });
+    worker.postMessage([asked, W, H, seed, palette, options]);
+  });
 }

@@ -1,11 +1,12 @@
 import { courseIsEnabled, data, days, notify } from '../core/app.ts';
 import { isScheduled, minutes } from '../core/workspace.ts';
-import { examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
+import { examAssistants, examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
+import { unplacedPatternParts } from '../core/placement.ts';
 import { staffName } from '../core/staff.ts';
-import type { Exam, Meeting, Session as Section, WorkbookRow } from '../../../shared/workspace.ts';
+import type { Classroom, Exam, Meeting, Session as Section, WorkbookRow } from '../../../shared/workspace.ts';
 import { personName, who } from './model.ts';
 import { download, workbook, type Cell, type Sheet } from './xlsx.ts';
-import { getLang } from '../i18n.ts';
+import { getLang, t, type MessageKey } from '../i18n.ts';
 import { N, T } from './text.ts';
 
 // The Excel files the site hands out. The whole semester goes back into the sheets and columns of the
@@ -55,17 +56,43 @@ const updated = (row: WorkbookRow | undefined, now: WorkbookRow): WorkbookRow =>
 
 /** The numbered teaching hours of the workbook, from its own list or from the teaching hours here. */
 function gridOf(tables: Tables) {
-  let rows = tables.time_grid || [];
-  if (!rows.length) {
-    const starts = [...new Set(data.timeStructure.map((s) => s.start))].sort();
-    const used = SHORT.filter((_, i) => i < 5 || data.timeStructure.some((s) => s.day === days[i]));
-    rows = used.flatMap((day) => starts.map((start, slot) => ({ day, slot, label: `${start}-${data.timeStructure.find((s) => s.start === start)!.end}` })));
+  const listed = tables.time_grid || [], startOf = (r: WorkbookRow) => String(r.label).split('-')[0];
+  const known = new Set(listed.map((r) => r.day + startOf(r)));
+  let rows = listed;
+  // Hours opened here that the file does not list: the days are numbered again, with them.
+  if (!listed.length || data.timeStructure.some((s) => !known.has(s.day.slice(0, 3) + s.start))) {
+    const ends = new Map([...data.timeStructure.map((s): [string, string] => [s.start, s.end]), ...listed.map((r) => String(r.label).split('-') as [string, string])]);
+    const used = SHORT.filter((day, i) => i < 5 || listed.some((r) => r.day === day) || data.timeStructure.some((s) => s.day === days[i]));
+    rows = used.flatMap((day) => [...ends].sort(([a], [b]) => a.localeCompare(b)).map(([start, end], slot) => ({ day, slot, label: `${start}-${end}` })));
   }
-  const slot = new Map(rows.map((r) => [r.day + String(r.label).split('-')[0], Number(r.slot)]));
-  return { rows, slot };
+  const slot = new Map(rows.map((r) => [r.day + startOf(r), Number(r.slot)]));
+  const before = new Map(listed.map((r) => [`${r.day} ${r.slot}`, startOf(r)]));
+  /** A row of the file that names one of its hours, with the number that hour has now. */
+  const moved = (r: WorkbookRow): WorkbookRow => {
+    const key = 'slot' in r ? 'slot' : 'start_slot';
+    return r.day && key in r ? { ...r, [key]: slot.get(r.day + (before.get(`${r.day} ${r[key]}`) || '')) ?? r[key] } : r;
+  };
+  return { rows, slot, moved };
 }
 const meetingsOf = (s: Section): Meeting[] => [s, ...(s.additionalMeetings || [])];
 const blocksOf = (m: Meeting) => (isScheduled(m as { day: string; start: string; end: string }) ? Math.max(1, Math.round((minutes(m.end!) - minutes(m.start!) + 10) / 60)) : m.blocks || 1);
+
+/** "2+1": the hours of each meeting; a class that was never placed takes those of its course. */
+function hoursOf(s: Section, courseIndex: number, lab: boolean): string {
+  const meetings = meetingsOf(s);
+  if (meetings.length > 1 || s.blocks || s.day) return meetings.map(blocksOf).join('+');
+  return unplacedPatternParts({ ...s, kind: lab ? 'Lab' : 'Section', courseIndex }).map((minutes) => (minutes + 10) / 60).join('+');
+}
+/** Two courses that use one section name; the files name every section once. */
+function sharedName(): { name: string; a: string; b: string } | null {
+  const seen = new Map<string, string>();
+  for (const c of data.courses.filter(courseIsEnabled)) for (const s of [...c.sections, ...c.labs]) {
+    const other = seen.get(s.name);
+    if (other && other !== c.code) return { name: s.name, a: other, b: c.code };
+    seen.set(s.name, c.code);
+  }
+  return null;
+}
 
 export function courseBook(): Sheet[] {
   const source = (data.modelInputs?.course?.tables || {}) as Tables;
@@ -74,18 +101,27 @@ export function courseBook(): Sheet[] {
   const roomRow = new Map((source.rooms || []).map((r) => [r.room, r]));
   const sections: WorkbookRow[] = [], meetings: WorkbookRow[] = [], fixed: WorkbookRow[] = [];
   const byEmail = new Map(data.instructors.map((p) => [p.email, p]));
+  // What the file has no column for is added to it where a class uses it.
+  const labs = data.courses.filter(courseIsEnabled).flatMap((c) => c.labs);
+  // A column of the file stays in use, so that what was taken away here is gone from it as well.
+  const has = (table: string, key: string) => Boolean(source[table]?.[0] && key in source[table][0]);
+  const linked = has('sections', 'linked_section') || labs.some((l) => l.linkedSection), alternate = has('sections', 'alternate_weeks_from') || labs.some((l) => l.scheduleType === 'Biweekly' && l.weekAnchor);
+  const roomType = (r: Classroom) => (String(r.equipment || '').includes('lab') ? 'Laboratory' : 'Classroom');
+  const typed = has('rooms', 'room_type') || data.classrooms.some((r) => r.type !== (roomRow.get(r.code)?.category || roomType(r)));
   for (const course of data.courses.filter(courseIsEnabled))
     for (const [list, lab] of [[course.sections, false], [course.labs, true]] as const)
-      for (const s of list as (Section & { activityType?: string; equipment?: string })[]) {
+      for (const s of list as (Section & { activityType?: string; equipment?: string; linkedSection?: string; scheduleType?: string; weekAnchor?: string })[]) {
         const row = rowOf.get(s.name);
         const team = [who(s.instructor), ...[s.teachingAssistant, s.learningAssistant].map((email) => (email && byEmail.has(email) ? personName(byEmail.get(email)!) : ''))].filter(Boolean);
+        if (!s.instructor && team.length) team.unshift(''); // ";Tia": an assistant, and no lead yet
         const written = String(row?.instructor || '').split(';').map((v) => v.trim().replace(/\s+/g, ' '));
         sections.push(updated(row, {
           section: s.name, codes: s.codes || course.code, course: course.code,
           type: s.sourceType || (lab ? (s.activityType === 'Recitation' ? 'recitation' : 'lab') : 'lecture'),
           instructor: row && written.slice(0, 3).join(';') === team.join(';') ? row.instructor : team.join(';') || null,
-          dist_of_hours: meetingsOf(s).map(blocksOf).join('+'), expected_enrollment: s.demand, class_req: s.equipment || null,
+          dist_of_hours: hoursOf(s, data.courses.indexOf(course), lab), expected_enrollment: s.demand, class_req: s.equipment || null,
           ...(row ? {} : { enrollment_source: 'website' }),
+          ...(linked ? { linked_section: s.linkedSection || null } : {}), ...(alternate ? { alternate_weeks_from: (s.scheduleType === 'Biweekly' && s.weekAnchor) || null } : {}),
         }));
         meetingsOf(s).forEach((m, part) => {
           const day = SHORT[days.findIndex((d) => d.toUpperCase() === m.day)], start_slot = grid.slot.get(day + m.start);
@@ -100,12 +136,15 @@ export function courseBook(): Sheet[] {
     return at ? [{ instructor: personName(p), day: SHORT[day], slot: at.slot }] : [];
   }));
   const open = new Set(data.timeStructure.map((s) => s.day.slice(0, 3) + s.start));
+  // The other sheets go back as they came, with the numbers their hours have now.
+  const kept = Object.fromEntries(Object.entries(source).map(([name, rows]) => [name, rows.map(grid.moved)]));
   return sheets(COURSE_SHEETS, source, {
+    ...kept,
     sections, published_meetings: meetings, fixed_times: fixed, time_grid: grid.rows,
     instructor_unavailability: away,
     common_hours: grid.rows.filter((r) => !open.has(r.day + String(r.label).split('-')[0])).map((r) => ({ day: r.day, slot: r.slot })),
-    rooms: data.classrooms.map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: r.capacity, equipment: r.equipment || null, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }), ...(source.rooms?.[0] && 'building' in source.rooms[0] ? { building: r.building } : {}) })),
-  });
+    rooms: data.classrooms.map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: r.capacity, equipment: r.equipment || null, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }), ...(source.rooms?.[0] && 'building' in source.rooms[0] ? { building: r.building } : {}), ...(typed ? { room_type: r.type } : {}) })),
+  }, { sections: [...(linked ? ['linked_section'] : []), ...(alternate ? ['alternate_weeks_from'] : [])], rooms: typed ? ['room_type'] : [] });
 }
 
 const weekday = (date: string) => SHORT[(new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7];
@@ -128,7 +167,7 @@ export function examBook(): Sheet[] {
   const withDays = finals.some((e) => e.minGradingDays);
   const known = (r: WorkbookRow, ...keys: string[]) => keys.every((k) => taken.has(String(r[k])));
   return sheets(EXAM_SHEETS, source, {
-    exams: finals.map((e) => updated(rowOf.get(label(e)), { exam: label(e), students: e.demand, hours: Math.round((e.duration / 60) * 100) / 100, teaching_assistants: Number(e.taCount || 0), ...(withDays || rowOf.get(label(e))?.[daysTitle] ? { [daysTitle]: Number(e.minGradingDays) || null } : {}), ...(rowOf.has(label(e)) ? {} : { grading_load: 0 }) })),
+    exams: finals.map((e) => updated(rowOf.get(label(e)), { exam: label(e), students: e.demand, hours: Math.round((e.duration / 60) * 100) / 100, teaching_assistants: examAssistants(e), ...(withDays || rowOf.get(label(e))?.[daysTitle] ? { [daysTitle]: Number(e.minGradingDays) || null } : {}), ...(rowOf.has(label(e)) ? {} : { grading_load: 0 }) })),
     exam_slots: data.examWindows.filter((w, i, all) => w.type === 'Final' && all.findIndex((o) => o.type === 'Final' && o.date === w.date && o.start === w.start) === i).map((w) => ({ date: w.date, weekday: weekday(w.date), start: w.start })),
     exam_rooms: data.classrooms.filter((r) => roomRow.has(r.code) || used.has(r.code) || !source.exam_rooms?.length).map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: Number.isInteger(r.examCapacity) ? r.examCapacity : r.capacity, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }) })),
     // The file's own rows about exams that were deleted here would make it unreadable.
@@ -138,13 +177,20 @@ export function examBook(): Sheet[] {
 }
 
 const fileName = (title: string, part: string) => `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim()} - ${part}.xlsx`;
-export async function exportSemester(title: string) {
+/** Downloads the files; false, with the reason on the page, when they could not be read back. */
+export async function exportSemester(title: string): Promise<boolean> {
+  const twice = sharedName();
+  if (twice) {
+    notify(T('{a} and {b} both have a section called {name}. Give them different names, then download again.', twice));
+    return false;
+  }
   download(fileName(title, T('Courses').toLocaleLowerCase(getLang())), await workbook(courseBook()));
   if (data.exams.length) {
     download(fileName(title, T('Exams').toLocaleLowerCase(getLang())), await workbook(examBook()));
     const midterms = data.exams.filter((e) => e.type !== 'Final').length;
     notify(T('Two files were downloaded: courses and exams.') + (midterms ? ' ' + N(midterms, '{n} midterm exam is only in the exam list and the backup.', '{n} midterm exams are only in the exam list and the backup.') : ''));
   } else notify(T('The Excel file was downloaded.'));
+  return true;
 }
 export function examList(): Sheet {
   const byEmail = new Map(data.instructors.map((p) => [p.email, p]));
@@ -153,7 +199,7 @@ export function examList(): Sheet {
     name: T('Exams'),
     rows: [
       [T('Exam'), T('Type'), T('Date'), T('Day'), T('Start'), T('End'), T('Classrooms'), T('Students'), T('Proctors')],
-      ...rows.map((e): Cell[] => [e.sourceExam || e.course, e.type, e.date || '', e.date ? weekday(e.date) : '', e.start || '', e.end || '', examRoomList(e).join(', '), e.demand, examProctors(e).map((email) => who(byEmail.has(email) ? staffName(byEmail.get(email)!) : email)).join(', ')]),
+      ...rows.map((e): Cell[] => [e.sourceExam || e.course, T(e.type), e.date || '', e.date ? t(('day.' + weekday(e.date).toLowerCase()) as MessageKey) : '', e.start || '', e.end || '', examRoomList(e).join(', '), e.demand, examProctors(e).map((email) => who(byEmail.has(email) ? staffName(byEmail.get(email)!) : email)).join(', ')]),
     ],
   };
 }

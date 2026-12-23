@@ -1,7 +1,7 @@
 import { data, days } from './app.ts';
-import { attendsLecture, blockPairConflict, calendarsMeet, isScheduled, minTravelMinutes, minutes, sessionCodes, teachingBlockCount, usesSabanciBlocks, workbookBlockPolicy } from './workspace.ts';
+import { attendsLecture, blockPairConflict, blockRows, calendarsMeet, isScheduled, minTravelMinutes, minutes, sessionCodes, teachingBlockCount, usesSabanciBlocks, workbookBlockPolicy } from './workspace.ts';
 import { sessionKey } from './occupancy.ts';
-import { leadConflictsChecked, leadPairConflictsChecked } from './staff.ts';
+import { givenTogether, leadConflictsChecked, leadPairConflictsChecked, sharedStaff } from './staff.ts';
 import type { Classroom, Course } from '../../../shared/workspace';
 import { type Issue } from '../issues.ts';
 import { t, tDay, tOption } from '../i18n.ts';
@@ -73,10 +73,9 @@ function buildFastPlacementIndex(sessions: Session[]) {
     (together && c.distributions || []).filter(d => d.percentage >= 50).map(d => `${d.department}:${d.term}`)
   );
   const blocksByCourse = new Map<string, Set<string>>();
-  for (const row of (together && data.modelInputs?.course?.tables?.academic_blocks) || []) {
-    const course = String(row.course);
+  for (const { block, course } of together ? blockRows() : []) {
     if (!blocksByCourse.has(course)) blocksByCourse.set(course, new Set());
-    blocksByCourse.get(course)!.add(String(row.block));
+    blocksByCourse.get(course)!.add(block);
   }
   for (const s of scheduled) {
     if (!byDay.has(s.day)) byDay.set(s.day, []);
@@ -117,7 +116,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
       if (s.instructor && o.instructor === s.instructor && leadPairConflictsChecked(s, o)) {
         return {freeRooms: [], rule: 'Instructor overlap', detail: t('notice.evOverlapFor', { a: s.name, b: o.name, person: s.instructor || '' })};
       }
-      const shared = sharedAssistant(s, o, idx.instructorByName);
+      const shared = givenTogether(s, o) ? '' : sharedAssistant(s, o, idx.instructorByName);
       if (shared) {
         return {freeRooms: [], rule: 'Teaching staff overlap', detail: t('notice.evOverlapFor', { a: s.name, b: o.name, person: shared })};
       }
@@ -198,13 +197,14 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
           break;
         }
       }
-      if (s.instructor && o.instructor === s.instructor && leadConflictsChecked(s) && leadConflictsChecked(o) && !(startMin < o.endMin && o.startMin < endMin)) {
+      if (!(startMin < o.endMin && o.startMin < endMin)) {
         const oRoom = idx.roomByCode.get(o.classroom || '');
         const travelReq = minTravelMinutes(rm, oRoom);
         const gapMin = endMin <= o.startMin ? o.startMin - endMin : startMin - o.endMin;
-        if (travelReq > 0 && gapMin < travelReq) {
+        const person = travelReq > 0 && gapMin < travelReq && sharedStaff(s, o)[0];
+        if (person) {
           blocked = true;
-          if (!firstRoomRule) { firstRoomRule = 'Unreachable consecutive buildings (travel time)'; firstRoomDetail = `${s.instructor} needs ${travelReq} min travel to/from ${o.name}.`; }
+          if (!firstRoomRule) { firstRoomRule = 'Unreachable consecutive buildings (travel time)'; firstRoomDetail = `${person} needs ${travelReq} min travel to/from ${o.name}.`; }
           break;
         }
       }

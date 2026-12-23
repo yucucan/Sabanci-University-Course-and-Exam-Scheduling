@@ -1,7 +1,7 @@
 import { courseIsEnabled, data, notify, persist, render } from '../core/app.ts';
 import { allSessions, clock, isScheduled, minutes, sessionRecord, teachingBlockCount, type Session } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
-import { sessionStaff, staffName } from '../core/staff.ts';
+import { staffedBy, staffName } from '../core/staff.ts';
 import { configuredBlocks, unplacedMeetingDuration } from '../core/placement.ts';
 import { studioCommit } from '../core/edits.ts';
 import { semesters } from '../core/shared.ts';
@@ -27,8 +27,11 @@ export const choices: Record<View, () => string[]> = {
   course: () => data.courses.filter(courseIsEnabled).map((c) => c.code).sort(byName),
 };
 /** The sessions of a room, a person or a course. */
-export const sessionsOf = (view: View, value: string, pool = allSessions()): Session[] =>
-  pool.filter((s) => (view === 'room' ? s.classroom === value : view === 'course' ? s.course === value : sessionStaff(s).some((p) => staffName(p) === value)));
+export function sessionsOf(view: View, value: string, pool = allSessions()): Session[] {
+  if (view !== 'person') return pool.filter((s) => (view === 'room' ? s.classroom : s.course) === value);
+  const person = data.instructors.find((p) => staffName(p) === value);
+  return person ? pool.filter(staffedBy(person)) : [];
+}
 
 function first(view: View): string {
   const list = choices[view](), pool = allSessions().filter(isScheduled);

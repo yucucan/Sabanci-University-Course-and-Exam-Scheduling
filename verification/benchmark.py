@@ -5,7 +5,8 @@
 Two series, one case at a time so that timings are not disturbed (keep the computer otherwise idle):
   planted   synthetic timetables of growing size that are known to be feasible (model alone)
   budgets   one real semester with growing time budgets (whole website path)
-Every timetable is judged by the independent checker. Writes verification/results/benchmark.json.
+Every timetable is judged by the independent checker. A score covers only the sections the model placed
+itself: scores compare only where keptFromBuiltin (sections that kept the built-in search's place) is equal. Writes verification/results/benchmark.json.
 """
 
 import argparse
@@ -86,8 +87,8 @@ def one_case(kind, value, seed, seconds, threads):
         else:
             from run_past_semesters import one_term
 
-            r = one_term(os.path.join(ARCHIVE, f"semester-{value}.json"), seconds, threads)
-            row = {k: r.get(k) for k in ("sections", "placed", "violations", "objective", "gap", "seconds", "error") if k in r}
+            r = one_term(os.path.join(ARCHIVE, f"semester-{value}.json"), seconds, threads, site=True)
+            row = {k: r.get(k) for k in ("sections", "placed", "keptFromBuiltin", "violations", "objective", "gap", "seconds", "error") if k in r}
     biggest = max(solves, key=lambda s: s["nonzeros"], default={})
     row.update(solves=len(solves), solveSeconds=round(sum(s["seconds"] for s in solves), 1), memoryMB=peak_memory_mb(),
                **{k: biggest.get(k) for k in ("variables", "constraints", "nonzeros")})

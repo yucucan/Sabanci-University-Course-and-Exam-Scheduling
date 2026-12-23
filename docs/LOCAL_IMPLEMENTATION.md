@@ -10,15 +10,15 @@ A local installation is one application instance per database folder on one comp
 
 | Area | Implementation |
 | --- | --- |
-| Website | React and TypeScript pages in English: overview, timetable, problems, exams, courses, classrooms, teaching staff, rules, settings and help. |
+| Website | React and TypeScript pages in English and Turkish, with six themes: overview, timetable, problems, exams, courses, classrooms, teaching staff, rules, settings and help. |
 | Access | The app opens directly as **Local planner**. Browser profiles on this installation share semesters created under that identity. Optional named accounts have separate memberships. The API checks the active planner’s role for each semester operation. |
 | Storage | SQL tables hold access controls, job leases and revision metadata. Each revision contains a complete workspace in JSONB. Stable IDs identify editable records when concurrent changes are merged. |
 | Collaboration | The server merges edits to different records and reports conflicts on overlapping edits. A browser draft can be retried or exported. Undo records a new revision and retains unrelated changes when possible. |
 | Workbooks | Both supplied Fall 2026 layouts produce a private staged preview. Reimport of identical content preserves the current revision. The source checksum, comparison tables, capacity sources and anonymous instructor identifiers accompany the semester. |
-| Scheduling | Background jobs read one immutable revision. The time search constructs feasible course or exam placements. HiGHS then optimizes competing room assignments jointly at the selected times. The worker checks the resulting candidate before enabling Apply. A course run can use the team model instead of the built-in search. |
+| Scheduling | Background jobs read one immutable revision. The time search constructs feasible course or exam placements. HiGHS then optimizes competing room assignments jointly at the selected times. The worker checks the resulting candidate before enabling Apply. A course run uses the team model instead of the built-in search when Gurobi has a licence. |
 | Existing prototype | The PuLP and HiGHS course model remains available for small exact-model experiments. The semester worker reports time-search attempts, room-model status and bounds, and the number left unplaced. |
-| Feedback | Visitors to the local installation can submit improvements and bugs and download its complete visible archive. |
-| Language | The **EN/TR** switch in the header changes every page. Server errors and run reports are stored in English and translated when they are shown, so older runs read in Turkish too. Names, codes and a few solver notes that the team model writes in Turkish stay as they are. |
+| Feedback | The server still stores and lists feedback at `/api/feedback`. The pages no longer have a form for it. |
+| Language | **Settings**, **Language and colours** changes every page. Server errors and run reports are stored in English and translated when they are shown, so older runs read in Turkish too. Names, codes and a few solver notes that the team model writes in Turkish stay as they are. |
 | Hosting | Local, or one Railway container behind a shared password. |
 
 ## Install and start
@@ -41,10 +41,12 @@ Open http://127.0.0.1:3000. Keep the terminal open. Once the dependencies are in
 
 The two November workbooks, `Course_Data_Fall2026.xlsx` and `Exam_Data_Fall2026.xlsx`, can be turned into one starter workspace with the command below. It writes `local-imports/semester-874cb788d0b0.json`. When this file exists before the first start, the app opens it as **Fall 2026 · Sabancı University**. Otherwise load it under **Settings**, **Backup**, **Load a backup**. The starter preserves published course placements and unassigned exams. Candidate schedules still require review and Apply.
 
-The generated starter is excluded from Git. The source workbooks are included in the November reference directory. From the repository root, run the following in PowerShell. The command prints the path to select in the browser.
+The generated starter is excluded from Git. The source workbooks were removed from the repository on December 23, 2026. The first two commands take them from its history into `local-imports/`, which Git ignores. From the repository root, run the following in PowerShell. The command prints the path to select in the browser.
 
 ```powershell
-npm run semester:prepare -- "25 november new models data codes/Course_Data_Fall2026.xlsx" "25 november new models data codes/Exam_Data_Fall2026.xlsx"
+git archive --format=zip --output=local-imports/november.zip afd80d0 "25 november new models data codes"
+Expand-Archive local-imports/november.zip local-imports
+npm run semester:prepare -- "local-imports/25 november new models data codes/Course_Data_Fall2026.xlsx" "local-imports/25 november new models data codes/Exam_Data_Fall2026.xlsx"
 ```
 
 ## Import, schedule, compare and recover a revision
@@ -55,18 +57,11 @@ npm run semester:prepare -- "25 november new models data codes/Course_Data_Fall2
 4. On the Exams page set the **Exam periods**, add exams or load them from Excel, then **Place exams**.
 5. **Change history** lists every change. **Export** gives the semester as Excel in the layout it came in, the timetable as PDF, and the exam list as Excel. Midterms, placed exam times and proctors are only in the exam list and the backup.
 
-### Optional planner sign-in
+### Planner accounts (server only)
 
-Choose **Use a planner account** to open semesters belonging to an email address. Select **Get sign-in code** and enter the six-digit code printed in the server terminal. It expires after ten minutes. **Sign out** returns to the shared local planner in the default setup.
+The pages have one planner and no account sign-in. The server still supports named accounts for programs that call `/api/planner`: `login` with an email address prints a six-digit code in the server terminal (ten minutes, five guesses), or `npm run local:code -- your-email@example.com` prints one from another terminal in the same folder.
 
-To require a separate account for every planner, stop the app and run these commands in PowerShell. To restore the default, stop the app, run `Remove-Item Env:PLANNER_REQUIRE_SIGN_IN` in that terminal, and restart it. To keep working on a local semester in required-sign-in mode, use an invitation to grant your named account access before switching modes.
-
-```powershell
-$env:PLANNER_REQUIRE_SIGN_IN = '1'
-npm start
-```
-
-If the server is already running in another terminal, enter your email on the sign-in screen first. In a terminal in the same repository, run `npm run local:code -- your-email@example.com`. Enter the newly printed code in the browser. This replaces the previous code. The command uses a per-start operator credential stored in the private `.local-runtime/` folder. The website serves only approved frontend assets. A local planner email does not need an external mailbox.
+`PLANNER_REQUIRE_SIGN_IN=1` refuses every request without such an account, **including the ones the pages send**, so leave it at `0` when the site is used in a browser. To protect a site on the internet, set `APP_PASSWORD` instead (see the table of settings below).
 
 ### What a solver result means
 
@@ -74,18 +69,18 @@ The course time stage attempts several orderings within its budget, including fi
 
 The second stage uses binary PuLP variables and HiGHS to assign rooms jointly at the selected times. Each course meeting gets one room. Each exam gets enough combined exam seats. Room exclusivity applies over overlapping intervals. Existing named exam coverage is preserved. The model includes the first-stage rooms and a shortlist of eligible alternatives. A better result goes through the independent checker before Apply. If optimization exhausts its budget, the valid first-stage placement remains available.
 
-Expand **Room optimization** in the run review to see the model size, solver version and status, room cost, finite lower bound and relative gap when available. An optimal room result applies to the selected times and candidate rooms. The semester time search does not establish whole-schedule optimality.
+The stored result of a run has the model size, solver version and status, room cost, finite lower bound and relative gap when available. The pages do not show them. An optimal room result applies to the selected times and candidate rooms. The semester time search does not establish whole-schedule optimality.
 
 ### Team model engine and team workbooks
 
 A course run can use one of two schedulers. The site uses the team model when Gurobi has a licence here (**Settings**, **Timetable maker**), and the built-in search otherwise.
 
 * **Built-in search (fast)** is the time search and HiGHS room stage described above. Its default rules now match the team model (**Team model rule**). Within an academic block, the sections every block student must attend never overlap: the only lecture of a single-section course, and a course's only recitation, lab or discussion of its type. For multi-section courses, block students must find seats in lecture sections that do not clash with each other. A recitation, lab or discussion never overlaps a lecture of its own course. **Stricter** keeps the earlier rule that covered every section and every pair. **Soft** turns block overlaps into penalties. Single blocks can be set to **Soft (Weighted)** or **Off** under **Rules**, and both schedulers follow that.
-* **Team model** runs `model/comet_sighted.py` (see [model/README.md](../model/README.md)) through `prototype/team_model.py`. It uses Gurobi only and needs a full licence (the `GRB_WLSACCESSID`, `GRB_WLSSECRET` and `GRB_LICENSEID` environment variables, or `gurobi.lic`). Without a usable licence the run stops and the review says why. The time limit is up to 900 seconds, and choosing the team model suggests 300. A quick built-in search runs first and gives the solver a starting timetable, so even a short run returns a usable timetable. More time lowers the objective. The review shows a **Team model** panel with the solver, objective, gap, the model's own check, block feasibility and soft-rule counts. The website's independent checker still runs before **Apply**. `TEAM_MODEL_ROOM_CLASSES` (default 8) limits each section to its smallest fitting room classes.
+* **Team model** runs `model/comet_sighted.py` (see [model/README.md](../model/README.md)) through `prototype/team_model.py`. It uses Gurobi only and needs a full licence (the `GRB_WLSACCESSID`, `GRB_WLSSECRET` and `GRB_LICENSEID` environment variables, or `gurobi.lic`). Without a usable licence the run stops and the review says why. The time limit is up to 900 seconds. Give a full term 150 or more. A quick built-in search runs first and gives the solver a starting timetable, so even a short run returns a usable timetable. More time lowers the objective. The stored result has the solver, objective, gap, the model's own check, block feasibility and soft-rule counts. The page compares the new timetable with the current one and lists the classes left out with their reasons. The website's independent checker still runs before **Use the new timetable**. `TEAM_MODEL_ROOM_CLASSES` (default 8) limits each section to its smallest fitting room classes.
 
 **New semester** also accepts the team model's workbook (`veri_s*.xlsx`: `time_grid` with `slot`/`start`, `sections` with `distribution`/`enrollment`/`room_req`, `meeting` numbered from 1). It also accepts the university classroom list (`BUILDING CODE`, `ROOM CODE`, `CATEGORY`, `CAPACITY`). A team workbook creates unplaced sections. The team model engine reads its `prerequisites`, `block_enrollment`, `order_required`, `order_exceptions` and `faculty_hours` sheets. The room list updates or adds rooms as `BUILDING CODE` (for example `FENS G032`), with the official capacity and category. Laboratories get the `lab` equipment. Rooms already used in the semester but missing from the list are kept and reported.
 
-Verified on December 13, 2026: `veri_s0.4.xlsx` with the 79 real classrooms placed 348/348 sections with the built-in search (0 violations). The team model placed 348/348 with HiGHS in about 9 minutes (0 website violations, model check passed, all blocks feasible). `veri_s1.0.xlsx` (632 sections) placed 632/632 with both engines. With HiGHS and 600 seconds, the team model kept the built-in start, because HiGHS did not finish the root LP. A full Gurobi licence is needed to improve the start. With the 79 real classrooms, `veri_s1.0` cannot be scheduled at all. The precheck shows this in about a second: 70 lab sections have more than 24 students, need 140 lab hours, and fit only in the two large labs (FENS 1033 and FENS G049/G050), which offer 2 × 54 = 108 hours. The built-in search places 612/632 sections.
+Verified on December 13, 2026: `veri_s0.4.xlsx` with the 79 real classrooms placed 348/348 sections with the built-in search (0 violations). `veri_s1.0.xlsx` (632 sections) placed 632/632. With the 79 real classrooms, `veri_s1.0` cannot be scheduled at all. The precheck shows this in about a second: 70 lab sections have more than 24 students, need 140 lab hours, and fit only in the two large labs (FENS 1033 and FENS G049/G050), which offer 2 × 54 = 108 hours. The built-in search places 612/632 sections.
 
 ### Room coverage and preferences
 
@@ -95,7 +90,7 @@ The course worker supports an accessibility room-type request on a teaching staf
 
 ### Section evidence inspector, unplaced diagnostics and hypothetical relaxations
 
-Every shared course or exam run (`#semesters`) and browser workspace check (`#issues` and `#planning`) includes:
+The run results that the server stores, and the workspace checks, include the following. Since the redesign the pages show only a part of it: the reasons for classes without a place, and the comparison of the new timetable with the current one.
 
 1. **Three-tier section & policy evidence ("Why wasn’t this section placed?"):** Selecting any unplaced section displays its activity type, linked lecture/lab relationship, imported instructor and role provenance (flagging coded coordinators assigned across >5 non-lecture sections), academic blocks, eligible classrooms, and a full candidate time-window table showing which rule and placed assignment eliminates each option. Each card records a deterministic SHA-256 `inputHash` (invalidating stale cards when inputs or rules change) and classifies the section without false impossibility claims into **Tier 1** (either *individually impossible* on an empty timetable, or belonging to a *certified combinatorial group bound* such as `PLAN_ALL_S1` while noting the count bound never forces omitting that specific named section), **Tier 2** (*blocked while current placements stay fixed — could replace another placed section*), or **Tier 3** (*open placement exists / search budget stopped — impossibility not proven*).
 2. **Traceable run provenance & honest baseline labels:** Every worker preview (`schedulerVersion: "semester-2"`) records `provenance` (`inputHash`, `stateHash`, `startingSettings`, `effectiveSettings`, `startingWasStrict`, `unplacedWithStartingSettings`, `strictBaselineUnplaced`, `configuredBudgetSeconds`, `elapsedSeconds`, `stopReason`, and Python/PuLP/HiGHS versions). A `strictBaselineUnplaced` figure is reported only when the initial pass actually ran under strict rules; otherwise the report labels the count **unplaced with your starting settings**.
@@ -119,6 +114,7 @@ The `Dockerfile` builds one container with Node, Python and the solvers. Set the
 | `SECRET_KEY` | Signs the login cookie. Without it, everyone signs in again after each restart. |
 | `DATABASE_URL` | The PostgreSQL connection string. Without it, data is lost on each deployment unless `LOCAL_DB_DIR` points at a persistent volume. |
 | `ALLOWED_HOST` | The public host name the app accepts. |
+| `TRUST_PROXY` | Set it to `1` only behind a proxy other than Railway's that adds the visitor's address to `X-Forwarded-For`. The limits on wrong passwords and reports then count per visitor. Without it they count per connection, because anybody can write that header. |
 
 The health check address is `/health`. The app counts as a cloud deployment when any of `APP_PASSWORD`, `DATABASE_URL`, `ALLOWED_HOST` or Railway's own variables is set. For a Gurobi licence in the cloud, add the three `GRB_…` variables. Never commit any of these values. The repository only has the empty template in `.env.example`.
 
@@ -142,7 +138,7 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 | `frontend/src/core/shared.ts`, `frontend/src/core/schedule-review.ts`, `frontend/src/core/exams.ts`, `frontend/src/core/feedback.ts` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, multi-strategy ways-to-fit comparison, section splitting, course and exam constraint-relaxation previews (`Fit all`), revisions, and the feedback board. |
 | `frontend/src/serverText.ts`, `frontend/src/i18n/server.tr.json` | Turkish text of server errors and run reports. |
 | `server/app-gate.ts` | The shared password page of a cloud deployment. |
-| `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with Gurobi or HiGHS, and returns a candidate for the same review. |
+| `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with Gurobi, and returns a candidate for the same review. |
 | `scripts/dev.ts`, `scripts/site.ts` | Local and cloud server, same-origin static assets and JSON API, local sign-in delivery, integrated scheduling worker, startup and shutdown. |
 | `server/planner-auth.ts`, `server/planner.ts` | Code verification, session cookies, role checks, invitations, revision and job transactions. |
 | `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Courses and their nested activities are merged as one record when detecting a conflict. |
@@ -216,14 +212,14 @@ Each run writes:
 
 To rebuild the workspaces from the saved SUchedule files without contacting BannerWeb, run `.venv\Scripts\python.exe prototype/rebuild_past_semesters.py` (optionally with term codes). Room capacities come from the university's official classroom list (`university-classrooms.json`, 79 rooms); other rooms are sized to the largest section that met there. Joint and cross-listed CRNs that met together (same person, time and room) become one booking whose **Codes** field lists every course. Sections with a TBA or building-only place are imported unplaced. One person listed on parallel sections of a course is marked **Coordinator Only**.
 
-Both schedulers were run on every term on December 13, 2026. With the fixes made since then, the built-in search places 98.2% of sections and the team model 98.1%, with no conflicts in any term. This leaves out three online terms of 2020–21 that have almost no rooms. Fall 2026 is complete with both (975/975). See [PAST_TERMS_CHECK.md](./PAST_TERMS_CHECK.md) for the method, causes and per-term table.
+Both schedulers were run on every term: the built-in search on December 13, 2026, and the team model with Gurobi on December 23. Each places 98.2% of sections, with no conflicts in any term. This leaves out three online terms of 2020–21 that have almost no rooms. Fall 2026 is complete with both (975/975). See [PAST_TERMS_CHECK.md](./PAST_TERMS_CHECK.md) for the method, causes and per-term table.
 
 ## Fall 2026 course placement limit
 
 This section is about the November workbook semester (786 sections). With the default rules, the 30-second run places **749/786** sections and 969 meetings with 0 violations (measured December 22, 2026). All 37 sections left out belong to two people the workbook lists on every group of a course: 27 `SPS 101` discussions under `INS218` and 10 `MATH 101` recitations under `INS155`. They would need 100 and 69 teaching hours, and the week has 53. The run itself reports that at most 751 sections can fit.
 
 * If assistants teach these groups, turn on **TA-staffed labs, recitations & discussions**. The run then places **786/786**.
-* The team model needs a full Gurobi licence here. With HiGHS, 60 seconds is too short to find a timetable, and 300 seconds placed 565/786.
+* With the team model (Gurobi, December 23, 2026) the default rules place 751/786 in 60 seconds and 750/786 in 300. The longer run has the better score, 3,296 instead of 3,968. With TA-staffed groups it places **786/786** in 60 seconds, and with 300 set it finishes after 108.
 * The BannerWeb timetable of the same term does not have this problem, because its import marks such people **Coordinator Only**. Both schedulers place 975/975 there.
 
 ### Limit under the Stricter block rule
@@ -249,5 +245,5 @@ Before approving a final timetable, confirm the actual term dates, teaching clos
 | --- | --- | --- |
 | Resolve policy and roster inputs for the 37 unplaced sections of the Fall 2026 workbook | Confirm with the planning team: (1) whether `R2` academic blocks constrain recitations/discussions/labs and pairs of multi-section courses (`PLAN_ALL_S1`); (2) actual TA/discussion-leader assignments for recitations and discussions coded under one lead instructor (`SPS 101`, `MATH 101`, `IF 100`, `CS 201`); and (3) co-instructor records or parallel-section rules for team-taught lectures (`NS 101`, `NS 102`, `PHYS 113`). | Preserve the original Fall 2026 baseline, model approved roster or rule changes in a separate scenario with provenance, and re-run the independent checker. |
 | Validate finals against individual student limits | Supply authorized student or cohort membership, approved exam capacities, and proctor and surname-range information. | Re-run the two-exams-per-day check for each covered student, resolve the outstanding room coverage, and compare the reviewed result with the workbook reference. |
-| Improve large terms with the team model | A full Gurobi licence. HiGHS keeps close to the starting timetable on terms of 600 sections or more. | Compare placed sections, objective, moved meetings and runtime with the built-in search on the same revision. |
+| Improve large terms with the team model | A full Gurobi licence is in place. The choice of weights is open: see [SCORING_REPORT.md](./SCORING_REPORT.md). | Compare placed sections, objective, moved meetings and runtime with the built-in search on the same revision. |
 | Accept the installation where it will be used | A planning operator signs in, imports the intended term, invites a second profile, runs one scenario and restores a backup to a fresh folder. | The operator can reopen the same semester after restart, reproduce its inputs, and export its approved course and exam placements. |

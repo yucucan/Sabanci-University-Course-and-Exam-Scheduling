@@ -29,7 +29,7 @@ The code review already produced local changes to scheduling checks, data preser
 | HTTP Server & API | Native Node.js `node:http` (`scripts/site.ts`, `server/`) | Authenticate requests (`/login`, `/logout`, `APP_PASSWORD` gate), validate fields, enforce permissions, perform transactional edits, expose `/health`, `/api/health`, `/api/planner`, `/api/feedback`, and deliver exports. |
 | Persistent storage | Embedded PGlite (local) or Railway PostgreSQL (`DATABASE_URL`) with versioned SQL migrations (`db/migrations/`) | Store records, relationships, memberships, changes, job leases and schedule revisions. Use ordinary relational columns for editable records and JSONB for versioned inputs, weight settings and reproducibility metadata. |
 | Identity | Cloud `APP_PASSWORD` gate (`server/app-gate.ts`) + optional planner accounts (`server/planner-auth.ts`) | Protect cloud deployments with an HTTP-only HMAC-signed session cookie (`SECRET_KEY`), per-IP rate limiting, and fail-closed `503` when `APP_PASSWORD` is unset in cloud mode. |
-| Solver | Python worker (`scripts/worker.ts` → `prototype/run_job.py`) | Run course and exam jobs outside the browser request using `prototype/semester.py`, `prototype/team_model.py` (Gurobi/HiGHS), and `prototype/semester_check.py`. |
+| Solver | Python worker (`scripts/worker.ts` → `prototype/run_job.py`) | Run course and exam jobs outside the browser request using `prototype/semester.py`, `prototype/team_model.py` (Gurobi), and `prototype/semester_check.py`. |
 | Hosting | Single-container Railway Docker (`Dockerfile`) | Runs `scripts/dev.ts` with Node 22 + Python `.venv`, exposing `/health` before host allowlist checks (`ALLOWED_HOST`). |
 
 ## 3. Data model and invariants

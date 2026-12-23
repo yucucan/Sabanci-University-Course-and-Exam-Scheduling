@@ -363,9 +363,13 @@ test('a semester is a draft until it is named, and can be renamed and deleted', 
     const kept = (await create('Fall 2026', false)).value.term;
     const first = (await create('Reading', true)).value.term;
     assert.deepEqual(await names(), ['Fall 2026']);
-    // The next file replaces a draft that was never created.
+    // A file read in another tab stays; a draft that nobody came back to makes way for the next.
     const second = (await create('Reading', true)).value.term;
+    assert.equal((await call('open', { term: first })).code, 200);
+    await db.query("UPDATE defterdar.revisions SET saved_at=now()-interval '2 hours' WHERE term=$1", [first]);
+    await call('delete', { term: (await create('Reading', true)).value.term });
     assert.equal((await call('open', { term: first })).code, 404);
+    assert.equal((await call('open', { term: second })).code, 200);
     assert.equal((await call('rename', { term: second, name: ' ' })).code, 400);
     assert.equal((await call('rename', { term: second, name: ' Spring 2027 ' })).value.name, 'Spring 2027');
     assert.deepEqual((await names()).sort(), ['Fall 2026', 'Spring 2027']);

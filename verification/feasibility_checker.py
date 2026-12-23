@@ -6,8 +6,11 @@ mistake in the solver, its adapter or prototype/semester_check.py is not repeate
 
 Two entry points, both returning a list of violations (empty = feasible):
 
-* check_workspace(before, after, unplaced_ok=True): a website run. `before` is the semester
+* check_workspace(before, after, unplaced_ok=True): a website run (site_settings=True: with the
+  settings of the Create timetable button, where assistants teach the labs and one person may
+  teach as many lectures of a course at once as the published timetable shows). `before` is the semester
   that was sent to the solver, `after` the candidate it returned.
+* check_kept(before, after): what a run that keeps the timetable (fill, fix) moved without need.
 * check_tables(tables, timetable): the team model alone. `tables` maps a sheet name to a list
   of rows, `timetable` is a list of dicts(section, meeting (from 1), day, start_slot, room).
 
@@ -20,7 +23,7 @@ from collections import defaultdict
 WEEK = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
 WORKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri")
 MODEL_WEIGHTS = dict(moved=10, room=5, fac=3, morning=2, pref=0.1, empty=0.01, order=1,
-                     samecode=1, spread_lec=0.5, spread_other=0.2)
+                     samecode=1, spread_lec=0.5, spread_other=0.2, soft_block=1)
 
 
 class Violation(str):
@@ -45,7 +48,7 @@ class _Meeting:
 
 
 class _Section:
-    def __init__(self, course, kind, row, name_to_email, blocks_of):
+    def __init__(self, course, kind, row, name_to_email, blocks_of, lab_assistants=False):
         self.row, self.course, self.kind = row, course["code"], kind
         self.name = row["name"]
         self.lecture = kind == "sections"
@@ -53,13 +56,14 @@ class _Section:
         self.pool = row.get("staffPolicy") == "Team-Taught Pool"
         assistants = [row.get("teachingAssistant"), row.get("learningAssistant")]
         lead = name_to_email.get(row.get("instructor"))
-        listed = assistants if row.get("staffPolicy") == "Coordinator Only" else [lead, *assistants]
+        lead_absent = row.get("staffPolicy") == "Coordinator Only" or lab_assistants and not self.lecture
+        listed = assistants if lead_absent else [lead, *assistants]
         self.staff = {p for p in listed if p}
         self.has_staff = bool(self.staff or lead)
         self.equipment = {e for e in str(row.get("equipment") or "").split(";") if e}
         self.room_type = (course.get("classRequirements") or "") if self.lecture else ""
         self.blocks = set()
-        for code in str(row.get("codes") or course["code"]).split("/"):
+        for code in {course["code"], *str(row.get("codes") or "").split("/")}:
             self.blocks |= blocks_of.get(code.strip(), set())
         siblings = course[kind]
         if self.lecture:
@@ -68,7 +72,8 @@ class _Section:
             def activity(r):
                 return str(r.get("activityType") or r.get("sourceType") or "Lab").strip().lower()
 
-            self.required = [activity(r) for r in siblings].count(activity(row)) == 1
+            self.activity = activity(row)
+            self.required = [activity(r) for r in siblings].count(self.activity) == 1
         self.first = row.get("fromDate") or course.get("fromDate")
         self.last = row.get("toDate") or course.get("toDate")
         self.anchor = row.get("weekAnchor") if row.get("scheduleType") == "Biweekly" else None
@@ -198,6 +203,44 @@ def _input_lengths(course, row, sabanci_blocks=60):
 PLACEMENT_FIELDS = {"day", "start", "end", "classroom", "blocks", "additionalMeetings"}
 
 
+def _block_seats(tables, sections, found):
+    """The team model's rule for two courses of a block, at least one with several lectures: the block's
+    students in a lecture find enough of the block's seats in the other course at hours without a clash.
+    The seats come from block_enrollment, else the smallest course's students are spread by enrollment."""
+    members = defaultdict(list)
+    for row in tables.get("academic_blocks") or []:
+        members[row["block"]].append(row["course"])
+    given = {(r["block"], r["section"]): int(r["students"]) for r in tables.get("block_enrollment") or []}
+    lectures = defaultdict(list)
+    for s in sections:
+        if s.lecture:
+            lectures[s.course].append(s)
+
+    def meets(a, b):
+        return any(x.day == y.day and x.lo < y.hi and y.lo < x.hi and _share_date(x, y) for x in a.meetings for y in b.meetings)
+
+    for block, codes in members.items():
+        here = {c: [s for s in lectures[c] if s.meetings] for c in dict.fromkeys(codes)}
+        here = {c: v for c, v in here.items() if v}
+        if len(here) < 2:
+            continue
+        seats = {s.name: given.get((block, s.name), 0) for v in here.values() for s in v}
+        sums = {c: sum(seats[s.name] for s in v) for c, v in here.items()}
+        fits = all(seats[s.name] <= sums[c2] for c, v in here.items() for s in v for c2 in here if c2 != c)
+        if not (fits and any((block, name) in given for name in seats)):
+            size = {c: sum(s.demand for s in v) for c, v in here.items()}
+            smallest = min(size.values())
+            seats = {s.name: -(-smallest * s.demand // size[c]) if size[c] else 0 for c, v in here.items() for s in v}
+        for c, own in here.items():
+            for c2, others in here.items():
+                if c == c2 or len(lectures[c]) < 2 and len(lectures[c2]) < 2:
+                    continue
+                for s in own:
+                    free = sum(seats[r.name] for r in others if not meets(s, r))
+                    if free < seats[s.name]:
+                        found("block-seats", f"{block}: {seats[s.name]} students of {s.name} find {free} seats in {c2}")
+
+
 def _check_untouched(before, after, found):
     """A run may only change placements: everything else must come back exactly as sent."""
     for key in before:
@@ -219,14 +262,50 @@ def _check_untouched(before, after, found):
             for r, s in zip(a[kind], b[kind]):
                 if a.get("scheduleStatus") == "Off" and r != s:
                     found("changed-input", f"{r['name']}: an Off course was changed")
-                for key in (r.keys() | s.keys()) - PLACEMENT_FIELDS:
-                    if r.get(key) != s.get(key):
-                        found("changed-input", f"{r['name']}: the run changed '{key}'")
+                for x, y in zip(_rows(r), _rows(s)):
+                    for key in (x.keys() | y.keys()) - PLACEMENT_FIELDS:
+                        if x.get(key) != y.get(key) and (x.get(key) or y.get(key)):
+                            found("changed-input", f"{r['name']}: the run changed '{key}'")
 
 
-def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=None):
+def _parallel_lectures(state):
+    """{(course, person): how many lectures of the course they teach at once in this timetable}."""
+    emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}
+    count = defaultdict(int)
+    for course, kind, row in _active_sections(state):
+        if kind != "sections":
+            continue
+        staff = _Section(course, kind, row, emails, defaultdict(set)).staff
+        for m in _rows(row):
+            if m.get("day") and m.get("start") and m.get("end"):
+                for minute in range(_hm(m["start"]), _hm(m["end"])):
+                    for p in staff:
+                        count[course["code"], p, m["day"], minute] += 1
+    most = defaultdict(lambda: 1)
+    for (code, p, _, _), n in count.items():
+        most[code, p] = max(most[code, p], n)
+    return most
+
+
+def check_kept(before, after):
+    """Placed classes that break no rule must keep their day, time and room."""
+    clashes, out = check_workspace(before, before), []
+    now = {(c["code"], k, r["name"]): r for c, k, r in _active_sections(after)}
+    for course, kind, row in _active_sections(before):
+        old, new = _rows(row), _rows(now[course["code"], kind, row["name"]])
+        if any(row["name"] in v or course["code"] in v for v in clashes):
+            continue
+        for i, m in enumerate(old):
+            place = [m.get(f) for f in ("day", "start", "end", "classroom")]
+            if all(place) and (i >= len(new) or place != [new[i].get(f) for f in ("day", "start", "end", "classroom")]):
+                out.append(Violation("kept", f"{row['name']} meeting {i + 1} had a good place and was moved"))
+    return out
+
+
+def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=None, site_settings=False, team=False):
     """Violations of the default hard rules in a website candidate. `claimed` is the run's
-    metrics dict; its counts are recomputed."""
+    metrics dict; its counts are recomputed. `team`: also the workbook's lecture-first rule
+    (order_required) and the seats of academic blocks, which only the team model promises to keep."""
     out = []
 
     def found(code, text):
@@ -252,7 +331,7 @@ def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=
     sections, meetings, placed, total = [], [], 0, 0
     for course, kind, row in _active_sections(after):
         total += 1
-        sec = _Section(course, kind, row, emails, blocks_of)
+        sec = _Section(course, kind, row, emails, blocks_of, site_settings)
         sections.append(sec)
         rows = _rows(row)
         filled = [all(m.get(f) for f in ("day", "start", "end", "classroom")) for m in rows]
@@ -311,9 +390,21 @@ def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=
                     found("fixed-time", f"{what} moved from its fixed time {old}")
 
     # Room and staff clashes: sweep every resource's meetings in time order.
-    _resource_rules(meetings, people, rooms, after, found)
+    _resource_rules(meetings, people, rooms, after, found, _parallel_lectures(before) if site_settings else {})
     _section_rules(sections, meetings, policies, found)
     _named_rules(after, sections, found)
+    if team:
+        first = {r["course"] for r in tables.get("order_required") or []} - {r["course"] for r in tables.get("order_exceptions") or []}
+        for lab in sections:
+            if lab.lecture or lab.activity == "discussion" or lab.course not in first or not lab.meetings:
+                continue
+            starts = min((e.day, e.lo) for e in lab.meetings)
+            for lec in sections:
+                if lec.lecture and lec.course == lab.course and lec.meetings and min((e.day, e.hi) for e in lec.meetings) > starts:
+                    found("order", f"{lab.name} starts before {lec.name} has met")
+        # The Rules page can give a block another rule, which has no seats in it.
+        own_rule = {b for b, p in policies.items() if p in ("Off", "All-Pairs", "Lectures Only", "Soft (Weighted)")}
+        _block_seats(dict(tables, academic_blocks=[r for r in tables.get("academic_blocks") or [] if r["block"] not in own_rule]), sections, found)
     if claimed:
         for key, value in (("sections", total), ("placed", placed), ("unplaced", total - placed)):
             if key in claimed and claimed[key] != value:
@@ -323,7 +414,7 @@ def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=
     return out
 
 
-def _resource_rules(meetings, people, rooms, state, found):
+def _resource_rules(meetings, people, rooms, state, found, parallel):
     by_room, by_person = defaultdict(list), defaultdict(list)
     for e in meetings:
         by_room[e.room, e.day].append(e)
@@ -342,10 +433,17 @@ def _resource_rules(meetings, people, rooms, state, found):
     routes = any(state.get(k) for k in ("buildingTravel", "campusTravel", "campusBuildingTravel"))
     for (person, _), group in by_person.items():
         group.sort(key=lambda e: (e.lo, e.hi))
+        for a in group:
+            most = parallel.get((a.sec.course, person), 1)
+            at_once = [b for b in group if b.sec.course == a.sec.course and b.sec.lecture and b.lo <= a.lo < b.hi and _share_date(a, b)]
+            if most > 1 and a.sec.lecture and len(at_once) > most:
+                found("staff-clash", f"{person} teaches {len(at_once)} lectures of {a.sec.course} at once, {most} were published")
         for i, a in enumerate(group):
             for b in group[i + 1:]:
                 if b.lo < a.hi:
-                    pooled = a.sec.course == b.sec.course and a.sec.pool and b.sec.pool
+                    same = a.sec.course == b.sec.course
+                    pooled = same and (a.sec.pool and b.sec.pool or a.sec.lecture and b.sec.lecture
+                                       and parallel.get((a.sec.course, person), 1) > 1)
                     if not pooled and _share_date(a, b):
                         found("staff-clash", f"{person}: {a.sec.name} and {b.sec.name} on {WEEK[a.day]}")
                 elif routes and a.room in rooms and b.room in rooms and _share_date(a, b):
@@ -416,6 +514,33 @@ def _section_rules(sections, meetings, policies, found):
                     found("block-choice", f"{block}: every section of {many} overlaps {only[0].name}")
 
 
+def _free_choice(rule, sections, found):
+    """A student of the group takes one lecture and one lab of every course: some choice of them
+    must be free of clashes. Only what has a place counts."""
+    names = {t.strip() for t in str(rule["elements"]).split(",") if t.strip()}
+    menu = {}
+    for s in sections:
+        if s.meetings and s.course in names:
+            menu.setdefault(s.course, ([], []))[0 if s.lecture else 1].append(s)
+    picks = []
+    for lectures, labs in menu.values():
+        picks.append([[x for x in (one, other) if x] for one in lectures or [None] for other in labs or [None]
+                      if not (one and other and other.row.get("linkedSection") not in (None, "", one.name))])
+    apart = lambda a, b: not any(_overlap(x, y) and _share_date(x, y) for x in a.meetings for y in b.meetings)
+
+    def complete(i, taken):
+        if i == len(picks):
+            return True
+        for pick in picks[i]:
+            if all(apart(a, b) for a in pick for b in taken) and (len(pick) < 2 or apart(*pick)) and complete(i + 1, taken + pick):
+                return True
+        return False
+
+    picks.sort(key=len)
+    if len(picks) > 1 and not complete(0, []):
+        found("group", f"{rule['name']}: no choice of sections of {', '.join(sorted(menu))} is free of clashes")
+
+
 def _named_rules(state, sections, found):
     def picked(text):
         names = {t.strip() for t in str(text).split(",") if t.strip()}
@@ -425,7 +550,10 @@ def _named_rules(state, sections, found):
         kind, policy = rule["type"], rule.get("blockPolicy") or "All-Pairs"
         if rule.get("enforcement", "Hard") != "Hard":
             continue
-        if kind == "Different Time" and policy in ("Off", "Soft (Weighted)", "Multi-Section Choice"):
+        if kind == "Different Time" and policy in ("Off", "Soft (Weighted)"):
+            continue
+        if kind == "Different Time" and policy == "Multi-Section Choice":
+            _free_choice(rule, sections, found)
             continue
         groups = sorted(picked(rule["elements"]).items())
         for i, (n1, left) in enumerate(groups):
@@ -487,6 +615,8 @@ class Problem:
         for r in rows("academic_blocks"):
             if r["course"] not in self.blocks[r["block"]]:
                 self.blocks[r["block"]].append(r["course"])
+        # Soft blocks leave the hard rules; overlaps of their required sections cost weight / 100 an hour.
+        self.soft = {r["block"]: (self.blocks.pop(r["block"]), float(r["weight"])) for r in rows("soft_blocks")}
         self.exempt = {r["course"] for r in rows("order_exceptions")}
         self.strict_order = {r["course"] for r in rows("order_required")} - self.exempt
         self.prerequisite = self._chains([(r["prerequisite"], r["course"]) for r in rows("prerequisites")])
@@ -496,14 +626,18 @@ class Problem:
         given = {(r["block"], r["section"]): int(r["students"]) for r in rows("block_enrollment")}
         for block, courses in self.blocks.items():
             taught = [c for c in courses if self.lectures.get(c)]
-            must = [self.lectures[c][0] for c in taught if len(self.lectures[c]) == 1]
-            for c in taught:
-                per_type = defaultdict(list)
-                for name in self.practice.get(c, []):
-                    per_type[self.sections[name]["type"]].append(name)
-                must += [v[0] for v in per_type.values() if len(v) == 1]
-            self.must_attend[block] = must
+            self.must_attend[block] = self._required(taught)
             self.seats[block] = self._block_seats(block, taught, given)
+
+    def _required(self, courses):
+        """The only section of its course and kind: every student of the block sits in it."""
+        must = [self.lectures[c][0] for c in courses if len(self.lectures.get(c, [])) == 1]
+        for c in courses:
+            per_type = defaultdict(list)
+            for name in self.practice.get(c, []) if self.lectures.get(c) else []:
+                per_type[self.sections[name]["type"]].append(name)
+            must += [v[0] for v in per_type.values() if len(v) == 1]
+        return must
 
     @staticmethod
     def _chains(pairs):
@@ -658,6 +792,12 @@ def objective(tables, timetable, weights=None):
         if (name, k) in p.published:
             old = p.published[name, k]
             cost += w["moved"] * (old[:2] != (day, slot)) + w["room"] * (old[2] != room)
+    for courses, weight in p.soft.values():
+        sitting = defaultdict(int)
+        for name in p._required(courses):
+            for c in busy[name]:
+                sitting[c] += 1
+        cost += w["soft_block"] * weight / 100 * sum(n - 1 for n in sitting.values())
     lectures = [n for n, s in p.sections.items() if s["type"] == "lecture"]
     for i, a in enumerate(lectures):
         for b in lectures[i + 1:]:

@@ -30,6 +30,10 @@ function fill(values: Record<string, string>) {
   for (const [name, value] of Object.entries(values)) (form.elements.namedItem(name) as HTMLInputElement).value = value;
   fireEvent.submit(form);
 }
+const table = (sheets: { name: string; rows: unknown[][] }[], name: string) => {
+  const [head, ...rows] = sheets.find((s) => s.name === name)!.rows;
+  return rows.map((row) => Object.fromEntries(row.map((value, i) => [head[i], value])));
+};
 const course = (code: string) => core.data.courses.find((c) => c.code === code)!;
 
 describe('every page opens', () => {
@@ -172,6 +176,56 @@ describe('exams', () => {
     expect(all('.side')).toHaveLength(0);
   });
 
+  test('the grading page measures what the rule measures: the days an exam needs, and assistants from the import', () => {
+    const place = { classroom: core.data.classrooms[0].code, demand: 100, minGradingDays: 2 };
+    core.data.exams = [{ ...final, ...place, taCount: '', assistantCount: 1 }, { ...final, course: 'CS204', ...place, taCount: 10 }] as never;
+    core.data.modelInputs = { exam: { maxGradingLoad: 20 } } as never;
+    app.route('exams/grading');
+    const rows = all('#main tbody tr').map((r) => r.textContent!);
+    expect(rows[0]).toContain('CS201');
+    expect(rows[0]).toMatch(/250$/);
+    expect(rows[1]).toMatch(/25$/);
+    expect(one('#main').textContent).toContain('1 exam is over the limit');
+    expect(one('#main').textContent).not.toContain('Enter the date grades are due');
+  });
+
+  test('the assistants of an imported exam are in its form, can be cleared, and are exported', async () => {
+    const { examBook } = await import('./book.ts');
+    const start = () => {
+      core.data.exams = [{ ...final, date: '', start: '', end: '', taCount: '', assistantCount: 3 }] as never;
+      app.route('exams/list');
+      fireEvent.click(one('#main tbody tr'));
+    };
+    start();
+    expect(input('Assistants who grade').value).toBe('3');
+    expect(table(examBook(), 'exams')[0].teaching_assistants).toBe(3);
+    fireEvent.change(input('Assistants who grade'), { target: { value: '' } });
+    fireEvent.click(button('Save', '.side'));
+    expect(table(examBook(), 'exams')[0].teaching_assistants).toBe(0);
+    start();
+    fireEvent.change(input('Students'), { target: { value: '41' } });
+    fireEvent.click(button('Save', '.side'));
+    expect(table(examBook(), 'exams')[0]).toMatchObject({ students: 41, teaching_assistants: 3 });
+  });
+
+  test('an open exam follows an undo, and does not write the old values back', () => {
+    core.data.exams = [{ ...final, date: '', start: '', end: '' }] as never;
+    app.route('exams/list');
+    fireEvent.click(one('#main tbody tr'));
+    core.data.exams[0].demand = 55;
+    core.render();
+    expect(input('Students').value).toBe('55');
+  });
+
+  test('the exam list is in the language of the page', async () => {
+    const { examList } = await import('./book.ts');
+    const { chooseLang } = await import('../i18n.ts');
+    core.data.exams = [{ ...final, type: 'Midterm' }] as never;
+    chooseLang('tr');
+    try { expect(examList().rows[1].slice(1, 4)).toEqual(['Ara sınav', '2028-01-10', 'Pzt']); }
+    finally { chooseLang('en'); }
+  });
+
   test('an exam without assistants has no load, and the page does not call all fine', () => {
     core.data.exams = [{ ...final, classroom: core.data.classrooms[0].code }] as never;
     core.data.modelInputs = { exam: { gradingDeadline: '2028-01-20', maxGradingLoad: 1 } } as never;
@@ -273,10 +327,6 @@ describe('courses, classrooms and staff', () => {
 });
 
 describe('the Excel files', () => {
-  const table = (sheets: { name: string; rows: unknown[][] }[], name: string) => {
-    const [head, ...rows] = sheets.find((s) => s.name === name)!.rows;
-    return rows.map((row) => Object.fromEntries(row.map((value, i) => [head[i], value])));
-  };
   test('the exported course file has every class with its place, and leaves out times that are missing', async () => {
     const { courseBook } = await import('./book.ts');
     const s = course('CS201').sections[0];

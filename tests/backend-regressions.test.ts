@@ -7,11 +7,14 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { PGlite } from '@electric-sql/pglite';
 import { Pool } from 'pg';
 import type { Database } from '../server/database';
 import { createAppGate } from '../server/app-gate';
 import { transaction } from '../server/transactions';
-import { checked, emptyWorkspace } from '../server/workspace-state';
+import { checked, emptyWorkspace, mergeState } from '../server/workspace-state';
+import { plannerHandler } from '../server/planner';
+import { migrate } from '../scripts/migrations';
 import { site } from '../scripts/site';
 import { runNext } from '../scripts/worker';
 
@@ -79,6 +82,18 @@ test('login: guesses whose body arrives late still count towards the attempt lim
     const codes = await Promise.all(guesses.map((g) => g.done));
     assert.equal(codes.filter((c) => c === 401).length, 5);
     assert.equal(codes.filter((c) => c === 429).length, 25);
+  });
+});
+
+test('login: another site can neither use up the guesses nor sign anyone out', async () => {
+  await withGate(async (port) => {
+    const from = (site: string, path: string) =>
+      fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', redirect: 'manual', headers: { 'sec-fetch-site': site }, body: new URLSearchParams({ password: 'wrong' }) });
+    for (let i = 0; i < 8; i++) assert.equal((await from('cross-site', '/login')).status, 403);
+    const out = await from('cross-site', '/logout');
+    assert.deepEqual([out.status, out.headers.get('set-cookie')], [403, null]);
+    assert.equal((await login(port)).status, 303);
+    assert.equal((await from('same-origin', '/logout')).status, 303);
   });
 });
 
@@ -210,5 +225,133 @@ test('an error in one request answers 500 and leaves the site running', async ()
   } finally {
     server.closeAllConnections();
     server.close();
+  }
+});
+
+const meeting = { _id: 'a', name: 'A-1', demand: 20, day: 'MONDAY', start: '08:40', end: '09:30', classroom: 'R1' };
+const withMeeting = (change: Record<string, unknown>) =>
+  ({ ...emptyWorkspace(), courses: [{ _id: 'c', code: 'A', sections: [{ ...meeting, ...change }], labs: [] }] }) as never;
+
+test('two moves of one class are never combined into a third place', () => {
+  const merge = (mine: Record<string, unknown>, theirs: Record<string, unknown>) =>
+    (mergeState(withMeeting({}), withMeeting(mine), withMeeting(theirs)) as never as { courses: { sections: (typeof meeting)[] }[] }).courses[0].sections[0];
+  const conflict = { status: 409 };
+  assert.throws(() => merge({ day: 'TUESDAY' }, { start: '09:40', end: '10:30' }), conflict);
+  assert.throws(() => merge({ day: 'TUESDAY' }, { classroom: 'R2' }), conflict);
+  assert.equal(merge({ day: 'TUESDAY' }, { day: 'TUESDAY' }).day, 'TUESDAY');
+  const both = merge({ day: 'TUESDAY' }, { demand: 25 });
+  assert.deepEqual([both.day, both.demand], ['TUESDAY', 25]);
+});
+
+test('login: an address in a header counts only behind a proxy that is known to write it', async () => {
+  const attempts = async (trustProxy: boolean, header: (i: number) => string) => {
+    const server = site({} as Database, 'fixed-test-secret', undefined, undefined, false, { appPassword: PASSWORD, appSecret: 'x', cookieSecure: false, trustProxy });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as net.AddressInfo;
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++)
+      codes.push((await fetch(`http://127.0.0.1:${port}/login`, { method: 'POST', redirect: 'manual', headers: { 'x-forwarded-for': header(i) }, body: new URLSearchParams({ password: 'wrong' }) })).status);
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    return codes.filter((c) => c === 429).length > 0;
+  };
+  assert.equal(await attempts(false, (i) => '10.0.0.' + i), true, 'made-up addresses');
+  assert.equal(await attempts(true, (i) => '10.0.0.' + i), false, 'visitors behind a proxy');
+  assert.equal(await attempts(true, (i) => `10.0.0.${i}, 203.0.113.7`), true, 'made-up address before the one the proxy adds');
+});
+
+test('accepting a run: checked with the settings it ended with, and a check that cannot run says so', async () => {
+  const db = new PGlite();
+  await migrate(db, (sql) => db.exec(sql));
+  let asked: unknown, answer: () => string[] = () => [];
+  const handler = plannerHandler(() => db as never, undefined, undefined, false, false, async (input) => ((asked = input.settings), answer()));
+  const server = http.createServer((req, res) => void handler(req, res));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as net.AddressInfo;
+  const call = async (action: string, fields: Record<string, unknown>) => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/planner`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...fields }) });
+    return { code: res.status, value: (await res.json()) as Record<string, any> };
+  };
+  try {
+    const made = await call('create', { name: 'T', operation: randomUUID(), state: emptyWorkspace() });
+    assert.equal(made.code, 200, JSON.stringify(made.value));
+    const term = made.value.term, job = randomUUID();
+    const enqueue = (settings: unknown, operation = job) => call('enqueue', { term, kind: 'courses', revision: 1, operation, settings });
+    assert.equal((await enqueue({ seconds: 5, keep: 'fill', fitAll: true }, randomUUID())).code, 400, 'a run that keeps the timetable cannot relax the rules');
+    // What Create timetable sends (frontend/src/site/run.ts).
+    const sent = { seconds: 600, engine: 'team', leaveOut: true, keep: 'fill', capacityMargin: 0, weights: { moved: 10 }, relaxations: { nonLectureStaff: true, teamLectures: true } };
+    assert.equal((await enqueue({ ...sent, leaveOut: 'yes' }, randomUUID())).code, 400);
+    const site = randomUUID();
+    assert.equal((await enqueue(sent, site)).code, 200);
+    assert.deepEqual((await db.query<{ settings: unknown }>('SELECT settings FROM defterdar.jobs WHERE id=$1', [site])).rows[0].settings, sent);
+    await call('cancel', { term, job: site });
+    assert.equal((await enqueue({ seconds: 5, fitAll: true })).code, 200);
+    const opened = (await call('open', { term })).value;
+    const used = { seconds: 5, relaxations: { allowOverflow: true } };
+    const result = { candidate: opened.state, metrics: {}, provenance: { effectiveSettings: used } };
+    await db.query("UPDATE defterdar.jobs SET status='ready',result=$2 WHERE id=$1", [job, JSON.stringify(result)]);
+    const saved = await call('save', { term, revision: 1, operation: randomUUID(), state: { ...opened.state, campuses: [{ name: 'New' }] } });
+    assert.equal(saved.code, 200, JSON.stringify(saved.value));
+    answer = () => { throw Error('python is missing'); };
+    const failed = await call('apply', { term, job, operation: randomUUID() });
+    assert.deepEqual([failed.code, failed.value.error], [503, 'The result could not be checked against your later changes. Try again.']);
+    answer = () => [];
+    assert.equal((await call('apply', { term, job, operation: randomUUID() })).code, 200);
+    assert.deepEqual(asked, used);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    await db.close();
+  }
+});
+
+test('a proctor named for a room that the exam has just left is a conflict, not a hidden name', () => {
+  const exam = { _id: 'E1', type: 'Final', course: 'CS101', demand: 60, duration: 120, date: '2027-01-04', start: '09:00', end: '11:00', classroom: 'R1', extraRooms: ['R2'], invigilator: '', roomDetails: [] };
+  const withExam = (change: object) => ({ ...emptyWorkspace(), exams: [{ ...exam, ...change }] }) as never;
+  const merged = (mine: object, theirs: object) => (mergeState(withExam({}), withExam(mine), withExam(theirs)) as never as { exams: (typeof exam)[] }).exams[0];
+  const named = { roomDetails: [{ room: 'R2', staff: 'p@x.invalid' }] };
+  assert.throws(() => merged({ extraRooms: [] }, named), /Another planner changed/);
+  assert.throws(() => merged(named, { extraRooms: ['R3'] }), /Another planner changed/);
+  assert.deepEqual(merged({ extraRooms: ['R2', 'R3'] }, named).roomDetails, named.roomDetails);
+});
+
+test('moves of two meetings of one class are never combined either', () => {
+  // Found by api-fuzz.test.ts: both saves were accepted and the class met twice at the same hour.
+  const second = { _id: 'm', day: 'TUESDAY', start: '08:40', end: '09:30', classroom: 'R1', fixedTime: false };
+  const merge = (mine: Record<string, unknown>, theirs: Record<string, unknown>) =>
+    (mergeState(withMeeting({ additionalMeetings: [second] }), withMeeting({ additionalMeetings: [second], ...mine }), withMeeting({ additionalMeetings: [second], ...theirs })) as never as { courses: { sections: Record<string, any>[] }[] }).courses[0].sections[0];
+  const moved = { additionalMeetings: [{ ...second, day: 'WEDNESDAY' }] };
+  assert.throws(() => merge({ day: 'WEDNESDAY' }, moved), { status: 409 });
+  assert.equal(merge(moved, { demand: 25 }).additionalMeetings[0].day, 'WEDNESDAY');
+  assert.equal(merge({ additionalMeetings: [{ ...second, fixedTime: true }] }, { day: 'MONDAY', start: '09:40', end: '10:30' }).additionalMeetings[0].fixedTime, true, 'a lock is not a move');
+});
+
+test('requests to the planner: one run ID in two semesters, and the rule an accepted exam plan was made with', async () => {
+  const db = new PGlite();
+  await migrate(db, (sql) => db.exec(sql));
+  const handler = plannerHandler(() => db as never, undefined, undefined, false);
+  const server = http.createServer((req, res) => void handler(req, res));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as net.AddressInfo;
+  const call = async (action: string, fields: Record<string, unknown>) => {
+    const res = await fetch(`http://127.0.0.1:${port}/api/planner`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...fields }) });
+    return { code: res.status, value: (await res.json()) as Record<string, any> };
+  };
+  try {
+    const create = async () => (await call('create', { name: 'T', operation: randomUUID(), state: emptyWorkspace() })).value.term;
+    const term = await create(), other = await create(), job = randomUUID();
+    const settings = { seconds: 5, avoidTeaching: true, fitAll: true, weights: { back_to_back: 3, empty_seats: 0.01, crowding: 1 } };
+    assert.equal((await call('enqueue', { term, kind: 'exams', revision: 1, operation: job, settings })).code, 200);
+    assert.equal((await call('enqueue', { term: other, kind: 'exams', revision: 1, operation: job, settings })).code, 409);
+    const { state } = (await call('open', { term })).value;
+    // "Relax the rules step by step" let exams overlap classes, so the plan does not keep that rule.
+    const result = { candidate: state, metrics: {}, provenance: { effectiveSettings: { ...settings, avoidTeaching: false } } };
+    await db.query("UPDATE defterdar.jobs SET status='ready',result=$2 WHERE id=$1", [job, JSON.stringify(result)]);
+    const applied = await call('apply', { term, job, operation: randomUUID() });
+    assert.deepEqual([applied.code, applied.value.state.modelInputs?.rules], [200, undefined]);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+    await db.close();
   }
 });

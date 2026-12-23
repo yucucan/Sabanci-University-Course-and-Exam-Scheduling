@@ -1,7 +1,7 @@
 import { data, days } from '../core/app.ts';
 import { allSessions, calendarsMeet, clock, configuredTeachingStarts, isScheduled, minutes, type Session, unavailableHours } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
-import { leadConflictsChecked, scheduleIssues, sessionStaff, staffName } from '../core/staff.ts';
+import { knownIssues, leadConflictsChecked, sessionStaff, staffName } from '../core/staff.ts';
 import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, unplacedMeetingDuration } from '../core/placement.ts';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import type { Classroom, Instructor } from '../../../shared/workspace.ts';
@@ -132,21 +132,26 @@ const groupStudents = (id: string) => {
 
 function describe(issue: Issue, byName: Map<string, Session[]>): Problem {
   const p = issue.text?.params || {};
-  const named = (value: unknown, day?: unknown, start?: unknown) => {
-    const list = byName.get(String(value)) || [];
+  // Two courses may use one section name: the first class named is in the course of the finding.
+  const own = (value: unknown) => {
+    const all = byName.get(String(value)) || [], here = all.filter((s) => s.courseIndex === issue.courseIndex);
+    return here.length ? here : all;
+  };
+  const named = (list: Session[], day?: unknown, start?: unknown) => {
     return list.find((s) => s.day === day && (start === undefined || (s.start < String(p.end || '99') && s.end > String(start)))) || list[0];
   };
   let sessions: Session[];
   if (p.session !== undefined) {
     const [name, meeting] = String(p.session).split(' · Meeting ');
-    sessions = (byName.get(name) || []).filter((s) => (meeting ? s.meetingIndex === Number(meeting) - 1 : true));
+    sessions = own(name).filter((s) => (meeting ? s.meetingIndex === Number(meeting) - 1 : true));
     // The meeting the finding is about, when only one of several has the fault.
     if (issue.title === 'Room capacity overflow') sessions = sessions.filter((s) => s.classroom === p.room);
     sessions = sessions.slice(0, 1);
   } else {
-    let a = named(p.a, p.day ?? p.dayA, p.start), b = named(p.b, p.day ?? p.dayB, p.start);
+    let a = named(own(p.a), p.day ?? p.dayA, p.start);
+    let b = named((byName.get(String(p.b)) || []).filter((s) => s !== a), p.day ?? p.dayB, p.start);
     if (a && b && a.day === b.day && !(a.start < b.end && b.start < a.end)) {
-      const pair = (byName.get(String(p.a)) || []).flatMap((x) => (byName.get(String(p.b)) || []).map((y) => [x, y])).find(([x, y]) => x.day === y.day && x.start < y.end && y.start < x.end);
+      const pair = own(p.a).flatMap((x) => (byName.get(String(p.b)) || []).filter((y) => y !== x).map((y) => [x, y])).find(([x, y]) => x.day === y.day && x.start < y.end && y.start < x.end);
       if (pair && (!p.day || pair[0].day === p.day)) [a, b] = pair;
     }
     sessions = [a, b].filter(Boolean);
@@ -200,13 +205,13 @@ function describe(issue: Issue, byName: Map<string, Session[]>): Problem {
 let last: { key: string; findings: Findings } | null = null;
 /** Everything wrong or worth a look, worked out once for each state of the workspace. */
 export function findings(): Findings {
-  const key = getLang() + JSON.stringify(data);
+  const state = JSON.stringify(data), key = getLang() + state;
   if (last?.key === key) return last.findings;
   const pool = allSessions();
   const byName = grouped(pool, (s) => [s.name]);
   const problems = new Map<string, Problem>();
   const advice: Advice[] = [];
-  for (const issue of scheduleIssues()) {
+  for (const issue of knownIssues(state)) {
     if (issue.title.startsWith('Unplaced session')) continue;
     // A class that waits for a place is listed as such; that it has no room or person yet is no conflict.
     if (issue.severity === 'error' && issue.title.startsWith('Missing ') && !describe(issue, byName).sessions.some(isScheduled)) continue;
@@ -242,10 +247,14 @@ export const duration = (s: Session) => (isScheduled(s) ? minutes(s.end) - minut
 export function fittingRooms(s: Session): Classroom[] {
   const need = sessionRoomRequirement(s.kind, s, data.courses[s.courseIndex]);
   const special = need && data.classroomTypes.some((x) => x.name === need) ? need : '';
-  return data.classrooms.filter((r) => r.capacity >= s.demand && (!special || r.type === special)).sort((a, b) => a.capacity - b.capacity);
+  const items = (value?: string | null) => String(value || '').split(';').map((v) => v.trim()).filter(Boolean);
+  const equipment = items(s.equipment);
+  return data.classrooms.filter((r) => r.capacity >= s.demand && equipment.every((v) => items(r.equipment).includes(v)) && (!special || r.type === special)).sort((a, b) => a.capacity - b.capacity);
 }
 const open = (entity: Classroom | Instructor, slot: { day: string; start: string; end: string }) =>
   !unavailableHours(entity, days.findIndex((d) => d.toUpperCase() === slot.day), slot.start, slot.end).length;
+/** The people whose hours a class has to respect: its assistants, and its lead unless assistants teach it. */
+const peopleOf = (s: Session) => sessionStaff(s).filter((p) => leadConflictsChecked(s) || staffName(p) !== s.instructor);
 /** Rooms free at a class's own time, the best fit first. */
 export function roomsAt(s: Session, day = s.day, start = s.start, end = s.end): Classroom[] {
   if (!day || !start || !end) return [];
@@ -259,7 +268,7 @@ export function freePlaces(s: Session, limit = 3): Place[] {
   const key = sessionKey(s);
   const rooms = fittingRooms(s);
   const own = rooms.find((r) => r.code === s.classroom);
-  const people = sessionStaff(s).filter(() => leadConflictsChecked(s));
+  const people = peopleOf(s);
   const dayIndex = (day: string) => days.findIndex((d) => d.toUpperCase() === day);
   const siblings = allSessions().filter((o) => o.name === s.name && sessionKey(o) !== key && isScheduled(o));
   const places: (Place & { cost: number })[] = [];
@@ -279,11 +288,13 @@ export function freePlaces(s: Session, limit = 3): Place[] {
 /** Starts, as "MONDAY-520", where the class can go in its own room (or a room given). */
 export function freeStarts(s: Session, room?: Classroom | null): Map<string, { day: string; start: string; end: string }> {
   const index = buildFastPlacementIndex(allSessions());
-  const people = sessionStaff(s).filter(() => leadConflictsChecked(s));
+  const people = peopleOf(s);
   const rooms = room ? [room] : fittingRooms(s);
+  const taken = new Set(allSessions().filter((o) => o.courseIndex === s.courseIndex && o.kind === s.kind && o.sessionIndex === s.sessionIndex && o.meetingIndex !== s.meetingIndex && isScheduled(o)).map((o) => o.day));
   const map = new Map<string, { day: string; start: string; end: string }>();
   for (const slot of configuredBlocks(duration(s))) {
     if (slot.day === s.day && slot.start === s.start) continue;
+    if (taken.has(slot.day)) continue;
     if (people.some((p) => !open(p, slot))) continue;
     const probe = probeSessionSlotFast(s, slot, rooms, index);
     if (probe.freeRooms.some((r) => open(r, slot))) map.set(slot.day + '-' + minutes(slot.start), slot);

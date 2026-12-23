@@ -11,7 +11,7 @@
     try {
       var theme = localStorage.getItem('defterdar-theme');
       if (theme === 'auto') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = ['dark', 'iznik', 'erguvan', 'lacivert', 'contrast'].indexOf(theme) === -1 ? 'light' : theme;
       if (localStorage.getItem('defterdar-lang') === 'en') document.documentElement.lang = 'en';
     } catch (_) {}
   </script>

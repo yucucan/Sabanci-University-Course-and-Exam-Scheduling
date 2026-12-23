@@ -99,7 +99,7 @@ function Frame({ page, children }: { page: string; children: ReactNode }) {
   useEffect(() => { const skip = document.querySelector('.skip-link'); if (skip) skip.textContent = T('Skip to the page'); });
   return (
     <>
-      {spine && createPortal(<Cover id={id} name={name} width={240} height={1800} options={{ big: 60, small: 70, whirl: 5 }} className="" />, spine)}
+      {spine && createPortal(<Cover id={id} name={name} width={240} height={1800} options={{ big: 60, small: 70, whirl: 5, strip: [60, 24] }} className="" />, spine)}
       {top && createPortal(<Top page={page} />, top)}
       {children}
     </>
@@ -122,7 +122,7 @@ function Top({ page }: { page: string }) {
       <div className="r1">
         <a className="logo" href="#overview">Defterdar</a>
         {s.online && <SemesterMenu s={s} onDialog={setDialog} />}
-        {run && <a className="plain running" href={run.kind === 'courses' ? '#timetable' : '#exams'}><i /> {run.kind === 'courses' ? T('Creating the timetable…') : T('Placing exams…')}</a>}
+        {run && <a className="plain running" href={run.kind === 'courses' ? '#timetable' : '#exams'} title={run.kind === 'courses' ? T('Creating the timetable…') : T('Placing exams…')}><i /> <span>{run.kind === 'courses' ? T('Creating the timetable…') : T('Placing exams…')}</span></a>}
         <SiteSearch />
         <button type="button" className="plain" disabled={!s.canUndo} onClick={() => void semesters.undo()}>{T('Undo')}</button>
         <ExportMenu name={s.name} />

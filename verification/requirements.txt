@@ -1,0 +1,2 @@
+# Only for the tests in this folder: the website and its Docker image do not need it.
+hypothesis==6.177.3

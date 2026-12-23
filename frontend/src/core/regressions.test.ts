@@ -1,7 +1,9 @@
 // Bugs found by the December 2026 frontend review. Each case is a small semester built for it; the
 // expected results are those of the website's solver checks (prototype/semester_check.py).
+import { fireEvent } from '@testing-library/react';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { boot } from '../test/boot.ts';
+import { one } from '../test/dom.ts';
 
 let app: typeof import('./app.ts');
 let ws: typeof import('./workspace.ts');
@@ -10,6 +12,8 @@ let review: typeof import('./placement.ts');
 let exams: typeof import('./exams.ts');
 let planning: typeof import('./planning.ts');
 let site: typeof import('../site/model.ts');
+let run: typeof import('../site/run.ts');
+let timetable: typeof import('../timetable/model.ts');
 beforeAll(async () => {
   await boot();
   app = await import('./app.ts');
@@ -19,6 +23,8 @@ beforeAll(async () => {
   exams = await import('./exams.ts');
   planning = await import('./planning.ts');
   site = await import('../site/model.ts');
+  run = await import('../site/run.ts');
+  timetable = await import('../timetable/model.ts');
 });
 
 type Fields = Record<string, unknown>;
@@ -145,7 +151,121 @@ describe('schedule checks agree with the solver', () => {
   });
 });
 
+/** Saves the edit dialog of a record with these fields changed. */
+function save(key: 'courses' | 'sections' | 'labs' | 'exams', index: number, parent: number | undefined, values: Record<string, string>) {
+  app.edit(key, index, parent);
+  const form = one<HTMLFormElement>('#edit-form');
+  for (const [name, value] of Object.entries(values)) (form.elements.namedItem(name) as HTMLInputElement).value = value;
+  fireEvent.submit(form);
+}
+const titles = () => site.findings().problems.map((p) => p.kind);
+const imported = (type: string, more: Fields = {}) => ({ sourceType: type, ...more });
+
+describe('labs taught by assistants', () => {
+  const labs = [lab('A1.L', imported('recitation', { start: '11:40', end: '12:30' })), lab('A1.M', imported('recitation', { day: 'TUESDAY', start: '08:40', end: '09:30', classroom: 'R2' }))];
+
+  test('saving a lab in its dialog leaves the policy of every lab as it was', () => {
+    semester([course('A1', [section('A1.A')], labs)]);
+    save('labs', 0, 0, { demand: '21' });
+    expect(app.data.courses[0].labs[0].demand).toBe(21);
+    expect(app.data.courses[0].labs[0].staffPolicy || '').toBe('');
+    expect(run.assistantsTeach()).toBe(true);
+  });
+
+  test('the page and a run check the lead of the same labs', () => {
+    // Labs of past semesters have no source type.
+    for (const source of [{}, { sourceType: 'recitation' }])
+      for (const policy of [undefined, 'Check Conflicts']) {
+        const other = lab('A2.N', { ...source, start: '13:40', end: '14:30', staffPolicy: policy });
+        semester([course('A1', [section('A1.A', { end: '09:30' })]), course('A2', [], [lab('A2.L', { ...source, end: '09:30', classroom: 'R2' }), other])]);
+        expect(titles().includes('Instructor overlap')).toBe(!run.assistantsTeach());
+        expect(run.assistantsTeach()).toBe(!policy);
+      }
+  });
+
+  test('free places of a lab respect the hours of its assistant', () => {
+    const away = Object.fromEntries([8, 9, 10, 11, 12, 13, 14, 15].map((h) => ['0-' + h, 'Unavailable']));
+    semester([course('A1', [], [lab('A1.L', { day: 'TUESDAY', staffPolicy: 'Coordinator Only', teachingAssistant: 'tiaa@x.edu' })])], {
+      instructors: [person('Ada', 'L'), { ...person('Tia', 'A', 'Teaching Assistant'), availability: away }],
+    });
+    const s = ws.allSessions()[0];
+    expect([...site.freeStarts(s).keys()].filter((k) => k.startsWith('MONDAY'))).toEqual([]);
+    expect(site.freePlaces(s, 99).filter((p) => p.day === 'MONDAY')).toEqual([]);
+  });
+});
+
+describe('problems a run would reject', () => {
+  test('two meetings of a class on one day', () => {
+    semester([course('A1', [section('A1.A', { end: '09:30', additionalMeetings: [{ day: 'TUESDAY', start: '12:40', end: '13:30', classroom: 'R1', blocks: 1 }] })])]);
+    const second = ws.allSessions()[1];
+    expect([...site.freeStarts(second).keys()].filter((k) => k.startsWith('MONDAY'))).toEqual([]);
+    expect(titles()).toEqual([]);
+    timetable.timetable.move(second, { day: 'MONDAY', start: '12:40', end: '13:30', room: 'R1' });
+    expect(titles()).toEqual(['Two meetings of a class on one day']);
+  });
+
+  test('a room without the equipment the class needs', () => {
+    semester([course('A1', [section('A1.A', { equipment: 'lab;projector' })])], { classrooms: [{ ...room('R1'), equipment: 'projector' }, { ...room('LAB'), equipment: 'projector;lab' }] });
+    expect(site.fittingRooms(ws.allSessions()[0]).map((r) => r.code)).toEqual(['LAB']);
+    expect(titles()).toEqual(['Room without the needed equipment']);
+  });
+
+  test('a recitation at the time of any lecture of its course', () => {
+    semester([course('A1', [section('A1.A'), section('A1.B', { day: 'TUESDAY' })], [lab('A1.L', { instructor: 'Bob M', classroom: 'R2' })])]);
+    expect(titles()).toEqual(['Linked lecture overlap']);
+  });
+
+  test('a group of courses from different halves of the term may share an hour', () => {
+    const halves = [{ fromDate: '2026-09-28', toDate: '2026-11-15' }, { fromDate: '2026-11-16', toDate: '2027-01-10' }];
+    const rule = { name: 'Year 1', type: 'Different Time', elements: 'A1, A2', enforcement: 'Hard', importance: 50, blockPolicy: 'Multi-Section Choice' };
+    const both = (dates: Fields[]) => semester([course('A1', [section('A1.A', dates[0])]), course('A2', [section('A2.A', { instructor: 'Bob M', classroom: 'R2', ...dates[1] })])], { standardRules: [rule] });
+    both(halves);
+    expect(errors()).toEqual([]);
+    both([{}, {}]);
+    expect(errors()).toHaveLength(1);
+  });
+
+  test('courses of one department and term may overlap, with a remark', () => {
+    const distributions = [{ term: 1, department: 'CS', percentage: 100 }];
+    semester([{ ...course('A1', [section('A1.A')]), distributions }, { ...course('A2', [section('A2.A', { instructor: 'Bob M', classroom: 'R2' })]), distributions }]);
+    expect(errors()).toEqual([]);
+    expect(staff.scheduleIssues().map((i) => i.title)).toContain('Student cohort clash (same department & term)');
+  });
+});
+
+test('a problem points at the class of its own course when two courses use one section name', () => {
+  semester([course('A1', [section('A')]), course('A2', [section('A', { instructor: 'Bob M', day: 'TUESDAY' })])], {
+    instructors: [person('Ada', 'L'), { ...person('Bob', 'M'), availability: { '1-8': 'Unavailable' } }],
+  });
+  expect(site.findings().problems.map((p) => p.sessions[0].course)).toEqual(['A2']);
+});
+
+test('a class made on the site and then shortened counts its hours again', () => {
+  semester([course('A1', [section('A1.A', open)])]);
+  timetable.timetable.move(ws.allSessions()[0], { day: 'MONDAY', start: '08:40', end: '10:30', room: 'R1' });
+  save('sections', 0, 0, { end: '09:30' });
+  expect(app.data.courses[0].sections[0]).toMatchObject({ end: '09:30', blocks: 1 });
+});
+
+test('imported classes may have a second teacher, or no teacher yet', () => {
+  semester([course('A1', [section('A1.A', imported('lecture', { teachingAssistant: 'bobm@x.edu' })), section('A1.B', imported('lecture', { instructor: '', day: 'TUESDAY' }))])]);
+  expect(app.data.courses[0].sections).toHaveLength(2);
+});
+
 describe('exams', () => {
+  test('a grading limit without a due date or grading days compares nothing', () => {
+    semester([course('A1', [])], { modelInputs: { exam: { maxGradingLoad: 5 } } });
+    expect(exams.examGradingViolation(exam('A1', { taCount: 1 }) as never, '2027-01-04')).toBeNull();
+  });
+
+  test('clearing the assistants of an imported exam clears them for the load too', () => {
+    semester([course('A1', [])], { exams: [exam('A1', { taCount: 2, assistantCount: 2 })] });
+    save('exams', 0, undefined, { taCount: '' });
+    expect(exams.examGradingViolation({ ...app.data.exams[0], minGradingDays: 1 } as never, '2027-01-04')).toBeNull();
+    app.data.modelInputs = { exam: { maxGradingLoad: 5 } } as never;
+    expect(exams.examGradingViolation({ ...app.data.exams[0], minGradingDays: 1 } as never, '2027-01-04')).toBeNull();
+  });
+
   const windowOf = (date: string, start: string, end: string, more: Fields = {}) => ({ type: 'Final', date, start, end, ...more });
 
   test('an empty assistant count falls back to the imported one', () => {
@@ -166,3 +286,81 @@ describe('exams', () => {
   });
 });
 
+
+describe('found by the review of December 23, 2026', () => {
+  const at = (day: string, hour: number, classroom = 'R1') => ({ day, start: `${two(hour)}:40`, end: `${two(hour + 1)}:30`, classroom });
+  const session = (name: string) => ws.allSessions().find((s) => s.name === name)!;
+  const free = (name: string, slot: Fields) =>
+    review.probeSessionSlotFast(session(name), slot as never, app.data.classrooms, review.buildFastPlacementIndex(ws.allSessions())).freeRooms.map((r) => r.code);
+
+  test('an imported class with two teachers, or none yet, can be moved and edited', () => {
+    semester([course('A1', [section('A1.A', { sourceType: 'lecture', teachingAssistant: 'bobm@x.edu' }), section('A1.B', { ...at('TUESDAY', 8), sourceType: 'lecture', instructor: '' })])]);
+    expect(errors().filter((title) => title.startsWith('Invalid'))).toEqual([]);
+    for (const name of ['A1.A', 'A1.B']) expect(timetable.timetable.move(session(name), { day: 'FRIDAY', start: name === 'A1.A' ? '08:40' : '12:40', end: name === 'A1.A' ? '10:30' : '13:30', room: 'R1' }), name).toBe(true);
+    save('sections', 0, 0, { demand: '21' });
+    expect(app.data.courses[0].sections[0]).toMatchObject({ demand: 21, day: 'FRIDAY', teachingAssistant: 'bobm@x.edu' });
+  });
+
+  test('an assistant needs the travel time between two buildings as well', () => {
+    semester([course('A1', [section('A1.A', { ...at('MONDAY', 8), teachingAssistant: 'tiaa@x.edu' })]), course('A2', [section('A2.A', { ...at('MONDAY', 9, 'R2'), instructor: 'Bob M', teachingAssistant: 'tiaa@x.edu' })])], {
+      buildings: [{ name: 'B', campus: 'C' }, { name: 'Z', campus: 'C' }], classrooms: [room('R1'), { ...room('R2'), building: 'Z' }],
+      buildingTravel: [{ from: 'B', to: 'Z', minutes: 20 }],
+    });
+    expect(errors()).toEqual(['Unreachable consecutive buildings (travel time)']);
+    expect(free('A2.A', at('MONDAY', 9))).toEqual(['R1']);
+  });
+
+  test('parallel lectures of one course are no conflict for the people who give them together', () => {
+    const parallel = (name: string, classroom: string) => section(name, { classroom, teachingAssistant: 'tiaa@x.edu', sourceType: 'lecture' });
+    semester([course('A1', [parallel('A1.A', 'R1'), parallel('A1.B', 'R2')])]);
+    expect(errors()).toEqual([]);
+    semester([course('A1', [parallel('A1.A', 'R1')]), course('A2', [parallel('A2.A', 'R2')])]);
+    expect(errors()).toContain('Teaching staff overlap');
+  });
+
+  test('a group of the Rules page keeps the only class of its kind apart, as a run does', () => {
+    const labs = [lab('A1.L', { ...at('MONDAY', 8, 'R2'), instructor: 'Cem K' }), lab('A1.R', { ...at('TUESDAY', 8, 'R2'), instructor: 'Cem K', activityType: 'Recitation' })];
+    semester([course('A1', [section('A1.A', at('FRIDAY', 8))], labs), course('A2', [section('A2.A', { ...at('MONDAY', 8), instructor: 'Bob M' })])], {
+      standardRules: [{ name: 'Y1', type: 'Different Time', elements: 'A1, A2', enforcement: 'Hard', importance: 50, blockPolicy: 'Multi-Section Choice' }],
+    });
+    expect(errors()).toEqual(['Academic block violation: Y1']);
+    expect(free('A2.A', at('TUESDAY', 8))).toEqual([]);
+    expect(free('A2.A', at('WEDNESDAY', 8))).not.toEqual([]);
+  });
+
+  test('a slash in a course code neither takes it out of its block nor survives a rename', () => {
+    semester([course('A/B 1', [section('A/B 1-0', { codes: 'A/B 1' })]), course('C1', [section('C1.A', { instructor: 'Bob M', classroom: 'R2' })])],
+      { modelInputs: { course: { tables: { academic_blocks: [{ block: 'P', course: 'A/B 1' }, { block: 'P', course: 'C1' }] } } } });
+    expect(errors()).toEqual(['Academic block violation: P']);
+    save('courses', 0, undefined, { code: 'A/B 2' });
+    expect(app.data.courses[0].sections[0].codes).toBe('A/B 2');
+  });
+
+  test('a group with a free combination is not called impossible because a course has many lectures', () => {
+    const lectures = Array.from({ length: 12 }, (_, i) => section('A1.' + i, at(week[Math.floor(i / 3)].toUpperCase(), 8 + (i % 3))));
+    const labs = Array.from({ length: 5 }, (_, i) => lab('A1.L' + i, { ...at('FRIDAY', 8 + i), instructor: 'Cem K' }));
+    semester([course('A1', lectures, labs), course('A2', [section('A2.A', { day: 'FRIDAY', start: '08:40', end: '12:30', classroom: 'R2', instructor: 'Bob M' })])]);
+    expect(planning.checkBlockCohortFeasibility(app.data, ['A1', 'A2']).feasible).toBe(true);
+  });
+
+  test('the room type a course asks for is a requirement, as in a run', () => {
+    semester([{ ...course('A1', [section('A1.A')]), classRequirements: 'Studio' }], { classroomTypes: [{ name: 'Lecture' }, { name: 'Studio' }] });
+    expect(errors()).toEqual(['Technical room requirement mismatch']);
+    semester([{ ...course('A1', [section('A1.A')]), classRequirements: 'Unknown here' }]);
+    expect(errors()).toEqual([]);
+  });
+
+  test('clearing the assistants in the panel of an imported exam clears both counts', async () => {
+    const { examFrom, formOf } = await import('../site/Exams.tsx');
+    const old = exam('A1', { taCount: 2, assistantCount: 2 }) as never;
+    const cleared = examFrom({ ...formOf(old), taCount: '' }, old);
+    semester([course('A1', [])], { modelInputs: { exam: { maxGradingLoad: 5 } } });
+    expect(exams.examGradingViolation({ ...cleared, minGradingDays: 1 }, '2027-01-04')).toBeNull();
+  });
+
+  test('a final after the day the grades are due is a problem', () => {
+    semester([course('A1', [])], { modelInputs: { exam: { gradingDeadline: '2027-01-04' } } });
+    expect(exams.examGradingViolation(exam('A1') as never, '2027-01-05')).toBeTruthy();
+    expect(exams.examGradingViolation(exam('A1') as never, '2027-01-04')).toBeNull();
+  });
+});

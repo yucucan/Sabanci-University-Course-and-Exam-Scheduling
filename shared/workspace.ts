@@ -84,6 +84,8 @@ export interface Session extends Row, Meeting {
   fromDate?: IsoDate;
   toDate?: IsoDate;
   additionalMeetings?: Meeting[];
+  /** What the room needs: "lab;projector". */
+  equipment?: string;
   /** Set on sessions created from a workbook (for example 'lecture'). */
   sourceType?: string;
   /** Weekly hours per meeting, such as "2+1"; a section without one follows its course's patterns. */

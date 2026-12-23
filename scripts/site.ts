@@ -25,6 +25,7 @@ export interface SiteOptions {
   appSecret?: string;
   cookieSecure?: boolean;
   requireAppPassword?: boolean;
+  trustProxy?: boolean;
 }
 
 const LOCAL_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$/i;
@@ -58,13 +59,14 @@ export function site(
   const feedback = feedbackHandler(
     () => db,
     () => secret,
-    Boolean(options?.allowRemoteHost),
+    Boolean(options?.trustProxy),
   );
   const appGate = createAppGate({
     password: options?.appPassword,
     secret: options?.appSecret,
     cookieSecure: options?.cookieSecure,
     required: options?.requireAppPassword,
+    trustProxy: options?.trustProxy,
   });
   const answer = async (req: IncomingMessage, res: ServerResponse) => {
     const [pathname, rawQuery = ''] = (req.url || '/').split('?');
@@ -102,7 +104,7 @@ export function site(
     }
     try {
       const body = await readFile(path.join(__dirname, '../frontend', filename));
-      res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff' });
+      res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin' });
       res.end(req.method === 'HEAD' ? undefined : body);
     } catch {
       res.writeHead(404).end();

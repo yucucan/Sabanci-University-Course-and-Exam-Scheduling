@@ -68,18 +68,30 @@ function examCohortIndex(){
   };
 }
 
-function examGradingViolation(exam: Exam, examDate?: string): string | null {
-  if (exam.type !== 'Final' || !examDate) return null;
+/** The assistants who grade an exam as they were entered ('' for none): the count of the form, or else the imported one. */
+export function examAssistantsEntered(exam: Exam): string {
   // The exam form saves an untouched count as ''.
   const counts: unknown[] = [exam.taCount, (exam as { assistantCount?: number }).assistantCount];
-  const ta = Number(counts.find((n) => n !== undefined && n !== null && n !== '') ?? 0);
+  return String(counts.find((n) => n !== undefined && n !== null && n !== '') ?? '');
+}
+export const examAssistants = (exam: Exam): number => Number(examAssistantsEntered(exam));
+/** The days for grading an exam of this date: up to the due date, or else the days it needs. Null: neither is known. */
+export function examGradingDays(exam: Exam, examDate: string): number | null {
+  const deadline = String(data.modelInputs?.exam?.gradingDeadline || '').trim();
+  if (deadline) return Math.round((Date.parse(deadline + 'T00:00:00Z') - Date.parse(examDate + 'T00:00:00Z')) / 86400000);
+  return Number(exam.minGradingDays ?? 0) || null;
+}
+
+function examGradingViolation(exam: Exam, examDate?: string): string | null {
+  if (exam.type !== 'Final' || !examDate) return null;
+  const ta = examAssistants(exam);
   const minDays = Number(exam.minGradingDays ?? 0);
   const examInputs = data.modelInputs?.exam;
   const deadline = String(examInputs?.gradingDeadline || '').trim();
   const maxLoad = Number(examInputs?.maxGradingLoad ?? 0);
-  const availDays = deadline
-    ? Math.round((Date.parse(deadline + 'T00:00:00Z') - Date.parse(examDate + 'T00:00:00Z')) / 86400000)
-    : minDays;
+  const availDays = examGradingDays(exam, examDate);
+  if (availDays === null) return null; // no due date and no number of days: no daily load to compare
+  if (deadline && availDays < 0) return t('notice.examNoGradingDays', { deadline });
   if (deadline && minDays > 0 && availDays < minDays) {
     return t('notice.examMinGradingDays', { days: availDays, required: minDays, deadline });
   }
