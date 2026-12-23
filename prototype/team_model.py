@@ -814,20 +814,22 @@ def fill_from_builtin(state, builtin, unplaced, settings, D):
     def clean():
         return set(verify_courses(state, settings)) | order_broken(state) | seats_short(state, D) <= baseline
 
-    # All at once first (usually clash-free, since the built-in timetable had no clash);
-    # otherwise one section at a time, keeping each that adds no clash.
-    saved = {r["name"]: put(r, theirs) for r, theirs in todo}
-    if not clean():
-        for r, _ in todo:
-            undo(r, saved[r["name"]])
-        saved = {}
-        for r, theirs in todo:
-            before = put(r, theirs)
-            if clean():
-                saved[r["name"]] = before
-            else:
-                undo(r, before)
-    return set(saved)
+    # All at once first (usually clash-free, since the built-in timetable had no clash); a group
+    # that clashes is halved until the sections that cause it are found. One at a time, a full
+    # term would need a check of the whole semester for each of hundreds of sections.
+    filled, groups = set(), [todo]
+    while groups:
+        group = groups.pop()
+        saved = [(r, put(r, theirs)) for r, theirs in group]
+        if clean():
+            filled |= {r["name"] for r, _ in group}
+            continue
+        for r, before in saved:
+            undo(r, before)
+        if len(group) > 1:
+            half = len(group) // 2
+            groups += [group[half:], group[:half]]
+    return filled
 
 
 def widen(sheets, D):

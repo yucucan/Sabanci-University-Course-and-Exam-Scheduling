@@ -67,6 +67,8 @@ this size), the run stops with a message that says so.
   like the model). The room of a start meeting is always allowed for it, also when
   `MAX_ROOM_CLASSES` would leave that room out; otherwise the start of a full term is
   incomplete, and completing it moves many other classes.
+* `LEAVE_OUT` (website) finds the fewest sections to leave out. Between equally good answers
+  it takes the one that moves the fewest meetings of the starting timetable.
 * If the start has no place for some meetings, a small repair model first frees only those
   sections, then their courses, then the sections that share their staff or blocks (and,
   for small cases, room classes). It completes the start before the main solve. If the

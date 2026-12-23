@@ -790,6 +790,45 @@ class LargeTerms(unittest.TestCase):
             result, built = self.built(state)
         self.assertEqual((built, result["metrics"]["changedMeetings"], check_workspace(state, result["candidate"])), ([False], 0, []))
 
+    def test_leaving_a_class_out_does_not_move_the_others(self):
+        # Eight hours for nine classes: seven have a place, and one of the other two finds the free hour.
+        state = workspace(8, [room("R1", 40)], [*(web(sec(f"C{i} 1-0", f"C{i} 1", staff=f"T{i}"), **on(8 + i)) for i in (0, 1, 2, 4, 5, 6, 7)),
+                                                *(sec(f"N{i} 1-0", f"N{i} 1", staff=f"S{i}") for i in range(2))], days=("Mon",))
+        found, solve = [], M.solve_stage1
+
+        def watch(D):
+            try:
+                return solve(D)
+            except M.LeftOut as best:
+                found.append(best)
+                raise
+
+        limit, M.REPAIR_MAX_VARS, M.solve_stage1 = M.REPAIR_MAX_VARS, 0, watch
+        try:
+            run(state, seconds=15)  # too short for the quick search, so the published timetable is the start
+        finally:
+            M.REPAIR_MAX_VARS, M.solve_stage1 = limit, solve
+        (best,) = found
+        self.assertEqual((len(best.sections), best.proven), (1, True))
+        self.assertEqual({s: best.where[s, 0][1] for s, _ in best.where if s[0] == "C"}, {f"C{i} 1-0": i for i in (0, 1, 2, 4, 5, 6, 7)})
+
+    def test_one_clash_does_not_mean_a_check_for_every_class_left_out(self):
+        import team_model
+
+        spots = [web(sec(f"C{i} 1-0", f"C{i} 1", staff=f"T{i}"), **on(8 + i // 20, f"R{i % 20}")) for i in range(60)]
+        full = workspace(3, [room(f"R{i}", 40) for i in range(20)], spots)
+        state = place(full, **{f"C{i}1_0": "- - - -" for i in range(60)})
+        rows(state)["C7 1-0"].update(on(8, "R3"))  # where C3 would go
+        left = {n: "" for n in rows(full) if n != "C7 1-0"}
+        checks, real = [], team_model.verify_courses
+        team_model.verify_courses = lambda *a, **k: checks.append(1) or real(*a, **k)
+        try:
+            filled = team_model.fill_from_builtin(state, full, left, {}, dict(blocks={}))
+        finally:
+            team_model.verify_courses = real
+        self.assertEqual((set(left) - filled, check_workspace(full, state)), ({"C3 1-0"}, []))
+        self.assertLessEqual(len(checks), 15)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1329,7 +1329,12 @@ def solve_stage1(D):
             out[s].UB = 0
         # Sabit saatli ve yayınlanmış şubeler daha değerli: önce ötekiler dışarıda kalır.
         locked, known_ = {s for s, _ in D["F"]}, {s for s, _ in D["pub"]}
-        m.setObjective(gp.quicksum((1 + 0.5 * (s in known_) + (s in locked)) * out[s] for s in S), GRB.MINIMIZE)
+        # Eşitlikte başlangıç programına en yakın olan seçilir; yoksa birkaç şube için bütün dönem
+        # baştan karılır ve asıl çözüme bunu düzeltecek süre kalmaz. Yer değiştirmelerin toplamı
+        # 0,4'ü geçmez, yani hiçbir şubenin dışarıda kalmasına değmez (ağırlıklar 0,5'in katı).
+        near = 0.4 / max(1, len(start_of))
+        m.setObjective(gp.quicksum((1 + 0.5 * (s in known_) + (s in locked)) * out[s] for s in S)
+                       + near * gp.quicksum(1 - x[key] for key in start_of.values()), GRB.MINIMIZE)
         # Yarım önerilen şubeler dışarıda başlar: böylece başlangıç programı tamdır ve çözücü
         # süre yetmese de en azından onu geri verir. Asıl çözüme de süre kalmalı.
         whole = {s for s in S if all((s, k) in start_of for k in range(len(K[s])))}
@@ -1347,7 +1352,8 @@ def solve_stage1(D):
             explain_failure(m, "Stage 1", sol)
         raise LeftOut([s for s in S if sol[out[s]] > 0.5],
                       {key[:2]: (key[2], key[3], D["class_rooms"][key[4]][0]) for key in xkeys if sol[x[key]] > 0.5},
-                      proven=sol.status == GRB.OPTIMAL)
+                      # alt sınır, bir şube eksiğinin (en az 0,5) mümkün olmadığını gösteriyorsa kanıtlıdır
+                      proven=sol.gap is not None and sol.obj * sol.gap < 0.5 - 0.4)
     proven = None        # çözücünün uygun bulduğu tam başlangıç programı
     if START_PROVEN and len(start_of) == len(A):
         proven = start_vars
