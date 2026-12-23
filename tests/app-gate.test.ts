@@ -90,6 +90,7 @@ test('APP_PASSWORD gate, /health endpoint, throttling, and remote Host allowlist
   // 3. Cloud mode with APP_PASSWORD set and appSecret omitted (random ephemeral secret):
   const TEST_PASSWORD = 'test-only-password-12345';
   const server = site(db, 'test-secret', undefined, undefined, false, {
+    trustProxy: true,
     allowRemoteHost: true,
     allowedHost: 'course-scheduling-dashboard.up.railway.app',
     appPassword: TEST_PASSWORD,

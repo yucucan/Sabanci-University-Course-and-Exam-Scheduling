@@ -88,8 +88,9 @@ describe('schedule checks', () => {
       cs.sections[0].staffPolicy = 'Team-Taught Pool';
       cs.sections[1].staffPolicy = 'Team-Taught Pool';
       const team = overlaps();
-      // A lab run by its coordinator does not hold the lead instructor.
+      // Labs hold their lead once one of them says so; a lab run by its coordinator does not.
       const cs202 = course('CS202');
+      cs202.labs[0].staffPolicy = 'Check Conflicts';
       Object.assign(cs202.labs[0], { day: cs202.sections[0].day, start: cs202.sections[0].start, end: cs202.sections[0].end });
       const coordinatorBefore = overlaps();
       cs202.labs[0].staffPolicy = 'Coordinator Only';

@@ -13,20 +13,27 @@ const described = (key: MessageKey, params: Record<string, string | number>) => 
 import { expose } from './expose.ts';
 
 /** What decides how a session's lead instructor is checked for clashes. */
-interface StaffedSession { course?: string; staffPolicy?: string; sourceType?: string }
+interface StaffedSession { course?: string; kind?: string; staffPolicy?: string; sourceType?: string }
 /** A session's teaching team: the lead by full name, the assistants by email. */
 interface TeamFields { instructor?: string; teachingAssistant?: string; learningAssistant?: string }
 
 const staffRoles: StaffRole[] = ['Instructor', 'Teaching Assistant', 'Learning Assistant'];
 const staffPolicies: StaffPolicy[] = ['Check Conflicts', 'Coordinator Only', 'Team-Taught Pool'];
-const effectiveStaffPolicy = (session: StaffedSession | null | undefined): string => session?.staffPolicy || (session?.sourceType && session.sourceType !== 'lecture' ? 'Coordinator Only' : 'Check Conflicts');
+/** Assistants teach the labs and recitations: their lead is not kept free for them. One switch for all of them
+ *  (Create timetable), which a run follows as well (site/run.ts, nonLectureStaff). */
+const assistantsTeach = (): boolean => !data.courses.some(c => c.labs.some(l => l.staffPolicy === 'Check Conflicts'));
+const effectiveStaffPolicy = (session: StaffedSession | null | undefined): string =>
+  session && (session.kind === 'Lab' || session.sourceType && session.sourceType !== 'lecture') && assistantsTeach() ? 'Coordinator Only' : session?.staffPolicy || 'Check Conflicts';
 const leadConflictsChecked = (session: StaffedSession): boolean => effectiveStaffPolicy(session) !== 'Coordinator Only';
+/** Two lectures of one course that the same people give at the same time, for one audience in two rooms: the
+ *  imported file says so by placing them so, and a run keeps it (teamLectures). 'Check Conflicts' says otherwise. */
+const givenTogether = (a: StaffedSession, b: StaffedSession): boolean => {
+  const lecture = (s: StaffedSession) => s.sourceType === 'lecture';
+  const pool = (s: StaffedSession) => effectiveStaffPolicy(s) === 'Team-Taught Pool';
+  return a.course === b.course && (pool(a) && pool(b) || !a.staffPolicy && !b.staffPolicy && lecture(a) && lecture(b));
+};
 const leadPairConflictsChecked = (a: StaffedSession, b: StaffedSession): boolean =>
-  leadConflictsChecked(a) && leadConflictsChecked(b) &&
-  !(a.course === b.course && (
-    (effectiveStaffPolicy(a) === 'Team-Taught Pool' && effectiveStaffPolicy(b) === 'Team-Taught Pool') ||
-    (!a.staffPolicy && !b.staffPolicy && a.sourceType === 'lecture' && b.sourceType === 'lecture')
-  ));
+  leadConflictsChecked(a) && leadConflictsChecked(b) && !givenTogether(a, b);
 
 const staffName = (person: { name: string; surname: string }) => person.name + ' ' + person.surname;
 const staffRole = (person: { role?: StaffRole }): StaffRole => person.role || 'Instructor';
@@ -54,7 +61,7 @@ schemas.instructors.splice(3, 0, {...f('role', 'staff.staffRole', 'select', staf
 for (const key of ['sections', 'labs'] as const) {
   const leadIdx = schemas[key].findIndex(spec => spec.key === 'instructor');
   schemas[key][leadIdx].label = 'common.leadInstructor';
-  schemas[key].splice(leadIdx + 1, 0, {...f('staffPolicy', 'staff.staffConflictPolicy', 'select', staffPolicies), optional: true, default: 'Check Conflicts', emptyLabel: 'staff.checkConflictsDefault'});
+  schemas[key].splice(leadIdx + 1, 0, {...f('staffPolicy', 'staff.staffConflictPolicy', 'select', staffPolicies), optional: true, emptyLabel: 'staff.checkConflictsDefault'});
   schemas[key].splice(2, 0,
     {...f('teachingAssistant', 'staff.teachingAssistant', 'select', 'teachingAssistantEmails'), optional: true},
     {...f('learningAssistant', 'staff.learningAssistant', 'select', 'learningAssistantEmails'), optional: true});
@@ -82,6 +89,12 @@ function sessionStaff(session: TeamFields): Instructor[] {
   return people;
 }
 
+/** The names of the people who have to be at both sessions. */
+function sharedStaff(a: Session, b: Session): string[] {
+  const team = (s: Session) => sessionStaff(s).filter(p => leadConflictsChecked(s) || staffName(p) !== s.instructor).map(staffName);
+  const there = team(b);
+  return team(a).filter(name => there.includes(name));
+}
 function sessionsForStaff(person: Instructor, scheduledOnly = false): Session[] {
   return (scheduledOnly ? scheduledSessions() : allSessions()).filter(session => sessionStaff(session).some(p => p.email === person.email));
 }
@@ -106,7 +119,7 @@ function staffWindow(person: Instructor, day: string, start: string, end: string
   const pool = preloaded || sessionsForStaff(person, true);
   const sessions = pool.filter(s => sessionKey(s) !== excludeKey && s.day === day && overlaps(minutes(start), minutes(end), minutes(s.start), minutes(s.end)) && !(staffAssignment(person, s) === 'Lead instructor' && !leadConflictsChecked(s)));
   const unavailable = unavailableHours(person,dayCodes().indexOf(day),start,end);
-  const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && calendarsMeet(a, b) && !(staffAssignment(person, a) === 'Lead instructor' && staffAssignment(person, b) === 'Lead instructor' && !leadPairConflictsChecked(a, b))));
+  const collision = sessions.some((a,i) => sessions.slice(i+1).some(b => overlaps(minutes(a.start), minutes(a.end), minutes(b.start), minutes(b.end)) && calendarsMeet(a, b) && !givenTogether(a, b)));
   return {sessions, busy: sessions.length > 0, blocked: unavailable.length > 0, free: !sessions.length && !unavailable.length, collision};
 }
 
@@ -138,7 +151,7 @@ function scheduleIssues(): Issue[] {
     for(const [field,role]of assistantFields){
       if(!session[field])continue;
       const person=byEmail.get(session[field]!);
-      if(!person||staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex});
+      if(!person||!session.sourceType&&staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex});
     }
     if(isScheduled(session)){
       const lead=byName.get(session.instructor||'');
@@ -159,7 +172,7 @@ function scheduleIssues(): Issue[] {
       assigned.slice(i+1).forEach(b=>{
         const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
-        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
+        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!givenTogether(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
       });
     });
     for(const day of dayList){
@@ -174,9 +187,9 @@ function scheduleIssues(): Issue[] {
 }
 
 export {
-  staffRoles, staffPolicies, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, staffName, staffRole,
+  staffRoles, staffPolicies, assistantsTeach, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, givenTogether, sharedStaff, staffName, staffRole,
   assistantFields, normalizeStaffData, optionLabel, sessionStaff, sessionsForStaff, staffAssignment, occupiedMinutes,
   staffWindow, validateStaffRecord, scheduleIssues,
 };
 // For the modules that load earlier (late.ts).
-expose({ leadConflictsChecked, leadPairConflictsChecked, staffRole, normalizeStaffData, validateStaffRecord });
+expose({ leadConflictsChecked, leadPairConflictsChecked, sharedStaff, staffRole, normalizeStaffData, validateStaffRecord });

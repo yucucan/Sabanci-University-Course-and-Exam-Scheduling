@@ -80,6 +80,8 @@ function examGradingViolation(exam: Exam, examDate?: string): string | null {
   const availDays = deadline
     ? Math.round((Date.parse(deadline + 'T00:00:00Z') - Date.parse(examDate + 'T00:00:00Z')) / 86400000)
     : minDays;
+  if (!deadline && !(minDays > 0)) return null; // no due date and no number of days: no daily load to compare
+  if (deadline && availDays < 0) return t('notice.examNoGradingDays', { deadline });
   if (deadline && minDays > 0 && availDays < minDays) {
     return t('notice.examMinGradingDays', { days: availDays, required: minDays, deadline });
   }

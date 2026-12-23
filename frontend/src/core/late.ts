@@ -3,9 +3,10 @@
 // window, where every module puts its names (expose.ts). This gives those calls their types.
 import type { Instructor, RecordKey, StaffRole, Workspace } from '../../../shared/workspace';
 import type { FormRecord } from './app.ts';
+import type { Session } from './workspace.ts';
 
 /** Who leads a session's teaching team and how strictly their clashes are checked. */
-interface StaffedSession { course?: string; staffPolicy?: string; sourceType?: string }
+interface StaffedSession { course?: string; kind?: string; staffPolicy?: string; sourceType?: string }
 /** Whether the sections of an academic block leave every student a clash-free combination. */
 export interface CohortCheck {
   feasible: boolean;
@@ -32,6 +33,7 @@ interface Later {
   leadConflictsChecked(session: StaffedSession): boolean;
   leadPairConflictsChecked(a: StaffedSession, b: StaffedSession): boolean;
   normalizeStaffData(workspace: Workspace): Workspace;
+  sharedStaff(a: Session, b: Session): string[];
   validateStaffRecord(record: FormRecord, key: RecordKey, index?: number, parent?: number): string;
   // planning.ts
   normalizePlanningData(workspace: Workspace): Workspace;

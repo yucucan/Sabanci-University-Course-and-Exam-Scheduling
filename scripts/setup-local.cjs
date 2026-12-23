@@ -29,7 +29,7 @@ try {
     if (!chosen) throw Error('Install Python 3.11 or newer with the venv module, or set PYTHON_BIN.');
     run(chosen[0], [...chosen[1], '-m', 'venv', '.venv']);
   }
-  run(envPython, ['-m', 'pip', 'install', '-r', 'prototype/requirements.txt']);
+  run(envPython, ['-m', 'pip', 'install', '-r', 'prototype/requirements.txt', '-r', 'verification/requirements.txt']);
   // Run through npm (npm run setup:local) npm_execpath points at npm's script; run directly, use npm itself.
   if (process.env.npm_execpath) run(process.execPath, [process.env.npm_execpath, 'ci']);
   else {

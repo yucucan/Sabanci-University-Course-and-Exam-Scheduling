@@ -170,6 +170,8 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={async (e) => {
         e.preventDefault();
         setAssistantsTeach(teach);
+        // Whether Gurobi is ready decides what is asked for.
+        if (!solver) await checkSolver();
         if (await semesters.run('courses', courseRun(mode, { minutes: Number(minutesMax), margin: Number(margin) }))) { onClose(); notify(T('Creating the timetable. You can keep working.')); }
       }}>
         <fieldset style={{ margin: '20px 0 14px' }}>

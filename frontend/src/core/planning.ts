@@ -1,6 +1,6 @@
 /* Faculty intake and constraint catalogue aligned with Sabancı University scheduling workflow and Project #467 MIP model. */
 import { clone, courseIsEnabled, data, f, notify, persist, render, schemas, titles } from './app.ts';
-import { BLOCK_TEAM_RULE, checkpoint, isScheduled, minutes } from './workspace.ts';
+import { BLOCK_TEAM_RULE, calendarsMeet, checkpoint, isScheduled, minutes } from './workspace.ts';
 
 import type { BlockPolicy, Constraint, CourseClashWeight, Lab, Section, SoftConstraint, Workspace } from '../../../shared/workspace';
 import type { FieldSpec, FormRecord } from './app.ts';
@@ -60,7 +60,8 @@ for (const key of ['hardConstraints','softConstraints'] as const) {
 for(const key of ['standardRules','orderRules'] as const)schemas[key].push({...f('enforcement','rules.constraintStrength','select',['Hard','Soft']),default:'Hard'},{...f('importance','rules.softImportance0100','number'),max:100,default:50});
 schemas.standardRules.push({...f('blockPolicy','rules.blockOverlapPolicy','select',['All-Pairs','Multi-Section Choice','Lectures Only','Soft (Weighted)','Off']),optional:true,default:'All-Pairs',emptyLabel:'rules.allPairsDefault'});
 
-interface Interval { day: string; start: number; end: number }
+/** `on`: the record it belongs to, for its teaching dates and weeks. */
+interface Interval { day: string; start: number; end: number; on: Section | Lab }
 function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck {
   const tokenSet = new Set((tokens || []).map(t => String(t).trim()).filter(Boolean));
   const matchedCourses = (workspace.courses || []).filter(c =>
@@ -68,9 +69,10 @@ function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): Co
   );
   const intervalsOf = (rec: Section | Lab): Interval[] => [rec, ...(rec.additionalMeetings || [])]
     .filter(isScheduled)
-    .map(m => ({day: m.day!, start: minutes(m.start!), end: minutes(m.end!)}));
+    .map(m => ({day: m.day!, start: minutes(m.start!), end: minutes(m.end!), on: rec}));
   const intervalsOverlap = (listA: Interval[], listB: Interval[]) =>
-    listA.some(a => listB.some(b => a.day === b.day && a.start < b.end && b.start < a.end));
+    listA.some(a => listB.some(b => a.day === b.day && a.start < b.end && b.start < a.end &&
+      calendarsMeet({...a.on, day: a.day}, {...b.on, day: b.day})));
 
   const courseBundles: {code: string, bundles: {label: string, intervals: Interval[]}[]}[] = [];
   for (const c of matchedCourses) {
@@ -78,27 +80,23 @@ function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): Co
     const labs = c.labs.filter(l => isScheduled(l) || (l.additionalMeetings || []).some(isScheduled));
     if (!lecs.length && !labs.length) continue;
     // Sections with identical meeting times are interchangeable for a student: keep one of each timing.
-    const timing = (ints: Interval[]) => ints.map(i => i.day + i.start + '-' + i.end).sort().join('|');
+    const timing = (ints: Interval[]) => ints.map(i => [i.day, i.start, i.end, i.on.fromDate, i.on.toDate, (i.on as Lab).weekAnchor].join('-')).sort().join('|');
     const distinct = <R extends Section | Lab>(records: R[]) => {
       const seen = new Set<string>();
       return records.filter(r => { const t = timing(intervalsOf(r)); if (seen.has(t)) return false; seen.add(t); return true; });
     };
     const bundles: {label: string, intervals: Interval[]}[] = [];
     if (lecs.length && labs.length) {
-      // Every lecture timing gets its own share of lab options, so later lectures are never left out.
-      const perLecture = Math.max(4, Math.floor(48 / Math.max(1, distinct(lecs).length)));
       const seen = new Set<string>();
       for (const lec of lecs) {
         const lecInts = intervalsOf(lec);
         const compatLabs = distinct(labs.filter(l => (!l.linkedSection || l.linkedSection === lec.name) && !intervalsOverlap(lecInts, intervalsOf(l))));
-        let taken = 0;
         for (const lab of compatLabs) {
           const ints = [...lecInts, ...intervalsOf(lab)];
           const t = timing(ints);
           if (seen.has(t)) continue;
           seen.add(t);
           bundles.push({label: `${lec.name}+${lab.name}`, intervals: ints});
-          if (++taken >= perLecture) break;
         }
       }
     } else if (lecs.length) {

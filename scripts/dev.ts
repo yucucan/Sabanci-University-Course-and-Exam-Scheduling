@@ -98,6 +98,8 @@ async function main() {
       appSecret: process.env.SECRET_KEY || undefined,
       cookieSecure: process.env.SESSION_COOKIE_SECURE !== '0',
       requireAppPassword: cloudMode,
+      // Railway's edge adds the visitor's address to the request; so must any other proxy named here.
+      trustProxy: Boolean(process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_PUBLIC_DOMAIN) || process.env.TRUST_PROXY === '1',
     },
   );
   const workerStop = new AbortController();

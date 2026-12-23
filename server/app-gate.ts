@@ -14,6 +14,8 @@ export interface AppGateOptions {
   secret?: string;
   cookieSecure?: boolean;
   required?: boolean;
+  /** A proxy in front adds the visitor's address to X-Forwarded-For. Without one, anybody can write that header. */
+  trustProxy?: boolean;
 }
 
 const esc = (value: string) =>
@@ -36,7 +38,8 @@ function safeNextPath(raw: string | null): string {
   }
 }
 
-function clientIp(req: IncomingMessage): string {
+export function clientAddress(req: IncomingMessage, trustProxy = false): string {
+  if (!trustProxy) return req.socket.remoteAddress || 'unknown';
   const forwarded = req.headers['x-forwarded-for'];
   const raw = Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded;
   const parts = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
@@ -322,7 +325,7 @@ export function createAppGate(options: AppGateOptions = {}) {
         return true;
       }
       if (method === 'POST') {
-        const ip = clientIp(req);
+        const ip = clientAddress(req, options.trustProxy);
         const tooMany = () => {
           res.writeHead(429, gateHeaders({ 'content-type': 'text/html; charset=utf-8' }));
           res.end(loginHtml(nextPath, 'Too many attempts. Try again in a few minutes.', false, inEnglish(req)));

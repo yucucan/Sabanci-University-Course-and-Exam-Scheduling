@@ -53,6 +53,7 @@ export const site = {
   'exams': 'sınav',
   'Two files were downloaded: courses and exams.': 'İki dosya indirildi: dersler ve sınavlar.',
   '{n} midterm exams are only in the exam list and the backup.': '{n} ara sınav yalnızca sınav listesinde ve yedekte var.',
+  '{a} and {b} both have a section called {name}. Give them different names, then download again.': '{a} ve {b} derslerinin ikisinde de {name} adlı bir şube var. Farklı adlar verip yeniden indirin.',
   'The Excel file was downloaded.': 'Excel dosyası indirildi.',
   'Exam': 'Sınav',
   'Type': 'Tür',

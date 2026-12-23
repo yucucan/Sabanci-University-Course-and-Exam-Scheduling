@@ -25,6 +25,7 @@ export interface SiteOptions {
   appSecret?: string;
   cookieSecure?: boolean;
   requireAppPassword?: boolean;
+  trustProxy?: boolean;
 }
 
 const LOCAL_HOST_RE = /^(127\.0\.0\.1|localhost|\[::1\])(:[0-9]+)?$/i;
@@ -58,13 +59,14 @@ export function site(
   const feedback = feedbackHandler(
     () => db,
     () => secret,
-    Boolean(options?.allowRemoteHost),
+    Boolean(options?.trustProxy),
   );
   const appGate = createAppGate({
     password: options?.appPassword,
     secret: options?.appSecret,
     cookieSecure: options?.cookieSecure,
     required: options?.requireAppPassword,
+    trustProxy: options?.trustProxy,
   });
   const answer = async (req: IncomingMessage, res: ServerResponse) => {
     const [pathname, rawQuery = ''] = (req.url || '/').split('?');

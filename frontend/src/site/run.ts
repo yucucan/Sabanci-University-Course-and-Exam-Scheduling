@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { data, persist, render } from '../core/app.ts';
 import { checkpoint } from '../core/workspace.ts';
 import { semesters } from '../core/shared.ts';
+import { assistantsTeach } from '../core/staff.ts';
 import type { RunMode, RunSettings } from '../core/semester-types.ts';
 import { siteRules, type Level, type SiteRules } from './model.ts';
 
@@ -9,21 +10,26 @@ import { siteRules, type Level, type SiteRules } from './model.ts';
 
 export interface Solver { ready: boolean; reason: string; checked: Date }
 let solver: Solver | null = null;
-let checking = false;
+let checking: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 /** Asks the server whether Gurobi can plan here; `fresh` checks again instead of using a recent answer. */
-export async function checkSolver(fresh = false) {
-  if (checking || !semesters.snapshot().online) return;
-  checking = true;
-  listeners.forEach((l) => l());
+export function checkSolver(fresh = false): Promise<void> {
+  if (!semesters.snapshot().online) return Promise.resolve();
+  if (!checking) {
+    checking = ask(fresh);
+    listeners.forEach((l) => l());
+  }
+  return checking;
+}
+async function ask(fresh: boolean) {
   const status = await fetch('/api/solver' + (fresh ? '?fresh=1' : '')).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   solver = { ready: Boolean(status?.ready), reason: status?.reason || (status ? '' : 'missing'), checked: new Date() };
-  checking = false;
+  checking = null;
   listeners.forEach((l) => l());
 }
 export function useSolver(): { solver: Solver | null; checking: boolean } {
   const value = useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => solver);
-  const busy = useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => checking);
+  const busy = useSyncExternalStore((l) => { listeners.add(l); return () => void listeners.delete(l); }, () => Boolean(checking));
   return { solver: value, checking: busy };
 }
 
@@ -59,8 +65,7 @@ export function courseRun(mode: RunMode, options: { minutes: number; margin: num
   };
 }
 
-/** Assistants teach the labs and recitations: their lead is not kept free for them. */
-export const assistantsTeach = () => !data.courses.some((c) => c.labs.some((l) => l.staffPolicy === 'Check Conflicts'));
+export { assistantsTeach };
 export function setAssistantsTeach(on: boolean) {
   if (on === assistantsTeach()) return;
   checkpoint();
