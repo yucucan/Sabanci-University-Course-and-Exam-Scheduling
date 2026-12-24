@@ -15,7 +15,7 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from fractions import Fraction
-from itertools import combinations
+from itertools import combinations, zip_longest
 from types import SimpleNamespace
 
 from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
@@ -831,8 +831,8 @@ def check_export(semester, courses=None, exams=None, settings=None, rules=None):
       X20 rooms and seats
     Exams, file alone: X21 start of a period, X22 room twice, X23 seats
     Midterms, file = semester: X24 the three sheets are there when they should be, and only then, X25 midterms listed,
-      X26 students and duration, X27 days and their hours, X28 schedule listed, X29 its place and students
-    Midterms, file alone: X30 inside the hours of its day, X31 room twice (also with a final), X32 seats,
+      X26 students and duration, X27 periods, X28 schedule listed, X29 its place and students
+    Midterms, file alone: X30 inside one period, X31 room twice (also with a final), X32 seats,
       X33 two of one course closer than midterm_gap_days
     """
     import openpyxl  # the only use outside the standard library
@@ -1041,20 +1041,15 @@ def _midterm_file(out, sem, sheets, exams, finals, seats, r):
         _same_list(out, "X25", "midterm", midterms, info)
         _exam_data(out, "X26", info, midterms)
     if "midterm_slots" in sheets:
-        inside, wanted = defaultdict(list), defaultdict(list)
-        for x in sheets["midterm_slots"]:
-            inside[day_number(x.get("date"))].append((minutes(x.get("start")), minutes(x.get("end")), text(x.get("date"))[:10]))
-        for x in rows(sem.raw, "examWindows"):
-            if key(x.get("type")) == "midterm":
-                wanted[day_number(x.get("date"))].append((minutes(x.get("start")), minutes(x.get("end")), text(x.get("date"))[:10]))
-        label = lambda days: {d: w[0][2] for d, w in days.items()}
-        _same_list(out, "X27", "midterm day", label(wanted).values(), [day for w in inside.values() for _, _, day in w])
-        for d in wanted:
-            open_, close = (pick([w[i] for w in wanted[d] if w[i] is not None], default=None) for i, pick in ((0, min), (1, max)))
-            if d in inside and inside[d][0][:2] != (open_, close):
-                day, a, b = label(wanted)[d], *inside[d][0][:2]
-                out.add("X27", f"midterms on {day} are from {clock(a) or '?'} to {clock(b) or '?'} in the file, from {clock(open_)} to {clock(close)} in the semester",
-                        (day,), day=day, start=a, end=b)
+        inside = _periods(sheets["midterm_slots"])
+        wanted = _periods(x for x in rows(sem.raw, "examWindows") if key(x.get("type")) == "midterm")
+        for d in dict.fromkeys([*wanted, *inside]):
+            lost, extra = (list((Counter(x) - Counter(y)).elements()) for x, y in ((wanted[d], inside[d]), (inside[d], wanted[d])))
+            for was, now in zip_longest(lost, extra):  # one that is lost and one that is new on a date: its hours were changed
+                a, b, day = now or was
+                hours = lambda w: f"{clock(w[0]) or '?'}-{clock(w[1]) or '?'}"
+                message = f"is {hours(now)} in the file, {hours(was)} in the semester" if now and was else f"{hours(was)} is missing" if was else f"{hours(now)} is not in the semester"
+                out.add("X27", f"the period for midterms on {day or 'a blank date'} {message}", (day,), day=day, start=a, end=b)
     if "midterm_schedule" not in sheets:
         return
     lines, placed = _midterm_lines(sheets["midterm_schedule"]), {n: e for n, e in midterms.items() if e.placed}
@@ -1062,7 +1057,7 @@ def _midterm_file(out, sem, sheets, exams, finals, seats, r):
     held = _schedule(out, lines, info, placed, seats, ("X29", "X32"))
     for h in held if inside is not None else ():
         if None in (h.date, h.start) or not any(None not in (a, b) and a <= h.start and h.end <= b for a, b, _ in inside.get(h.date, ())):
-            out.add("X30", f"{h.name} is not inside the hours of a midterm day", (h.name,), rooms=h.rooms, **h.at)
+            out.add("X30", f"{h.name} is not inside a period for midterms", (h.name,), rooms=h.rooms, **h.at)
     _rooms_twice(out, "X31", [*combinations(held, 2), *((a, b) for a in finals for b in held)])
     by_course = defaultdict(list)  # the file has no course: it comes from the semester, else the exam's name stands for it
     for h in held:
@@ -1073,6 +1068,14 @@ def _midterm_file(out, sem, sheets, exams, finals, seats, r):
             if course and b.date - a.date < r["midterm_gap_days"]:
                 out.add("X33", f"{a.name} and {b.name} are midterms of {course} {b.date - a.date} days apart, at least {r['midterm_gap_days']}",
                         (a.name, b.name), rooms=b.rooms, **b.at)
+
+
+def _periods(lines):
+    """{day number: [(start, end, date as written)]}, in order of time."""
+    found = defaultdict(list)
+    for x in lines:
+        found[day_number(x.get("date"))].append((minutes(x.get("start")), minutes(x.get("end")), text(x.get("date"))[:10]))
+    return defaultdict(list, {d: sorted(w, key=lambda p: (p[0] or 0, p[1] or 0)) for d, w in found.items()})
 
 
 def _midterm_names(pairs):

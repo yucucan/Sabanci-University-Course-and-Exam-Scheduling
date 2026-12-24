@@ -1204,10 +1204,31 @@ class Export(Case):
         self.e["midterm_slots"].pop()
         self.put(self.e, "midterm_slots", 3, end="20:00")
         self.one(self.check(), "X27", ("2027-01-25",), "2027-01-25", "08:40", "20:00")
-        # two windows on one date are one row
+
+    def two_periods(self):
+        """25 January: 08:40-12:00 and 14:00-20:00."""
         self.s["examWindows"][2]["end"] = "12:00"
         self.s["examWindows"].append({"type": "Midterm", "date": "2027-01-25", "start": "14:00", "end": "20:00"})
+        self.e["midterm_slots"][3:] = [("2027-01-25", "14:00", "20:00"), ("2027-01-25", "08:40", "12:00")]  # in any order
+
+    def test_X27_two_periods_on_one_date(self):
+        self.two_periods()
         self.none(self.check())
+        self.put(self.e, "midterm_slots", 3, start="13:00")
+        self.one(self.check(), "X27", ("2027-01-25",), "2027-01-25", "13:00", "20:00")
+        self.e["midterm_slots"].pop(3)
+        self.one(self.check(), "X27", ("2027-01-25",), "2027-01-25", "14:00", "20:00")
+        self.e["midterm_slots"][3] = ("2027-01-25", "08:40", "20:00")  # one row from the first start to the last end
+        self.assertEqual([v.rule for v in self.check()], ["X27", "X27"])
+
+    def test_X30_two_periods_on_one_date(self):
+        self.two_periods()
+        for start in ("10:00", "14:00", "18:00"):
+            self.midterm_at(3, "2027-01-25", start, "R1", "R2")
+            self.none(self.check())
+        for start in ("11:00", "12:00", "13:00"):  # between the periods or partly in one
+            self.midterm_at(3, "2027-01-25", start, "R1", "R2")
+            self.one(self.check(), "X30", ("MAT 1 midterm 2",), "2027-01-25", start)
 
     def test_X28_midterm_schedule(self):
         lost = self.e["midterm_schedule"].pop()
