@@ -78,9 +78,9 @@ Midterm sheets:
 | X24 | All three sheets are there as soon as the semester has one exam or one row of `examWindows` of type Midterm, also a sheet that then has only its first row; without both, none is there, not even an empty one. "An imported file may leave them out" is not about a downloaded one. A missing or superfluous sheet is reported once and not looked at any further. |
 | X25, X28 | A midterm is known by `exam` and `number`. One without a `number` in the semester is expected with its position among the midterms of its course, in the order of `exams` (1, 2, ...); a blank `number` in the file is a fault. |
 | X26 | As X17: `hours` may be rounded to a minute; `teaching_assistants` is not compared. |
-| X27 | One row for each date. Several windows on one date make one row, from the earliest start to the latest end; a gap between them, and the two period flags, cannot be seen in the file. |
+| X27 | Each Midterm row of `examWindows` is one row, compared by date, start and end; a day may have several. A period that is missing and one that is new on the same date are reported together, as changed hours. The two period flags cannot be seen in the file. |
 | X28 | "When no exam has a time, the imported rows stay" is said of `model_schedule` only. `midterm_schedule` has exactly the midterms with a date, so no row when none has one. |
-| X30 | The end is `start` plus `hours` of the sheet `midterms`; when the midterm is not listed there only its start is judged. |
+| X30 | The whole midterm lies inside one period; two that touch are not joined. The end is `start` plus `hours` of the sheet `midterms`; when the midterm is not listed there only its start is judged. |
 | X31 | Two midterms, and a midterm and a final of `model_schedule` (only when finals have dates). Two finals are X22. |
 | X32 | As X23: every room is in `exam_rooms` and together they have the seats. |
 | X33 | The sheets have no course: it comes from the semester, else the same `exam` means the same course. Exactly `midterm_gap_days` is allowed (E14). |

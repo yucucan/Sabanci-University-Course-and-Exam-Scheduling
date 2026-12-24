@@ -1069,8 +1069,7 @@ def solve_stage1(D):
                     for h in range(t, t + K[s][k]):
                         there.setdefault((i, d, h, c[4]), []).append((s, x[key]))
         for i, secs in busy_staff.items():
-            alone = all(meet(D, a, b, "hoca") for j, a in enumerate(secs) for b in secs[j + 1:]) and not any(
-                i == person for _, person in D["at_once"])
+            alone = all(meet(D, a, b, "hoca") for j, a in enumerate(secs) for b in secs[j + 1:])
             for (p, q), pairs in D["near"].items():
                 for d in DAYS:
                     for h1, h2 in pairs:

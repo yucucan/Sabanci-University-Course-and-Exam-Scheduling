@@ -292,6 +292,14 @@ class Published(unittest.TestCase):
             self.assertEqual(got[0], 0)
 
 
+    def test_a_published_class_stays_when_one_must_go(self):
+        for a, b in ((A, B), (B, A)):
+            was = [dict(section=a["section"], meeting=1, day="Mon", slot=0, room="R1")]
+            with self.subTest(a["section"]), model(("Mon",), dict(moved=10, room=5), LEAVE_OUT=True, KEEP_PUBLISHED=True), self.assertRaises(M.LeftOut) as caught:
+                M.run_model(data(book(1, [R1], [A, B], published_meetings=was)))
+            self.assertEqual(list(caught.exception.sections), [b["section"]])
+
+
 class Start(unittest.TestCase):
     """The start that a run is given: what breaks a rule is dropped from it, everything else is used."""
 
