@@ -52,6 +52,7 @@ def tiny(old, new):
 def varied(old, new):
     yield "semesters tried", old["semesters"], new["semesters"], old["semesters"] == new["semesters"]
     yield "semesters where the planner is wrong", len(old["wrong"]), len(new["wrong"]), not new["wrong"]
+    yield "semesters with more left out than needed", len(old["more"]), len(new["more"]), None
 
 
 def past(old, new):

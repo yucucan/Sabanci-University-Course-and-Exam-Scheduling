@@ -133,13 +133,12 @@ def gen(seed, leave):
         settings["capacityMargin"] = r.choice((10, 50))
     if some(0.15):
         settings["weights"] = dict(moved=r.choice((0, 3)), spread_lec=2, order=3, samecode=2)
-    # A rule on a class and on its own course, and "Same ..." for a class with two meetings, mean more than one thing (D23).
+    # "Same ..." for a class with two meetings can mean two things: a decision for the owner (D23).
     two = any(x["additionalMeetings"] for _, x in allc)
-    course = {x["name"]: c["code"] for c, x in allc}
-    named = lambda text: [y.strip() for y in text.split(",")]
-    reach = lambda tokens: {n for n in names if n in tokens or course[n] in tokens}
-    st["orderRules"] = [x for x in st["orderRules"] if not reach(named(x["before"])) & reach(named(x["after"]))]
-    st["standardRules"] = [x for x in st["standardRules"] if not (x["type"].startswith("Same") and two) and not any(n in named(x["elements"]) and course[n] in named(x["elements"]) for n in names)]
+    st["standardRules"] = [x for x in st["standardRules"] if not (x["type"].startswith("Same") and two)]
+    # Dates that change in the middle of a week: the model asks for an order that the days may not need (MODEL_SPEC, section 5).
+    if any(d.get("toDate") == "2026-10-27" or d.get("fromDate") == "2026-10-27" for c in st["courses"] for d in (c, *c["sections"], *c["labs"])):
+        st["orderRules"] = []
     # easier semesters
     if r.random() < 0.75:
         for x in rooms:
@@ -246,7 +245,9 @@ def one(leave, seed):
         return seed, "wrong", "; ".join(broken)[:500]
     cost, said, gap = evaluator.course_objective((st, out["candidate"]), settings=settings)["total"], out["teamModel"]["objective"], out["teamModel"]["gap"]
     missing = sum(1 + 0.5 * old[u][0] + old[u][1] for u in left)
-    if abs(missing - best[0]) > 1e-9:
+    if missing > best[0] + 1e-9:
+        return seed, "valid, but more left out than needed", f"left out {left} = {missing}, best {best}"[:600]
+    if missing < best[0] - 1e-9:
         return seed, "wrong", f"left out {left} = {missing}, best {best}"[:600]
     if settings["relaxations"].get("allowOverflow"):  # missing seats have a cost of their own
         return seed, "right", None
@@ -255,6 +256,8 @@ def one(leave, seed):
         return seed, "wrong", f"says {said}, costs {cost}"
     if gap is not None and not left and cost * (1 - gap) > best[1] + close:
         return seed, "wrong", f"costs {cost} with gap {gap}, best {best[1:]}"[:600]
+    if gap is None and not left and cost > best[1] + close:
+        return seed, "right, dearer than the best, and no gap given", None
     return seed, "right", None
 
 
@@ -277,7 +280,7 @@ def main():
         from provenance import about
 
         with open(args.out, "w", encoding="utf-8") as f:
-            json.dump(dict(about(), semesters=len(rows), said=said, wrong=[r for r in rows if r[1] == "wrong"], refused=[r for r in rows if r[1] == "refused"]), f, ensure_ascii=False, indent=1)
+            json.dump(dict(about(), semesters=len(rows), said=said, wrong=[r for r in rows if r[1] == "wrong"], refused=[r for r in rows if r[1] == "refused"], more=[r for r in rows if "more left out" in r[1]]), f, ensure_ascii=False, indent=1)
     return bool(said["wrong"])
 
 

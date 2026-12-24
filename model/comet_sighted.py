@@ -331,6 +331,7 @@ def prepare_data(xl):
     D["choices"] = [(b, [c for c in dict.fromkeys(cs) if c in {*D["course"], *D["course"].values()}]) for b, cs in site.get("choices", ())]
     D["linked"] = dict(site.get("linked", {}))
     D["sort"] = {**D["type"], **site.get("sort", {})}   # üniversitenin kendi uygulama türleri (5e için)
+    D["no_seats"] = set(site.get("no_seats", ())) & set(D["blocks"])   # koltuk sayılmayan gruplar (Rules sayfasından)
     D["daily_max"], D["clock"] = dict(site.get("daily_max", {})), list(site.get("clock", ()))
     D["single"] = set(site.get("single", ()))
     D["guests"], D["any_size"] = set(site.get("guests", ())), bool(site.get("any_size"))
@@ -758,6 +759,14 @@ def hours_of(D, start_of):
     return hours
 
 
+def seats_in(D, b, P):
+    """Bloğun bir şubedeki öğrenci sayısı (4b-c). Rules sayfasından gelen grupta koltuk sayılmaz; orada yalnızca
+    tek lecture'ı olan P dersi, öteki dersin en az bir şubesiyle çakışmaz. Kural yoksa None."""
+    if b not in D["no_seats"]:
+        return lambda s: D["nb"][(b, s)]
+    return (lambda s: 1) if len(D["lectures_of_course"][P]) + D["gone"].get((P, LECTURE), 0) <= 1 else None
+
+
 def seated(D, whole, start_of):
     """Koltuk kuralı (4b-c): bu programda blok öğrencileri öteki derste çakışmayan yeterli koltuk
     bulamayan şubeleri çıkarır (her çıkan şube başkalarının koltuğunu azaltabilir)."""
@@ -771,8 +780,11 @@ def seated(D, whole, start_of):
                     if P == Q or not lec[Q] or all(
                             len(D["lectures_of_course"].get(c, [])) + D["gone"].get((c, LECTURE), 0) <= 1 for c in (P, Q)):
                         continue
+                    students = seats_in(D, b, P)
+                    if students is None:
+                        continue
                     bad |= {a for a in lec[P] if sum(
-                        D["nb"][(b, r)] for r in lec[Q] if not at_once(D, a, r, hours[a], hours[r])) < D["nb"][(b, a)]}
+                        students(r) for r in lec[Q] if not at_once(D, a, r, hours[a], hours[r])) < students(a)}
         if not bad:
             for b, courses in D["choices"]:      # çakışmasız seçim kalmadıysa bir ders gruptan çıkar
                 if combination(D, courses, whole, hours) is None:
@@ -1200,6 +1212,9 @@ def solve_stage1(D):
                         len(lec[B_]) + D["gone"].get((B_, LECTURE), 0) <= 1:
                     continue                                   # (4a) zaten kapsıyor
                 for (P, Q) in [(A_, B_), (B_, A_)]:
+                    students = seats_in(D, b, P)
+                    if students is None:
+                        continue
                     held = 1        # Q'nun bütün şubeleri dışarıdaysa (0) ders bloktan çıkar
                     if LEAVE_OUT:
                         held = m.addVar(lb=0, ub=1, name=f"held[{b},{P},{Q}]")
@@ -1213,8 +1228,8 @@ def solve_stage1(D):
                                 m.addConstr(clash >= out[r], name=f"lost[{b},{a},{r}]")
                             free[r] = 1 - (out[r] if type(clash) is int else clash)
                         m.addConstr(
-                            gp.quicksum(D["nb"][(b, r)] * free[r] for r in lec[Q])
-                            >= D["nb"][(b, a)] * (held - out[a]), name=f"seats[{b},{a},{Q}]")
+                            gp.quicksum(students(r) * free[r] for r in lec[Q])
+                            >= students(a) * (held - out[a]), name=f"seats[{b},{a},{Q}]")
 
     # (4d) Seçim grupları (web sitesi): öğrenci her dersten bir lecture ve varsa bir uygulama şubesini
     # çakışmadan alabilmeli. y[b,s] = 1: bu çakışmasız seçimdeki şube.
@@ -1234,7 +1249,7 @@ def solve_stage1(D):
                     m.addConstr(y[b, s] <= 1 - out[s], name=f"choice[{b},{s},out]")
             for s in labs if lecs else ():
                 if s in D["linked"]:
-                    m.addConstr(y[b, s] <= y.get((b, D["linked"][s]), 0), name=f"choice[{b},{s},linked]")
+                    m.addConstr(y[b, s] <= (y[b, D["linked"][s]] if D["linked"][s] in lecs else 0), name=f"choice[{b},{s},linked]")
         for i, one in enumerate(members):
             for two in members[i + 1:]:
                 for a in one[0] + one[1]:
@@ -1652,6 +1667,8 @@ def precheck(D, A):
     for b, courses in D["blocks"].items():
         # (4b-c) ile aynı kapsam: lecture'ı olan dersler, en az biri çok şubeli çiftler
         lec = {c: D["lectures_of_course"][c] for c in courses if D["lectures_of_course"].get(c)}
+        if b in D["no_seats"]:
+            continue
         totals = {c: sum(D["nb"][(b, s)] for s in v) for c, v in lec.items()}
         biggest = {c: max(D["nb"][(b, s)] for s in v) for c, v in lec.items()}
         for P in lec:
@@ -1799,6 +1816,8 @@ def block_check(D, df):
     for b, courses in D["blocks"].items():
         lec = {c: D["lectures_of_course"].get(c, []) for c in courses}
         lec = {c: v for c, v in lec.items() if v}
+        if b in D["no_seats"]:
+            continue
         totals = [sum(D["nb"][(b, s)] for s in v) for v in lec.values()]
         n_stu = min(totals) if totals else 0
         if n_stu == 0:

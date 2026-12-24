@@ -225,6 +225,22 @@ class SolverReview(unittest.TestCase):
             c["sections"][0]["fixedTime"] = True
         self.assertEqual(self.plan(state, leaveOut=True)["metrics"]["placed"], 4)
 
+    def test_as_few_as_possible_are_left_out_when_rooms_do_not_fit(self):
+        # Four quarters of a term, two rooms, one day. That some classes find no rooms together is learnt after others were left out.
+        import random
+
+        r = random.Random(159)
+        quarter = [("2026-09-07", "2026-10-04"), ("2026-10-05", "2026-11-01"), ("2026-11-02", "2026-11-29"), ("2026-11-30", "2026-12-18")]
+        when = [(*sorted(r.choices(range(4), k=2)), *sorted(r.choices(range(4), k=2))) for _ in range(r.choice((5, 6, 7, 8)))]
+        lock, days = [r.choice((True, True, False, None)) for _ in when], r.choice((1, 1, 2))
+        courses = []
+        for i, ((a, b, x, y), held) in enumerate(zip(when, lock)):
+            at = {} if held is None else dict(day="MONDAY", start=f"{9 + a:02d}:00", end=f"{10 + b:02d}:00", fixedTime=held)
+            courses.append(course(f"K{i} 1", [cls(f"S{i}", f"I{i}", blocks=b - a + 1, fromDate=quarter[x][0], toDate=quarter[y][1], **at)]))
+        out = self.plan(semester(days, 4, R[:2], [f"I{i}" for i in range(len(when))], courses), leaveOut=True)
+        gone = [i for i in range(len(when)) if any(f.startswith(f"S{i} ") for f in out["findings"])]
+        self.assertEqual(sum(1 if lock[i] is None else 1.5 + lock[i] for i in gone), 6)  # found by trying every choice
+
     def test_halves_of_the_term_are_not_lectures_at_once(self):
         # Two half-term lectures at one hour do not allow a third one of the same person that lasts the whole term.
         at = dict(day="MONDAY", start="09:00", end="10:00", classroom="R1")
@@ -249,11 +265,19 @@ class SolverReview(unittest.TestCase):
             state["timeStructure"] = hours(1, 2)
             self.assertNotEqual(*(r["labs"][0]["start"] for r in self.plan(state)["candidate"]["courses"]))
 
-    def test_the_gap_counts_rooms_that_changed(self):
+    def test_a_clash_weight_reaches_a_cross_listed_lecture(self):
+        courses = [course("X 1", [cls("X1", "A")]), course("Y 1", [cls("Y1", "B", codes="Y 1/Z 1")]), course("Z 1", [cls("Z1", "C")])]
+        state = semester(1, 1, R[:3], "ABC", courses)
+        state["modelInputs"]["course"]["clashWeights"] = [dict(courseA="X 1", courseB="Z 1", weight=100)]
+        out = self.plan(state)
+        self.assertAlmostEqual(out["teamModel"]["objective"], evaluator.course_objective((state, out["candidate"]))["total"], 6)
+
+    def test_random_semesters_that_were_wrong(self):
         import varied_semesters
 
+        self.assertEqual(varied_semesters.one(True, 6270)[1], "right")  # a group of the Rules page asks for no seats (D30)
         for seed in (2008, 20071):  # it said "gap 0" beside a cheaper timetable in which nobody changes the room
-            self.assertNotEqual(varied_semesters.one(seed == 20071, seed)[1], "wrong")
+            self.assertEqual(varied_semesters.one(seed == 20071, seed)[1], "right")
 
     def test_no_gap_for_a_timetable_that_was_changed_afterwards(self):
         # The team model plans the days of the university; the search beside it uses Saturday too.

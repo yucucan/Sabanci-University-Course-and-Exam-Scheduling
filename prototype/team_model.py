@@ -358,7 +358,9 @@ def build_tables(state, settings):
         if not fitting:
             unplaced[r["name"]] = "No classroom" + (f" of type {need_text[r['name']]}" if need_text[r["name"]] else "")
             continue
-        infos[r["name"]] = dict(info, sort=practice_type(r)) if kind == "labs" else info
+        infos[r["name"]] = info = dict(info, codes={c["code"], *(k.strip() for k in str(r.get("codes") or "").split("/"))})
+        if kind == "labs":
+            info["sort"] = practice_type(r)
         source_type = str(r.get("sourceType") or ("lecture" if kind == "sections" else r.get("activityType") or "lab")).lower()
         if source_type not in ("lecture", "recitation", "lab", "discussion"):
             source_type = "lecture" if kind == "sections" else "recitation"
@@ -459,6 +461,7 @@ def build_tables(state, settings):
         never=never_together(infos),
         **dates_of(infos, uni.days),
         guests={(g, info["name"]) for g, members in taking.items() for info in infos.values() if info["course"] in members and g not in info["groups"]},
+        no_seats={b["block"] for b in blocks} - {row["block"] for row in source.get("academic_blocks", [])},
         single={info["name"] for info in infos.values() if info["single"]},
         any_size=rel["allowOverflow"],
         not_held={(name, short(d)) for name, info in infos.items() for d in uni.days if not meets_within_term(info, d)},
@@ -493,7 +496,7 @@ def build_tables(state, settings):
         except (TypeError, ValueError):
             return usual
 
-    taught = {row["course"] for row in sec_rows}
+    taught = set().union(*(info["codes"] for info in infos.values()))
     soft_blocks = [
         dict(block=blk, weight=weight_of(block_weights.get(blk, 50), 50))
         for blk in sorted(listed_blocks - disabled_blocks)
@@ -521,7 +524,11 @@ def build_tables(state, settings):
     for r in list(unique.values())[:500]:
         name = f"CLASH {r['courseA']} {r['courseB']}"
         soft_blocks.append(dict(block=name, weight=r["weight"]))
-        clash_rows += [dict(block=name, course=r["courseA"]), dict(block=name, course=r["courseB"])]
+        # A class that is cross-listed under one of the two codes belongs to the pair as well.
+        pair = {r["courseA"], r["courseB"]}
+        members = {info["course"] for info in infos.values() if info["codes"] & pair}
+        clash_rows += [dict(block=name, course=c) for c in sorted(members)]
+        site_rules["guests"] |= {(name, info["name"]) for info in infos.values() if info["course"] in members and not info["codes"] & pair}
     sheets = {
         "time_grid": pd.DataFrame(dict(slot=range(len(starts)), start=[clock(s) for s in starts])),
         "rooms": pd.DataFrame(room_rows, columns=["room", "capacity", "equipment", "building"]),
@@ -832,6 +839,8 @@ def seats_short(state, D):
     clash = lambda a, b: M.meet(D, a, b) and any(x[0] == y[0] and x[1] < y[2] and y[1] < x[2] for x in hours[a] for y in hours[b])
     short = set()
     for b, courses in D["blocks"].items():
+        if b in D["no_seats"]:
+            continue
         every = {c: D["lectures_of_course"].get(c, []) for c in courses}
         placed = {c: [s for s in v if hours.get(s)] for c, v in every.items()}
         placed = {c: v for c, v in placed.items() if v}
@@ -981,6 +990,7 @@ def solve_or_leave_out(sheets, D, unplaced, findings, reasons):
     M.MAY_LEAVE_OUT = True
     if unplaced:
         sheets, D = without(sheets, unplaced)
+    everything, chosen, cuts, took = (sheets, D), [], [], 0.0
     while True:
         sheets, D = drop_short_block_seats(sheets, D, findings)
         if not D["S"]:
@@ -991,8 +1001,15 @@ def solve_or_leave_out(sheets, D, unplaced, findings, reasons):
             rounds += 1
             if rounds > 8:
                 raise
+            learnt = [c for c in D.get("no_rooms", []) if c not in cuts]
+            cuts += learnt
+            if learnt and chosen and M.DEADLINE - time.monotonic() > 3 * took:
+                # Meetings that find no rooms together were not known when these sections were chosen: choose again.
+                for s in chosen:
+                    unplaced.pop(s)
+                chosen, (sheets, D) = [], everything
             D = widen(sheets, D) or D
-            fresh = {}
+            D["no_rooms"], fresh, begun = list(cuts), {}, time.monotonic()
             M.LEAVE_OUT = True
             try:
                 M.solve_stage1(D)
@@ -1001,6 +1018,8 @@ def solve_or_leave_out(sheets, D, unplaced, findings, reasons):
                 M.WARM_START, M.START_PROVEN = best.where, True
             finally:
                 M.LEAVE_OUT = False
+            took = time.monotonic() - begun
+            chosen += [s for s in fresh if s not in unplaced]
             for s, why in fresh.items():
                 unplaced.setdefault(s, why)
             if fresh:

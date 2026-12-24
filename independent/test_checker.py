@@ -223,6 +223,17 @@ class CourseRules(Case):
                 x.update(scheduleType="Biweekly", weekAnchor=("2026-09-28", "2026-10-05")[i])
         self.none(check_courses(before, after, team))
 
+    def test_C11_published_halves_of_a_term(self):
+        """Rows of published_meetings are at one time only when their classes meet on one date."""
+        halves = (dict(fromDate="2026-09-28", toDate="2026-11-15"), dict(fromDate="2026-11-16", toDate="2027-01-08"), {})
+        make = lambda *times: semester(course("P 1", *(cls(f"P 1-{i}", t, **h) for i, (t, h) in enumerate(zip(times, halves)))))
+        before, after = (make("Mon 08:40-09:30 R1", "Mon 08:40-09:30 R2", t) for t in ("Tue 08:40-09:30 R3", "Mon 08:40-09:30 R3"))
+        for sections, good in ((("P 1-0", "P 1-1"), False), (("P 1-0", "P 1-2"), True), (("P 1-0", "gone"), True)):
+            published = [{"section": x, "course": "P 1", "instructor": "Ann", "day": "Mon", "slot": 0} for x in sections]
+            before["modelInputs"] = after["modelInputs"] = {"course": {"tables": {"published_meetings": published}}}
+            found = check_courses(before, after, {"relaxations": {"teamLectures": True}})
+            self.none(found) if good else self.one(found, "C11")
+
     def test_C12_unavailable(self):
         # with slots at :40, cell 0-8 is Monday 08:40-09:30
         s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
@@ -391,6 +402,11 @@ class CourseRules(Case):
         self.none(check_courses(None, s, engine="team"))
         self.none(check_courses(None, self.group("Tue 08:40-09:30 R2", {"G": "Off"}), engine="team"))
 
+    def test_C18_only_with_lectures_single(self):
+        s = self.two_by_two({"P 1-1": 6, "P 1-2": 4, "Q 1-1": 4, "Q 1-2": 5})
+        for setting, wanted in (("lectures_single", ["C18"]), ("strict", ["C16"]), ("soft", [])):
+            self.assertEqual([v.rule for v in check_courses(None, s, {"relaxations": {"academicBlocks": setting}}, engine="team")], wanted, setting)
+
     def test_C18_left_out_lectures(self):
         s = self.two_by_two({"P 1-1": 6, "P 1-2": 4, "Q 1-1": 4, "Q 1-2": 6})
         p, q = s["courses"][0]["sections"], s["courses"][1]["sections"]
@@ -499,6 +515,17 @@ class CourseRules(Case):
         self.none(self.choice("Tue 08:40-09:30 R3", academicBlocks="soft"))
         self.one(self.choice("Tue 08:40-09:30 R3", hardRulesToSoft=True), "C20")
         self.none(self.choice("Tue 08:40-09:30 R3", elements="P 1,Q 1,Z 1"))  # Z has nothing placed
+
+    def test_C20_fewer_than_two_left(self):
+        """P has no lecture that goes with its only practice class; alone it asks for nothing."""
+        def held(q, elements="P 1,Q 1"):
+            s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", ""), labs=[cls("P 1-L", "Tue 08:40-09:30 R1", linkedSection="P 1-2")]),
+                         course("Q 1", cls("Q 1-1", q, "Bob B")),
+                         standardRules=[{"name": "N", "type": "Different Time", "elements": elements, "enforcement": "Hard", "blockPolicy": "Multi-Section Choice"}])
+            return check_courses(None, s)
+        self.none(held(""))
+        self.none(held("Wed 08:40-09:30 R2", "P 1,Z 9"))
+        self.one(held("Wed 08:40-09:30 R2"), "C20", ("N", "P 1"))
 
     def order(self, a, b, hard="Hard", **fields):
         return semester(course("P 1", cls("P 1-1", a, **fields)), course("Q 1", cls("Q 1-1", b, "Bob B")),

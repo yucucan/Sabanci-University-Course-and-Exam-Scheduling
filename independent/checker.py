@@ -18,9 +18,9 @@ from fractions import Fraction
 from itertools import combinations, zip_longest
 from types import SimpleNamespace
 
-from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
+from ._data import (DAYS, FOREVER, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
                     course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week, is_hard,
-                    key, minutes, num, number, overlap, read_exams, rows, share_dates, shared_students, starts_too_early,
+                    key, minutes, num, number, overlap, peak, read_exams, rows, share_dates, shared_students, starts_too_early,
                     text, weekday, words)
 
 
@@ -86,7 +86,7 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
     if st.blocks == "lectures_single":
         _reachable_lecture(out, sem, groups, clash)
     if engine == "team":
-        if st.blocks != "soft":
+        if st.blocks == "lectures_single":
             _seats(out, sem, groups, clash)
         _practice_after_lecture(out, sem)
     _standard_rules(out, sem, placed, st)
@@ -316,7 +316,7 @@ def _team_caps(out, sem, old, by_person, st):
 
 def _published(sem):
     """Parallel lectures in `published_meetings`; its columns are not in the spec, so this is a best effort."""
-    at = defaultdict(set)
+    at = defaultdict(dict)  # (person, course, day, slot) -> {class: its weeks}; an unknown class may meet in any
     course_of = {c.name: c for c in sem.classes}
     for r in course_table(sem.raw, "published_meetings"):
         c, p = course_of.get(text(r.get("section"))), sem.table_person(r.get("instructor"))
@@ -324,10 +324,11 @@ def _published(sem):
             continue
         course = text(r.get("course")) or (c.code if c else "")
         if p and course and weekday(r.get("day")) is not None:
-            at[key(p.row.get("email")) or key(p.label), course, weekday(r.get("day")), text(r.get("slot")) or text(r.get("start"))].add(text(r.get("section")))
+            at[key(p.row.get("email")) or key(p.label), course, weekday(r.get("day")), text(r.get("slot")) or text(r.get("start"))][text(r.get("section"))] = \
+                c.weeks_on(weekday(r.get("day"))) if c else (-FOREVER, FOREVER, None)
     best = {}
     for (who, course, _, _), sections in at.items():
-        best[who, course] = max(best.get((who, course), 0), len(sections))
+        best[who, course] = max(best.get((who, course), 0), peak(list(sections.values())))
     return best
 
 
@@ -460,6 +461,8 @@ def _choice(out, sem, rule, names):
             options = [(c,) for c in classes]
         # options at identical times are interchangeable
         domains[name] = list({frozenset((m.day, m.start, m.end, m.weeks) for c in o for m in c.usable): o for o in options}.values())
+    if len(domains) < 2:
+        return
     cache = {}
 
     def fits(a, b):
