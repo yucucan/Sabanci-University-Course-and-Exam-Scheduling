@@ -32,7 +32,27 @@ Choices made while moving to HiGHS and generalizing the model. Newest last. "Mea
 | D26 | Classes whose dates have no day in common share a room, count apart in a person's day, and cost nothing for `order`, `spread` and `samecode`; C22 does not compare them. | The model counted them together, the checks did not. Found by the review of phase 8. | **yes**, less strict |
 | D27 | `academicBlocks` "strict" and `allowOverflow` now reach the optimization model. | Before, "strict" was replaced by the default with a note, and small rooms were refused even when the Rules page allowed them. | as documented |
 | D28 | Where no usual start is free, an exam is tried directly before and after the others of the day, the classes beside a midterm and every full hour. | Exams that do not last whole hours lost time between them, and one was left out although it fitted. | no |
-| D32 | A blank length (`blocks`) of a class may be filled in, with the length that its published times or its pattern ("2+1") give, and a class that has only a pattern gets its meetings from it (C25). | The archive of past terms leaves the length of a first meeting blank and the planner writes it. The independent checker called that a changed input for every class of every past term, and found nothing else in the five terms tried. | no |
-| D31 | The weight `samecode` stays 1; 0.2 is recommended for new timetables. | It changes what the planner prefers: 4 to 17% more same-code clashes, for fewer empty seats, fewer parallel lectures and fewer moved classes ([SCORING_REPORT.md](SCORING_REPORT.md)). To be decided by the owner. | not changed |
-| D30 | Groups added on the Rules page keep one combination free (C20) but ask for no seats (C18), as the specification says. | The model also asked that the group's estimated students find seats in every other course, and left classes out for it. Found by `verification/varied_semesters.py`. | **yes**, less strict |
 | D29 | A rule such as "Same Time" compares only classes whose calendars share a week. | The website, the search and the model did so already; the independent checker did not, and the specification was silent. A rule between the two halves of a term therefore has no effect. To be confirmed by the owner. | no |
+| D30 | Groups added on the Rules page keep one combination free (C20) but ask for no seats (C18), as the specification says. | The model also asked that the group's estimated students find seats in every other course, and left classes out for it. Found by `verification/varied_semesters.py`. | **yes**, less strict |
+| D31 | **Open.** The weight `samecode` stays 1; 0.2 is recommended for new timetables. See "Open: the weight `samecode`" below. | It changes what the planner prefers, so the owner decides. | not changed |
+| D32 | A blank length (`blocks`) of a class may be filled in, with the length that its published times or its pattern ("2+1") give, and a class that has only a pattern gets its meetings from it (C25). | The archive of past terms leaves the length of a first meeting blank and the planner writes it. The independent checker called that a changed input for every class of every past term, and found nothing else in the five terms tried. | no |
+
+## Open: the weight `samecode` (D31)
+
+**Question.** The planner tries to avoid holding two lectures of the same subject (such as two CS courses) at the same time. Should it care less about that when it makes a new timetable? Tested: the weight 0.2 instead of 1.
+
+| | 15 invented terms: 1 | 0.2 | Fall 2025: 1 | 0.2 | Fall 2026: 1 | 0.2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Same-subject lectures at the same time | 3,980 | 4,127 (+4%) | 429 | 459 (+7%) | 472 | 552 (+17%) |
+| Lectures of one course at the same time | 137 | 19 (−86%) | 268 | 262 (−2%) | 271 | 264 (−3%) |
+| Empty seat-hours | 211,337 | 200,153 (−5%) | 31,026 | 31,009 (0%) | 28,926 | 29,052 (0%) |
+| Practice before the lecture | 43 | 36 (−16%) | 170 | 115 (−32%) | 190 | 86 (−55%) |
+| Classes moved from the published time | | | 78 | 57 (−27%) | 63 | 47 (−25%) |
+
+* **How it was measured.** Invented terms: five universities with three seeds each, 30 seconds. Past terms: 120 seconds, planned from the published timetable. One thread and one run each, and no rule was broken. Runs differ by chance: six runs of the five universities whose settings mean the same gave 1,383 to 1,479 same-subject clashes and 22 to 40 parallel lectures. The +4% and the results of the two past terms can therefore partly be chance; −86% parallel lectures and the fewer empty seats (in all 15 terms) are not.
+* **Why it matters so much.** At 1, this one cost is 64% of the whole cost at the invented universities, so the search spends its time on it.
+* **For 0.2:** every other aim is better or about the same in total. Courses that students really take together can be protected by a group or a clash weight, which this weight does not touch.
+* **For 1:** students who combine electives of one subject that no group names lose choices. The invented terms have no real students, so nobody has measured how many.
+* **At the old prices** both settings cost about the same on the invented terms (6,236 and 6,192), so this is a choice and not a repair.
+* **Where:** the cost `samecode` is defined in [MODEL_SPEC.md](MODEL_SPEC.md); its default is in `model/comet_sighted.py` (`DEFAULT_WEIGHTS`), and a workbook's `weights` sheet goes before it.
+* **Files:** [the first five terms](../verification/results/sweep-universities.json), [ten more](evidence/results/samecode-universities.json), [Fall 2025](evidence/results/samecode-202501.json), [Fall 2026](evidence/results/samecode-202601.json); repeat with `verification/sweep.py universities --only '^(usual|samecode low)$'`. All weights: [SCORING_REPORT.md](SCORING_REPORT.md).
