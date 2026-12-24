@@ -95,14 +95,36 @@ class Classes(unittest.TestCase):
         self.assertGreater(better, 20)
 
 
+class NewMeeting(unittest.TestCase):
+    def test_a_meeting_that_the_earlier_timetable_did_not_have(self):
+        """Its room is not a change of a room."""
+        rows = [web(sec("C 1-0", "C 1", staff="T1", size=10), day="MONDAY", start="08:40", end="09:30", classroom="R1")]
+        before = workspace(3, [room("R0", 20), room("R1", 60)], rows)
+        after = deepcopy(before)
+        s = after["courses"][0]["sections"][0]
+        s["additionalMeetings"] = [dict(day="TUESDAY", start="08:40", end="09:30", classroom="R1", blocks=1)]
+        report = refine("courses", after, before, {}, dict(empty_seats=0.01, room_change=5, room_request=0, accessibility=0), time.monotonic() + 20)
+        self.assertEqual(report["status"], "Optimal")
+        self.assertEqual((s["classroom"], s["additionalMeetings"][0]["classroom"]), ("R1", "R0"))
+
+
+class NoStudents(unittest.TestCase):
+    def test_an_exam_without_students_keeps_a_room(self):
+        e = exam("A 1", 0, date="2027-01-04", start="09:00", end="11:00", classroom="R1", extraRooms=[], roomDetails=[])
+        state = exam_term([room("R1", 60), room("R2", 20)], [e], [period("2027-01-04")])
+        after = deepcopy(state)
+        refine("exams", after, state, dict(reschedule=True), dict(room=1, empty_seats=0.01, wrong_type=0), time.monotonic() + 20)
+        self.assertEqual((after["exams"][0]["classroom"], after["exams"][0]["extraRooms"]), ("R2", []))
+
+
 def sittings(seed):
     r = random.Random(seed)
-    rows = [web(sec("Z 1-0", "Z 1", staff="T1"), day="MONDAY", start="09:40", end="10:30", classroom="R0")]
+    rows = [web(sec("Z 1-0", "Z 1", staff="T1"), day="MONDAY", **r.choice((dict(start="09:40", end="10:30"), dict(start="10:00", end="11:00"))), classroom="R0")]
     exams = []
     for i in range(r.randint(1, 3)):
         kind = r.choice(("Final", "Midterm"))
         a = 540 + 60 * r.randint(0, 2)
-        exams.append(exam(f"C {i}", r.choice((15, 30, 60, 75)), kind, date=r.choice(("2027-01-04", "2027-01-05")), start=clock(a), end=clock(a + 120), preferredClassroomType=r.choice(("", "Classroom", "Laboratory")),
+        exams.append(exam(f"C {i}", r.choice((15, 30, 60, 75, 21, 41, 61)), kind, date=r.choice(("2027-01-04", "2027-01-05")), start=clock(a), end=clock(a + 120), preferredClassroomType=r.choice(("", "Classroom", "Laboratory")),
                           classroom=f"R{r.randrange(4)}", extraRooms=[], roomDetails=[]))
         more = [x for x in ("R0", "R1", "R2", "R3") if x != exams[-1]["classroom"]]
         exams[-1]["extraRooms"] = r.sample(more, r.randint(0, 2))
@@ -143,6 +165,13 @@ class Sittings(unittest.TestCase):
                 self.assertEqual(check_exams(before, after, settings), [])
                 best, start = price(after), price(state)
                 self.assertAlmostEqual(report["inputRoomCost"] - report["proposedRoomCost"], start - best, 3)
+                self.assertAlmostEqual(report["roomCostLowerBound"], report["proposedRoomCost"], 3)
+                self.assertEqual(report.get("improved", False), best < start - 1e-6)
+                if not report.get("improved"):
+                    self.assertEqual(after, state)  # as cheap as before: nothing moves
+                for e, was in zip(after["exams"], state["exams"]):
+                    if was["classroom"] in e["extraRooms"]:
+                        self.fail("The first room, where the first proctor is, is still used but no longer the first.")
                 now = deepcopy(state)
                 sets = [s for n in range(1, 5) for s in combinations([c for c, n_ in seats.items() if n_], n)]
                 for rooms in product(*([None] if f else sets for f in fixed)):
