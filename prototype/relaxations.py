@@ -381,10 +381,11 @@ def diagnose_course_gaps(candidate, original=None, settings=None, search_meta=No
 
 
 def diagnose_exam_gaps(candidate, original, settings, search_meta=None):
-    from semester import confirmed_groups, exam_rooms, tables
+    from semester import beside_classes, confirmed_groups, exam_rooms, in_exam_run, tables
 
-    unplaced = [e for e in candidate["exams"] if not e.get("date") or not exam_rooms(e)]
-    total = len(candidate["exams"])
+    mine = [e for e in candidate["exams"] if in_exam_run(e, settings)]
+    unplaced = [e for e in mine if not e.get("date") or not exam_rooms(e)]
+    total = len(mine)
     if not unplaced:
         return {
             "summary": f"All {total} exams fit without unplaced sittings.",
@@ -410,7 +411,7 @@ def diagnose_exam_gaps(candidate, original, settings, search_meta=None):
                 "Total exam seat shortfall",
                 f"Needs {e['demand']} seats; all eligible rooms sum to {total_seats}.",
             )
-        elif (settings or {}).get("avoidTeaching", True):
+        elif beside_classes(e, settings):
             cause, detail = (
                 "Weekly teaching or shared-student conflict",
                 "Blocked by weekly teaching overlap, shared students, or daily group limit.",
@@ -436,7 +437,7 @@ def diagnose_exam_gaps(candidate, original, settings, search_meta=None):
             }
         )
     ways = []
-    if (settings or {}).get("avoidTeaching", True):
+    if (settings or {}).get("avoidTeaching", True) and any(e["type"] == "Final" for e in unplaced):
         ways.append("Switch off 'Classes continue during the exams' when the exams are after the last week of classes.")
     if not (settings or {}).get("reschedule", False) and any(e.get("date") for e in original["exams"]):
         ways.append("Enable 'Reallocate assigned exams' so earlier sittings can shift to make room.")

@@ -19,7 +19,7 @@ A meeting without a time has no row.
 
 ## Exams
 
-Only final exams. An exam is named by its `sourceExam`, else its course; a second one of the same course is "CS 201 / 2".
+A final is named by its `sourceExam`, else its course; a second one of the same course is "CS 201 / 2". Midterms are in three sheets of their own, which are written only when the semester has midterms or days for them, and which an imported file may leave out.
 
 | Sheet | One row for each | Columns |
 | --- | --- | --- |
@@ -27,3 +27,6 @@ Only final exams. An exam is named by its `sourceExam`, else its course; a secon
 | `exam_slots` | start of a period | `date` (YYYY-MM-DD), `weekday`, `start` (HH:MM) |
 | `exam_rooms` | room | `room`, `capacity` (exam seats) |
 | `model_schedule` | exam with a time (when no exam has one, the imported rows stay) | `exam`, `date`, `start`, `rooms` ("R1, R2"), `students` |
+| `midterms` | midterm | `exam` (the name that `shared_students` uses), `number` (1, 2, …), `students`, `hours`, `teaching_assistants` |
+| `midterm_slots` | day on which midterms can be held | `date`, `start` (earliest), `end` (latest end). At an import these rows replace the days there are |
+| `midterm_schedule` | midterm with a time | `exam`, `number`, `date`, `start`, `rooms`, `students`. For reading; the import leaves it, like `model_schedule`, alone |

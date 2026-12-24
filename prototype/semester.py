@@ -34,6 +34,9 @@ EXAM_WEIGHTS = dict(
     room=1,
     empty_seats=0.01,
     crowding=1,
+    same_week=0.5,
+    week_load=2,
+    missed_class=10,
 )
 REPLAN_TRIES = 200  # groups of exams to try without an improvement before an exam run stops
 DAY = [v.upper() for v in DAYS.values()]
@@ -1279,6 +1282,36 @@ def exam_grading_violation(exam, exam_date, grading_deadline, max_grading_load):
     return None
 
 
+def beside_classes(e, settings):
+    """Midterms are held while classes go on, whatever the answer for the finals is."""
+    return e["type"] == "Midterm" or (settings or {}).get("avoidTeaching", True)
+
+
+def in_exam_run(e, settings):
+    """A run can be for the finals or for the midterms only; the other exams stay as they are."""
+    return (settings or {}).get("examType") in (None, e["type"])
+
+
+def lone_lectures(state):
+    """[(day, start, end, course, info)] of courses with one placed lecture class: all their students are there."""
+    ctx, out = context(state), []
+    for c in state["courses"]:
+        placed = [r for r in c["sections"] if any(p.get("day") for p in parts(r))]
+        if c.get("scheduleStatus") != "Off" and len(placed) == 1:
+            info = section_info(c, "sections", placed[0], ctx)
+            out += [(p["day"], minutes(p["start"]), minutes(p["end"]), c["code"], info) for p in parts(placed[0]) if p.get("day")]
+    return out
+
+
+def shared_by_course(e, partners):
+    """The students that an exam shares with each other course: the most that any exam of it has. partners: [(exam, students)]."""
+    out = defaultdict(int)
+    for o, n in partners:
+        if o["course"] != e["course"]:
+            out[o["course"]] = max(out[o["course"]], n)
+    return out
+
+
 def exam_run(state, settings, deadline):
     uni = university(state)
     rel = normalize_relaxations(settings)
@@ -1325,18 +1358,16 @@ def exam_run(state, settings, deadline):
 
     queue = []
     for e in state["exams"]:
-        if e.get("date") and e.get("classroom") and not settings.get("reschedule"):
+        if e.get("date") and e.get("classroom") and not (settings.get("reschedule") and in_exam_run(e, settings)):
             reserve(e)
-        else:
+        elif in_exam_run(e, settings):
             queue.append(e)
     queue.sort(key=lambda e: (-len(pairs[label(e)]), -(e.get("gradingLoad") or 0), -e["demand"], label(e)))
     windows = sorted(state["examWindows"], key=lambda r: (r["date"], r["start"]))
-    # Papers wait from the first day of the same kind of exam: the midterm weeks do not delay the finals.
-    first_day = {}
-    for win in windows:
-        first_day.setdefault(win["type"], date.fromisoformat(win["date"]).toordinal())
+    # The papers of a final wait from the first day of the finals. Midterms are spread over the term instead.
+    first_day = min((date.fromisoformat(win["date"]).toordinal() for win in windows if win["type"] == "Final"), default=0)
     teaching = defaultdict(list)
-    if settings.get("avoidTeaching", True):
+    if any(beside_classes(e, settings) for e in queue):
         ctx = context(state)
         for c, k, r in sections(state):
             info = section_info(c, k, r, ctx)
@@ -1352,6 +1383,14 @@ def exam_run(state, settings, deadline):
                             info,
                         )
                     )
+    missed = defaultdict(list)  # (midterm, day) -> [(start, end, students, class)]: who would miss a class
+    if any(e["type"] == "Midterm" for e in queue):
+        lone = lone_lectures(state)
+        for e in queue:
+            with_course = shared_by_course(e, partners[id(e)].values()) if e["type"] == "Midterm" else {}
+            for day, a, b, code, info in lone:
+                if with_course.get(code):
+                    missed[id(e), day].append((a, b, with_course[code], info))
     standard = cells_at_40(state)
     exam_inputs = state.get("modelInputs", {}).get("exam") or {}
     grading_deadline = settings.get("gradingDeadline") or exam_inputs.get("gradingDeadline")
@@ -1372,15 +1411,25 @@ def exam_run(state, settings, deadline):
 
     def day_costs(e, days):
         """What each date alone costs, and the extra price of a third exam for a group."""
-        met = defaultdict(int)
-        for key, (_, n) in partners[id(e)].items():
+        met, term = defaultdict(int), e["type"] == "Midterm"
+        in_week, weekly = defaultdict(int), defaultdict(int)
+        for key, (o, n) in partners[id(e)].items():
             if key in spot:
                 met[spot[key][0]] += n
+                if term and o["type"] == "Midterm":
+                    in_week[uni.week(spot[key][0])] += n
+        if term:
+            for d, there in booked.items():
+                weekly[uni.week(date.fromisoformat(d).toordinal())] += sum(o["type"] == "Midterm" for o in there)
         out = {}
         for d in days:
             day = date.fromisoformat(d).toordinal()
             out[d] = (
-                w["grading"] * float(e.get("gradingLoad") or 0) / 40 * (day - first_day[e["type"]])
+                (
+                    (w["same_week"] * in_week[uni.week(day)] + w["week_load"] * weekly[uni.week(day)]) / 100
+                    if term
+                    else w["grading"] * float(e.get("gradingLoad") or 0) / 40 * (day - first_day)
+                )
                 + (w["same_day"] * met.get(day, 0) + w["next_day"] * (met.get(day - 1, 0) + met.get(day + 1, 0))) / 100,
                 180.0 * sum(cohort_counts[d, m] >= uni.exams_per_day for m in members[id(e)]),
             )
@@ -1399,8 +1448,10 @@ def exam_run(state, settings, deadline):
                 clash += bool(shared or members[id(e)] & members[id(o)])
             elif max(a - end, start - b) < uni.short_break:
                 close += shared
+        absent = sum(n for a, b, n, info in missed.get((id(e), DAY[date.fromisoformat(d).weekday()]), ()) if a < end and start < b and active_on(info, d))
         return (
             w["back_to_back"] * close / 100
+            + w["missed_class"] * absent / 100
             + w["room"] * len(selected)
             + w["empty_seats"] * max(0, seats - e["demand"])
             + w["crowding"] * crowd * len(selected) / 100
@@ -1412,6 +1463,9 @@ def exam_run(state, settings, deadline):
         """The cheapest sitting for one exam around all the others: (rank, date, start, end, rooms)."""
         best = None
         mine = [win for win in windows if win["type"] == e["type"]]
+        if e["type"] == "Midterm" and not rel["examSoftConflicts"]:
+            near = [spot[id(o)][0] for o in state["exams"] if o is not e and id(o) in spot and o["type"] == "Midterm" and o["course"] == e["course"]]
+            mine = [win for win in mine if all(abs(date.fromisoformat(win["date"]).toordinal() - o) >= uni.midterm_gap for o in near)]
         prices = day_costs(e, {win["date"] for win in mine})
         # The cheapest days first: once a sitting is found, most of the others cannot be better.
         for win in sorted(mine, key=lambda win: sum(prices[win["date"]])):
@@ -1424,7 +1478,7 @@ def exam_run(state, settings, deadline):
             if not rel["examSoftConflicts"] and exam_grading_violation(e, d, grading_deadline, max_grading_load):
                 continue
             day = DAY[date.fromisoformat(d).weekday()]
-            starts = range(minutes(win["start"]), minutes(win["end"]) - e["duration"] + 1, 15)
+            starts = range(minutes(win["start"]), minutes(win["end"]) - e["duration"] + 1, uni.block if e["type"] == "Midterm" else 15)
             if win.get("workbookPeriod") or win.get("officialPeriod"):
                 starts = starts[:1]
             for start in starts:
@@ -1441,7 +1495,7 @@ def exam_run(state, settings, deadline):
                     continue
                 if inv and unavailable(people.get(inv, {}), day, start, end, standard) and not rel["ignoreUnavailability"]:
                     continue
-                classes = [x for x in teaching[day] if x[0] < end and start < x[1] and active_on(x[5], d)]
+                classes = [x for x in teaching[day] if x[0] < end and start < x[1] and active_on(x[5], d)] if beside_classes(e, settings) else []
                 if any(e["course"] == x[4] or inv and inv in x[3] for x in classes):
                     continue
                 taken = {room for o in over for room in exam_rooms(o)} | {x[2] for x in classes}
@@ -1607,13 +1661,14 @@ def exam_run(state, settings, deadline):
                 )
                 same += n * (diff == 0)
                 following += n * (diff == 1)
-    count = sum(map(len, booked.values()))
+    mine = [e for e in state["exams"] if in_exam_run(e, settings)]
+    count = sum(id(e) in spot for e in mine)
     return {
         "candidate": state,
         "metrics": {
-            "exams": len(state["exams"]),
+            "exams": len(mine),
             "placed": count,
-            "unplaced": len(state["exams"]) - count,
+            "unplaced": len(mine) - count,
             "multiRoom": sum(len(exam_rooms(e)) > 1 for es in booked.values() for e in es),
             "sameDayShared": same,
             "consecutiveDayShared": following,

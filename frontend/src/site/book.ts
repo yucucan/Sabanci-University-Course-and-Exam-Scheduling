@@ -36,6 +36,9 @@ const EXAM_SHEETS: Record<string, string> = {
   real_2025_schedule: 'course',
   comparison: 'schedule',
   model_schedule: 'exam date start rooms students',
+  midterms: 'exam number students hours teaching_assistants',
+  midterm_slots: 'date start end',
+  midterm_schedule: 'exam number date start rooms students',
   weights: 'name weight',
 };
 /** `extra`: columns to add to a sheet of the file that does not have them. */
@@ -162,18 +165,34 @@ export function examBook(): Sheet[] {
     labels.set(e, name);
   }
   const label = (e: Exam) => labels.get(e)!;
-  const placed = finals.filter(examIsAssigned), used = new Set(placed.flatMap(examRoomList));
+  // A midterm keeps the name of its course's exam, which shared_students uses, and has a number.
+  const midterms = data.exams.filter((e) => e.type === 'Midterm').map((exam) => ({ exam, name: exam.sourceExam || exam.course, number: Number(exam.number) || 0 })), numbers = new Set<string>();
+  for (const m of [...midterms].sort((a, b) => Number(!a.number) - Number(!b.number))) {
+    let n = m.number || 1;
+    while (numbers.has(`${m.name} ${n}`)) n++;
+    m.number = n;
+    numbers.add(`${m.name} ${n}`);
+    taken.add(m.name);
+  }
+  const days = data.examWindows.filter((w) => w.type === 'Midterm'), withMidterms = midterms.length > 0 || days.length > 0;
+  const { midterms: _a, midterm_slots: _b, midterm_schedule: _c, ...finalSheets } = EXAM_SHEETS;
+  const placed = finals.filter(examIsAssigned), used = new Set([...placed, ...data.exams.filter((e) => e.type === 'Midterm' && examIsAssigned(e))].flatMap(examRoomList));
   // The import reads the days to grade under any of these titles.
   const daysTitle = ['grading_days', 'min_grading_days', 'gradingDays'].find((k) => k in (source.exams?.[0] || {})) || 'grading_days';
   const withDays = finals.some((e) => e.minGradingDays);
   const known = (r: WorkbookRow, ...keys: string[]) => keys.every((k) => taken.has(String(r[k])));
-  return sheets(EXAM_SHEETS, source, {
+  return sheets(withMidterms || source.midterms ? EXAM_SHEETS : finalSheets, source, {
     exams: finals.map((e) => updated(rowOf.get(label(e)), { exam: label(e), students: e.demand, hours: Math.round((e.duration / 60) * 100) / 100, teaching_assistants: examAssistants(e), ...(withDays || rowOf.get(label(e))?.[daysTitle] ? { [daysTitle]: Number(e.minGradingDays) || null } : {}), ...(rowOf.has(label(e)) ? {} : { grading_load: 0 }) })),
     exam_slots: data.examWindows.filter((w, i, all) => w.type === 'Final' && all.findIndex((o) => o.type === 'Final' && o.date === w.date && o.start === w.start) === i).map((w) => ({ date: w.date, weekday: weekday(w.date), start: w.start })),
     exam_rooms: data.classrooms.filter((r) => roomRow.has(r.code) || used.has(r.code) || !source.exam_rooms?.length).map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: Number.isInteger(r.examCapacity) ? r.examCapacity : r.capacity, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }) })),
     // The file's own rows about exams that were deleted here would make it unreadable.
     shared_students: (source.shared_students || []).filter((r) => known(r, 'exam_a', 'exam_b')),
     model_schedule: !placed.length ? (source.model_schedule || []).filter((r) => known(r, 'exam')) : placed.map((e) => ({ exam: label(e), date: e.date, start: e.start, rooms: examRoomList(e).join(', '), students: e.demand })),
+    ...(withMidterms ? {
+      midterms: midterms.map(({ exam, name, number }) => ({ exam: name, number, students: exam.demand, hours: Math.round((exam.duration / 60) * 100) / 100, teaching_assistants: examAssistants(exam) })),
+      midterm_slots: days.map((w) => ({ date: w.date, start: w.start, end: w.end })),
+      midterm_schedule: midterms.filter(({ exam }) => examIsAssigned(exam)).map(({ exam, name, number }) => ({ exam: name, number, date: exam.date, start: exam.start, rooms: examRoomList(exam).join(', '), students: exam.demand })),
+    } : {}),
   }, withDays ? { exams: [daysTitle] } : {});
 }
 
@@ -188,8 +207,7 @@ export async function exportSemester(title: string): Promise<boolean> {
   download(fileName(title, T('Courses').toLocaleLowerCase(getLang())), await workbook(courseBook()));
   if (data.exams.length) {
     download(fileName(title, T('Exams').toLocaleLowerCase(getLang())), await workbook(examBook()));
-    const midterms = data.exams.filter((e) => e.type !== 'Final').length;
-    notify(T('Two files were downloaded: courses and exams.') + (midterms ? ' ' + N(midterms, '{n} midterm exam is only in the exam list and the backup.', '{n} midterm exams are only in the exam list and the backup.') : ''));
+    notify(T('Two files were downloaded: courses and exams.'));
   } else notify(T('The Excel file was downloaded.'));
   return true;
 }

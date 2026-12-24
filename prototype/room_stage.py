@@ -7,11 +7,13 @@ import time
 import pulp
 from relaxations import normalize_relaxations
 from semester import (
+    beside_classes,
     cells_at_40,
     active_on,
     context,
     dates_overlap,
     exam_rooms,
+    in_exam_run,
     minutes,
     parts,
     section_info,
@@ -88,7 +90,7 @@ def exam_items(state, original, settings, weights):
         rooms = {k: r for k, r in rooms.items() if isinstance(r.get("examCapacity"), int)}
     ctx = context(state)
     teaching = defaultdict(list)
-    if settings.get("avoidTeaching", True):
+    if any(beside_classes(e, settings) for e in state["exams"]):
         for c, k, r in sections(state):
             info = section_info(c, k, r, ctx)
             for p in parts(r):
@@ -103,7 +105,7 @@ def exam_items(state, original, settings, weights):
         taken = {
             p["classroom"]
             for p, info in teaching[day]
-            if active_on(info, e["date"]) and p["start"] < e["end"] and e["start"] < p["end"]
+            if beside_classes(e, settings) and active_on(info, e["date"]) and p["start"] < e["end"] and e["start"] < p["end"]
         }
         capacities = {
             code: r["examCapacity"] if isinstance(r.get("examCapacity"), int) else r["capacity"]
@@ -120,7 +122,7 @@ def exam_items(state, original, settings, weights):
             and code not in taken
             and (rel["ignoreUnavailability"] or not unavailable(r, day, a, b, standard))
         }
-        frozen = bool(e.get("roomDetails") or exam_rooms(prior) and not settings.get("reschedule"))
+        frozen = bool(e.get("roomDetails") or exam_rooms(prior) and not (settings.get("reschedule") and in_exam_run(e, settings)))
         yield dict(
             record=e,
             day=e["date"],

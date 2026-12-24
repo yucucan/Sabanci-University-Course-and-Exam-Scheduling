@@ -632,6 +632,47 @@ class MergedResults(unittest.TestCase):
         self.assertTrue(new_conflicts("courses", merged, now, {}))
         self.assertEqual(new_conflicts("courses", now, now, {}), [])
 
+    def test_the_midterms_of_an_exam_workbook(self):
+        import base64
+        import datetime as dt
+        import io
+
+        from openpyxl import Workbook
+        from workbooks import import_book
+
+        def read(state, **changed):
+            sheets = dict(exams=[dict(exam="A 1", students=20, hours=2, grading_load=0, teaching_assistants=1)],
+                          exam_rooms=[dict(room="R1", capacity=30, capacity_source="list")], exam_slots=[dict(date="2027-01-04", weekday="Mon", start="09:00")],
+                          shared_students=[dict(exam_a="A 1", exam_b="B 2", shared_students=5)], model_schedule=[dict(exam="A 1", date="2027-01-04", start="09:00", rooms="R1", students=20)],
+                          comparison=[dict(schedule="x")], real_2025_schedule=[dict(course="A 1")], weights=[dict(name="same_day", weight=1)],
+                          midterms=[dict(exam="A 1", number=1, students=20, hours=1.5, teaching_assistants=2), dict(exam="A 1", number=2, students=20, hours=1, teaching_assistants=2),
+                                    dict(exam="B 2", number=None, students=9, hours=1, teaching_assistants=None)],
+                          midterm_slots=[dict(date=dt.date(2026, 11, 2), start=dt.time(8, 40), end="19:30")])
+            sheets.update(changed)
+            book, out = Workbook(), io.BytesIO()
+            book.remove(book.active)
+            for name, rows in sheets.items():
+                sheet = book.create_sheet(name)
+                sheet.append(list(rows[0]))
+                for row in rows:
+                    sheet.append(list(row.values()))
+            book.save(out)
+            return import_book(state, base64.b64encode(out.getvalue()).decode())["candidate"]
+
+        got = read(workspace(1, [room("R1", 30)], []))
+        self.assertEqual([(e["type"], e["course"], e.get("number"), e["duration"]) for e in got["exams"]],
+                         [("Final", "A 1", None, 120), ("Midterm", "A 1", 1, 90), ("Midterm", "A 1", 2, 60), ("Midterm", "B 2", 1, 60)])
+        self.assertEqual([w for w in got["examWindows"] if w["type"] == "Midterm"], [dict(type="Midterm", date="2026-11-02", start="08:40", end="19:30")])
+        # The same exams again: each finds its own record, and one with a place keeps it with its new length.
+        got["exams"][1].update(date="2026-11-02", start="09:00", end="10:30", classroom="R1", extraRooms=[], roomDetails=[])
+        again = read(got, midterms=[dict(exam="A 1", number=1, students=25, hours=2, teaching_assistants=2), dict(exam="B 2", number=1, students=9, hours=1, teaching_assistants=0)])
+        self.assertEqual(len(again["exams"]), 4)
+        self.assertEqual((again["exams"][1]["demand"], again["exams"][1]["end"], again["exams"][0]["demand"]), (25, "11:00", 20))
+        for sheet, rows in dict(midterms=[dict(exam="A 1", number=1, students=20, hours=1, teaching_assistants=0)] * 2,
+                                midterm_slots=[dict(date="2026-11-02", start="19:30", end="08:40")]).items():
+            with self.subTest(sheet), self.assertRaisesRegex(ValueError, f"^{sheet} row [23]: invalid or duplicate"):
+                read(workspace(1, [room("R1", 30)], []), **{sheet: rows})
+
     def test_an_exam_that_meets_another_class_on_its_new_day(self):
         from check_merge import new_conflicts
         from synthetic import exam, exam_term, period

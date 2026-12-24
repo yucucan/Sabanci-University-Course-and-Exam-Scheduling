@@ -160,8 +160,96 @@ describe('exams', () => {
   test('are checked against the weekly classes only when classes continue during the exams', async () => {
     const { examTeachingSessions } = await import('../core/exams.ts');
     expect(examTeachingSessions()).toEqual([]);
+    expect(examTeachingSessions('Midterm').length).toBeGreaterThan(0);
     core.data.modelInputs = { ...core.data.modelInputs, rules: { classesDuringExams: true } } as never;
     expect(examTeachingSessions().length).toBeGreaterThan(0);
+  });
+  describe('of the two kinds', () => {
+    const day = (n: number) => new Date(Date.UTC(2027, 9, 18 + n)).toISOString().slice(0, 10); // from a Monday
+    const midterm = (course: string, number: number, n: number, start: string) => ({ type: 'Midterm', course, number, demand: 40, duration: 90, taCount: 0, date: day(n), start, end: start.slice(0, 3) + '59', classroom: core.data.classrooms[0].code });
+    const field = (label: string) => all('dialog label.f').find((l) => l.textContent!.startsWith(label))!.querySelector('input')!;
+    const fill = (label: string, value: string) => fireEvent.change(field(label), { target: { value } });
+
+    test('the finals period is proposed ten days long and has fixed sittings; it is not for midterms', () => {
+      core.data.exams = [{ ...final, date: '', start: '', end: '' }] as never;
+      core.data.examWindows = [];
+      app.route('exams');
+      fireEvent.click(button('Exam periods'));
+      fill('First day', '2028-01-03');
+      expect(field('Last day').value).toBe('2028-01-12');
+      fireEvent.click(button('Add period', 'dialog'));
+      expect(core.data.examWindows).toHaveLength(10);
+      expect(core.data.examWindows.every((w) => w.type === 'Final' && w.officialPeriod)).toBe(true);
+    });
+
+    test('midterms can be on every teaching day of the term, at any hour; a holiday can be taken out', () => {
+      core.data.exams = [{ ...final, type: 'Midterm', date: '', start: '', end: '' }] as never;
+      core.data.examWindows = [];
+      app.route('exams/midterms');
+      expect(one('#main').textContent).toContain('No days for midterms yet');
+      fireEvent.click(button('Exam periods'));
+      fill('First day', day(0));
+      fill('Last day', day(97));
+      fireEvent.click(button('Add days', 'dialog'));
+      expect(core.data.examWindows).toHaveLength(70);
+      expect(core.data.examWindows.every((w) => w.type === 'Midterm' && !w.officialPeriod && ![0, 6].includes(new Date(w.date).getUTCDay()))).toBe(true);
+      fireEvent.click(one('dialog button[aria-label^="Remove"]'));
+      expect(core.data.examWindows).toHaveLength(69);
+      expect(one('#main').querySelectorAll('.exam-days .h')).toHaveLength(14);
+    });
+
+    test('midterms have a page with the weeks of the term, and their classes and gaps are checked', () => {
+      core.data.exams = [midterm('CS201', 1, 1, '09:00'), midterm('CS201', 2, 15, '09:00'), midterm('CS204', 1, 8, '09:00')] as never;
+      core.data.examWindows = Array.from({ length: 28 }, (_, n) => ({ type: 'Midterm', date: day(n), start: '08:00', end: '20:00' })) as never;
+      app.route('exams/midterms');
+      expect(all('.exam-days .h')).toHaveLength(4);
+      expect(all('.exam-days button:not([disabled])')).toHaveLength(3);
+      expect(one('#main').textContent).toContain('CS201, midterm 1');
+      expect(one('#main').textContent).toContain('14 days away. The fewest is 21');
+      core.data.exams = [midterm('CS201', 1, 1, '09:00'), midterm('CS201', 2, 22, '09:00')] as never;
+      core.render();
+      expect(one('#main').textContent).not.toContain('days away');
+      app.route('exams');
+      expect(one('#main').textContent).not.toContain('midterm 1');
+    });
+
+    test('a midterm gets its day and hour by hand, and keeps clear of the classes of its course', () => {
+      const s = ws.allSessions().find((x) => x.day === 'MONDAY' && x.kind === 'Section')!;
+      core.data.exams = [{ ...final, type: 'Midterm', course: s.course, date: '', start: '', end: '' }] as never;
+      core.data.examWindows = [{ type: 'Midterm', date: day(0), start: '08:00', end: '20:00' }] as never;
+      app.route('exams/list');
+      fireEvent.click(one('#main tbody tr'));
+      const side = (label: string) => all('.side label.f').find((l) => l.textContent!.startsWith(label))!.querySelector('input')!;
+      fireEvent.change(side('Which midterm'), { target: { value: '2' } });
+      fireEvent.change(side('Day'), { target: { value: day(0) } });
+      fireEvent.click(button('Save', '.side'));
+      expect(one('.side [role=alert]').textContent).toBe('Enter both the day and the time.');
+      fireEvent.change(side('Starts at'), { target: { value: s.start } });
+      expect(one('.side').textContent).toContain('Ends at');
+      fireEvent.click(button('Save', '.side'));
+      expect(one('.side [role=alert]').textContent).toContain('Choose a classroom');
+      const end = s.start!.slice(0, 3) + '59', placed = { ...final, course: s.course, duration: 19, date: day(0), start: s.start, end, classroom: core.data.classrooms[0].code };
+      core.data.exams = [{ ...placed, type: 'Midterm' }] as never;
+      app.route('exams/midterms');
+      expect(one('#main').textContent).toContain('Overlaps weekly class ' + s.name);
+      core.data.exams = [{ ...placed, type: 'Final' }] as never;
+      app.route('exams');
+      expect(one('#main').textContent).not.toContain('Overlaps weekly class');
+    });
+
+    test('the Excel file has the midterms with their days and places', async () => {
+      const { examBook } = await import('./book.ts');
+      core.data.exams = [{ ...final, date: '', start: '', end: '' }, midterm('CS201', 0, 1, '09:00'), midterm('CS201', 0, 22, '10:00')] as never;
+      core.data.examWindows = [{ type: 'Midterm', date: day(1), start: '08:00', end: '20:00' }] as never;
+      const made = examBook();
+      expect(table(made, 'exams')).toHaveLength(1);
+      expect(table(made, 'midterms').map((r) => [r.exam, r.number, r.hours])).toEqual([['CS201', 1, 1.5], ['CS201', 2, 1.5]]);
+      expect(table(made, 'midterm_slots')).toEqual([{ date: day(1), start: '08:00', end: '20:00' }]);
+      expect(table(made, 'midterm_schedule').map((r) => [r.number, r.date, r.start])).toEqual([[1, day(1), '09:00'], [2, day(22), '10:00']]);
+      core.data.exams = [{ ...final, date: '', start: '', end: '' }] as never;
+      core.data.examWindows = [];
+      expect(examBook().some((s) => s.name.startsWith('midterm'))).toBe(false);
+    });
   });
   const final = { type: 'Final', course: 'CS201', demand: 40, duration: 90, taCount: 0, date: '2028-01-10', start: '09:00', end: '10:30', classroom: '' };
   const input = (label: string) => all('.side label.f').find((l) => l.textContent!.startsWith(label))!.querySelector('input')!;

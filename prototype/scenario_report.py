@@ -4,6 +4,9 @@ from collections import Counter, defaultdict
 from datetime import date
 from itertools import combinations
 from semester import (
+    active_on,
+    lone_lectures,
+    shared_by_course,
     DAY,
     calendar_hours,
     cells_at_40,
@@ -145,21 +148,21 @@ def exam_metrics(state, subset=None):
         e for e in state["exams"] if subset is None or (e.get("sourceExam") or e["course"]) in subset
     ]
     dated = [(e, date.fromisoformat(e["date"])) for e in entries if e.get("date") and exam_rooms(e)]
+    # The days of the exam period are counted for the finals; midterms are held through the term.
+    finals = [x for x in dated if x[0].get("type") == "Final"]
+    midterms = [x for x in dated if x[0].get("type") == "Midterm"]
     first = min(
-        (date.fromisoformat(w["date"]) for w in state["examWindows"]),
+        (date.fromisoformat(w["date"]) for w in state["examWindows"] if w["type"] == "Final" or not finals),
         default=min((d for _, d in dated), default=date.today()),
     )
-    # Papers wait from the first day of the same kind of exam: the midterm weeks do not delay the finals.
-    first_of = {}
-    for win in state["examWindows"]:
-        day = date.fromisoformat(win["date"])
-        first_of[win["type"]] = min(first_of.get(win["type"], day), day)
+    # The papers of a final wait from the first day of the finals; midterms are to be spread over the term.
+    first_final = min((date.fromisoformat(win["date"]) for win in state["examWindows"] if win["type"] == "Final"), default=first)
     rooms = {r["code"]: r for r in state["classrooms"]}
     empty = sum(max(0, sum(exam_seats(rooms[c]) for c in exam_rooms(e) if c in rooms) - e["demand"]) for e, _ in dated)
     by_name = defaultdict(list)
     for e, d in dated:
         by_name[e.get("sourceExam") or e["course"]].append((d, minutes(e["start"]), minutes(e["end"])))
-    heavy = sorted(dated, key=lambda x: -(x[0].get("gradingLoad") or 0))[:30]
+    heavy = sorted(finals or dated, key=lambda x: -(x[0].get("gradingLoad") or 0))[:30]
     same = consecutive = close = 0
     shared = {}  # a pair can be listed more than once: for each course plan, or both ways round
     for row in t.get("shared_students", []):
@@ -172,6 +175,25 @@ def exam_metrics(state, subset=None):
                 close += n * (gap == 0 and 0 <= max(b[1] - a[2], a[1] - b[2]) < uni.short_break)
                 same += n * (gap == 0)
                 consecutive += n * (gap == 1)
+    week = lambda d: uni.week(d.toordinal())
+    weekly = Counter(week(d) for _, d in midterms)
+    one_week = absent = 0
+    if midterms:
+        weeks = defaultdict(list)
+        for e, d in midterms:
+            weeks[e.get("sourceExam") or e["course"]].append(week(d))
+        one_week = sum(n * (a == b) for (one, two), n in shared.items() if one != two for a in weeks[one] for b in weeks[two])
+        lone, partners = lone_lectures(state), defaultdict(list)
+        for (one, two), n in shared.items():
+            partners[one].append((two, n))
+            partners[two].append((one, n))
+        exams_named = defaultdict(list)
+        for e in state["exams"]:
+            exams_named[e.get("sourceExam") or e["course"]].append(e)
+        for e, d in midterms:
+            together = shared_by_course(e, [(o, n) for name, n in partners[e.get("sourceExam") or e["course"]] for o in exams_named[name]])
+            absent += sum(together.get(code, 0) for day, a, b, code, info in lone
+                          if day == DAY[d.weekday()] and a < minutes(e["end"]) and minutes(e["start"]) < b and active_on(info, e["date"]))
     return {
         "placed": len(dated),
         "unplaced": len(entries) - len(dated),
@@ -184,14 +206,18 @@ def exam_metrics(state, subset=None):
             for (a, _), (b, _) in combinations(dated, 2)
             if a["date"] == b["date"] and a["start"] < b["end"] and b["start"] < a["end"]
         ),
+        "midterms in the fullest week": max(weekly.values(), default=0),
+        "pairs of midterms in one week": sum(n * (n - 1) // 2 for n in weekly.values()),
+        "shared students, two midterms in one week": one_week,
+        "shared students, midterm during a class": absent,
         "avg day of 30 heaviest-grading exams": round(
             sum(1 + (d - first).days for _, d in heavy) / len(heavy), 2
         )
         if heavy
         else 0,
-        "last day used": max(((d - first).days for _, d in dated), default=-1) + 1,
+        "last day used": max(((d - first).days for _, d in finals or dated), default=-1) + 1,
         "gradingDelayUnits": round(
-            sum((e.get("gradingLoad") or 0) * (d - first_of.get(e.get("type"), first)).days / 40 for e, d in dated), 3
+            sum((e.get("gradingLoad") or 0) * (d - first_final).days / 40 for e, d in dated if e.get("type") == "Final"), 3
         ),
     }
 
@@ -303,6 +329,9 @@ def add_report(kind, result, original):
         backToBackShared=metrics["shared students, back to back"],
         consecutiveDayShared=metrics["shared students, consecutive days"],
         emptySeats=metrics["empty seats"],
+        midtermsInFullestWeek=metrics["midterms in the fullest week"],
+        sameWeekShared=metrics["shared students, two midterms in one week"],
+        missedClassShared=metrics["shared students, midterm during a class"],
         roomPairsAtOnce=metrics["pairs of rooms at one time"],
         weightedCost=round(
             w["unplaced"] * result["metrics"]["unplaced"]
@@ -311,6 +340,9 @@ def add_report(kind, result, original):
             + w["back_to_back"] * metrics["shared students, back to back"] / 100
             + w["empty_seats"] * metrics["empty seats"]
             + w["crowding"] * metrics["pairs of rooms at one time"] / 100
+            + w["same_week"] * metrics["shared students, two midterms in one week"] / 100
+            + w["week_load"] * metrics["pairs of midterms in one week"] / 100
+            + w["missed_class"] * metrics["shared students, midterm during a class"] / 100
             + w["grading"] * metrics["gradingDelayUnits"]
             + w["room"] * len(allocations)
             + preference,

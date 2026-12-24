@@ -280,9 +280,11 @@ export function plannerHandler(
                   'engine',
                   'leaveOut',
                   'keep',
+                  'examType',
                 ].includes(k),
             ) ||
             (b.settings.keep !== undefined && !(b.kind === 'courses' && ['fill', 'fix'].includes(b.settings.keep))) ||
+            (b.settings.examType !== undefined && !(b.kind === 'exams' && ['Final', 'Midterm'].includes(b.settings.examType))) ||
             // Relaxing the rules step by step plans everything again, so it cannot keep the timetable.
             (b.settings.keep !== undefined && b.settings.fitAll) ||
             (b.settings.engine !== undefined && !(b.kind === 'courses' && ['builtin', 'team'].includes(b.settings.engine))) ||
@@ -340,7 +342,7 @@ export function plannerHandler(
                       'spread_lec',
                       'spread_other',
                     ]
-                  : ['unplaced', 'same_day', 'next_day', 'back_to_back', 'grading', 'room', 'empty_seats', 'crowding'];
+                  : ['unplaced', 'same_day', 'next_day', 'back_to_back', 'grading', 'room', 'empty_seats', 'crowding', 'same_week', 'week_load', 'missed_class'];
             const maxSeconds = s.engine === 'team' ? 900 : 120;
             if (
               (s.seconds !== undefined &&

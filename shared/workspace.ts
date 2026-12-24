@@ -164,6 +164,8 @@ export interface ExamRoomDetail { room: string; staff: string; range: string }
 export interface Exam extends Row {
   course: string;
   type: 'Midterm' | 'Final';
+  /** Which midterm of the course: 1, 2, … A name only. */
+  number?: OptionalNumber;
   duration: number;
   demand: number;
   preferredClassroomType?: string;

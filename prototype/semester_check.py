@@ -6,6 +6,7 @@ from itertools import combinations
 from relaxations import effective_team, normalize_relaxations, published_team_caps
 from university import university
 from semester import (
+    beside_classes,
     cells_at_40,
     DAY,
     DAYS,
@@ -402,7 +403,7 @@ def verify_exams(state, settings):
     errors = []
     ctx = context(state)
     teaching = []
-    if (settings or {}).get("avoidTeaching", True):
+    if any(beside_classes(e, settings) for e in state["exams"]):
         for c, k, r in sections(state):
             info = section_info(c, k, r, ctx)
             teaching.extend((p, info) for p in parts(r) if p.get("day"))
@@ -464,7 +465,7 @@ def verify_exams(state, settings):
             unavailable(ctx[1].get(t, {}), day, start, end, standard) for t in team
         ):
             errors.append(label(e) + " has an unavailable invigilator")
-        for p, info in teaching:
+        for p, info in teaching if beside_classes(e, settings) else ():
             if (
                 active_on(info, d)
                 and p["day"] == day
@@ -474,6 +475,11 @@ def verify_exams(state, settings):
             ):
                 errors.append(label(e) + " overlaps teaching")
         daily[d].append(e)
+    midterms = sorted((e for e in state["exams"] if e["type"] == "Midterm" and e.get("date")), key=lambda e: (e["course"], e["date"]))
+    for a, b in zip(midterms, midterms[1:]) if not rel["examSoftConflicts"] else ():
+        apart = (date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days
+        if a["course"] == b["course"] and apart < uni.midterm_gap:
+            errors.append(f"{a['course']} has two midterms within {apart} days ({a['date']} and {b['date']}); the fewest is {uni.midterm_gap}")
     for d, exams in daily.items():
         group_counts = Counter(g for e in exams for g in groups.get(label(e), []))
         if not rel["examSoftConflicts"] and any(n > uni.exams_per_day for n in group_counts.values()):

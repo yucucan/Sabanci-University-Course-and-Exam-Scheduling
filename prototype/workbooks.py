@@ -97,18 +97,18 @@ def whole(value):
 NUMBER_COLUMNS = [
     "slot", "start_slot", "part", "length", "capacity", "expected_enrollment", "penalty", "students", "hours",
     "grading_load", "teaching_assistants", "ta_count", "taCount", "grading_days", "min_grading_days", "gradingDays",
-    "shared_students",
+    "shared_students", "number",
 ]
 
 
-def optional_count(value, row, column):
+def optional_count(value, row, column, sheet="exams"):
     """A whole number from 0, or None for an empty cell."""
     if value is None or value == "":
         return None
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     if not whole(value) or value < 0:
-        raise ValueError(f"exams row {row}: {column} must be a whole number")
+        raise ValueError(f"{sheet} row {row}: {column} must be a whole number")
     return value
 
 
@@ -403,6 +403,41 @@ def course_tables(state, t):
     }
 
 
+def midterm_tables(state, t):
+    """The optional sheets midterms and midterm_slots. Returns the names of the midterms, for shared_students."""
+    if t.get("midterm_slots"):
+        windows = []
+        for i, r in enumerate(t["midterm_slots"], 2):
+            a, b = (v.strftime("%H:%M") if isinstance(v, dt.time) else str(v) for v in (r["start"], r["end"]))
+            try:
+                day = dt.date.fromisoformat(str(r["date"])[:10]).isoformat()
+                window = dict(type="Midterm", date=day, start=clock(minutes(a)), end=clock(minutes(b)))
+                right = 0 <= minutes(a) < minutes(b) < 1440 and window not in windows
+            except ValueError:
+                right = False
+            if not right:
+                raise ValueError(f"midterm_slots row {i}: invalid or duplicate period")
+            windows.append(window)
+        state["examWindows"] = [w for w in state["examWindows"] if w["type"] != "Midterm"] + windows
+    seen = set()
+    for i, r in enumerate(t.get("midterms") or [], 2):
+        label, hours, number = r["exam"], r["hours"], r["number"]
+        students = optional_count(r["students"], i, "students", "midterms")
+        number = optional_count(number, i, "number", "midterms") or 1
+        if not isinstance(label, str) or not label.split("/")[0].strip() or (label, number) in seen or not students or not isinstance(hours, (int, float)) or not 1 <= round(hours * 60) < 1440:
+            raise ValueError(f"midterms row {i}: invalid or duplicate exam")
+        seen.add((label, number))
+        assistants = optional_count(r.get("teaching_assistants"), i, "teaching_assistants", "midterms") or 0
+        record = dict(course=course(state, label.split("/")[0].strip())["code"], type="Midterm", number=number, sourceExam=label,
+                      duration=round(hours * 60), demand=students, assistantCount=assistants, taCount=assistants)
+        existing = next((e for e in state["exams"] if e["type"] == "Midterm" and (e.get("sourceExam") or e["course"]) == label and (e.get("number") or 1) == number), None)
+        if existing and existing.get("date") and existing["duration"] != record["duration"]:
+            end = minutes(existing["start"]) + record["duration"]
+            existing.update(end=clock(end)) if end < 1440 else existing.update(date="", start="", end="", classroom="", extraRooms=[], invigilator="", roomDetails=[])
+        existing.update(record) if existing else state["exams"].append(record)
+    return {label for label, _ in seen}
+
+
 def exam_tables(state, t):
     known_rooms = rooms(state, t["exam_rooms"], True)
     periods = []
@@ -464,13 +499,14 @@ def exam_tables(state, t):
         )
         if min_days is not None:
             record["minGradingDays"] = min_days
-        existing = next((e for e in state["exams"] if e.get("sourceExam") == label), None)
+        existing = next((e for e in state["exams"] if e["type"] == "Final" and e.get("sourceExam") == label), None)
         if existing:
             existing.update(record)
         else:
             state["exams"].append(record)
+    names = seen | midterm_tables(state, t)
     for i, r in enumerate(t["shared_students"], 2):
-        if r["exam_a"] not in seen or r["exam_b"] not in seen or not isinstance(r["shared_students"], (int, float)) or r["shared_students"] < 0:
+        if r["exam_a"] not in names or r["exam_b"] not in names or not isinstance(r["shared_students"], (int, float)) or r["shared_students"] < 0:
             raise ValueError(f"shared_students row {i}: invalid exam pair")
     # The schedule in the file is an example, so a row of it that does not fit is left out.
     occupied, reference, skipped = set(), set(), 0
@@ -763,6 +799,10 @@ def import_book(state, raw):
         for sheet, columns in TEAM_EXTRA_COLUMNS.items():
             if t.get(sheet):
                 required[sheet] = columns
+    if kind == "exam":
+        for sheet, columns in {"midterms": "exam number students hours teaching_assistants", "midterm_slots": "date start end"}.items():
+            if t.get(sheet):
+                required[sheet] = columns
     for sheet, columns in {**required, "weights": "name weight"}.items():
         if sheet not in t:
             raise ValueError(f"Missing sheet {sheet}")
@@ -784,8 +824,10 @@ def import_book(state, raw):
     for sheet, keys in (
         {"sections": ["section"], "published_meetings": ["section", "part"], "rooms": ["room"]}
         if kind == "course"
-        else {"exams": ["exam"], "exam_slots": ["date", "start"], "exam_rooms": ["room"]}
+        else {"exams": ["exam"], "exam_slots": ["date", "start"], "exam_rooms": ["room"], "midterms": ["exam", "number"], "midterm_slots": ["date", "start"]}
     ).items():
+        if sheet not in t:
+            continue
 
         def keyed(rows, keys=keys):
             return {tuple(str(row[k]) for k in keys): row for row in rows}
