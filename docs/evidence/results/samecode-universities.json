@@ -1,0 +1,543 @@
+{
+ "commit": "8fec9c64d7aa5842cbeb12777055d7be27fa68f3",
+ "command": "verification/sweep.py universities --jobs 4 --threads 1 --seconds 30 --only ^(usual|samecode low)$ --terms anadolu:2:1:tight,lakeside:2:1:tight,alnoor:2:1:tight,nordhavn:2:1:tight,delsol:2:1:tight,anadolu:3:1:tight,lakeside:3:1:tight,alnoor:3:1:tight,nordhavn:3:1:tight,delsol:3:1:tight --out docs/evidence/results/samecode-universities.json",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "usual": {
+  "moved": 10,
+  "room_change": 5,
+  "faculty_hour": 3,
+  "morning_rec": 2,
+  "instructor_pref": 0.1,
+  "empty_seats": 0.01,
+  "order": 1,
+  "samecode": 1,
+  "spread_lec": 0.5,
+  "spread_other": 0.2
+ },
+ "seconds": 30,
+ "rows": [
+  {
+   "source": "lakeside:2:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 25.8,
+   "gap": 1.0,
+   "objective": 274.68,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 7718.0,
+    "order": 0,
+    "samecode": 196,
+    "spread_lec": 3,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 38.21645853346141
+  },
+  {
+   "source": "alnoor:2:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 25.9,
+   "gap": 1.0,
+   "objective": 395.4,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 2,
+    "pref": 0,
+    "empty": 14940.0,
+    "order": 0,
+    "samecode": 235,
+    "spread_lec": 14,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 30.154277699859747
+  },
+  {
+   "source": "nordhavn:2:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 26.3,
+   "gap": null,
+   "objective": 408.26,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 14826.0,
+    "order": 0,
+    "samecode": 258,
+    "spread_lec": 4,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 38.09086353766494
+  },
+  {
+   "source": "anadolu:2:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 26.9,
+   "gap": null,
+   "objective": 586.83,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 3,
+    "pref": 0,
+    "empty": 14673.0,
+    "order": 9,
+    "samecode": 420,
+    "spread_lec": 9,
+    "spread_other": 3,
+    "soft_block": 0
+   },
+   "seatUse": 38.63750418200067
+  },
+  {
+   "source": "delsol:2:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 26.0,
+   "gap": 1.0,
+   "objective": 384.04,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 8954.0,
+    "order": 1,
+    "samecode": 289,
+    "spread_lec": 9,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 49.8375350140056
+  },
+  {
+   "source": "lakeside:3:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 25.8,
+   "gap": 1.0,
+   "objective": 201.7,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6430.0,
+    "order": 0,
+    "samecode": 133,
+    "spread_lec": 8,
+    "spread_other": 2,
+    "soft_block": 0
+   },
+   "seatUse": 44.13553431798436
+  },
+  {
+   "source": "alnoor:3:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 26.1,
+   "gap": 1.0,
+   "objective": 452.24,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 3,
+    "pref": 0,
+    "empty": 22824.0,
+    "order": 1,
+    "samecode": 206,
+    "spread_lec": 22,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 24.07185628742515
+  },
+  {
+   "source": "anadolu:3:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 27.5,
+   "gap": null,
+   "objective": 613.95,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 16255.0,
+    "order": 11,
+    "samecode": 433,
+    "spread_lec": 12,
+    "spread_other": 7,
+    "soft_block": 0
+   },
+   "seatUse": 38.61404833836858
+  },
+  {
+   "source": "delsol:3:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 26.0,
+   "gap": null,
+   "objective": 382.16,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 20516.0,
+    "order": 7,
+    "samecode": 160,
+    "spread_lec": 20,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 35.94754917265064
+  },
+  {
+   "source": "nordhavn:3:1:tight",
+   "name": "usual",
+   "weights": {},
+   "budget": 30,
+   "seconds": 26.6,
+   "gap": null,
+   "objective": 390.26,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 12026.0,
+    "order": 3,
+    "samecode": 267,
+    "spread_lec": 0,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 36.35690093141405
+  },
+  {
+   "source": "lakeside:2:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 25.8,
+   "gap": 1.0,
+   "objective": 115.42,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 7482.0,
+    "order": 0,
+    "samecode": 203,
+    "spread_lec": 0,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 38.952349869451695
+  },
+  {
+   "source": "anadolu:2:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 26.3,
+   "gap": null,
+   "objective": 250.33,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 2,
+    "pref": 0,
+    "empty": 14493.0,
+    "order": 9,
+    "samecode": 455,
+    "spread_lec": 2,
+    "spread_other": 2,
+    "soft_block": 0
+   },
+   "seatUse": 38.93055789651104
+  },
+  {
+   "source": "alnoor:2:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 25.9,
+   "gap": 1.0,
+   "objective": 197.0,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 14840.0,
+    "order": 0,
+    "samecode": 243,
+    "spread_lec": 0,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 30.295913574448097
+  },
+  {
+   "source": "nordhavn:2:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 26.2,
+   "gap": null,
+   "objective": 183.84,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 13504.0,
+    "order": 1,
+    "samecode": 234,
+    "spread_lec": 2,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 40.31645010165297
+  },
+  {
+   "source": "delsol:2:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 26.1,
+   "gap": 1.0,
+   "objective": 133.74,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 7854.0,
+    "order": 0,
+    "samecode": 266,
+    "spread_lec": 4,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 53.11044776119403
+  },
+  {
+   "source": "anadolu:3:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 26.9,
+   "gap": null,
+   "objective": 254.55,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 1,
+    "pref": 0,
+    "empty": 15115.0,
+    "order": 6,
+    "samecode": 468,
+    "spread_lec": 2,
+    "spread_other": 4,
+    "soft_block": 0
+   },
+   "seatUse": 40.35122336227309
+  },
+  {
+   "source": "lakeside:3:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 25.9,
+   "gap": 1.0,
+   "objective": 91.9,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6250.0,
+    "order": 0,
+    "samecode": 143,
+    "spread_lec": 1,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 44.83671668137688
+  },
+  {
+   "source": "alnoor:3:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 25.9,
+   "gap": 1.0,
+   "objective": 275.74,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 2,
+    "pref": 0,
+    "empty": 22814.0,
+    "order": 0,
+    "samecode": 218,
+    "spread_lec": 0,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 24.079866888519135
+  },
+  {
+   "source": "nordhavn:3:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 26.4,
+   "gap": null,
+   "objective": 180.6,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 11100.0,
+    "order": 2,
+    "samecode": 338,
+    "spread_lec": 0,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 38.230383973288816
+  },
+  {
+   "source": "delsol:3:1:tight",
+   "name": "samecode low",
+   "weights": {
+    "samecode": 0.2
+   },
+   "budget": 30,
+   "seconds": 26.9,
+   "gap": 1.0,
+   "objective": 232.16,
+   "violations": 0,
+   "unplaced": 0,
+   "terms": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 18866.0,
+    "order": 7,
+    "samecode": 175,
+    "spread_lec": 3,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seatUse": 37.89993416721527
+  }
+ ]
+}
