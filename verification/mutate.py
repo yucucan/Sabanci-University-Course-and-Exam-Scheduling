@@ -28,12 +28,24 @@ PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_sta
           TEAM: ("build_tables", "travel_sites", "grid"),
           EXAMS: ("exam_run", "exam_grading_violation", "beside_classes", "in_exam_run", "lone_lectures", "shared_by_course", "active_on", "confirmed_groups"),
           ROOMS: ("refine", "exam_items", "course_items")}
-SUITES = ("test_rules", "test_model_input", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+SUITES = ("test_rules", "test_model_input", "test_site_tables", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
 EXAM_SUITES = ("test_backend_paths", "test_exam_limits", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
 # Faults that change nothing a timetable or its score could show; each was looked at by hand.
 SAME_MEANING = {
     "condition reversed: if len(counts) <= 2 * len(exempt)": "chooses between two ways to write the same count (test_formulations.py proves both)",
     "condition reversed: if len(here) > 2": "an extra variable that only makes the rows shorter",
+    **dict.fromkeys(('>= in sol[x[key]] > 0.5', '>= in sol[out[s]] > 0.5', '>= in sol[y[s, k, r]] > 0.5'), "a chosen variable is 1, any other 0"),
+    **dict.fromkeys(('>= in len(terms) > 1', '>= in len(secs) > 1', '>= in len(K[s]) > 1', '< in len(here) <= most', '>= in len(terms) > n_rooms', '>= in len(here) > 2', '>= in len(options) > 1'), "adds rows that every timetable meets"),
+    **dict.fromkeys(('<= in a < r', '<= in b < t'), "the two are never the same class"),
+    '>= in len(lecs) * len(others) > len(lecs) + len(others)': "chooses between two ways to write the same rule (test_formulations.py proves both)",
+    '<= in len(start_of) < len(A)': "looks for the places that are missing, and none is",
+    '> in len(xkeys) >= REPAIR_MAX_VARS': "a model of exactly this size may be mended or not",
+    '< in m.NumNZs <= DIRECT_FIRST': "a model of exactly this size may be solved in one piece or not",
+    '< in weight <= 0': "a term with weight 0",
+    '<= instead of ==: m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")': "a smaller number of finished lectures only costs more",
+    '<= instead of ==: m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])), name=f"done[{l},{T}]")': "a smaller number of finished lectures only costs more",
+    '>= in len(pattern) > 1': "the only length is read the same way before",
+    '!= in r == q': "a class has one meeting a day, and always meets itself",
     # exams
     '!= in win["type"] == "Final"': "the first day is the same for every date of an exam, so it changes no choice",
     '>= in min_days > 0': "fewer days than none were refused a line above",
