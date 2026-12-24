@@ -19,7 +19,7 @@ from itertools import combinations, zip_longest
 from types import SimpleNamespace
 
 from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
-                    course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week,
+                    course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week, is_hard,
                     key, minutes, num, number, overlap, read_exams, rows, share_dates, shared_students, starts_too_early,
                     text, weekday, words)
 
@@ -73,7 +73,7 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
     staff = {c: sem.active(c, st) for c in sem.classes}
     old_class = {c.uid: c for c in old.classes} if old else {}
 
-    _places(out, sem, placed, old_class, st, num_rules)
+    _places(out, sem, old, placed, old_class, st, num_rules)
     by_person = defaultdict(list)
     for c in placed:
         for p in staff[c]:
@@ -99,8 +99,11 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
     return out.in_order()
 
 
-def _blocks(m, r):
-    """Number of blocks a meeting needs: `blocks`, else its length in hours, rounded (halves up)."""
+def _blocks(sem, m, r):
+    """Number of blocks a meeting needs: the slots between its start and end, else `blocks`, else its length in hours, rounded (halves up)."""
+    slots = sem.slots_between(m.day, m.start, m.end, r["max_break_minutes"]) if m.ok else ()
+    if slots:
+        return min(slots)
     if m.blocks is not None:
         return m.blocks
     if None in (m.start, m.end) or m.end <= m.start:
@@ -108,7 +111,7 @@ def _blocks(m, r):
     return max(1, math.floor(Fraction(m.end - m.start + r["max_break_minutes"]) / Fraction(r["block_minutes"]) + Fraction(1, 2)))
 
 
-def _places(out, sem, placed, old_class, st, r):
+def _places(out, sem, old, placed, old_class, st, r):
     """Rules about one class or one meeting at a time: C1..C6, C9, C24, and C12 for rooms."""
     types = {key(t.get("name")) for t in rows(sem.raw, "classroomTypes")} - {""}
     for c in placed:
@@ -134,7 +137,7 @@ def _places(out, sem, placed, old_class, st, r):
             if m.ok:
                 earlier = old_class.get(c.uid)
                 source = earlier.meetings[m.index] if earlier and m.index < len(earlier.meetings) else m
-                n = _blocks(source, r) or _blocks(m, r)
+                n = _blocks(old if source is not m else sem, source, r) or _blocks(sem, m, r)
                 if not sem.is_interval(m.day, m.start, m.end, n, r["max_break_minutes"]):
                     out.add("C2", f"{who} does not fill {n} successive teaching slot(s)", (c.name,), m)
                 if m.weeks[2] is None and m.weeks[0] > m.weeks[1] or not common_weeks(m.weeks, m.weeks):
@@ -258,7 +261,7 @@ def _pairs(out, sem, placed, staff, groups, st):
                     if not x.lecture and (same and y.lecture or x.linked and x.linked == y.name):
                         out.add("C15", f"{x.name} overlaps {y.name}, {'a lecture of its course' if same and y.lecture else 'its linked section'}", (x.name, y.name), m, n)
                         break
-                if not same and st.blocks != "soft":
+                if st.blocks != "soft":
                     why = sorted(g[1] for g in member[a] & member[b] if _forbidden(groups[g][0], a, b, st))
                     if why:
                         out.add("C16", f"{a.name} and {b.name} overlap, both are needed by group {', '.join(why)}", names + tuple(why), m, n)
@@ -266,10 +269,11 @@ def _pairs(out, sem, placed, staff, groups, st):
 
 
 def _forbidden(policy, a, b, st):
+    """C16: may these classes of one group not overlap? Two of one course only when every student has both."""
     if policy == "all-pairs" or policy == "" and st.blocks == "strict":
-        return True
+        return a.code != b.code
     if policy == "lectures only":
-        return a.lecture and b.lecture
+        return a.code != b.code and a.lecture and b.lecture
     return policy in ("", "multi-section choice") and a.single and b.single
 
 
@@ -412,13 +416,13 @@ def _standard_rules(out, sem, placed, st):
     for i, r in enumerate(rows(sem.raw, "standardRules")):
         kind, policy, names = key(r.get("type")), key(r.get("blockPolicy")), set(words(r.get("elements")))
         rule = text(r.get("name")) or f"rule {i + 1}"
-        if key(r.get("enforcement")) != "hard" or kind == "different time" and (st.blocks == "soft" or policy in ("off", "soft (weighted)")):
+        if not is_hard(r) or kind == "different time" and (st.blocks == "soft" or policy in ("off", "soft (weighted)")):
             continue
         if kind == "different time" and policy == "multi-section choice":
             _choice(out, sem, rule, words(r.get("elements")))
             continue
         for (a, x), (b, y) in combinations(_named(placed, names), 2):
-            if len(x | y) < 2:
+            if len(x | y) < 2 or not common_weeks(a.weeks(), b.weeks()):
                 continue
             who = (rule, a.name, b.name)
             if kind in ("same day", "same time"):
@@ -491,7 +495,7 @@ def _choice(out, sem, rule, names):
 def _order_rules(out, sem, placed):
     """C21."""
     for i, r in enumerate(rows(sem.raw, "orderRules")):
-        if key(r.get("enforcement")) != "hard":
+        if not is_hard(r):
             continue
         first, then = (_named(placed, set(words(r.get(side)))) for side in ("before", "after"))
         for a, _ in first:
@@ -661,7 +665,7 @@ def check_exams(before, after, settings=None, unplaced=None, rules=None):
         if not st.on("reschedule"):
             for old in was:
                 e = now.get(old.uid)
-                if old.placed and e is not None and \
+                if old.placed and old.rooms and e is not None and \
                         (old.date_text, old.start, old.main, set(old.rooms)) != (e.date_text, e.start, e.main, set(e.rooms)):
                     out.add("E12", f"{old.name} had to stay on {old.date_text} at {clock(old.start)} in {', '.join(old.rooms)}", (old.name,), e)
         _untouched(out, "E13", before, after, (), set(), {"date", "start", "end", "classroom", "extraRooms", "invigilator", "roomDetails"})
@@ -801,7 +805,7 @@ def _grading(out, sem, e, st):
     if deadline is not None and (days < 0 or days < least):
         out.add("E11", f"{e.name} leaves {days} grading days before the deadline, needs {max(least, 0)}", (e.name,), e)
     most = number(num(st.raw.get("maxGradingLoad"), None) if text(st.raw.get("maxGradingLoad")) else dig(sem.raw, "modelInputs", "exam", "maxGradingLoad"))
-    helpers = number(e.raw.get("taCount")) or number(e.raw.get("assistantCount"))
+    helpers = number(e.raw.get("taCount") if text(e.raw.get("taCount")) else e.raw.get("assistantCount"))
     if most > 0 and helpers > 0 and days >= 0 and (deadline is not None or least > 0) and e.demand > most * helpers * days:
         load = f"{e.demand / (helpers * days):.1f}" if days else "all"
         out.add("E11", f"{e.name}: {load} papers per assistant and day, at most {most}", (e.name,), e)

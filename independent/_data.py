@@ -88,6 +88,11 @@ def rows(obj, *path):
     return [r for r in found if isinstance(r, dict)] if isinstance(found, list) else []
 
 
+def is_hard(rule):
+    """A row of standardRules or orderRules without `enforcement` is Hard."""
+    return key(rule.get("enforcement")) in ("", "hard")
+
+
 def mapping(obj, *path):
     found = dig(obj, *path)
     return found if isinstance(found, dict) else {}
@@ -205,7 +210,7 @@ class Class_:
         self.lecture = kind == "lecture"
         self.type = "lecture" if self.lecture else key(raw.get("activityType")) or key(raw.get("sourceType")) or "lab"
         self.discussion = "discussion" in (self.type, key(raw.get("sourceType")))
-        self.ordered = self.type in ("recitation", "lab") and not self.discussion and not self.lecture
+        self.ordered = not self.lecture and not self.discussion
         self.demand = number(raw.get("demand"))
         self.policy = key(raw.get("staffPolicy"))
         self.linked = text(raw.get("linkedSection"))
@@ -231,6 +236,10 @@ class Class_:
         self.meetings = [Meeting(self, i, p, num(p.get("blocks"), None)) for i, p in enumerate(parts)]
         self.placed = any(m.day_text for m in self.meetings)
         self.usable = [m for m in self.meetings if m.ok]
+
+    def weeks(self):
+        """The weeks, Monday to Sunday, in which some day of its calendar lies."""
+        return (-FOREVER if self.first is None else (self.first - 1) // 7, FOREVER if self.last is None else (self.last - 1) // 7, self.parity)
 
     def weeks_on(self, day):
         low = -FOREVER if self.first is None else -((day + 1 - self.first) // 7)
@@ -335,6 +344,16 @@ class Semester:
         """Teaching slots (day, start) that the meeting overlaps."""
         return [(m.day, a) for a, b in self.slots.get(m.day, ()) if a < m.end and m.start < b]
 
+    def slots_between(self, day, start, end, max_break):
+        """The numbers of successive slots that run from start to end: {} when none do, seldom more than one."""
+        slots, found = self.slots.get(day, ()), set()
+        ends, n = {b for a, b in slots if a == start}, 1
+        while ends:
+            if end in ends:
+                found.add(n)
+            ends, n = {b for a, b in slots for e in ends if 0 <= a - e <= max_break and b <= end}, n + 1
+        return found
+
     def is_interval(self, day, start, end, n, max_break):
         """Do n successive slots, each 0..max_break minutes after the last, run from start to end?"""
         slots = self.slots.get(day, ())
@@ -354,8 +373,7 @@ class Semester:
         codes = {text(c.get("code")) for c in rows(self.raw, "courses")}
         for i, r in enumerate(rows(self.raw, "standardRules")):
             names = set(words(r.get("elements")))
-            if (key(r.get("enforcement")), key(r.get("type")), key(r.get("blockPolicy"))) == \
-                    ("hard", "different time", "multi-section choice") and len(names) > 1 and names <= codes:
+            if is_hard(r) and (key(r.get("type")), key(r.get("blockPolicy"))) == ("different time", "multi-section choice") and len(names) > 1 and names <= codes:
                 out[("rule", text(r.get("name")) or f"rule {i + 1}")] = ("multi-section choice", names)
         return out
 

@@ -251,6 +251,37 @@ class Courses(unittest.TestCase):
         s = semester(course("P 1", *(cls(f"P 1-{i}", "Mon 08:40-09:30 R1", scheduleType="Biweekly", weekAnchor=a) for i, a in enumerate(("2026-09-28", "2026-10-05")))))
         self.assertEqual(evaluate_courses(None, s)["spread_lecture"], 0)
 
+    def test_spread_counts_the_date_with_the_most(self):
+        # Mondays: 1 and 2 in the first half, 3 and 4 in the second, 5 always -> at most three on one date: 2 beyond the first
+        halves = [dict(fromDate="2026-09-28", toDate="2026-11-15")] * 2 + [dict(fromDate="2026-11-16", toDate="2027-01-08")] * 2 + [{}]
+        s = semester(course("P 1", *(cls(f"P 1-{i}", "Mon 08:40-09:30 R1", **h) for i, h in enumerate(halves))))
+        self.assertEqual(evaluate_courses(None, s)["spread_lecture"], 2)
+
+    def test_soft_group_without_a_weight(self):
+        info = blocks(("G", "P 1"), ("G", "Q 1"), policies={"G": "Soft (Weighted)"})
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1")), course("Q 1", cls("Q 1-1", "Mon 08:40-10:30 R2", "Bob B")), modelInputs=info)
+        for weights, cost in ((None, 1), ({}, 1), ({"H": 80}, 1), ({"G": ""}, 1), ({"G": 0}, 0), ({"G": 100}, 2)):  # two slots x 50 / 100
+            info["course"]["blockWeights"] = weights
+            self.assertAlmostEqual(evaluate_courses(None, s)["objective_terms"]["soft_block"], cost, msg=str(weights))
+
+    def test_all_groups_are_soft_with_the_setting(self):
+        soft = {"relaxations": {"academicBlocks": "soft"}}
+        labs = [cls("X 2-R", "Wed 08:40-09:30 R1", activityType="Recitation"), cls("X 2-L", "Wed 08:40-09:30 R2", "Bob B", activityType="Lab")]
+        info = blocks(("G", "Q 1"), ("G", "X 2"))
+        s = semester(course("Q 1"), course("X 2", labs=labs), modelInputs=info)
+        cost = lambda settings=None: evaluate_courses(None, s, settings)["objective_terms"]["soft_block"]
+        # the only recitation and the only lab of one course at one slot: 1 x 50 / 100
+        self.assertEqual((cost(), cost(soft)), (0, 0.5))
+        self.assertAlmostEqual(course_objective((None, s), {"soft_block": 4}, soft)["costs"]["soft_block"], 2)
+        for policy, wanted in (("Multi-Section Choice", (0, 0.5)), ("All-Pairs", (0, 0.5)), ("Lectures Only", (0, 0.5)), ("Off", (0, 0)), ("Soft (Weighted)", (0.5, 0.5))):
+            info["course"]["blockPolicies"] = {"G": policy}
+            self.assertEqual((cost(), cost(soft)), wanted, policy)
+        info["course"].update(blockPolicies={}, blockWeights={"G": 80})
+        self.assertEqual(cost(soft), 0.8)
+        # a row of standardRules never makes a soft group
+        s.update(modelInputs={}, standardRules=[{"name": "N", "type": "Different Time", "elements": "Q 1,X 2", "blockPolicy": "Multi-Section Choice"}])
+        self.assertEqual((cost(), cost(soft)), (0, 0))
+
     def test_soft_groups_and_gaps(self):
         info = blocks(("G", "P 1"), ("G", "Q 1"), ("G", "R 1"), policies={"G": "Soft (Weighted)"})
         info["course"].update(blockWeights={"G": 50}, clashWeights=[{"courseA": "P 1", "courseB": "Q 1", "weight": 20}, {"courseA": "P 1", "courseB": "S 1", "weight": 100}])
