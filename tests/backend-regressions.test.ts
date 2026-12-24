@@ -277,7 +277,7 @@ test('accepting a run: checked with the settings it ended with, and a check that
     assert.equal(made.code, 200, JSON.stringify(made.value));
     const term = made.value.term, job = randomUUID();
     const enqueue = (settings: unknown, operation = job) => call('enqueue', { term, kind: 'courses', revision: 1, operation, settings });
-    assert.equal((await enqueue({ seconds: 5, keep: 'fill', fitAll: true }, randomUUID())).code, 400, 'a run that keeps the timetable cannot relax the rules');
+    for (const old of [{ fitAll: true }, { repairMode: true }, { relaxations: { hardRulesToSoft: true } }]) assert.equal((await enqueue({ seconds: 5, ...old }, randomUUID())).code, 400, 'a setting that no longer exists is refused, not ignored');
     // What Create timetable sends (frontend/src/site/run.ts).
     const sent = { seconds: 600, engine: 'team', leaveOut: true, keep: 'fill', capacityMargin: 0, weights: { moved: 10 }, relaxations: { nonLectureStaff: true, teamLectures: true } };
     assert.equal((await enqueue({ ...sent, leaveOut: 'yes' }, randomUUID())).code, 400);
@@ -285,7 +285,7 @@ test('accepting a run: checked with the settings it ended with, and a check that
     assert.equal((await enqueue(sent, site)).code, 200);
     assert.deepEqual((await db.query<{ settings: unknown }>('SELECT settings FROM defterdar.jobs WHERE id=$1', [site])).rows[0].settings, sent);
     await call('cancel', { term, job: site });
-    assert.equal((await enqueue({ seconds: 5, fitAll: true })).code, 200);
+    assert.equal((await enqueue({ seconds: 5 })).code, 200);
     const opened = (await call('open', { term })).value;
     const used = { seconds: 5, relaxations: { allowOverflow: true } };
     const result = { candidate: opened.state, metrics: {}, provenance: { effectiveSettings: used } };
@@ -340,7 +340,7 @@ test('requests to the planner: one run ID in two semesters, and the rule an acce
   try {
     const create = async () => (await call('create', { name: 'T', operation: randomUUID(), state: emptyWorkspace() })).value.term;
     const term = await create(), other = await create(), job = randomUUID();
-    const settings = { seconds: 5, avoidTeaching: true, fitAll: true, weights: { back_to_back: 3, empty_seats: 0.01, crowding: 1 } };
+    const settings = { seconds: 5, avoidTeaching: true, weights: { back_to_back: 3, empty_seats: 0.01, crowding: 1 } };
     assert.equal((await call('enqueue', { term, kind: 'exams', revision: 1, operation: job, settings })).code, 200);
     assert.equal((await call('enqueue', { term: other, kind: 'exams', revision: 1, operation: job, settings })).code, 409);
     const { state } = (await call('open', { term })).value;

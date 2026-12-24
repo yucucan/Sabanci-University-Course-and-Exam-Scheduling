@@ -42,7 +42,7 @@ def course_items(state, original, settings, weights):
     rooms = ctx[3]
     people = ctx[1]
     types = {t["name"] for t in state["classroomTypes"]}
-    travel = bool(travel_times(state)) and not rel["hardRulesToSoft"]
+    travel = bool(travel_times(state))
     standard = cells_at_40(state)
     for (c, k, r), (_, _, prior) in zip(sections(state), sections(original)):
         info = section_info(c, k, r, ctx)
@@ -88,7 +88,7 @@ def course_items(state, original, settings, weights):
                 scope=info,
                 initial=[incumbent],
                 costs=candidates,
-                gap={code: 0 if rel["hardRulesToSoft"] else room.get("gap", 0) for code, room in rooms.items()},
+                gap={code: room.get("gap", 0) for code, room in rooms.items()},
             )
 
 
@@ -125,7 +125,7 @@ def exam_items(state, original, settings, weights):
         costs = {
             code: weights["room"]
             + weights["empty_seats"] * capacities[code]
-            + bool(e.get("preferredClassroomType") and e["preferredClassroomType"] != r["type"])
+            + weights["wrong_type"] * bool(e.get("preferredClassroomType") and e["preferredClassroomType"] != r["type"])
             + (260.0 if unavailable(r, day, a, b, standard) else 0.0)
             for code, r in rooms.items()
             if capacities[code] > 0
@@ -150,7 +150,6 @@ def exam_items(state, original, settings, weights):
 
 def refine(kind, state, original, settings, weights, deadline):
     started, before, bins, choices = time.monotonic(), 0, defaultdict(list), []
-    overflow = normalize_relaxations(settings)["examAllowOverflow"]
     items = (course_items if kind == "courses" else exam_items)(state, original, settings, weights)
     model, cost = Model("Rooms"), LinExpr()
     model.Params.OutputFlag, model.Params.Threads = 0, 1
@@ -188,8 +187,7 @@ def refine(kind, state, original, settings, weights, deadline):
         if kind == "courses":
             model.addConstr(quicksum(x.values()) == 1)
         else:
-            most = sum(seats[c] for c in allowed)
-            model.addConstr(quicksum(seats[c] * v for c, v in x.items()) >= (min(item["demand"], most) if overflow else item["demand"]))
+            model.addConstr(quicksum(seats[c] * v for c, v in x.items()) >= item["demand"])
             model.addConstr(quicksum(x.values()) >= 1)  # every sitting keeps at least one room
     if not choices:
         return report("No assigned sittings or meetings")

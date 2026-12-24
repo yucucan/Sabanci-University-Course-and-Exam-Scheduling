@@ -28,7 +28,7 @@ RULES = dict(  # name -> (usual value, lowest, highest); None: a clock time
 
 WEIGHTS = dict(  # the names that a planner reads (EXAM_WEIGHTS and COURSE_WEIGHTS in semester.py, WEIGHT_MAP in team_model.py)
     courses="unplaced moved room_change morning_rec instructor_pref empty_seats faculty_hour preferred_calendar room_request accessibility soft_rule".split(),
-    exams="unplaced same_day next_day back_to_back grading room empty_seats crowding same_week week_load missed_class".split(),
+    exams="unplaced same_day next_day back_to_back grading room empty_seats crowding wrong_type same_week week_load missed_class".split(),
 )
 
 

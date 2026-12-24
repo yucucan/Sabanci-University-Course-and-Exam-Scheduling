@@ -149,8 +149,8 @@ def verify_courses(state, settings=None, original=None):
     types = {r["name"] for r in state["classroomTypes"]}
     grid = grid_options(state)
     standard = cells_at_40(state)
-    rules = [] if rel["hardRulesToSoft"] else relationship_rules(state, rel)
-    travel = {} if rel["hardRulesToSoft"] else travel_times(state)
+    rules = relationship_rules(state, rel)
+    travel = travel_times(state)
     lec_counts = {c["code"]: len(c["sections"]) for c in state["courses"] if c.get("scheduleStatus") != "Off"}
     grid_labels = {
         (r["day"], r["slot"]): r["label"].split("-")
@@ -197,8 +197,7 @@ def verify_courses(state, settings=None, original=None):
                 and room["type"] != info["roomType"]
                 or not meets_within_term(info, d)
                 or (
-                    not rel["unlockFixedTimes"]
-                    and p.get("fixedTime")
+                    p.get("fixedTime")
                     and locked is not None
                     and locked != [d, p["start"], p["end"]]
                 )
@@ -223,8 +222,7 @@ def verify_courses(state, settings=None, original=None):
                 team = info["activeTeam"] & other["activeTeam"]
                 overlap = same_day and a < other["end"] and other["start"] < b
                 linked = (
-                    not rel["hardRulesToSoft"]
-                    and same_course
+                    same_course
                     and (
                         info["linked"] == other["name"]
                         or other["linked"] == info["name"]
@@ -259,7 +257,7 @@ def verify_courses(state, settings=None, original=None):
                 if same_day and same_course and event["name"] == other["name"]:
                     if overlap or not rel["sameDayParts"]:
                         conflict = True
-                if not rel["hardRulesToSoft"] and same_day and not overlap:
+                if same_day and not overlap:
                     gap = max(other["start"] - b, a - other["end"])
                     if (
                         same_room
@@ -308,7 +306,7 @@ def verify_courses(state, settings=None, original=None):
                     errors.append(f"{section['name']} conflicts with {other['name']}")
             events.append(event)
             events_by_day[d].append(event)
-    if not rel["hardRulesToSoft"] and rel["academicBlocks"] != "soft":
+    if rel["academicBlocks"] != "soft":
         for r in state["standardRules"]:
             if (
                 r.get("enforcement", "Hard") == "Hard"
@@ -362,7 +360,7 @@ def verify_courses(state, settings=None, original=None):
                         for sb_evs in lec_events[mb_code].values()
                     ):
                         errors.append(f"{sa_code} conflicts with all sections of {mb_code} in {g}")
-    if not rel["hardRulesToSoft"] and not rel["ignoreUnavailability"]:
+    if not rel["ignoreUnavailability"]:
         for event in events:
             for member in event["activeTeam"]:
                 occupied = busy_minutes(
@@ -422,7 +420,7 @@ def verify_exams(state, settings):
             if r in rooms
         )
         if (
-            (not rel["examAllowOverflow"] and capacity < e["demand"])
+            capacity < e["demand"]
             or not booked
             or len(booked) != len(set(booked))
             or any(
@@ -440,7 +438,7 @@ def verify_exams(state, settings):
         ):
             errors.append(label(e) + " is outside its allowed period")
         grading_msg = exam_grading_violation(e, d, grading_deadline, max_grading_load)
-        if grading_msg and not rel["examSoftConflicts"]:
+        if grading_msg:
             errors.append(f"{label(e)}: {grading_msg}")
         room_details = e.get("roomDetails") or []
         detail_rooms = [d.get("room") for d in room_details if isinstance(d, dict)]
@@ -476,13 +474,13 @@ def verify_exams(state, settings):
                 errors.append(label(e) + " overlaps teaching")
         daily[d].append(e)
     midterms = sorted((e for e in state["exams"] if e["type"] == "Midterm" and e.get("date")), key=lambda e: (e["course"], e["date"]))
-    for a, b in zip(midterms, midterms[1:]) if not rel["examSoftConflicts"] else ():
+    for a, b in zip(midterms, midterms[1:]):
         apart = (date.fromisoformat(b["date"]) - date.fromisoformat(a["date"])).days
         if a["course"] == b["course"] and apart < uni.midterm_gap:
             errors.append(f"{a['course']} has two midterms within {apart} days ({a['date']} and {b['date']}); the fewest is {uni.midterm_gap}")
     for d, exams in daily.items():
         group_counts = Counter(g for e in exams for g in groups.get(label(e), []))
-        if not rel["examSoftConflicts"] and any(n > uni.exams_per_day for n in group_counts.values()):
+        if any(n > uni.exams_per_day for n in group_counts.values()):
             errors.append(d + " exceeds the daily limit for a confirmed group")
         for a, b in combinations(exams, 2):
             if a["start"] >= b["end"] or b["start"] >= a["end"]:
@@ -491,13 +489,8 @@ def verify_exams(state, settings):
                 a["course"] == b["course"]
                 or set(exam_rooms(a)) & set(exam_rooms(b))
                 or proctors(a) & proctors(b)
-                or (
-                    not rel["examSoftConflicts"]
-                    and (
-                        frozenset((label(a), label(b))) in pairs
-                        or set(groups.get(label(a), [])) & set(groups.get(label(b), []))
-                    )
-                )
+                or frozenset((label(a), label(b))) in pairs
+                or set(groups.get(label(a), [])) & set(groups.get(label(b), []))
             ):
                 errors.append(f"{label(a)} overlaps {label(b)} on {d}")
     return errors

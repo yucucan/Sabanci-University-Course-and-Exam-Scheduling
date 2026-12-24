@@ -10,7 +10,7 @@
 | `sections` | class (disabled courses are left out) | `section`, `course`, `codes`, `type`, `instructor` (full names, "lead;assistant;assistant"; ";x" means no lead yet), `dist_of_hours` ("2+1": hours of each meeting), `expected_enrollment`, `class_req` |
 | `published_meetings` | meeting that has a time | `section`, `part` (0 is the first meeting), `day`, `start_slot`, `length` (hours), `room` (blank: none yet) |
 | `fixed_times` | locked meeting | `section`, `part`, `day`, `start_slot` |
-| `rooms` | room | `room`, `capacity`, `equipment`, sometimes `room_type`, `building` |
+| `rooms` | room | `room`, `capacity`, `equipment`, sometimes `room_type`, `building`, `campus` |
 | `common_hours` | hour of the grid without classes | `day`, `slot` |
 | `instructor_unavailability` | hour when a person is away | `instructor`, `day`, `slot` |
 
@@ -24,7 +24,7 @@ A final is named by its `sourceExam`, else its course; a second one of the same 
 | Sheet | One row for each | Columns |
 | --- | --- | --- |
 | `exams` | exam | `exam`, `students`, `hours` (duration), `teaching_assistants` |
-| `exam_slots` | start of a period | `date` (YYYY-MM-DD), `weekday`, `start` (HH:MM) |
+| `exam_slots` | start of a period | `date` (YYYY-MM-DD), `weekday`, `start` (HH:MM), sometimes `end` |
 | `exam_rooms` | room | `room`, `capacity` (exam seats) |
 | `model_schedule` | exam with a time (when no exam has one, the imported rows stay) | `exam`, `date`, `start`, `rooms` ("R1, R2"), `students` |
 | `midterms` | midterm | `exam` (the name that `shared_students` uses), `number` (1, 2, …), `students`, `hours`, `teaching_assistants` |

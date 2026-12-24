@@ -28,7 +28,7 @@ A semester is one JSON object. Only the fields below matter to the rules. Missin
 
 **Numbers of a university.** `modelInputs.university` holds `name`, `campus`, `days` (["Monday", ...], the week begins with the first one) and `rules`. A rule that is missing has the value in brackets: `block_minutes` (60), `max_break_minutes` (10), `morning_until` ("12:40"), `short_break_minutes` (60), `exams_per_group_per_day` (2), `finals_days` (10), `midterm_gap_days` (21). `days` that are missing are Monday to Friday. An import takes them from the installation's file ([CONFIGURATION.md](CONFIGURATION.md)).
 
-A run has **settings**: `capacityMargin` (percent, default 0), `avoidTeaching` (default true), `examType` (default: both kinds), `reschedule`, `freezeTimes`, `gradingDeadline`, `maxGradingLoad`, `keep`, `weights`, and `relaxations`: `academicBlocks` ("lectures_single" default, "strict", "soft"), `nonLectureStaff`, `teamLectures`, `unlockFixedTimes`, `sameDayParts`, `hardRulesToSoft`, `allowOverflow`, `ignoreUnavailability`, `examSoftConflicts`, `examAllowOverflow` (all false by default).
+A run has **settings**: `capacityMargin` (percent, default 0), `avoidTeaching` (default true), `examType` (default: both kinds), `reschedule`, `freezeTimes`, `gradingDeadline`, `maxGradingLoad`, `keep`, `weights`, and `relaxations`: `academicBlocks` ("lectures_single" default, "strict", "soft"), `nonLectureStaff`, `teamLectures`, `sameDayParts`, `allowOverflow`, `ignoreUnavailability` (all false by default). Any other setting is refused.
 
 ### Derived words
 
@@ -57,22 +57,22 @@ Sets: classes *s* ∈ S, meetings (s, k), allowed starts A(s,k) of (day d, slot 
 | C5 | The room has all `equipment` the class asks for. | variable absent | U |
 | C6 | When a lecture's course has `classRequirements` that names an existing classroom type, the room has that type. | variable absent | C |
 | C7 | One room holds one meeting at a time (among classes that can meet). | Σ_s occ(s,d,h,r) ≤ 1 | U |
-| C8 | After a meeting its room stays empty for `gap` minutes. Off with `hardRulesToSoft`. | as C7, longer | C |
+| C8 | After a meeting its room stays empty for `gap` minutes. | as C7, longer | C |
 | C9 | A placed class has a lead who exists in `instructors`. | not modelled otherwise | U |
 | C10 | A person in the active staff of two classes that can meet is not in both at once. Exceptions: both classes belong to one course and both have `staffPolicy` "Team-Taught Pool"; or `teamLectures` is on and both are lectures of one course (then C11 limits them). | Σ_s∋i occ(s,d,h) ≤ 1 | U; the exceptions are C |
 | C11 | With `teamLectures`, one person teaches at most as many lectures of one course at the same time as the timetable the run started from already had (at least 1). When `published_meetings` rows exist in the input they count too. | Σ occ ≤ cap(i, course) | C |
 | C12 | Nobody in the active staff, and no room, is unavailable, unless `ignoreUnavailability`. | variable absent | U |
-| C13 | A person teaches at most `max` hours a day; parallel classes count once. Off with `ignoreUnavailability` or `hardRulesToSoft`. | Σ minutes ≤ 60·max | C |
-| C14 | Between two meetings of one person on a day there is time to travel: the larger of the building times (either direction) and, on different campuses, the campus and campus-building times (either direction). Checked against active staff. Off with `hardRulesToSoft`. | pairwise | C |
-| C15 | A practice class never overlaps a lecture of its own course that it can meet, nor its `linkedSection`. Off with `hardRulesToSoft`. | occ(p)+occ(l) ≤ 1 | C (a team decision) |
+| C13 | A person teaches at most `max` hours a day; parallel classes count once. Off with `ignoreUnavailability`. | Σ minutes ≤ 60·max | C |
+| C14 | Between two meetings of one person on a day there is time to travel: the larger of the building times (either direction) and, on different campuses, the campus and campus-building times (either direction). Checked against active staff. | pairwise | C |
+| C15 | A practice class never overlaps a lecture of its own course that it can meet, nor its `linkedSection`. | occ(p)+occ(l) ≤ 1 | C (a team decision) |
 | C16 | **Groups.** For each group of a class, by its policy: *none chosen* or "Multi-Section Choice": two single classes of different courses of the group never overlap. "All-Pairs" (or no policy and `academicBlocks` "strict"): no two classes of different courses overlap. "Lectures Only": no two lectures of different courses overlap. "Off", "Soft (Weighted)": nothing. All off when `academicBlocks` is "soft". | Σ_single occ ≤ 1 | C |
 | C17 | With `academicBlocks` "lectures_single": for a course with one lecture and a course with several, both in a group that has not the policy "Off" or "Soft (Weighted)", some placed lecture of the second never overlaps the first. | implied by C18 | C |
 | C18 | **Seats** (table `academic_blocks` only, group with no policy or "Multi-Section Choice"; not checked for `clashWeights` or groups from rules). For courses P, Q of a group, not both with one lecture: for each placed lecture a of P, the group's students in the placed lectures of Q that do not overlap a are at least the group's students in a. Students per lecture come from `block_enrollment`; when a group has no such row, or its rows can never satisfy the rule, estimate: size = smallest total demand over the group's courses, spread over a course's lectures in proportion to demand, rounded up. All of this uses the placed lectures only: students of a lecture that was left out are estimated into the placed ones, and a course without a placed lecture leaves the group. ("One lecture" still counts the ones left out.) *Planned by the optimization model only; the built-in search guarantees C17.* | Σ_r nb(r)(1 − w(a,r)) ≥ nb(a) | C (a team decision) |
-| C19 | `standardRules`, hard, over pairs of classes that are both named (by class name or course code) and together match at least two names: "Same Day", "Different Day", "Same Time" (same day and start), "Different Time" (no overlap; policy "Lectures Only": lectures only; "Off"/"Soft (Weighted)": nothing). Off with `hardRulesToSoft`; "Different Time" also off with `academicBlocks` "soft". | pairwise | C |
+| C19 | `standardRules`, hard, over pairs of classes that are both named (by class name or course code) and together match at least two names: "Same Day", "Different Day", "Same Time" (same day and start), "Different Time" (no overlap; policy "Lectures Only": lectures only; "Off"/"Soft (Weighted)": nothing). "Different Time" is off with `academicBlocks` "soft". | pairwise | C |
 | C20 | "Different Time" with "Multi-Section Choice": there is one lecture (and, if the course has practice, one practice class that does not overlap it and is linked to it or to nothing) of each named course such that nothing overlaps. Courses with nothing placed are skipped. The model plans this rule since the HiGHS version; before, only the final check knew it. | set choice | C |
-| C21 | `orderRules`, hard: every meeting of a *before* class ends before any meeting of an *after* class starts, in the week that begins with the first of the university's `days` (Monday without them). Off with `hardRulesToSoft`. | pairwise | C |
+| C21 | `orderRules`, hard: every meeting of a *before* class ends before any meeting of an *after* class starts, in the week that begins with the first of the university's `days` (Monday without them). | pairwise | C |
 | C22 | For courses in `order_required` and not in `order_exceptions`: each recitation or lab starts after every placed lecture of the course has finished one meeting that week (the same week as in C21). Not for a discussion: a practice class with `activityType` or `sourceType` "Discussion" (an import stores "Recitation" and `sourceType` "discussion"). *Planned by the optimization model only.* | start(p) ≤ done(l) | C |
-| C23 | A meeting with `fixedTime` that had a day in the input keeps day, start and end if its class is placed; with `freezeTimes` every meeting that had a day does. Off with `unlockFixedTimes`. | variable absent | U |
+| C23 | A meeting with `fixedTime` that had a day in the input keeps day, start and end if its class is placed; with `freezeTimes` every meeting that had a day does. | variable absent | U |
 | C24 | On each date of a dated class at least one of its weekly days must occur: a meeting's weekday must fall between `fromDate` and `toDate` (and in an anchored week). | variable absent | U |
 | C25 | The input is untouched apart from the placement: same courses, classes, staff, demands and rooms. | n/a | U |
 | C26 | Each class is either placed or reported as unplaced with a reason; counts agree. | n/a | U |
@@ -83,20 +83,20 @@ An exam's **name** is `sourceExam`, else `course`. An exam is placed when it has
 
 | Id | Rule | Mark |
 | --- | --- | --- |
-| E1 | A placed exam has at least one room; all rooms exist and differ; together they seat `demand` unless `examAllowOverflow`. | U |
+| E1 | A placed exam has at least one room; all rooms exist and differ; together they seat `demand`. | U |
 | E2 | The exam lasts exactly `duration` and lies inside one window of its `type` and date; in a window with `workbookPeriod` or `officialPeriod` it starts at the window's start. | U |
 | E3 | Two exams that overlap share no room. | U |
 | E4 | Two exams that overlap share no proctor. | U |
 | E5 | Two exams that overlap are not of the same `course`. | U |
-| E6 | Two exams that overlap have no shared students (`shared_students` > 0, by name) and no common confirmed group (from `confirmedExamGroups` and `confirmedGroups`). Off with `examSoftConflicts`. | U |
-| E7 | No confirmed group has more than `exams_per_group_per_day` exams on one date. Off with `examSoftConflicts`. | C |
+| E6 | Two exams that overlap have no shared students (`shared_students` > 0, by name) and no common confirmed group (from `confirmedExamGroups` and `confirmedGroups`). | U |
+| E7 | No confirmed group has more than `exams_per_group_per_day` exams on one date. | C |
 | E8 | Rooms and proctors are available, unless `ignoreUnavailability`. | U |
 | E9 | With `avoidTeaching`, and for a Midterm **whatever that setting says** (midterms are held while classes go on): an exam does not overlap a class meeting that takes place on that date when it is the same course, uses one of the exam's rooms, or has one of the proctors in its listed staff. | C |
 | E10 | `roomDetails` rows name booked rooms, each at most once, none with a staff member for the main room (that is the invigilator's), and no person twice in one exam. | U |
-| E11 | Finals only, off with `examSoftConflicts`. With a deadline: days from exam to deadline are ≥ 0 and ≥ `minGradingDays`. If `maxGradingLoad` > 0 and there are assistants (`taCount`, else `assistantCount`), demand / (assistants × days) ≤ the maximum, where days are those to the deadline, or `minGradingDays` when there is no deadline. No rule without both. | C |
+| E11 | Finals only. With a deadline: days from exam to deadline are ≥ 0 and ≥ `minGradingDays`. If `maxGradingLoad` > 0 and there are assistants (`taCount`, else `assistantCount`), demand / (assistants × days) ≤ the maximum, where days are those to the deadline, or `minGradingDays` when there is no deadline. No rule without both. | C |
 | E12 | Without `reschedule`, an exam that was placed keeps its date, start and rooms. | C |
 | E13 | Everything else in the input is untouched; each exam is placed or reported. | U |
-| E14 | Two Midterms of the same `course` are at least `midterm_gap_days` days apart (difference of the dates). Off with `examSoftConflicts`. | C |
+| E14 | Two Midterms of the same `course` are at least `midterm_gap_days` days apart (difference of the dates). | C |
 | E15 | With the setting `examType` ("Final" or "Midterm"), exams of the other type keep date, start, end and rooms, and one without a place stays without a place and need not be reported. | C |
 
 ### The two kinds of exam
@@ -145,7 +145,7 @@ The same `moved`, `room_change`, `morning_rec`, `instructor_pref` (of the lead, 
 | `room` | 1 | a room used | C |
 | `empty_seats` | 0.01 | an empty seat | C |
 | `crowding` | 1 | 100 pairs of rooms used at the same time by different exams | C |
-| (fixed) | 1 | a room that is not of the preferred type | C |
+| `wrong_type` | 1 | a room that is not of the preferred type | C |
 
 ## 5. How it is solved
 

@@ -1,5 +1,6 @@
 """Plans random exam semesters with one version of the planner and writes every plan, so that two versions can
-be compared exam by exam. The planner draws from a fixed seed, so a rewrite that changes nothing gives equal files.
+be compared exam by exam. The planner draws from a fixed seed, so a rewrite that changes nothing gives equal files;
+one that only searches in another order should at least cost the same (cost: 1000 for each exam without a place).
 
     python verification/same_exams.py --out now.json [--root folder of another version] [--count 600]
     python verification/same_exams.py --compare before.json now.json
@@ -63,7 +64,7 @@ def semester(seed):
     if r.random() < 0.5:
         settings["examType"] = r.choice(("Final", "Midterm"))
     if r.random() < 0.2:
-        settings["relaxations"] = {k: True for k in some(("examSoftConflicts", "examAllowOverflow", "ignoreUnavailability"), r.randint(1, 3))}
+        settings["relaxations"] = dict(ignoreUnavailability=True)
     return state, settings
 
 
@@ -71,6 +72,7 @@ def solve(seed):
     import time
 
     from room_stage import refine
+    from scenario_report import add_report
     from semester import exam_run
 
     state, settings = semester(seed)
@@ -78,8 +80,10 @@ def solve(seed):
     out = exam_run(state, settings, time.monotonic() + 60)
     keep = ("sourceExam", "date", "start", "end", "classroom", "extraRooms", "roomDetails")
     plan = [{k: e.get(k) for k in keep} for e in out["candidate"]["exams"]]
+    searched = {k: out["metrics"][k] for k in ("exams", "placed", "unplaced")}
     rooms = refine("exams", out["candidate"], old, settings, out["weights"], time.monotonic() + 60)  # its cost: several choices of rooms can be equally good
-    return dict(seed=seed, exams=plan, metrics=out["metrics"], changes=out["changes"], findings=out["findings"], rooms=[rooms.get(k) for k in ("status", "inputRoomCost", "proposedRoomCost", "roomCostLowerBound")])
+    add_report("exams", out, old)
+    return dict(seed=seed, exams=plan, cost=out["metrics"]["weightedCost"], metrics=searched, changes=out["changes"], findings=out["findings"], rooms=[rooms.get(k) for k in ("status", "inputRoomCost", "proposedRoomCost", "roomCostLowerBound")])
 
 
 def main():
@@ -94,6 +98,8 @@ def main():
         different = [p["seed"] for p, q in zip(x, y, strict=True) if p != q]
         count = lambda key: sum(r["metrics"][key] for r in x)
         print(f"{len(x)} semesters, {count('exams')} exams, {count('unplaced')} of them without a place: {len(different)} different {different[:20]}")
+        gap = [q["cost"] - p["cost"] for p, q in zip(x, y)]
+        print(f"cost before {sum(r['cost'] for r in x):.1f}, after {sum(r['cost'] for r in y):.1f}; lower in {sum(g < -1e-3 for g in gap)}, higher in {sum(g > 1e-3 for g in gap)}")
         sys.exit(bool(different))
     sys.path[:0] = [os.path.join(a.root, "prototype"), os.path.join(a.root, "model"), HERE]
     from provenance import about

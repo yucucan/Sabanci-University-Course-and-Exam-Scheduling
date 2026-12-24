@@ -266,11 +266,11 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     const strictRun = (await call('run', { term: fitTerm, job: strictOp }, owner)).value;
     assert.equal(strictRun.status, 'ready');
     assert.equal(strictRun.report.metrics.unplaced, 1);
-    assert.equal(strictRun.report.diagnostics.unplacedCount, 1);
+    assert.deepEqual(strictRun.report.leftOut.map((x: { section: string }) => x.section), ['CS999-A']);
     const fitOp = randomUUID();
     await call(
       'enqueue',
-      { term: fitTerm, kind: 'courses', revision: 1, operation: fitOp, settings: { seconds: 5, fitAll: true } },
+      { term: fitTerm, kind: 'courses', revision: 1, operation: fitOp, settings: { seconds: 5, relaxations: { allowOverflow: true } } },
       owner,
     );
     assert.ok(await runNext(db));
@@ -278,14 +278,13 @@ test('private semesters, concurrent revisions, staged workbook and solver jobs',
     assert.equal(fitRun.status, 'ready');
     assert.equal(fitRun.report.metrics.placed, 1);
     assert.equal(fitRun.report.metrics.unplaced, 0);
-    assert.ok(fitRun.report.relaxationReport.totalExceptions >= 1);
     assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, 1);
     assert.equal((await call('apply', { term: fitTerm, job: fitOp, operation: randomUUID() }, owner)).code, 200);
     assert.equal((await call('open', { term: fitTerm }, owner)).value.revision, 2);
     const repairOp = randomUUID();
     const repairEnq = await call(
       'enqueue',
-      { term: fitTerm, kind: 'courses', revision: 2, operation: repairOp, settings: { seconds: 5, repairMode: true } },
+      { term: fitTerm, kind: 'courses', revision: 2, operation: repairOp, settings: { seconds: 5, keep: 'fix' } },
       owner,
     );
     assert.equal(repairEnq.code, 200);

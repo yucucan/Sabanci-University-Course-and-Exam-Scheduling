@@ -218,7 +218,7 @@ function Result({ run, onLook, onRetry }: { run: ReviewedRun; onLook: () => void
     more > 0 ? N(more, '{n} class would lose its place', '{n} classes would lose their place') : more < 0 ? N(-more, '{n} more class gets a place', '{n} more classes get a place') : '',
   ].filter(Boolean);
   const sentence = reasons.length === 2 ? T(better ? '{a}, and {b}.' : '{a}, but {b}.', { a: reasons[0], b: reasons[1] }) : reasons.length ? capital(reasons[0]) + '.' : T('Both have the same number of placed classes and conflicts.');
-  const left = report.teamModel?.leftOut || (report.diagnostics?.sectionEvidence || []).map((e) => ({ section: e.section, reason: e.decisionNeeded || '' }));
+  const left = report.teamModel?.leftOut || report.leftOut || [];
   const row = (label: string, a: number | '', b: number, bad?: boolean) => <tr><td>{label}</td><td className="r">{a === '' ? '' : num(a)}</td><td className={'r' + (bad ? ' no' : '')}>{num(b)}</td></tr>;
   const use = <button type="button" key="use" className={'big' + (better ? ' primary' : '')} disabled={fresh.problems > 0} onClick={() => void semesters.applyRun('courses')}>{T('Use the new timetable')}</button>;
   const keep = <button type="button" key="keep" className={'big' + (better ? '' : ' primary')} onClick={() => void semesters.drop('courses')}>{T('Keep the current timetable')}</button>;

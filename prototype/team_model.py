@@ -192,7 +192,7 @@ def site_relations(state, infos, rel, native):
             )
         for members in cohorts.values():
             pairs(members, lambda a, b: True)
-    for kind, left, right in [] if rel["hardRulesToSoft"] else relationship_rules(state, rel):
+    for kind, left, right in relationship_rules(state, rel):
         named = lambda info: {info["name"], info["course"]}
         if kind == "Order":
             others += [
@@ -314,7 +314,7 @@ def build_tables(state, settings):
         if not team or not r.get("instructor"):
             unplaced[r["name"]] = "No lead instructor"
             continue
-        if not rel["unlockFixedTimes"] and any(
+        if any(
             (p.get("fixedTime") or settings.get("freezeTimes"))
             and p.get("day")
             and (p["day"] not in uni.days or not p.get("start") or minutes(p["start"]) not in slot_of)
@@ -351,7 +351,7 @@ def build_tables(state, settings):
                 where = (short(p["day"]), slot_of[minutes(p["start"])])
                 published.append(dict(section=r["name"], meeting=k + 1, day=where[0], slot=where[1], room=p.get("classroom") or ""))
                 locked = p.get("fixedTime") or settings.get("freezeTimes")
-                if locked and not rel["unlockFixedTimes"]:
+                if locked:
                     fixed.append(dict(section=r["name"], meeting=k + 1, day=where[0], slot=where[1]))
     if not rel["ignoreUnavailability"]:
         for t in staff:
@@ -412,11 +412,11 @@ def build_tables(state, settings):
         breaks=breaks,
         room_closed=room_closed,
         # For each slot: how many slots a room stays empty after a meeting that ends with it.
-        turnover={} if rel["hardRulesToSoft"] else {
+        turnover={
             r["code"]: after for r in usable if any(after := tuple(sum(0 <= st - ends[last] < r.get("gap", 0) for st in starts) for last in starts))
         },
         morning=sum(st < uni.morning for st in starts),
-        **({} if rel["hardRulesToSoft"] else travel_sites(state, starts, ends)),
+        **travel_sites(state, starts, ends),
         never=never_together(infos),
         not_held={(name, short(d)) for name, info in infos.items() for d in uni.days if not meets_within_term(info, d)},
         pooled=may_share,
@@ -433,9 +433,9 @@ def build_tables(state, settings):
             for k, p in enumerate(parts(r)) if p.get("day") and p.get("classroom") in {x["code"] for x in usable}
         },
         relations=site_relations(state, infos, rel, native),
-        choices=[] if rel["hardRulesToSoft"] or relaxed else [(r["name"], group_courses(state, r)) for r in state["standardRules"] if group_courses(state, r)],
+        choices=[] if relaxed else [(r["name"], group_courses(state, r)) for r in state["standardRules"] if group_courses(state, r)],
         linked={r["name"]: r["linkedSection"] for _, kind, r in sections(state) if kind == "labs" and r.get("linkedSection")},
-        daily_max={} if rel["hardRulesToSoft"] or rel["ignoreUnavailability"] else {
+        daily_max={} if rel["ignoreUnavailability"] else {
             t: people[t]["max"] * 60 for t in staff if t in people and people[t].get("max", 24) * 60 < lesson.get(len(starts), 0)
         },
         lesson=lesson,
@@ -711,7 +711,7 @@ def warm_start(state, settings, starts, budget):
     days = university(state).days
     state = dict(state, timeStructure=[s for s in state["timeStructure"] if s["day"].upper() in days])
     slot_of = {st: h for h, st in enumerate(starts)}
-    quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
+    quick = {k: v for k, v in settings.items() if k != "engine"}
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             result = course_run(deepcopy(state), quick, time.monotonic() + budget)
@@ -736,15 +736,13 @@ def around_team(state, settings, budget, original, left):
     for _, _, r in sections(state):  # locked meetings go first, so the left-out ones look for a free place around them
         for p in parts(r):
             p["fixedTime"] = bool(p.get("day"))
-    if not normalize_relaxations(settings)["unlockFixedTimes"]:
-        was = {r["name"]: parts(r) for _, _, r in sections(original) if r["name"] in left}
-        for _, _, r in sections(state):
-            for p, old in zip(parts(r), was.get(r["name"], [])):
-                if old.get("day") and (old.get("fixedTime") or settings.get("freezeTimes")):
-                    p.update({k: old.get(k, "") for k in PLACE_KEYS[:4]}, fixedTime=True)
-    quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
+    was = {r["name"]: parts(r) for _, _, r in sections(original) if r["name"] in left}
+    for _, _, r in sections(state):
+        for p, old in zip(parts(r), was.get(r["name"], [])):
+            if old.get("day") and (old.get("fixedTime") or settings.get("freezeTimes")):
+                p.update({k: old.get(k, "") for k in PLACE_KEYS[:4]}, fixedTime=True)
+    quick = {k: v for k, v in settings.items() if k != "engine"}
     quick["freezeTimes"] = True
-    quick["relaxations"] = dict(quick.get("relaxations") or {}, unlockFixedTimes=False)
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             return course_run(deepcopy(state), quick, time.monotonic() + budget)["candidate"]

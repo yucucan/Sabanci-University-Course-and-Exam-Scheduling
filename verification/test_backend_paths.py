@@ -19,7 +19,6 @@ import real_rooms  # noqa: E402
 import semester  # noqa: E402
 import team_model  # noqa: E402
 from check_merge import new_conflicts  # noqa: E402
-from relaxations import audit_exam_relaxations  # noqa: E402
 from synthetic import MON, TUE, exam, exam_term, period, room, sec, workspace  # noqa: E402
 
 ROOMS = [room("R1", 40), room("R2", 40)]
@@ -95,27 +94,16 @@ class GradingDates(unittest.TestCase):
         self.assertIsNone(ask(final(taCount="", assistantCount=4), MON, TUE, 25))
 
 
-class RelaxedExams(unittest.TestCase):
-    def test_every_exception_is_listed(self):
-        shut = {"0-9": "Unavailable", "0-10": "Unavailable"}
-        state = exam_term([dict(ROOMS[0], web=dict(availability=shut)), ROOMS[1]],
-                          [exam("A 1", seats=50), exam("B 1"), exam("C 1"), exam("D 1")], [period(MON)],
-                          sections=[sec("A 1-0", "A 1")], shared=[("A 1", "B 1", 3)],
-                          groups={x: ["G"] for x in ("B 1", "C 1", "D 1")})
-        placed(state, A_1_0=("MONDAY", 1, "R2"))
-        for e, place in zip(state["exams"], ("R1", "R2", "R2", "")):
-            e.update(date=MON, start="09:00", end="11:00", classroom=place, extraRooms=[])
-        state["exams"][2].update(start="13:00", end="15:00")
-        state["exams"][3].update(start="16:00", end="18:00", classroom="R2")
-        relaxed = dict(avoidTeaching=False, relaxations=dict(examSoftConflicts=True, examAllowOverflow=True, ignoreUnavailability=True))
-        found = {x["constraint"]: x for x in audit_exam_relaxations(state, state, relaxed, dict(avoidTeaching=True))["exceptions"]}
-        text = {k: str(v) for k, v in found.items()}
-        self.assertIn("A 1 (50 students vs 40 seats)", text["Exam seat capacity shortfall"])
-        self.assertIn("A 1", text["Room or invigilator unavailability override"])
-        self.assertIn("A 1 & A 1-0", text["Exam overlaps weekly teaching"])
-        self.assertIn("B 1 & A 1-0", text["Exam overlaps weekly teaching"])  # the class is in its room
-        self.assertIn("G on " + MON + " (3 exams)", text["Confirmed group >2 exams/day"])
-        self.assertIn("A 1 & B 1", text["Shared-student simultaneous exams"])
+class OutOfTime(unittest.TestCase):
+    def test_exams_that_are_placed_again_keep_their_old_places_when_the_time_is_up(self):
+        from semester import exam_run
+        state = exam_term(ROOMS, [exam("A 1"), exam("B 1"), exam("C 1")], [period(MON), period(TUE)])
+        for e, d, r in zip(state["exams"], (MON, TUE), ("R1", "R2")):
+            e.update(date=d, start="09:00", end="11:00", classroom=r, extraRooms=[], roomDetails=[])
+        out = exam_run(deepcopy(state), dict(reschedule=True), 0)
+        self.assertEqual([(e.get("date") or "", e.get("classroom") or "") for e in out["candidate"]["exams"]], [(MON, "R1"), (TUE, "R2"), ("", "")])
+        self.assertEqual((out["metrics"]["placed"], out["changes"]), (2, []))
+        self.assertTrue(any("keep their old places" in f for f in out["findings"]), out["findings"])
 
 
 class Merge(unittest.TestCase):

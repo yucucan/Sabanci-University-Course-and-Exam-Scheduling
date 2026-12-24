@@ -10,9 +10,9 @@ The site runs its imports, course runs and exam runs through `run_job.py`: one J
 | `semester.py` | The built-in search for courses, and the exam planner |
 | `room_stage.py` | Chooses rooms together (HiGHS) once the times are known |
 | `keep_places.py` | Runs that keep the timetable: "fill in what is missing" and "fix the conflicts" |
-| `relaxations.py` | The settings that make a rule softer |
+| `relaxations.py` | The rules that a run may relax |
 | `semester_check.py` | Checks every result before it can be applied |
-| `scenario_report.py`, `section_evidence.py` | What the review shows: why a class has no place, what would help |
+| `scenario_report.py` | The measures that the review shows |
 | `check_merge.py` | Conflicts of a result with edits made meanwhile |
 | `solver_status.py` | Whether the solver is installed |
 | `scrape_bannerweb.py`, `rebuild_past_semesters.py`, `enrich_classroom_capacities.py`, `benchmark_past_semesters.py` | The archive of past terms ([PAST_TERMS_CHECK.md](../docs/PAST_TERMS_CHECK.md)) |
