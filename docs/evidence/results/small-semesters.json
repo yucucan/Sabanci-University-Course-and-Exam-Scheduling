@@ -1,5 +1,5 @@
 {
-"commit": "dc6fbaa2107aa03cb3b6d17cb1efa0852b4bcc8e",
+"commit": "3d5b44fd56c5924d09b0f850643500fbe1b40e12",
 "command": "verification/small_semesters.py 0 1500 --jobs 4 --out docs/evidence/results/small-semesters.json",
 "solver": "HiGHS 1.16.0",
 "python": "3.13.18",

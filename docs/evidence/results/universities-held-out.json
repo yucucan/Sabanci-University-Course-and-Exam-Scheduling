@@ -1,5 +1,5 @@
 {
- "commit": "2e65128b7a4a859fe61a3d494225394fe9409cca",
+ "commit": "3d5b44fd56c5924d09b0f850643500fbe1b40e12",
  "command": "verification/run_universities.py --held-out --jobs 4 --out docs/evidence/results/universities-held-out.json",
  "solver": "HiGHS 1.16.0",
  "python": "3.13.18",
@@ -54,7 +54,7 @@
     "total": 39,
     "placed": 39,
     "findings": [],
-    "seconds": 1.8,
+    "seconds": 2.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -79,7 +79,7 @@
      "Z 1.22 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
      "Z 1.23 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
     ],
-    "seconds": 7.8,
+    "seconds": 7.7,
     "objective": 11.09,
     "gap": 0.0,
     "violations": []
@@ -88,7 +88,7 @@
     "total": 39,
     "placed": 39,
     "findings": [],
-    "seconds": 2.0,
+    "seconds": 2.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -106,7 +106,7 @@
     "total": 0,
     "placed": 0,
     "findings": [],
-    "seconds": 0.1,
+    "seconds": 0.2,
     "objective": null,
     "gap": null,
     "violations": []
@@ -169,7 +169,7 @@
     "total": 35,
     "placed": 35,
     "findings": [],
-    "seconds": 1.9,
+    "seconds": 1.7,
     "objective": null,
     "gap": null,
     "violations": []
@@ -187,7 +187,7 @@
     "total": 72,
     "placed": 72,
     "findings": [],
-    "seconds": 6.9,
+    "seconds": 7.1,
     "objective": 43.8,
     "gap": 0.0,
     "violations": []
@@ -196,7 +196,7 @@
     "total": 38,
     "placed": 38,
     "findings": [],
-    "seconds": 1.5,
+    "seconds": 2.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -221,7 +221,7 @@
      "Z 1.23 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
      "Z 1.24 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
     ],
-    "seconds": 8.3,
+    "seconds": 8.5,
     "objective": 19.88,
     "gap": 0.0,
     "violations": []
@@ -230,7 +230,7 @@
     "total": 35,
     "placed": 35,
     "findings": [],
-    "seconds": 2.7,
+    "seconds": 2.3,
     "objective": null,
     "gap": null,
     "violations": []
@@ -302,8 +302,8 @@
     "total": 38,
     "placed": 38,
     "findings": [],
-    "seconds": 22.2,
-    "objective": 22.16,
+    "seconds": 53.0,
+    "objective": 23.06,
     "gap": null,
     "violations": []
    },
@@ -311,7 +311,7 @@
     "total": 41,
     "placed": 41,
     "findings": [],
-    "seconds": 4.5,
+    "seconds": 4.0,
     "objective": null,
     "gap": null,
     "violations": []
@@ -329,7 +329,7 @@
     "total": 128,
     "placed": 128,
     "findings": [],
-    "seconds": 82.6,
+    "seconds": 96.9,
     "objective": 148.97,
     "gap": null,
     "violations": []
@@ -338,7 +338,7 @@
     "total": 43,
     "placed": 43,
     "findings": [],
-    "seconds": 2.7,
+    "seconds": 2.0,
     "objective": null,
     "gap": null,
     "violations": []
@@ -363,7 +363,7 @@
      "Z 1.30 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.34 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 52.4,
+    "seconds": 8.8,
     "objective": 80.25,
     "gap": null,
     "violations": []
@@ -372,7 +372,7 @@
     "total": 41,
     "placed": 41,
     "findings": [],
-    "seconds": 3.9,
+    "seconds": 4.8,
     "objective": null,
     "gap": null,
     "violations": []
@@ -444,7 +444,7 @@
     "total": 40,
     "placed": 40,
     "findings": [],
-    "seconds": 33.3,
+    "seconds": 44.0,
     "objective": 17.55,
     "gap": null,
     "violations": []
@@ -453,7 +453,7 @@
     "total": 41,
     "placed": 41,
     "findings": [],
-    "seconds": 5.0,
+    "seconds": 4.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -471,7 +471,7 @@
     "total": 131,
     "placed": 131,
     "findings": [],
-    "seconds": 56.6,
+    "seconds": 82.0,
     "objective": 179.12,
     "gap": null,
     "violations": []
@@ -480,7 +480,7 @@
     "total": 45,
     "placed": 45,
     "findings": [],
-    "seconds": 2.5,
+    "seconds": 1.8,
     "objective": null,
     "gap": null,
     "violations": []
@@ -511,7 +511,7 @@
     "total": 41,
     "placed": 41,
     "findings": [],
-    "seconds": 3.2,
+    "seconds": 2.8,
     "objective": null,
     "gap": null,
     "violations": []

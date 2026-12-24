@@ -28,12 +28,14 @@ python verification/reproduce.py
 
 ## Correctness
 
+Made with the final code. The comparisons under "Quality", the weights and the speed were measured one fix earlier (two faults that need a class left out or a strict run; neither happens there).
+
 | Test | Result | File |
 | --- | --- | --- |
 | Synthetic instances with a known answer (275 possible, 186 impossible, 11 with invalid input) | 472 of 472 as expected, for both checkers | [synthetic.json](../../verification/results/synthetic.json) |
 | 1,500 tiny semesters, every timetable tried | 0 wrong; the cheapest was found wherever the planner said so | [small-semesters.json](results/small-semesters.json) |
-| 600 semesters with two meetings a class, travel, equipment and breaks | 0 wrong; 34 had too many timetables to try them all | [varied-semesters.json](results/varied-semesters.json) |
-| 600 of them in which classes may have to stay out | 1 wrong: a cost reported 0.2 too low ("Limitations"); 50 had too many timetables | [varied-semesters-left-out.json](results/varied-semesters-left-out.json) |
+| 600 semesters with two meetings a class, travel, equipment and breaks | 0 wrong; 35 had too many timetables to try them all | [varied-semesters.json](results/varied-semesters.json) |
+| 600 of them in which classes may have to stay out | 1 wrong: a cost reported 0.2 too low ("Limitations"); 51 had too many timetables | [varied-semesters-left-out.json](results/varied-semesters-left-out.json) |
 | 400 instances, model before and after the simplification | the same optimum or the same number left out in all 400 | [before](results/optimum-before.json), [after](results/optimum-after.json) |
 | Five open universities, 50 terms of courses and exams, 10 s | 50 of 50 as they should be | [universities-open.json](results/universities-open.json) |
 | Two held-out universities, 20 terms, by configuration alone | 20 of 20 | [universities-held-out.json](results/universities-held-out.json) |
@@ -69,7 +71,7 @@ Every planner got the term without any times. The optimization model had 60 seco
 
 * **Runs differ.** On the large terms one run of 60 seconds can cost 65% more than another (Fall 2024). Several runs, or more time, are worth it.
 * **The timetable that was really held** cannot be compared by its cost: 125 to 181 of its classes have no usable time or room in the published data, and the checker finds 30 to 52 broken rules in each of the three terms. Some may be meant, such as one room for two joined courses. Its cost (1,263 to 1,344) counts only the other classes.
-* **Bounds.** Of the 70 runs at small universities, 28 were proven best, 8 have a bound that says nothing (99% or more) and 34 have none. None of the 6 full-size runs has one. Of the 79 past terms with classes, 10 were proven best in the first stage, 3 have a gap of 5 to 14%, and 66 have none.
+* **Bounds.** Of the 70 runs at small universities, 29 were proven best, 5 have a bound that says nothing (99% or more) and 36 have none. None of the 6 full-size runs has one. Of the 79 past terms with classes, 10 were proven best in the first stage, 3 have a gap of 5 to 14%, and 66 have none.
 
 ## Speed and size
 

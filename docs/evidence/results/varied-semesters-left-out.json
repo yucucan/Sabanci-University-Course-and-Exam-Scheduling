@@ -1,5 +1,5 @@
 {
- "commit": "dc6fbaa2107aa03cb3b6d17cb1efa0852b4bcc8e",
+ "commit": "3d5b44fd56c5924d09b0f850643500fbe1b40e12",
  "command": "verification/varied_semesters.py 20000 20600 --leave --jobs 4 --out docs/evidence/results/varied-semesters-left-out.json",
  "solver": "HiGHS 1.16.0",
  "python": "3.13.18",
@@ -7,8 +7,8 @@
  "date": "2026-12-24",
  "semesters": 600,
  "said": {
-  "right": 549,
-  "too many timetables to try": 50,
+  "right": 548,
+  "too many timetables to try": 51,
   "wrong": 1
  },
  "wrong": [
