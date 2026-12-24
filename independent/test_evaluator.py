@@ -100,19 +100,26 @@ class Midterms(unittest.TestCase):
         s["exams"].append(exam("F", "2027-01-06 09:00-11:00 R1"))
         r = evaluate_exams(s)["midterms"]
         # from Monday: S | A B C D | -> D is the Sunday that ends the week
-        self.assertEqual((r["placed"], r["per_week"], r["pairs_in_one_week"]), (5, {"2026-12-28": 1, "2027-01-04": 4}, 6))
+        self.assertEqual((r["placed"], r["per_week"], r["pairs_in_one_week"]), (5, {"2026-12-28": 1, "2027-01-04": 4}, 7))  # 6 pairs, A-B on one date twice
         self.assertEqual(r["same_week"], 20 + 30 + 50 + 100)  # A-B also, though on one day
         got = exam_objective(s)
         self.assertAlmostEqual(got["costs"]["same_week"], 1)  # 200 / 100 x 0.5
-        self.assertAlmostEqual(got["costs"]["week_load"], 0.12)  # 6 / 100 x 2
+        self.assertAlmostEqual(got["costs"]["week_load"], 0.14)  # 7 / 100 x 2
         self.assertAlmostEqual(got["terms"]["same_day"], 0.2)
         # from Sunday: S A B C | D
         s["modelInputs"]["university"]["days"] = SUN_TO_THU
         r = evaluate_exams(s)["midterms"]
-        self.assertEqual((r["per_week"], r["pairs_in_one_week"], r["same_week"]), ({"2027-01-03": 4, "2027-01-10": 1}, 6, 7 + 20 + 30))
+        self.assertEqual((r["per_week"], r["pairs_in_one_week"], r["same_week"]), ({"2027-01-03": 4, "2027-01-10": 1}, 7, 7 + 20 + 30))
         # known students: s1 has A, B and C (3 pairs), s2 A and D, s3 A and F
         r = evaluate_exams(s, {"s1": ["A", "B", "C"], "s2": ["A", "D"], "s3": ["A", "F"]})["midterms"]
         self.assertEqual(r["same_week"], 3)
+
+    def test_week_load_tells_one_date_from_two(self):
+        # three midterms in one week: 3 pairs on three dates; two of them on one date: 1 + 1 + 2; all on one date: 3 x 2
+        for days, load in (((4, 5, 6), 3), ((4, 4, 6), 4), ((4, 4, 4), 6), ((4, 4, 11), 2), ((4, 11, 18), 0)):
+            s = term(*(midterm(f"M{i}", f"2027-01-{d:02d} {9 + 3 * i:02d}:00-{11 + 3 * i}:00 R1", of=f"M{i}") for i, d in enumerate(days)))
+            self.assertEqual(evaluate_exams(s)["midterms"]["pairs_in_one_week"], load, days)
+            self.assertAlmostEqual(exam_objective(s)["costs"]["week_load"], load / 50, msg=str(days))
 
     def test_grading_is_for_finals(self):
         s = term(midterm("M", "2027-01-20 09:00-11:00 R1", gradingLoad=400))

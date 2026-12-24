@@ -126,14 +126,20 @@ def lecture(name, course, day="MONDAY", start="08:40", end="09:30", place="R2", 
 
 class Midterms(unittest.TestCase):
     def test_the_weeks_of_the_term_and_students_with_two_midterms_in_one(self):
-        # 4 January 2027 is a Monday, the 10th a Sunday
+        # 4 January 2027 is a Monday, the 10th a Sunday. A and B are on one date: that pair counts twice in weekPairs
         exams = [mid("A 1", MON), mid("B 1", MON, "14:00"), mid("C 1", "2027-01-10"), mid("D 1", "2027-01-11"), sit("F 1", TUE, "09:00", "R1")]
         shared = [("A 1", "B 1", 5), ("A 1", "C 1", 7), ("C 1", "D 1", 11), ("A 1", "F 1", 100)]
         known = dict(s1=["A 1", "B 1", "C 1"], s2=["C 1", "D 1"], s3=["A 1", "F 1"], s4=["A 1", "C 1"])
         q = exam_quality(term(*exams, shared=shared), known)["midterms"]
-        self.assertEqual(q, dict(placed=4, weeks={MON: 3, "2027-01-11": 1}, most=3, weekPairs=3, sameWeek=12, missedClass=0, studentsWithTwoInAWeek=2))
+        self.assertEqual(q, dict(placed=4, weeks={MON: 3, "2027-01-11": 1}, most=3, weekPairs=4, sameWeek=12, missedClass=0, studentsWithTwoInAWeek=2))
         q = exam_quality(term(*exams, shared=shared, university=dict(days=["Sunday", "Monday"])), known)["midterms"]
-        self.assertEqual(q, dict(placed=4, weeks={"2027-01-03": 2, "2027-01-10": 2}, most=2, weekPairs=2, sameWeek=16, missedClass=0, studentsWithTwoInAWeek=2))
+        self.assertEqual(q, dict(placed=4, weeks={"2027-01-03": 2, "2027-01-10": 2}, most=2, weekPairs=3, sameWeek=16, missedClass=0, studentsWithTwoInAWeek=2))
+
+    def test_a_pair_on_one_date_counts_twice(self):
+        for dates, load in (((MON, TUE, WED), 3), ((MON, MON, WED), 4), ((MON, MON, MON), 6), ((MON, MON, "2027-01-11"), 2)):
+            q = exam_quality(term(*(mid(f"{c} 1", d, start) for c, d, start in zip("ABC", dates, ("09:00", "12:00", "15:00")))))
+            self.assertEqual(q["midterms"]["weekPairs"], load, dates)
+            self.assertAlmostEqual(exam_score(q) - exam_score(q, dict(week_load=0)), load / 50)
 
     def missed(self, *sections, start="09:00", rows=(("M 1", "P 1", 40),)):
         return exam_quality(term(mid("M 1", MON, start), exam("P 1"), sections=sections, shared=rows))["midterms"]["missedClass"]

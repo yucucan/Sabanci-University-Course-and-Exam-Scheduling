@@ -146,9 +146,12 @@ def _midterms(state, live, shared, enrolment):
     """How midterms are spread over the weeks of the term, and the classes that students miss for them."""
     held, week_of = [e for e in live if e["type"] == "Midterm"], _week_of(state)
     weeks = Counter(week_of(e).isoformat() for e in held)
+    on_date = Counter(e["date"] for e in held)
+    # a pair on one date counts twice: the days of a week are to be filled evenly too
+    pairs = sum(n * (n - 1) // 2 for n in [*weeks.values(), *on_date.values()])
     same_week = sum(shared.get(frozenset((_name(a), _name(b))), 0) for a, b in combinations(held, 2) if week_of(a) == week_of(b))
     out = dict(placed=len(held), weeks=dict(sorted(weeks.items())), most=max(weeks.values(), default=0),
-               weekPairs=sum(n * (n - 1) // 2 for n in weeks.values()), sameWeek=same_week, missedClass=_missed_classes(state, held, shared))
+               weekPairs=pairs, sameWeek=same_week, missedClass=_missed_classes(state, held, shared))
     if enrolment is not None:  # known students: how many have a week with two midterms or more
         when = defaultdict(list)
         for e in held:

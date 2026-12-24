@@ -41,6 +41,7 @@ A `Violation` on two meetings gives their common time, or the break between them
 * `empty` uses capacity - demand x (1 + margin), not rounded and never negative.
 * `same_week` and `week_load` use the university's own week, which may begin on a Sunday; whether a biweekly class meets on the
   date of a midterm (`missed_class`, E9) still goes by weeks from Monday. Overlapping midterms are in one week too.
+* `week_load`: a pair of midterms on one date counts twice, whether or not they overlap; `pairs_in_one_week` is this number.
 * `missed_class` counts a course once for each midterm, also when two of its meetings are held during it. "Any exam of that course"
   includes finals and exams without a place. A lecture is "placed" as in section 1. With `enrolment` the students are counted by name.
 * `next_day` and `back_to_back` count both kinds of exam, `same_day` pairs of one kind, so a pair of midterms on one day

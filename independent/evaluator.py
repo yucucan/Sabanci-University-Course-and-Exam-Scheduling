@@ -127,6 +127,7 @@ def evaluate_exams(semester, enrolment=None, rules=None, proctor_pool=None, same
     for e in midterms:
         per_week[week_number(e.date, begins)].append(e)
     week_pairs = [p for mine in per_week.values() for p in combinations(mine, 2)]
+    week_load = sum(2 if a.date == b.date else 1 for a, b in week_pairs)
     same_week = sum(weight(a, b) for a, b in week_pairs)
     missed = _missed_class(sem, midterms, exams, both)
 
@@ -159,16 +160,16 @@ def evaluate_exams(semester, enrolment=None, rules=None, proctor_pool=None, same
                      "back_to_back": sum(_back_to_back(a, b, short) for mine in duties.values() for a, b in combinations(mine, 2))},
         "finals": {"placed": len(finals), "proposed_days": r["finals_days"],
                    "days": max(e.date for e in finals) - min(e.date for e in finals) + 1 if finals else 0},
-        # per_week: by the first date of the week; the last two are students, summed over exam pairs and over missed classes
+        # per_week: by the first date of the week; pairs_in_one_week: a pair on one date counts twice; the last two are students, summed over exam pairs and over missed classes
         "midterms": {"placed": len(midterms), "per_week": {date.fromordinal(max(1, w * 7 + 1 + begins)).isoformat(): len(mine) for w, mine in sorted(per_week.items())},
-                     "pairs_in_one_week": len(week_pairs), "same_week": same_week, "missed_class": missed},
+                     "pairs_in_one_week": week_load, "same_week": same_week, "missed_class": missed},
         "objective_terms": {
             "unplaced": sum(not e.placed for e in exams),
             "same_day": pairs["same_day_same_type" if same_type_only else "same_day"] / 100,
             "next_day": pairs["consecutive_days"] / 100,
             "back_to_back": pairs["back_to_back"] / 100,
             "grading": sum(number(e.raw.get("gradingLoad")) * max(0, e.date - first) for e in finals) / 40,
-            "same_week": same_week / 100, "week_load": len(week_pairs) / 100, "missed_class": missed / 100,
+            "same_week": same_week / 100, "week_load": week_load / 100, "missed_class": missed / 100,
             "room": len(booked), "empty_seats": empty, "crowding": crowding / 100,
             "wrong_type": sum(kinds.get(x, "") != key(e.raw.get("preferredClassroomType")) for e in good
                               if text(e.raw.get("preferredClassroomType")) for x in dict.fromkeys(e.rooms))},
