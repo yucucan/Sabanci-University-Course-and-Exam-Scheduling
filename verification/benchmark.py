@@ -53,7 +53,6 @@ def one_case(kind, value, seed, seconds, threads):
     solve = M.solve
 
     def timed(m, *args, **kwargs):
-        m.update()
         entry = dict(variables=m.NumVars, constraints=m.NumConstrs, nonzeros=m.NumNZs)
         t = time.monotonic()
         out = solve(m, *args, **kwargs)
@@ -63,7 +62,7 @@ def one_case(kind, value, seed, seconds, threads):
 
     M.solve = timed
     with contextlib.redirect_stdout(io.StringIO()):
-        M.gurobi_env().setParam("Threads", threads)
+        M.THREADS = threads
         if kind == "planted":
             import pandas as pd
             from feasibility_checker import check_tables
@@ -111,6 +110,9 @@ def main():
         return
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    from provenance import about
+
+    made = about()
     sizes = SIZES[:3] if a.quick else SIZES
     cases = [("planted", n, seed, a.seconds, a.threads)
              for n in sizes for seed in range(1 if a.quick else a.seeds)]
@@ -124,7 +126,7 @@ def main():
         r = json.loads(line[7:]) if line else dict(series=case[0], value=case[1], failed=p.stderr[-300:])
         rows.append(r)
         with open(a.out, "w", encoding="utf-8") as f:
-            json.dump(dict(threads=a.threads, cases=rows), f, ensure_ascii=False, indent=1)
+            json.dump(dict(made, threads=a.threads, cases=rows), f, ensure_ascii=False, indent=1)
         print(json.dumps({k: v for k, v in r.items() if v is not None}, ensure_ascii=False), flush=True)
 
 

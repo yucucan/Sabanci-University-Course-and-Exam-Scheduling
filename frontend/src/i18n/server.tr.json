@@ -136,7 +136,6 @@
 
     "Bounded time-placement search, followed by fixed-time room optimization. Whole-schedule optimality is unproven.": "Süre sınırlı saat yerleştirme araması ve ardından sabit saatlerle derslik iyileştirmesi. Programın bütününün en iyi olduğu kanıtlanmadı.",
     "Best scenario found within {n} seconds using bounded time-placement search with hypothetical constraint relaxations, followed by fixed-time room optimization (not approved university policy).": "Varsayımsal kısıt gevşetmeleriyle süre sınırlı saat yerleştirme araması ve ardından sabit saatlerle derslik iyileştirmesi kullanılarak {n} saniyede bulunan en iyi senaryo (onaylı üniversite politikası değildir).",
-    "Team model (model/comet_sighted.py): Stage 1 chooses every meeting's time and room class, Stage 2 picks rooms; solved with highs (free fallback, no full Gurobi licence found). Every section the model accepts is placed or the run reports why.": "Ekip modeli (model/comet_sighted.py): 1. aşama her toplantının saatini ve derslik sınıfını, 2. aşama dersliğini seçer; HiGHS ile çözüldü (tam Gurobi lisansı bulunamadığı için ücretsiz yedek). Modelin kabul ettiği her şube yerleşir ya da çalıştırma nedenini bildirir.",
     "Team model (model/comet_sighted.py): Stage 1 chooses every meeting's time and room class, Stage 2 picks rooms; solved with {solver:text}. Every section the model accepts is placed or the run reports why.": "Ekip modeli (model/comet_sighted.py): 1. aşama her toplantının saatini ve derslik sınıfını, 2. aşama dersliğini seçer; çözücü: {solver}. Modelin kabul ettiği her şube yerleşir ya da çalıştırma nedenini bildirir.",
     "None": "Yok",
     "Unplaced": "Yerleşmedi",
@@ -361,7 +360,6 @@
     "Solved with {solver:text}": "Çözücü: {solver}",
     "no solver": "yok",
     "highs": "HiGHS",
-    "gurobi": "Gurobi",
     "true": "evet",
     "false": "hayır",
     "completed": "tamamlandı",
@@ -372,7 +370,6 @@
     "time_budget_or_search_limit": "süre veya arama sınırı",
     "certified_upper_bound_reached": "kanıtlı üst sınıra ulaşıldı",
 
-    "No time found next to the rest of the timetable within Monday to Friday; without a full Gurobi licence the team model leaves it out (try the built-in engine or a Gurobi licence)": "Pazartesiden cumaya programın geri kalanının yanında saat bulunamadı; tam Gurobi lisansı olmadan ekip modeli bu şubeyi dışarıda bırakır (yerleşik aramayı veya bir Gurobi lisansını deneyin)",
     "Teaching blocks starting at {time} end at different times on different days.": "Başlangıcı {time} olan ders blokları farklı günlerde farklı saatlerde bitiyor.",
     "The team model needs back-to-back teaching blocks; {gap} is a gap.": "Ekip modeli art arda ders blokları ister; {gap} arası boş.",
     "Room unavailability is not part of the team model; these rooms may still be used: {rooms}": "Ekip modeli derslik uygunluğunu dikkate almaz; şu derslikler yine de kullanılabilir: {rooms}",
@@ -385,7 +382,7 @@
     "No allowed start: staff unavailability, closed hours or a fixed time rule out every slot": "Uygun başlangıç yok: personel uygunluğu, kapalı saatler veya sabit saat bütün slotları eliyor",
     "{name} is listed on {n} teaching hours, more than one person's week can hold ({free} free hours; a coordinator listed instead of the teaching staff?)": "{name} için {n} ders saati yazılmış; bu, bir kişinin haftasına sığmaz ({free} boş saat var; dersi verenler yerine koordinatör mü yazıldı?)",
     "Not enough room hours Monday to Friday: the sections that fit only in {rooms:list} need more than {hours} hours a week": "Pazartesiden cumaya derslik saati yetmiyor: yalnızca şu dersliklere sığan şubeler haftada {hours} saatten fazlasını istiyor: {rooms}",
-    "Team model: {problem} Give the run more search seconds (up to 900) or run it with a full Gurobi licence.": "Ekip modeli: {problem} Çalıştırmaya daha uzun arama süresi verin (en çok 900 saniye) ya da tam Gurobi lisansıyla çalıştırın.",
+    "Team model: {problem} Give the run more search seconds (up to 900).": "Ekip modeli: {problem} Çalıştırmaya daha uzun arama süresi verin (en çok 900 saniye).",
     "Team model: {problem} Tick Leave out sections that do not fit to schedule the rest.": "Ekip modeli: {problem} Geri kalanını planlamak için “Sığmayan şubeleri dışarıda bırak”ı işaretleyin.",
     "Monday to Friday has no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled": "Pazartesiden cumaya bütün şubelerin sert kurallarla sığdığı bir program yok; bu şube dışarıda kalınca geri kalanı planlanabiliyor",
     "Its fixed time is outside the team model's Monday to Friday teaching grid": "Sabit saati ekip modelinin pazartesiden cumaya ders ızgarasının dışında",
@@ -408,7 +405,6 @@
     "Team model: {problem:text}": "Ekip modeli: {problem}",
     "Not returned by the model": "Model bu şubeyi döndürmedi",
     "{n} section(s) the team model could not place keep the built-in search's time and room (it may use weekend blocks, which the team model does not plan): {names}": "Ekip modelinin yerleştiremediği {n} şube yerleşik aramanın saatini ve dersliğini koruyor (yerleşik arama, ekip modelinin planlamadığı hafta sonu bloklarını kullanabilir): {names}",
-    "The Gurobi licence could not be used ({problem}); the model was solved with HiGHS. Renew the licence or remove the old gurobi.lic to use Gurobi.": "Gurobi lisansı kullanılamadı ({problem}); model HiGHS ile çözüldü. Gurobi kullanmak için lisansı yenileyin veya eski gurobi.lic dosyasını kaldırın.",
     "Team model check: {problem}": "Ekip modeli kontrolü: {problem}",
     "Team model block check: at least one academic block has no clash-free choice for every student.": "Ekip modeli blok kontrolü: en az bir akademik blokta her öğrenci için çakışmasız bir seçim yok."
   },

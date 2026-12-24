@@ -47,7 +47,7 @@ beforeEach(() => { calls = []; jobs = []; drops = {}; gates = {}; });
 const running = { id: 'j1', kind: 'courses', status: 'running', revision: 1 };
 const until = (check: () => void) => vi.waitFor(check, { timeout: 9000, interval: 50 });
 
-test('Create waits for the answer whether Gurobi is ready', async () => {
+test('Create waits for the answer whether the solver is ready', async () => {
   app.route('timetable');
   const buttons = () => [...document.querySelectorAll<HTMLButtonElement>('button')];
   fireEvent.click(buttons().find((b) => b.textContent === 'Create timetable')!);

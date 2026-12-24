@@ -26,6 +26,7 @@ from exact_oracle import GaveUp, best_objective, is_feasible, most_sections  # n
 from exam_checker import GaveUp as ExamsGaveUp, all_exams_fit, check_exams  # noqa: E402
 from feasibility_checker import check_kept, check_tables, check_workspace, objective  # noqa: E402
 from independent import checker as independent  # noqa: E402
+from provenance import about  # noqa: E402
 from synthetic import SITE, instances, workspace  # noqa: E402
 
 SECONDS = 10
@@ -156,7 +157,7 @@ def judge(job):
             if truth in ("infeasible", "invalid"):
                 note("model-accepts-" + truth, "a timetable was returned")
             cost = objective(tables, got)
-            record["objective"] = cost
+            record["objective"], record["gap"] = cost, out["gap"]
             if out["objective"] is not None and abs(cost - out["objective"]) > 1e-4 + 1e-6 * cost:
                 note("model-objective", f"reported {out['objective']}, recomputed {cost}")
             if inst["family"] in ("optimum", "soft-block"):
@@ -267,13 +268,14 @@ def main():
     ap.add_argument("--seconds", type=float, default=SECONDS)
     ap.add_argument("--out", default=os.path.join(HERE, "results", "synthetic.json"))
     a = ap.parse_args()
+    made = about()
     todo = [i for i in instances() if a.only in i["id"] or a.only in i["why"]]
     with ProcessPoolExecutor(a.jobs) as pool:
         records = list(pool.map(judge, [(i, a.strict, a.seconds) for i in todo]))
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
-        json.dump(dict(leaveOut=not a.strict, seconds=a.seconds, instances=records), f, ensure_ascii=False, indent=1)
+        json.dump(dict(made, seeds="part of each instance (synthetic.py)", leaveOut=not a.strict, seconds=a.seconds, instances=records), f, ensure_ascii=False, indent=1)
     from collections import Counter
 
     for r in records:

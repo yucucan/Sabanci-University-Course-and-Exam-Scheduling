@@ -1,0 +1,176 @@
+{
+ "commit": "24852b5c5c6f13195b2aa56a9deb2f45ef876dca",
+ "command": "verification/compare_solvers.py",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "run": {
+  "commit": "24852b5c5c6f13195b2aa56a9deb2f45ef876dca",
+  "command": "verification/run_synthetic.py --seconds 10 --jobs 4",
+  "solver": "HiGHS 1.16.0",
+  "python": "3.13.18",
+  "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+  "date": "2026-12-24",
+  "seeds": "part of each instance (synthetic.py)",
+  "leaveOut": true,
+  "seconds": 10.0
+ },
+ "provedAndEqual": 140,
+ "provedButWorseThanGurobi": [],
+ "differentOutcome": [],
+ "notProvedByBoth": [
+  {
+   "id": "100-planted",
+   "gurobi": 14.700000000000005,
+   "gurobiSeconds": 2.16,
+   "highs": 14.699999999999998,
+   "highsGap": 0.7836734693877551,
+   "highsSeconds": 8.23
+  },
+  {
+   "id": "101-planted",
+   "gurobi": 27.9,
+   "gurobiSeconds": 11.26,
+   "highs": 29.799999999999986,
+   "highsGap": 0.14765100671140935,
+   "highsSeconds": 8.47
+  },
+  {
+   "id": "103-planted",
+   "gurobi": 50.85000000000001,
+   "gurobiSeconds": 10.78,
+   "highs": 70.50999999999999,
+   "highsGap": 0.9512125939583038,
+   "highsSeconds": 8.21
+  },
+  {
+   "id": "104-planted",
+   "gurobi": 45.019999999999996,
+   "gurobiSeconds": 10.88,
+   "highs": 75.67,
+   "highsGap": null,
+   "highsSeconds": 8.49
+  },
+  {
+   "id": "105-planted",
+   "gurobi": 38.08,
+   "gurobiSeconds": 11.28,
+   "highs": 54.54,
+   "highsGap": null,
+   "highsSeconds": 8.4
+  },
+  {
+   "id": "106-planted",
+   "gurobi": 33.309999999999974,
+   "gurobiSeconds": 10.99,
+   "highs": 55.73,
+   "highsGap": null,
+   "highsSeconds": 8.71
+  },
+  {
+   "id": "107-planted",
+   "gurobi": 61.08000000000004,
+   "gurobiSeconds": 10.93,
+   "highs": 74.84000000000003,
+   "highsGap": null,
+   "highsSeconds": 8.68
+  },
+  {
+   "id": "108-planted",
+   "gurobi": 30.21999999999999,
+   "gurobiSeconds": 11.14,
+   "highs": 38.28999999999999,
+   "highsGap": null,
+   "highsSeconds": 8.47
+  },
+  {
+   "id": "109-planted",
+   "gurobi": 80.30999999999999,
+   "gurobiSeconds": 11.01,
+   "highs": 100.73000000000002,
+   "highsGap": null,
+   "highsSeconds": 8.72
+  },
+  {
+   "id": "110-planted",
+   "gurobi": 64.82000000000002,
+   "gurobiSeconds": 11.01,
+   "highs": 79.21000000000004,
+   "highsGap": null,
+   "highsSeconds": 8.76
+  },
+  {
+   "id": "111-planted",
+   "gurobi": 113.85000000000005,
+   "gurobiSeconds": 11.0,
+   "highs": 128.51000000000005,
+   "highsGap": null,
+   "highsSeconds": 8.86
+  },
+  {
+   "id": "112-planted",
+   "gurobi": 122.35999999999996,
+   "gurobiSeconds": 11.2,
+   "highs": 167.30999999999992,
+   "highsGap": null,
+   "highsSeconds": 8.8
+  },
+  {
+   "id": "113-planted",
+   "gurobi": 405.0699999999999,
+   "gurobiSeconds": 11.27,
+   "highs": 346.19999999999993,
+   "highsGap": null,
+   "highsSeconds": 8.91
+  },
+  {
+   "id": "114-planted",
+   "gurobi": 437.28,
+   "gurobiSeconds": 11.48,
+   "highs": 255.09,
+   "highsGap": null,
+   "highsSeconds": 8.94
+  },
+  {
+   "id": "115-planted",
+   "gurobi": 460.87999999999994,
+   "gurobiSeconds": 11.27,
+   "highs": 233.32999999999998,
+   "highsGap": null,
+   "highsSeconds": 9.56
+  },
+  {
+   "id": "116-planted",
+   "gurobi": 500.44000000000005,
+   "gurobiSeconds": 11.41,
+   "highs": 260.61999999999995,
+   "highsGap": null,
+   "highsSeconds": 9.05
+  },
+  {
+   "id": "117-planted",
+   "gurobi": 451.0499999999999,
+   "gurobiSeconds": 11.53,
+   "highs": 283.00000000000006,
+   "highsGap": null,
+   "highsSeconds": 10.35
+  },
+  {
+   "id": "118-planted",
+   "gurobi": 588.8299999999999,
+   "gurobiSeconds": 11.56,
+   "highs": 259.85999999999996,
+   "highsGap": null,
+   "highsSeconds": 10.01
+  },
+  {
+   "id": "119-planted",
+   "gurobi": 607.6700000000003,
+   "gurobiSeconds": 11.59,
+   "highs": 334.9799999999999,
+   "highsGap": null,
+   "highsSeconds": 9.46
+  }
+ ]
+}

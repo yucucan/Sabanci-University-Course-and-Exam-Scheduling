@@ -1,7 +1,7 @@
 """Weight sweep: what each weight buys and what it costs, on terms as large as Fall 2026.
 
     .venv/Scripts/python verification/sweep.py exams --jobs 6            # a few minutes
-    .venv/Scripts/python verification/sweep.py courses --jobs 2          # needs a full Gurobi licence, about 5 GB per job
+    .venv/Scripts/python verification/sweep.py courses --jobs 2          # about 2 GB per job
 
 Every plan is made by the real planner, checked for broken rules, and measured by quality.py, which
 shares no code with the planner. Results go to verification/results/sweep-exams.json and
@@ -134,7 +134,7 @@ def one_course_plan(job):
     settings = dict(SITE, engine="team", seconds=seconds, leaveOut=True, weights=dict(COURSE_USUAL, **weights))
     t = time.monotonic()
     with contextlib.redirect_stdout(io.StringIO()):
-        M.gurobi_env().setParam("Threads", threads)
+        M.THREADS = threads
         out = process(dict(kind="courses", state=deepcopy(state), settings=settings))
     q = course_quality(out["candidate"], state, assistants_teach=True)
     team = out["teamModel"]
@@ -159,7 +159,9 @@ def course_cases():
 
 
 def run(work, jobs, count, out, head):
-    rows = []
+    from provenance import about
+
+    rows, head = [], dict(about(), **head)
     with ProcessPoolExecutor(jobs) as pool:
         waiting = [pool.submit(f, job) for f, job in work]
         for done in as_completed(waiting):

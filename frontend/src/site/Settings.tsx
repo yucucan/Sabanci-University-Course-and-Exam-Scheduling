@@ -109,18 +109,13 @@ function Records({ table, title, add, text, gap }: { table: TableKey; title: str
 function Maker() {
   const { solver, checking } = useSolver(), { online } = useSemesters();
   useEffect(() => { if (!solver) void checkSolver(); }, []);
-  const why: Record<string, string> = {
-    missing: T('Gurobi is not installed here. Timetables are made with the built-in search, which works without a licence.'),
-    limited: T('The Gurobi licence on this computer is the small trial one. Timetables are made with the built-in search until a full licence is added.'),
-    licence: T('No valid Gurobi licence was found. Timetables are made with the built-in search until one is added.'),
-  };
   return (
     <>
       <h2>{T('Timetable maker')}</h2>
-      <Row text={T('Gurobi licence')} note={!online ? T('Can be checked when the site is opened from its address.') : solver ? T('Checked at {time}.', { time: solver.checked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }) : ''}>
-        <span style={{ display: 'flex', gap: 16, alignItems: 'center' }}>{solver && !checking && (solver.ready ? <span className="yes">{T('Ready')}</span> : <span className="muted nw">{T('Not connected')}</span>)}{online && <button type="button" disabled={checking} onClick={() => void checkSolver(true)}>{checking ? T('Checking…') : T('Check again')}</button>}</span>
+      <Row text={T('Solver')} note={!online ? T('Can be checked when the site is opened from its address.') : solver ? T('Checked at {time}.', { time: solver.checked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }) : ''}>
+        <span style={{ display: 'flex', gap: 16, alignItems: 'center' }}>{solver && !checking && (solver.ready ? <span className="yes">{T('Ready')}</span> : <span className="muted nw">{T('Not installed')}</span>)}{online && <button type="button" disabled={checking} onClick={() => void checkSolver(true)}>{checking ? T('Checking…') : T('Check again')}</button>}</span>
       </Row>
-      {solver && !solver.ready && <p style={{ marginTop: 16, maxWidth: '62ch' }}>{why[solver.reason] || why.missing}</p>}
+      {solver && !solver.ready && <p style={{ marginTop: 16, maxWidth: '62ch' }}>{T('The solver is not installed here. Timetables are made with the built-in search, which can leave more classes without a place.')}</p>}
     </>
   );
 }

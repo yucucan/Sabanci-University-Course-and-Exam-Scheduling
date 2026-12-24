@@ -171,7 +171,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={async (e) => {
         e.preventDefault();
         setAssistantsTeach(teach);
-        // Whether Gurobi is ready decides what is asked for.
+        // Whether the solver is ready decides what is asked for.
         if (!solver) await checkSolver();
         if (await semesters.run('courses', courseRun(mode, { minutes: Number(minutesMax), margin: Number(margin) }))) { onClose(); notify(T('Creating the timetable. You can keep working.')); }
       }}>
@@ -183,7 +183,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <div className="li"><label htmlFor="most-time">{T('Longest time')}</label><select id="most-time" style={{ width: 150 }} value={minutesMax} onChange={(e) => setMinutes(e.target.value)}>{['2', '5', '10', '15'].map((n) => <option key={n} value={n}>{T('{n} minutes', { n })}</option>)}</select></div>
         {more ? <div className="li"><label htmlFor="spare">{T('Spare seats in each classroom')}<small>{T('Room for students who register late.')}</small></label><select id="spare" style={{ width: 150 }} value={margin} onChange={(e) => setMargin(e.target.value)}>{['0', '5', '10', '20'].map((n) => <option key={n} value={n}>{n === '0' ? T('None') : percent(n)}</option>)}</select></div>
           : <div className="li"><button type="button" className="link" onClick={() => setMore(true)}>{T('Other options')}</button></div>}
-        {solver && !solver.ready && <p className="notice" style={{ marginTop: 14 }}><span>{T('Gurobi is not ready on this computer, so the built-in search is used. It can leave more classes without a place.')}</span></p>}
+        {solver && !solver.ready && <p className="notice" style={{ marginTop: 14 }}><span>{T('The solver is not ready on this computer, so the built-in search is used. It can leave more classes without a place.')}</span></p>}
         <p className="muted" style={{ marginTop: 10 }}>{T('You can keep working meanwhile. Nothing changes until you accept the result.')}</p>
         <div className="acts" style={{ display: 'flex' }}><button className="primary" disabled={s.busy}>{T('Create')}</button><button type="button" onClick={onClose}>{T('Cancel')}</button></div>
       </form>

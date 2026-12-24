@@ -15,7 +15,7 @@ A local installation is one application instance per database folder on one comp
 | Storage | SQL tables hold access controls, job leases and revision metadata. Each revision contains a complete workspace in JSONB. Stable IDs identify editable records when concurrent changes are merged. |
 | Collaboration | The server merges edits to different records and reports conflicts on overlapping edits. A browser draft can be retried or exported. Undo records a new revision and retains unrelated changes when possible. |
 | Workbooks | Both supplied Fall 2026 layouts produce a private staged preview. Reimport of identical content preserves the current revision. The source checksum, comparison tables, capacity sources and anonymous instructor identifiers accompany the semester. |
-| Scheduling | Background jobs read one immutable revision. The time search constructs feasible course or exam placements. HiGHS then optimizes competing room assignments jointly at the selected times. The worker checks the resulting candidate before enabling Apply. A course run uses the team model instead of the built-in search when Gurobi has a licence. |
+| Scheduling | Background jobs read one immutable revision. The time search constructs feasible course or exam placements. HiGHS then optimizes competing room assignments jointly at the selected times. The worker checks the resulting candidate before enabling Apply. A course run uses the team model, also solved with HiGHS; the built-in search stands in when the solver is not installed. |
 | Existing prototype | The PuLP and HiGHS course model remains available for small exact-model experiments. The semester worker reports time-search attempts, room-model status and bounds, and the number left unplaced. |
 | Feedback | The server still stores and lists feedback at `/api/feedback`. The pages no longer have a form for it. |
 | Language | **Settings**, **Language and colours** changes every page. Server errors and run reports are stored in English and translated when they are shown, so older runs read in Turkish too. Names, codes and a few solver notes that the team model writes in Turkish stay as they are. |
@@ -73,10 +73,10 @@ The stored result of a run has the model size, solver version and status, room c
 
 ### Team model engine and team workbooks
 
-A course run can use one of two schedulers. The site uses the team model when Gurobi has a licence here (**Settings**, **Timetable maker**), and the built-in search otherwise.
+A course run can use one of two schedulers. The site uses the team model when the solver is installed (**Settings**, **Timetable maker**), and the built-in search otherwise.
 
 * **Built-in search (fast)** is the time search and HiGHS room stage described above. Its default rules now match the team model (**Team model rule**). Within an academic block, the sections every block student must attend never overlap: the only lecture of a single-section course, and a course's only recitation, lab or discussion of its type. For multi-section courses, block students must find seats in lecture sections that do not clash with each other. A recitation, lab or discussion never overlaps a lecture of its own course. **Stricter** keeps the earlier rule that covered every section and every pair. **Soft** turns block overlaps into penalties. Single blocks can be set to **Soft (Weighted)** or **Off** under **Rules**, and both schedulers follow that.
-* **Team model** runs `model/comet_sighted.py` (see [model/README.md](../model/README.md)) through `prototype/team_model.py`. It uses Gurobi only and needs a full licence (the `GRB_WLSACCESSID`, `GRB_WLSSECRET` and `GRB_LICENSEID` environment variables, or `gurobi.lic`). Without a usable licence the run stops and the review says why. The time limit is up to 900 seconds. Give a full term 150 or more. A quick built-in search runs first and gives the solver a starting timetable, so even a short run returns a usable timetable. More time lowers the objective. The stored result has the solver, objective, gap, the model's own check, block feasibility and soft-rule counts. The page compares the new timetable with the current one and lists the classes left out with their reasons. The website's independent checker still runs before **Use the new timetable**. `TEAM_MODEL_ROOM_CLASSES` (default 8) limits each section to its smallest fitting room classes.
+* **Team model** runs `model/comet_sighted.py` (see [model/README.md](../model/README.md)) through `prototype/team_model.py`. It is solved with HiGHS, which is free and comes with `npm run setup:local`. The time limit is up to 900 seconds. Give a full term 150 or more. A quick built-in search runs first and gives the solver a starting timetable, so even a short run returns a usable timetable. More time lowers the objective. The stored result has the solver, objective, gap, the model's own check, block feasibility and soft-rule counts. The page compares the new timetable with the current one and lists the classes left out with their reasons. The website's independent checker still runs before **Use the new timetable**. `TEAM_MODEL_ROOM_CLASSES` (default 8) limits each section to its smallest fitting room classes.
 
 **New semester** also accepts the team model's workbook (`veri_s*.xlsx`: `time_grid` with `slot`/`start`, `sections` with `distribution`/`enrollment`/`room_req`, `meeting` numbered from 1). It also accepts the university classroom list (`BUILDING CODE`, `ROOM CODE`, `CATEGORY`, `CAPACITY`). A team workbook creates unplaced sections. The team model engine reads its `prerequisites`, `block_enrollment`, `order_required`, `order_exceptions` and `faculty_hours` sheets. The room list updates or adds rooms as `BUILDING CODE` (for example `FENS G032`), with the official capacity and category. Laboratories get the `lab` equipment. Rooms already used in the semester but missing from the list are kept and reported.
 
@@ -116,7 +116,7 @@ The `Dockerfile` builds one container with Node, Python and the solvers. Set the
 | `ALLOWED_HOST` | The public host name the app accepts. |
 | `TRUST_PROXY` | Set it to `1` only behind a proxy other than Railway's that adds the visitor's address to `X-Forwarded-For`. The limits on wrong passwords and reports then count per visitor. Without it they count per connection, because anybody can write that header. |
 
-The health check address is `/health`. The app counts as a cloud deployment when any of `APP_PASSWORD`, `DATABASE_URL`, `ALLOWED_HOST` or Railway's own variables is set. For a Gurobi licence in the cloud, add the three `GRB_…` variables. Never commit any of these values. The repository only has the empty template in `.env.example`.
+The health check address is `/health`. The app counts as a cloud deployment when any of `APP_PASSWORD`, `DATABASE_URL`, `ALLOWED_HOST` or Railway's own variables is set. Never commit any of these values. The repository only has the empty template in `.env.example`.
 
 ## Full database backup and restore
 
@@ -138,14 +138,13 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 | `frontend/src/core/shared.ts`, `frontend/src/core/schedule-review.ts`, `frontend/src/core/exams.ts`, `frontend/src/core/feedback.ts` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, multi-strategy ways-to-fit comparison, section splitting, course and exam constraint-relaxation previews (`Fit all`), revisions, and the feedback board. |
 | `frontend/src/serverText.ts`, `frontend/src/i18n/server.tr.json` | Turkish text of server errors and run reports. |
 | `server/app-gate.ts` | The shared password page of a cloud deployment. |
-| `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with Gurobi, and returns a candidate for the same review. |
+| `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with HiGHS, and returns a candidate for the same review. |
 | `scripts/dev.ts`, `scripts/site.ts` | Local and cloud server, same-origin static assets and JSON API, local sign-in delivery, integrated scheduling worker, startup and shutdown. |
 | `server/planner-auth.ts`, `server/planner.ts` | Code verification, session cookies, role checks, invitations, revision and job transactions. |
 | `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Courses and their nested activities are merged as one record when detecting a conflict. |
 | `db/migrations/` | Checksummed PostgreSQL migrations for feedback, memberships, revisions, jobs and leases. |
 | `scripts/worker.ts`, `prototype/run_job.py` | Queue claiming, lease renewal, bounded execution, cancellation, retry and result staging. |
 | `prototype/workbooks.py`, `prototype/semester.py`, `prototype/section_evidence.py`, `prototype/relaxations.py`, `prototype/room_stage.py`, `prototype/semester_check.py`, `prototype/scenario_report.py` | Workbook mappings, weekday- and biweekly-aware date-overlap time search, recheckable combinatorial bounds and 3-tier per-section infeasibility evidence, hypothetical constraint relaxations and exception auditing, fixed-time room optimization, independent course and per-room proctor checks, input-hash provenance, measured comparisons and per-room allocations. |
-| `prototype/model.py`, `prototype/validate.py` | Small-instance mathematical model and CSV checker. |
 | `scripts/local-database.ts`, `scripts/backup.ts` | Exclusive local database access, migrations, physical backup, restore and session invalidation. |
 
 ## How the supplied project documents map to the implementation
@@ -172,7 +171,7 @@ npm test
 npm run test:api
 npm run test:browser
 .venv\Scripts\python.exe -m unittest discover -s prototype
-.venv\Scripts\python.exe prototype/benchmark_semester.py prototype/scenario_full --seconds 120
+.venv\Scripts\python.exe verification/benchmark.py
 ```
 
 To repeat the acceptance run with the original data, set `WORKBOOK_DIR` to the directory containing the two named source workbooks for both the API and browser suites. Set `WORKSPACE_JSON` to the absolute path of the prepared semester JSON for the browser suite. The browser checks then verify both import routes, including opening the new semester and finding all 296 exams. The tests use a separate database. The current results are in the [handoff](./TEAM_HANDOFF.md#reproduce-the-acceptance-run).
@@ -245,5 +244,5 @@ Before approving a final timetable, confirm the actual term dates, teaching clos
 | --- | --- | --- |
 | Resolve policy and roster inputs for the 37 unplaced sections of the Fall 2026 workbook | Confirm with the planning team: (1) whether `R2` academic blocks constrain recitations/discussions/labs and pairs of multi-section courses (`PLAN_ALL_S1`); (2) actual TA/discussion-leader assignments for recitations and discussions coded under one lead instructor (`SPS 101`, `MATH 101`, `IF 100`, `CS 201`); and (3) co-instructor records or parallel-section rules for team-taught lectures (`NS 101`, `NS 102`, `PHYS 113`). | Preserve the original Fall 2026 baseline, model approved roster or rule changes in a separate scenario with provenance, and re-run the independent checker. |
 | Validate finals against individual student limits | Supply authorized student or cohort membership, approved exam capacities, and proctor and surname-range information. | Re-run the two-exams-per-day check for each covered student, resolve the outstanding room coverage, and compare the reviewed result with the workbook reference. |
-| Improve large terms with the team model | A full Gurobi licence is in place. The choice of weights is open: see [SCORING_REPORT.md](./SCORING_REPORT.md). | Compare placed sections, objective, moved meetings and runtime with the built-in search on the same revision. |
+| Improve large terms with the team model | The choice of weights is open: see [SCORING_REPORT.md](./SCORING_REPORT.md). | Compare placed sections, objective, moved meetings and runtime with the built-in search on the same revision. |
 | Accept the installation where it will be used | A planning operator signs in, imports the intended term, invites a second profile, runs one scenario and restores a backup to a fresh folder. | The operator can reopen the same semester after restart, reproduce its inputs, and export its approved course and exam placements. |

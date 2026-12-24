@@ -1,6 +1,6 @@
 # Defterdar engineering handoff
 
-Defterdar plans Sabancı University course meetings, midterms and finals both locally (embedded PGlite on `127.0.0.1`) and in the cloud (Railway Docker container with PostgreSQL and `APP_PASSWORD` gate). Start here when taking over development. The [operator guide](./LOCAL_IMPLEMENTATION.md) covers installation, rule coverage, recovery and benchmarks. The [feedback guide](./SHARED_FEEDBACK.md) covers the improvements and bugs board. The [implementation plan](./IMPLEMENTATION_PLAN.md) covers architecture and Railway deployment.
+Defterdar plans Sabancı University course meetings, midterms and finals both locally (embedded PGlite on `127.0.0.1`) and in the cloud (Railway Docker container with PostgreSQL and `APP_PASSWORD` gate). Start here when taking over development. The [operator guide](./LOCAL_IMPLEMENTATION.md) covers installation, rule coverage, recovery and benchmarks. The [feedback guide](./SHARED_FEEDBACK.md) covers the improvements and bugs board.
 
 ## Starting revision and source of truth
 
@@ -70,7 +70,7 @@ The full time-assignment problem uses a bounded search. Solver optimality and th
 
 ## What the November reference models contribute
 
-The November folder was removed from the repository on December 23, 2026 and stays in its history (commit `afd80d0`). The setup commands above put a copy in `local-imports/`, for reproducing this handoff. The four Word files describe scope and requirements. The two Excel workbooks are the app's import inputs. The extracted `model v1/timetabling_v1/` and `model v1/exam_scheduling_v1/` directories include standalone research models, CSV inputs, notebooks, historical comparisons and their already-generated output. Their README files describe their independent Python/SciPy environments. The local app runs the worker in `prototype/`. The small PuLP model at `prototype/model.py` is a third, synthetic control. The team's current course model is newer than these files: it is `model/comet_sighted.py` ([model/README.md](../model/README.md)), and the website runs it through `prototype/team_model.py`. There is no team exam model in the app, so exams always use the built-in search.
+The November folder was removed from the repository on December 23, 2026 and stays in its history (commit `afd80d0`). The setup commands above put a copy in `local-imports/`, for reproducing this handoff. The four Word files describe scope and requirements. The two Excel workbooks are the app's import inputs. The extracted `model v1/timetabling_v1/` and `model v1/exam_scheduling_v1/` directories include standalone research models, CSV inputs, notebooks, historical comparisons and their already-generated output. Their README files describe their independent Python/SciPy environments. The local app runs the worker in `prototype/`. The team's current course model is newer than these files: it is `model/comet_sighted.py` ([model/README.md](../model/README.md)), and the website runs it through `prototype/team_model.py`. There is no team exam model in the app, so exams always use the built-in search.
 
 From the project root these read-only checks validate the uploaded results with their authors' scripts. Inspect printed FAIL and info counts as the scripts print findings without setting a failing exit code for each rule.
 
@@ -86,7 +86,7 @@ The uploaded course timetable (`timetable_base.csv`) covers **786 sections and 1
 1. **Policy answers from the planning team.** (a) Who teaches the recitations and discussions that BannerWeb lists under one coordinator? The 37 sections left out of the Fall 2026 workbook run are all of this kind: 27 `SPS 101` discussions under `INS218` and 10 `MATH 101` recitations under `INS155`. (b) How do academic blocks apply to recitations, discussions, labs and pairs of multi-section courses? The default follows the team model. (c) How should team-taught simultaneous lectures (`NS 101` under `INS182`, `NS 102` under `INS183`, `PHYS 113` under `INS198`) be recorded?
 2. **Laboratory shortage in `veri_s1.0.xlsx`.** With the 79 real classrooms, 70 lab sections have more than 24 students and need 140 hours a week, and the two labs that are large enough offer 108.
 3. **Exam data.** Verified proctor assignments, exam seating capacities and student or cohort membership are needed to check the daily limit for real students.
-4. **Team model.** It plans Monday to Friday only and does not combine rooms. It needs a full Gurobi licence. On large terms it often cannot prove how good its timetable is within two minutes. [SCORING_REPORT.md](./SCORING_REPORT.md) recommends weights. Its own solver notes are written in Turkish and appear in Turkish in both languages.
+4. **Team model.** It plans Monday to Friday only and does not combine rooms. On large terms it often cannot prove how good its timetable is within two minutes. [SCORING_REPORT.md](./SCORING_REPORT.md) recommends weights. Its own solver notes are written in Turkish and appear in Turkish in both languages.
 
 Keep the evidence for any policy decision alongside the benchmark. Update this page and the operator guide when behavior or verified numbers change.
 

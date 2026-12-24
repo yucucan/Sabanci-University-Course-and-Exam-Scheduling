@@ -67,7 +67,7 @@ Sets: classes *s* ∈ S, meetings (s, k), allowed starts A(s,k) of (day d, slot 
 | C17 | With `academicBlocks` "lectures_single": for a course with one lecture and a course with several, both in a group that has not the policy "Off" or "Soft (Weighted)", some placed lecture of the second never overlaps the first. | implied by C18 | C |
 | C18 | **Seats** (table `academic_blocks` only, group with no policy or "Multi-Section Choice"; not checked for `clashWeights` or groups from rules). For courses P, Q of a group, not both with one lecture: for each placed lecture a of P, the group's students in the placed lectures of Q that do not overlap a are at least the group's students in a. Students per lecture come from `block_enrollment`; when a group has no such row, or its rows can never satisfy the rule, estimate: size = smallest total demand over the group's courses, spread over a course's lectures in proportion to demand, rounded up. All of this uses the placed lectures only: students of a lecture that was left out are estimated into the placed ones, and a course without a placed lecture leaves the group. ("One lecture" still counts the ones left out.) *Planned by the optimization model only; the built-in search guarantees C17.* | Σ_r nb(r)(1 − w(a,r)) ≥ nb(a) | C (a team decision) |
 | C19 | `standardRules`, hard, over pairs of classes that are both named (by class name or course code) and together match at least two names: "Same Day", "Different Day", "Same Time" (same day and start), "Different Time" (no overlap; policy "Lectures Only": lectures only; "Off"/"Soft (Weighted)": nothing). Off with `hardRulesToSoft`; "Different Time" also off with `academicBlocks` "soft". | pairwise | C |
-| C20 | "Different Time" with "Multi-Section Choice": there is one lecture (and, if the course has practice, one practice class that does not overlap it and is linked to it or to nothing) of each named course such that nothing overlaps. Courses with nothing placed are skipped. | set choice | C |
+| C20 | "Different Time" with "Multi-Section Choice": there is one lecture (and, if the course has practice, one practice class that does not overlap it and is linked to it or to nothing) of each named course such that nothing overlaps. Courses with nothing placed are skipped. The model plans this rule since the HiGHS version; before, only the final check knew it. | set choice | C |
 | C21 | `orderRules`, hard: every meeting of a *before* class ends before any meeting of an *after* class starts, in the week Monday to Sunday. Off with `hardRulesToSoft`. | pairwise | C |
 | C22 | For courses in `order_required` and not in `order_exceptions`: each recitation or lab (not discussion) starts after every placed lecture of the course has finished one meeting that week. *Planned by the optimization model only.* | start(p) ≤ done(l) | C |
 | C23 | A meeting with `fixedTime` that had a day in the input keeps day, start and end if its class is placed; with `freezeTimes` every meeting that had a day does. Off with `unlockFixedTimes`. | variable absent | U |
@@ -138,7 +138,7 @@ The same `moved`, `room_change`, `morning_rec`, `instructor_pref` (of the lead, 
 
 ## 5. How it is solved
 
-1. **Courses, optimization model** (`model/comet_sighted.py`, called through `prototype/team_model.py`). Stage 1 chooses for each meeting a day, a start and a *room class* (rooms with equal capacity, features, closed hours and gap); a class of n rooms holds at most n meetings per slot. Because meetings are intervals and rooms of a class are interchangeable, Stage 2 can always give each meeting one room of its class for its whole length. Stage 2 does this per weekday, keeping input rooms where it can.
+1. **Courses, optimization model** (`model/comet_sighted.py`, called through `prototype/team_model.py`), solved with HiGHS only. A small model is solved in one piece; a large one from a greedy complete start, by setting some classes free at a time and solving that part exactly (`model/highs_mip.py`, `Search`), so there may be no bound and the gap is then "unknown". Stage 1 chooses for each meeting a day, a start and a *room class* (rooms with equal capacity, features, closed hours and gap); a class of n rooms holds at most n meetings per slot. Because meetings are intervals and rooms of a class are interchangeable, Stage 2 can always give each meeting one room of its class for its whole length. Stage 2 does this per weekday, keeping input rooms where it can.
 2. **Courses, built-in search** (`prototype/semester.py`): a greedy placement in several orders, then a room assignment MIP at fixed times (already HiGHS).
 3. **Exams**: there is **no exam optimization model**. A greedy placement and a large-neighbourhood search choose the periods; a MIP (already HiGHS) improves the rooms at fixed times.
 
@@ -150,15 +150,15 @@ C14 (travel) depends on rooms of two meetings and is not in Stage 1: classes tha
 * The website's own check reads C17 per group for lectures; for a group with a policy "All-Pairs" the pair rule already implies it unless the second course has no other lecture.
 * Exams: `sameDayShared` in the report counts pairs of the same exam type only; the search's objective counts all types.
 
-## 7. Gurobi features in use at the baseline (commit e3eef54)
+## 7. Gurobi features that were in use until commit e3eef54
 
 | Feature | Where | In HiGHS |
 | --- | --- | --- |
 | Binary and continuous variables, linear constraints, linear objective | both stages, the block check | the same |
-| Start values (`Start`) | Stage 1 | `setSolution`, complete solutions only |
+| Start values (`Start`) | Stage 1 | `setSolution`, complete solutions only, and with the objective recomputed (HiGHS 1.16.0 can report a wrong one) |
 | `TimeLimit`, `MIPGap`, `OutputFlag`, `Threads` | every solve | options of the same meaning |
 | Bound changes (`LB`, `UB`) | leaving classes out | the same |
-| `computeIIS` | why there is no timetable | no equal: has to be written (deletion filter) |
+| `computeIIS` | why there is no timetable | written here: `computeIIS`, a deletion filter; says whether the set is minimal |
 | Licence handling (`Env`, WLS, size limit) | `gurobi_env`, `solver_status.py` | not needed |
 
 **Not used:** quadratic or general constraints, indicator constraints, SOS, callbacks, lazy constraints, solution pools, multiple objectives. The only big-M terms are the daily limit and the parallel-lecture limit of half-term classes; both take the smallest M the data allow.

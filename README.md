@@ -6,7 +6,6 @@ Defterdar turns a semester's Excel file into a timetable of courses and exams, f
 > - [Teammate handoff, verification commands, and continuation prompt](./docs/TEAM_HANDOFF.md)
 > - [Local installation, data, scheduling, and recovery](./docs/LOCAL_IMPLEMENTATION.md)
 > - [Frontend Design Decisions & Behavior (`frontend/DESIGN-NOTES.md`)](./frontend/DESIGN-NOTES.md)
-> - [Legacy Dynamic Website Documentation (`docs/DYNAMIC_WEBSITE_DOCUMENTATION.md`)](./docs/DYNAMIC_WEBSITE_DOCUMENTATION.md)
 
 ## The site
 
