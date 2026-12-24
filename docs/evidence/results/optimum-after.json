@@ -1,11 +1,11 @@
 {
-"commit": "dd4c1d724c6fc36720be7d4ca56c44fa8f1535cf+changes",
-"command": "verification/same_optimum.py --out /tmp/claude-0/s/318714944556/scratchpad/o2.json",
+"commit": "9dac4479615f5b015627cd90fd08105b2c89a174",
+"command": "verification/same_optimum.py --root /tmp/claude-0/s/318714944556/scratchpad/now --out /tmp/claude-0/s/318714944556/scratchpad/o2.json",
 "solver": "HiGHS 1.16.0",
 "python": "3.13.18",
 "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
 "date": "2026-12-24",
-"model": "/home/user/Sabanci-University-Course-and-Exam-Scheduling",
+"model": "/tmp/claude-0/s/318714944556/scratchpad/now",
 "instances": [
 {
 "seed": 0,

@@ -1,0 +1,1752 @@
+{
+ "commit": "3e16af6b583c5b8e2a6aac62c0eddd3dd9a2356c",
+ "command": "verification/mutate.py --jobs 3",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "suites": [
+  "test_rules",
+  "test_model_input",
+  "test_formulations",
+  "test_backend_paths",
+  "test_verification",
+  "test_instances",
+  "test_configuration",
+  "test_highs",
+  "test_metamorphic"
+ ],
+ "faults": 219,
+ "noticed": 196,
+ "rows": [
+  {
+   "file": "model/comet_sighted.py",
+   "line": 580,
+   "fault": "room_slots returns something else",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [a room of the same kind]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 586,
+   "fault": "open_class returns something else",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 598,
+   "fault": "meet returns something else",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab beside its lecture]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 609,
+   "fault": "condition reversed: if (s, d) in D[\"not_held\"]",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 613,
+   "fault": "condition reversed: if any((d, h) in D[\"C\"] for h in hs)",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 615,
+   "fault": "condition reversed: if any(h in D[\"breaks\"] for h in hs[1:])",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 617,
+   "fault": "condition reversed: if D[\"compatible_classes\"][s] and not any( open_class(D, c, d, hs) for c in D[\"compatible_classes\"][s])",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 620,
+   "fault": "condition reversed: if any( (i, d, h) in D[\"U\"] for i in D[\"instrs\"][s] for h in hs)",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 623,
+   "fault": "condition reversed: if (s, k) in D[\"F\"] and D[\"F\"][(s, k)] != (d, t)",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 656,
+   "fault": "condition reversed: if len(lecs) == 1 and not D[\"gone\"].get((c, LECTURE))",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [every further class]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 660,
+   "fault": "condition reversed: if D[\"course\"][s] == c and D[\"type\"][s] != LECTURE",
+   "noticedBy": "test_instances",
+   "how": "FAIL: test_edge (test_instances.Instances.test_edge)",
+   "seconds": 17.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 746,
+   "fault": "condition reversed: if len(counts) <= 2 * len(exempt)",
+   "noticedBy": null,
+   "seconds": 96.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 753,
+   "fault": "condition reversed: if len(here) > 2",
+   "noticedBy": null,
+   "seconds": 88.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 760,
+   "fault": "condition reversed: if not exempt",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 3.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 768,
+   "fault": "row left out: m.addConstr(counted >= pairs - len(exempt) + gp.quicksum(apart), name=\"counted\" + where)",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 3.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 768,
+   "fault": "right-hand side one looser: m.addConstr(counted >= pairs - len(exempt) + gp.quicksum(apart), name=\"counted\" + where)",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 3.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 769,
+   "fault": "pairs_together returns something else",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 2.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 751,
+   "fault": "pairs_together returns something else",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [a course and its prerequisite]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 755,
+   "fault": "row left out: m.addConstr(hour >= total, name=\"hour\" + where)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [three pairs]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 755,
+   "fault": "right-hand side one looser: m.addConstr(hour >= total, name=\"hour\" + where)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [three pairs]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 759,
+   "fault": "row left out: m.addConstr(pairs >= k * total - k * (k + 1) / 2, name=\"pairs\" + where)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [one department]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 759,
+   "fault": "right-hand side one looser: m.addConstr(pairs >= k * total - k * (k + 1) / 2, name=\"pairs\" + where)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [one department]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 761,
+   "fault": "pairs_together returns something else",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [one department]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 765,
+   "fault": "row left out: m.addConstr(apart[-1] >= 1 - here[i], name=\"apart\" + where)",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 3.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 765,
+   "fault": "right-hand side one looser: m.addConstr(apart[-1] >= 1 - here[i], name=\"apart\" + where)",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 3.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 766,
+   "fault": "row left out: m.addConstr(apart[-1] >= 1 - here[j], name=\"apart\" + where)",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 2.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 766,
+   "fault": "right-hand side one looser: m.addConstr(apart[-1] >= 1 - here[j], name=\"apart\" + where)",
+   "noticedBy": "test_formulations",
+   "how": "FAIL: test_it_counts_the_pairs_that_overlap (test_formulations.PairsTogether.test_it_counts_the_pairs_that_overlap)",
+   "seconds": 3.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 750,
+   "fault": "row left out: m.addConstr(single[-1] >= here[i] + here[j] - 1, name=f\"both[{i},{j}]{where}\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [a course and its prerequisite]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 750,
+   "fault": "right-hand side one looser: m.addConstr(single[-1] >= here[i] + here[j] - 1, name=f\"both[{i},{j}]{where}\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [a course and its prerequisite]",
+   "seconds": 0.8
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 807,
+   "fault": "condition reversed: if not LEAVE_OUT",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_people (test_rules.Rules.test_people) [an hour off]",
+   "seconds": 1.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 940,
+   "fault": "condition reversed: if hint and not LEAVE_OUT",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_a_lab_before_its_lecture (test_rules.Start.test_a_lab_before_its_lecture)",
+   "seconds": 2.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 947,
+   "fault": "condition reversed: if len(start_of) < len(A)",
+   "noticedBy": "test_highs",
+   "how": "FAIL: test_a_step_may_ask_for_more_classes_than_there_are (test_highs.Searching.test_a_step_may_ask_for_more_classes_than_there_are)",
+   "seconds": 71.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 964,
+   "fault": "condition reversed: if len(places) < len(A) and MAY_LEAVE_OUT and not LEAVE_OUT and not START_PROVEN and len(xkeys) >= REPA",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1025,
+   "fault": "condition reversed: if DIFF_DAYS",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_time_and_rooms (test_rules.Rules.test_time_and_rooms) [meetings on different days]",
+   "seconds": 1.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1037,
+   "fault": "condition reversed: if D[\"daily_max\"] or D[\"relations\"]",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [different day]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1062,
+   "fault": "condition reversed: if D[\"near\"]",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_people (test_rules.Rules.test_people) [one person, one class at a time]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1355,
+   "fault": "objective term left out: extra_obj += w[\"order\"] * gp.quicksum(g.values())",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1376,
+   "fault": "condition reversed: if LEAVE_OUT",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1412,
+   "fault": "condition reversed: if whole or m.NumNZs <= DIRECT_FIRST",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1414,
+   "fault": "condition reversed: if not sol.ok and sol.status == GRB.TIME_LIMIT and START_PROVEN and len(start_of) == len(A)",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1418,
+   "fault": "condition reversed: if not sol.ok and sol.status == GRB.TIME_LIMIT",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1425,
+   "fault": "condition reversed: if not sol.ok",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1435,
+   "fault": "condition reversed: if missing",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 780,
+   "fault": "condition reversed: if D[\"type\"][s] == LECTURE",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [moves a class when that is cheaper]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 785,
+   "fault": "condition reversed: if KEEP_PUBLISHED and (s, k) in D[\"pub\"] and D[\"pub\"][(s, k)][:2] != (d, t)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [another hour]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 804,
+   "fault": "condition reversed: if s in K and c and c not in D[\"compatible_classes\"][s] and c[0] >= D[\"enr\"][s] and D[\"suits\"](s, c[1])",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [nothing changes]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 854,
+   "fault": "condition reversed: if not D[\"near\"]",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel_between_buildings (test_rules.Start.test_travel_between_buildings)",
+   "seconds": 1.8
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 892,
+   "fault": "condition reversed: if any((\"sec\", s, d, h) in busy for h in hours) or (DIFF_DAYS and (\"day\", s, d) in busy)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 0.8
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 905,
+   "fault": "condition reversed: if why",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_what_is_dropped_and_why (test_rules.Start.test_what_is_dropped_and_why) [2 toplantıdan 1 kullanıldı (kuralı bozdukları için atılanlar: hoca 1)]",
+   "seconds": 2.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 910,
+   "fault": "condition reversed: if D[\"near\"]",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 926,
+   "fault": "condition reversed: if s not in K or k >= len(K[s]) or taken(s, k, *where[:2])",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 983,
+   "fault": "condition reversed: if len(options) > 1",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_class_may_keep_a_room_beyond_the_smallest_ones (test_verification.LargeTerms.test_a_class_may_keep_a_room_beyond_the_smallest_ones)",
+   "seconds": 6.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 993,
+   "fault": "condition reversed: if len(options) > 1",
+   "noticedBy": null,
+   "seconds": 90.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1009,
+   "fault": "condition reversed: if (D[\"never\"] or D[\"pooled\"]) and any( not meet(D, a, b, kind) for i, a in enumerate(here) for b in he",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [never]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1021,
+   "fault": "row left out: m.addConstr(gp.quicksum(z[key] for key in by_st.get((s, k), [])) == 1 - out[s], name=f\"place[{s},{k}]\")",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1041,
+   "fault": "condition reversed: if len(secs) < 2 and i not in D[\"daily_max\"]",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [a pair that never meets does not free a third class]",
+   "seconds": 1.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1109,
+   "fault": "condition reversed: if not meet(D, a, r)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1112,
+   "fault": "condition reversed: if key not in wb",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1164,
+   "fault": "condition reversed: if len(members) < 2",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [one free combination]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1211,
+   "fault": "condition reversed: if rule == \"apart\"",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [different day]",
+   "seconds": 1.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1253,
+   "fault": "condition reversed: if D[\"type\"][s] == LECTURE",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [one department]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1270,
+   "fault": "condition reversed: if weight <= 0",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [every further class]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1290,
+   "fault": "condition reversed: if len(secs) < 2",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [lectures of a course]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1322,
+   "fault": "condition reversed: if l not in done",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1336,
+   "fault": "condition reversed: if c in D[\"order_exc\"]",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1363,
+   "fault": "condition reversed: if len(terms) > n_rooms",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1395,
+   "fault": "condition reversed: if sol.status not in (GRB.OPTIMAL, GRB.INFEASIBLE, GRB.INF_OR_UNBD)",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_a_start_used_as_the_result_follows_the_rules_page_and_the_daily_limit (test_verification.Review2026.test_a_start_used_as_the_result_follows_the_rule",
+   "seconds": 6.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1404,
+   "fault": "condition reversed: if not sol.ok",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1419,
+   "fault": "condition reversed: if MAY_LEAVE_OUT",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1422,
+   "fault": "condition reversed: if found",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1430,
+   "fault": "condition reversed: if sol[x[key]] > 0.5",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 783,
+   "fault": "condition reversed: if t < MORNING_LIMIT",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_one_class (test_rules.Costs.test_of_one_class) [early lab]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 826,
+   "fault": "condition reversed: if D[\"course\"][r] != c or D[\"type\"][r] not in (\"recitation\", \"lab\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_a_lab_before_its_lecture (test_rules.Start.test_a_lab_before_its_lecture)",
+   "seconds": 2.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 878,
+   "fault": "condition reversed: if i not in D[\"daily_max\"]",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 881,
+   "fault": "condition reversed: if any(sum(length for r, length in day if r == q or meet(D, r, q)) > D[\"daily_max\"][i] for q, _ in day)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_what_is_dropped_and_why (test_rules.Start.test_what_is_dropped_and_why) [günlük süre 1]",
+   "seconds": 2.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 894,
+   "fault": "condition reversed: if any(teacher_taken(s, i, d, h) for i in D[\"instrs\"][s] for h in hours)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 934,
+   "fault": "condition reversed: if all(used.get(ch, 0) < len(D[\"class_rooms\"][c]) for ch in hours) and not too_far(s, d, t, K[s][k], c)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 985,
+   "fault": "row left out: m.addConstr(z[key] == gp.quicksum(options), name=f\"start[{key}]\")",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_one_class (test_rules.Costs.test_of_one_class) [empty seats x hours]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 995,
+   "fault": "row left out: m.addConstr(here == gp.quicksum(options), name=f\"selfoverlap[{s},{d},{h}]\")",
+   "noticedBy": "test_instances",
+   "how": "FAIL: test_choice_group (test_instances.Instances.test_choice_group)",
+   "seconds": 12.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1016,
+   "fault": "condition reversed: if len(terms) > 1",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [lectures of a group]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1027,
+   "fault": "condition reversed: if len(K[s]) > 1 and len(terms) > 1",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_time_and_rooms (test_rules.Rules.test_time_and_rooms) [meetings on different days]",
+   "seconds": 1.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1046,
+   "fault": "condition reversed: if i in D[\"daily_max\"]",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_people (test_rules.Rules.test_people) [one person, one class at a time]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1216,
+   "fault": "condition reversed: if rule in (\"different day\", \"same day\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [different day]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1328,
+   "fault": "row left out: m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f\"done[{l},0]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1364,
+   "fault": "row left out: m.addConstr(gp.quicksum(terms) <= n_rooms, name=f\"class[{c},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1364,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(terms) <= n_rooms, name=f\"class[{c},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_a_start_is_looked_for_and_used (test_rules.OutOfTime.test_a_start_is_looked_for_and_used)",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1400,
+   "fault": "condition reversed: if D[\"stay\"] & set(S) <= whole and ( not sol.ok or missing(set(S) - whole) < missing(s for s in S if so",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_a_start_used_as_the_result_follows_the_rules_page_and_the_daily_limit (test_verification.Review2026.test_a_start_used_as_the_result_follows_the_rule",
+   "seconds": 6.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 829,
+   "fault": "condition reversed: if (r, k) in hint and not all( any((l, j) in hint and T_of(*hint[(l, j)][:2]) + K[l][j] <= T_of(*hint[(",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [lecture first]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 865,
+   "fault": "condition reversed: if s != a",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_what_is_dropped_and_why (test_rules.Start.test_what_is_dropped_and_why) [2 toplantıdan 2]",
+   "seconds": 1.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 867,
+   "fault": "condition reversed: if rule == \"apart\" and da == db and ta < tb + lb and tb < ta + la or rule == \"different day\" and da == ",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_what_is_dropped_and_why (test_rules.Start.test_what_is_dropped_and_why) [site kuralı 1]",
+   "seconds": 1.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 896,
+   "fault": "condition reversed: if any(meet(D, s, r) for b in single_in.get(s, ()) for h in hours for r in at_hour.get((\"blk\", b, d, h)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 950,
+   "fault": "condition reversed: if (s, k) in places",
+   "noticedBy": "test_highs",
+   "how": "FAIL: test_a_step_may_ask_for_more_classes_than_there_are (test_highs.Searching.test_a_step_may_ask_for_more_classes_than_there_are)",
+   "seconds": 74.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1017,
+   "fault": "row left out: m.addConstr(gp.quicksum(terms) <= 1, name=name + (f\"#{i}\" if i else \"\"))",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [lectures of a group]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1017,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(terms) <= 1, name=name + (f\"#{i}\" if i else \"\"))",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [lectures of a group]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1028,
+   "fault": "row left out: m.addConstr(gp.quicksum(terms) <= 1, name=f\"diffday[{s},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_time_and_rooms (test_rules.Rules.test_time_and_rooms) [meetings on different days]",
+   "seconds": 1.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1028,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(terms) <= 1, name=f\"diffday[{s},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_time_and_rooms (test_rules.Rules.test_time_and_rooms) [meetings on different days]",
+   "seconds": 2.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1050,
+   "fault": "condition reversed: if all(meet(D, a, b) for j, a in enumerate(secs) for b in secs[j + 1:])",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [hours of a day, half terms]",
+   "seconds": 1.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1068,
+   "fault": "condition reversed: if s in busy_staff.get(i, ())",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel (test_rules.Rules.test_travel) [no time between two buildings]",
+   "seconds": 1.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1096,
+   "fault": "condition reversed: if len(here) <= most",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [lectures given together]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1098,
+   "fault": "condition reversed: if all(meet(D, a, b) for j, a in enumerate(here) for b in here[j + 1:])",
+   "noticedBy": null,
+   "seconds": 87.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1139,
+   "fault": "condition reversed: if len(lec[A_]) + D[\"gone\"].get((A_, LECTURE), 0) <= 1 and \\ len(lec[B_]) + D[\"gone\"].get((B_, LECTURE)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1175,
+   "fault": "condition reversed: if s in D[\"linked\"]",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab goes with its own lecture]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1195,
+   "fault": "condition reversed: if merge and on and here",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab of the other half may]",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1265,
+   "fault": "objective term left out: extra_obj += w[\"samecode\"] * pairs_together(m, here, both(counts), both(exempt), len(D[\"rooms\"]), f\"[{subj},{d",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [one department]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1276,
+   "fault": "condition reversed: if len(terms) > 1",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [every further class]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1296,
+   "fault": "condition reversed: if len(terms) > 1",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [lectures of a course]",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1330,
+   "fault": "row left out: m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])), name=f\"done[{l},{T}]\")",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_synthetic_instances_end_in_a_valid_timetable (test_verification.RunsThatWentWrong.test_synthetic_instances_end_in_a_valid_timetable) [168-impossible]",
+   "seconds": 10.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1347,
+   "fault": "condition reversed: if not hard",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 898,
+   "fault": "condition reversed: if any(meet(D, s, r) for h in hours for r in at_hour.get( (\"lec\" if D[\"type\"][s] != LECTURE else \"prac\"",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 955,
+   "fault": "condition reversed: if all(used.get(ch, 0) < len(D[\"class_rooms\"][c]) for ch in hours) and not too_far(s, d, t, K[s][k], c)",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_an_incomplete_start_of_a_large_term_is_noticed_before_the_model_is_built (test_verification.RunsThatWentWrong.test_an_incomplete_start_of_a_large_ter",
+   "seconds": 7.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1051,
+   "fault": "row left out: m.addConstr(gp.quicksum(taught.values()) <= most, name=f\"daily[{i},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [hours of a day]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1051,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(taught.values()) <= most, name=f\"daily[{i},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [hours of a day]",
+   "seconds": 1.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1057,
+   "fault": "row left out: m.addConstr(taught[s] + gp.quicksum(taught[r] for r in others) <= most + slack * (1 - here), name=f\"daily[{i},",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [hours of a day, half and whole terms]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1057,
+   "fault": "right-hand side one looser: m.addConstr(taught[s] + gp.quicksum(taught[r] for r in others) <= most + slack * (1 - here), name=f\"daily[{i},",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [hours of a day, half and whole terms]",
+   "seconds": 1.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1099,
+   "fault": "row left out: m.addConstr(gp.quicksum(OCC(s, d, h) for s in here) <= most, name=f\"atonce[{crs},{i},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [lectures given together]",
+   "seconds": 1.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1099,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(OCC(s, d, h) for s in here) <= most, name=f\"atonce[{crs},{i},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_people (test_rules.Rules.test_people) [lectures given together]",
+   "seconds": 1.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1102,
+   "fault": "row left out: m.addConstr(gp.quicksum(OCC(r, d, h) for r in here if r == s or meet(D, r, s)) <= most + len(here) * (1 - OCC(",
+   "noticedBy": null,
+   "seconds": 85.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1103,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(OCC(r, d, h) for r in here if r == s or meet(D, r, s)) <= most + len(here) * (1 - OCC(",
+   "noticedBy": null,
+   "seconds": 84.8
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1117,
+   "fault": "condition reversed: if (a, d, h) in occ and (r, d, h) in occ",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1144,
+   "fault": "condition reversed: if LEAVE_OUT",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_synthetic_instances_end_in_a_valid_timetable (test_verification.RunsThatWentWrong.test_synthetic_instances_end_in_a_valid_timetable) [172-impossible]",
+   "seconds": 9.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1171,
+   "fault": "row left out: m.addConstr(gp.quicksum(y[b, q] for q in kind) >= 1 - out[s], name=f\"choice[{b},{s}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [one free combination]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1171,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(y[b, q] for q in kind) >= 1 - out[s], name=f\"choice[{b},{s}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [one free combination]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1173,
+   "fault": "row left out: m.addConstr(y[b, s] <= 1 - out[s], name=f\"choice[{b},{s},out]\")",
+   "noticedBy": null,
+   "seconds": 82.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1173,
+   "fault": "right-hand side one looser: m.addConstr(y[b, s] <= 1 - out[s], name=f\"choice[{b},{s},out]\")",
+   "noticedBy": null,
+   "seconds": 75.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1176,
+   "fault": "row left out: m.addConstr(y[b, s] <= y.get((b, D[\"linked\"][s]), 0), name=f\"choice[{b},{s},linked]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab goes with its own lecture]",
+   "seconds": 1.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1176,
+   "fault": "right-hand side one looser: m.addConstr(y[b, s] <= y.get((b, D[\"linked\"][s]), 0), name=f\"choice[{b},{s},linked]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab goes with its own lecture]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1214,
+   "fault": "condition reversed: if (a, d, h) in occ and (b, d, h) in occ",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [apart]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1232,
+   "fault": "condition reversed: if rule == \"same time\"",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [order]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1278,
+   "fault": "row left out: m.addConstr(v >= gp.quicksum(terms) - 1)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [every further class]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1278,
+   "fault": "right-hand side one looser: m.addConstr(v >= gp.quicksum(terms) - 1)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [every further class]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1279,
+   "fault": "objective term left out: extra_obj += w[\"soft_block\"] * weight / 100 * v",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_soft_group (test_rules.Costs.test_of_a_soft_group) [every further class]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1298,
+   "fault": "row left out: m.addConstr(v >= gp.quicksum(terms) - 1)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [lectures of a course]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1298,
+   "fault": "right-hand side one looser: m.addConstr(v >= gp.quicksum(terms) - 1)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [lectures of a course]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1300,
+   "fault": "objective term left out: extra_obj += weight * v",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_classes_at_one_hour (test_rules.Costs.test_of_classes_at_one_hour) [lectures of a course]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1351,
+   "fault": "condition reversed: if hard",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 901,
+   "fault": "condition reversed: if too_long_a_day(s, k, d)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1118,
+   "fault": "row left out: m.addConstr(OCC(a, d, h) + OCC(r, d, h) - wb[key] <= 1, name=f\"clash[{key[0]},{key[1]},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1118,
+   "fault": "right-hand side one looser: m.addConstr(OCC(a, d, h) + OCC(r, d, h) - wb[key] <= 1, name=f\"clash[{key[0]},{key[1]},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1155,
+   "fault": "row left out: m.addConstr( gp.quicksum(D[\"nb\"][(b, r)] * free[r] for r in lec[Q]) >= D[\"nb\"][(b, a)] * (held - out[a]), name",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1157,
+   "fault": "right-hand side one looser: m.addConstr( gp.quicksum(D[\"nb\"][(b, r)] * free[r] for r in lec[Q]) >= D[\"nb\"][(b, a)] * (held - out[a]), name",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [enough seats, counted]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1181,
+   "fault": "condition reversed: if meet(D, a, r)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [one free combination]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1198,
+   "fault": "row left out: m.addConstr(some >= OCC(l, d, h), name=f\"coreq[{l},{d},{h}]\")",
+   "noticedBy": null,
+   "seconds": 72.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1198,
+   "fault": "right-hand side one looser: m.addConstr(some >= OCC(l, d, h), name=f\"coreq[{l},{d},{h}]\")",
+   "noticedBy": null,
+   "seconds": 70.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1200,
+   "fault": "row left out: m.addConstr(OCC(r, d, h) + some <= 1, name=f\"coreq[{r},{d},{h}]\")",
+   "noticedBy": null,
+   "seconds": 73.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1200,
+   "fault": "right-hand side one looser: m.addConstr(OCC(r, d, h) + some <= 1, name=f\"coreq[{r},{d},{h}]\")",
+   "noticedBy": null,
+   "seconds": 70.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1204,
+   "fault": "condition reversed: if meet(D, r, l)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab beside its lecture]",
+   "seconds": 0.8
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1215,
+   "fault": "row left out: m.addConstr(OCC(a, d, h) + OCC(b, d, h) <= 1, name=f\"{name},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [apart]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1215,
+   "fault": "right-hand side one looser: m.addConstr(OCC(a, d, h) + OCC(b, d, h) <= 1, name=f\"{name},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [apart]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1220,
+   "fault": "condition reversed: if rule == \"different day\"",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [different day]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1352,
+   "fault": "row left out: m.addConstr(gp.quicksum(terms) <= fin[T] + out[l], name=f\"orderHard[{r},{l},{T}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [lecture first]",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1352,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(terms) <= fin[T] + out[l], name=f\"orderHard[{r},{l},{T}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [lecture first]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1354,
+   "fault": "row left out: m.addConstr(g[(r, l)] >= gp.quicksum(terms) - fin[T], name=f\"order[{r},{l},{T}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1354,
+   "fault": "right-hand side one looser: m.addConstr(g[(r, l)] >= gp.quicksum(terms) - fin[T], name=f\"order[{r},{l},{T}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 903,
+   "fault": "condition reversed: if breaks_relation(s, k, d, t)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_the_start_of_a_proven_run_is_the_answer (test_rules.OutOfTime.test_the_start_of_a_proven_run_is_the_answer)",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1079,
+   "fault": "condition reversed: if not first or not then or len({s for s, _ in first + then}) < 2",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_travel (test_rules.Rules.test_travel) [no time between two buildings]",
+   "seconds": 1.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1082,
+   "fault": "condition reversed: if alone",
+   "noticedBy": null,
+   "seconds": 73.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1147,
+   "fault": "row left out: m.addConstr(held >= 1 - out[r], name=f\"held[{b},{P},{Q},{r}]\")",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_seats_of_a_section_that_is_left_out_do_not_count (test_verification.Review2026.test_seats_of_a_section_that_is_left_out_do_not_count)",
+   "seconds": 6.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1147,
+   "fault": "right-hand side one looser: m.addConstr(held >= 1 - out[r], name=f\"held[{b},{P},{Q},{r}]\")",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_seats_of_a_section_that_is_left_out_do_not_count (test_verification.Review2026.test_seats_of_a_section_that_is_left_out_do_not_count)",
+   "seconds": 6.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1152,
+   "fault": "condition reversed: if LEAVE_OUT and type(clash) is not int",
+   "noticedBy": null,
+   "seconds": 77.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1182,
+   "fault": "row left out: m.addConstr(y[b, a] + y[b, r] + clash_var(a, r) <= 2, name=f\"choice[{b},{a},{r}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [one free combination]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1182,
+   "fault": "right-hand side one looser: m.addConstr(y[b, a] + y[b, r] + clash_var(a, r) <= 2, name=f\"choice[{b},{a},{r}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [one free combination]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1205,
+   "fault": "row left out: m.addConstr(OCC(r, d, h) + OCC(l, d, h) <= 1, name=f\"coreq[{r},{l},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab beside its lecture]",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1205,
+   "fault": "right-hand side one looser: m.addConstr(OCC(r, d, h) + OCC(l, d, h) <= 1, name=f\"coreq[{r},{l},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [a lab beside its lecture]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1221,
+   "fault": "row left out: m.addConstr(left + right <= 1, name=f\"{name},{k},{j},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [different day]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1221,
+   "fault": "right-hand side one looser: m.addConstr(left + right <= 1, name=f\"{name},{k},{j},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [different day]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1223,
+   "fault": "row left out: m.addConstr(left <= right + out[b], name=f\"{name},{k},{j},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [same day]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1223,
+   "fault": "right-hand side one looser: m.addConstr(left <= right + out[b], name=f\"{name},{k},{j},{d}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [same day]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1234,
+   "fault": "row left out: m.addConstr(gp.quicksum(left[where]) <= gp.quicksum(right.get(where, [])) + out[b], name=f\"{name},{k},{j},{whe",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [same time]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1234,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(left[where]) <= gp.quicksum(right.get(where, [])) + out[b], name=f\"{name},{k},{j},{whe",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [same time]",
+   "seconds": 1.2
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1240,
+   "fault": "row left out: m.addConstr(gp.quicksum(left[d, t]) + gp.quicksum(early) <= 1, name=f\"{name},{k},{j},{d},{t}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [order]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1240,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(left[d, t]) + gp.quicksum(early) <= 1, name=f\"{name},{k},{j},{d},{t}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_named_rules (test_rules.Rules.test_named_rules) [order]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1083,
+   "fault": "row left out: m.addConstr(gp.quicksum(v for _, v in first + then) <= 1, name=name)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel (test_rules.Rules.test_travel) [no time between two buildings]",
+   "seconds": 1.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1083,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(v for _, v in first + then) <= 1, name=name)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel (test_rules.Rules.test_travel) [no time between two buildings]",
+   "seconds": 1.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1153,
+   "fault": "row left out: m.addConstr(clash >= out[r], name=f\"lost[{b},{a},{r}]\")",
+   "noticedBy": null,
+   "seconds": 73.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1153,
+   "fault": "right-hand side one looser: m.addConstr(clash >= out[r], name=f\"lost[{b},{a},{r}]\")",
+   "noticedBy": null,
+   "seconds": 72.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1087,
+   "fault": "condition reversed: if a != b and meet(D, a, b)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel (test_rules.Rules.test_travel) [the same with a class of the other half]",
+   "seconds": 1.5
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1088,
+   "fault": "row left out: m.addConstr(gp.quicksum([v for s, v in first if s == a] + [v for s, v in then if s == b]) <= 1, name=name + f\"",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel (test_rules.Rules.test_travel) [the same with a class of the other half]",
+   "seconds": 1.4
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1088,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum([v for s, v in first if s == a] + [v for s, v in then if s == b]) <= 1, name=name + f\"",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_travel (test_rules.Rules.test_travel) [the same with a class of the other half]",
+   "seconds": 1.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1455,
+   "fault": "condition reversed: if not M",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1487,
+   "fault": "condition reversed: if not sol.ok",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1466,
+   "fault": "row left out: m.addConstr(gp.quicksum(y[s, k, r] for r in D[\"class_rooms\"][cls[(s, k)]]) == 1, name=f\"room[{s},{k}]\")",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1479,
+   "fault": "condition reversed: if KEEP_PUBLISHED and (s, k) in D[\"pub\"] and D[\"pub\"][(s, k)][2] != r \\ and D[\"class_of\"].get(D[\"pub\"][",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [a room of another kind]",
+   "seconds": 0.7
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1491,
+   "fault": "condition reversed: if sol[y[s, k, r]] > 0.5",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_of_a_lab_before_its_lecture (test_rules.Costs.test_of_a_lab_before_its_lecture) [one lecture]",
+   "seconds": 0.3
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1473,
+   "fault": "condition reversed: if len(terms) > 1",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [a room of the same kind]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1474,
+   "fault": "row left out: m.addConstr(gp.quicksum(terms) <= 1)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [a room of the same kind]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1474,
+   "fault": "right-hand side one looser: m.addConstr(gp.quicksum(terms) <= 1)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_of_leaving_the_published_place (test_rules.Costs.test_of_leaving_the_published_place) [a room of the same kind]",
+   "seconds": 0.6
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1109,
+   "fault": "condition reversed: if not meet(D, a, r)",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1112,
+   "fault": "condition reversed: if key not in wb",
+   "noticedBy": "test_rules",
+   "how": "ERROR: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.1
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1117,
+   "fault": "condition reversed: if (a, d, h) in occ and (r, d, h) in occ",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 0.9
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1118,
+   "fault": "row left out: m.addConstr(OCC(a, d, h) + OCC(r, d, h) - wb[key] <= 1, name=f\"clash[{key[0]},{key[1]},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.0
+  },
+  {
+   "file": "model/comet_sighted.py",
+   "line": 1118,
+   "fault": "right-hand side one looser: m.addConstr(OCC(a, d, h) + OCC(r, d, h) - wb[key] <= 1, name=f\"clash[{key[0]},{key[1]},{d},{h}]\")",
+   "noticedBy": "test_rules",
+   "how": "FAIL: test_courses_and_groups (test_rules.Rules.test_courses_and_groups) [seats beside a course with two lectures]",
+   "seconds": 1.0
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 156,
+   "fault": "condition reversed: if pause < 0",
+   "noticedBy": "test_backend_paths",
+   "how": "ERROR: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 3.7
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 160,
+   "fault": "condition reversed: if pause > uni.pause",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_class_with_dates_is_planned_on_a_weekday_that_lies_within_them (test_verification.FoundByFuzzing.test_a_class_with_dates_is_planned_on_a_weekday_th",
+   "seconds": 5.0
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 150,
+   "fault": "condition reversed: if ends.setdefault(st, en) != en",
+   "noticedBy": "test_backend_paths",
+   "how": "ERROR: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 3.9
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 242,
+   "fault": "condition reversed: if not routes",
+   "noticedBy": "test_configuration",
+   "how": "FAIL: test_the_team_model_plans_the_way_between_two_campuses (test_configuration.OtherUniversities.test_the_team_model_plans_the_way_between_two_campuses)",
+   "seconds": 52.6
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 280,
+   "fault": "condition reversed: if not rel[\"ignoreUnavailability\"]",
+   "noticedBy": null,
+   "seconds": 75.5
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 356,
+   "fault": "condition reversed: if not rel[\"ignoreUnavailability\"]",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_group_of_the_rules_page_keeps_a_free_choice_for_its_students (test_verification.RunsThatWentWrong.test_a_group_of_the_rules_page_keeps_a_free_choic",
+   "seconds": 6.0
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 471,
+   "fault": "condition reversed: if useless",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_class_with_dates_is_planned_on_a_weekday_that_lies_within_them (test_verification.FoundByFuzzing.test_a_class_with_dates_is_planned_on_a_weekday_th",
+   "seconds": 4.8
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 518,
+   "fault": "condition reversed: if other_days",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_class_with_dates_is_planned_on_a_weekday_that_lies_within_them (test_verification.FoundByFuzzing.test_a_class_with_dates_is_planned_on_a_weekday_th",
+   "seconds": 4.8
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 293,
+   "fault": "condition reversed: if not team and info[\"team\"]",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_start_used_as_the_result_follows_the_rules_page_and_the_daily_limit (test_verification.Review2026.test_a_start_used_as_the_result_follows_the_rules",
+   "seconds": 5.7
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 309,
+   "fault": "condition reversed: if not any(p.get(\"day\") or p.get(\"blocks\") for p in meetings) and len(pattern) > 1",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_class_with_more_empty_meetings_than_its_pattern_is_planned (test_verification.SecondReview2026.test_a_class_with_more_empty_meetings_than_its_patte",
+   "seconds": 10.5
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 311,
+   "fault": "condition reversed: if not lengths or min(lengths) < 1",
+   "noticedBy": "test_backend_paths",
+   "how": "FAIL: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 3.7
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 314,
+   "fault": "condition reversed: if not team or not r.get(\"instructor\")",
+   "noticedBy": "test_backend_paths",
+   "how": "FAIL: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 3.9
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 317,
+   "fault": "condition reversed: if not rel[\"unlockFixedTimes\"] and any( (p.get(\"fixedTime\") or settings.get(\"freezeTimes\")) and p.get(\"",
+   "noticedBy": "test_backend_paths",
+   "how": "FAIL: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 4.3
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 329,
+   "fault": "condition reversed: if not fitting",
+   "noticedBy": "test_backend_paths",
+   "how": "FAIL: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 4.2
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 334,
+   "fault": "condition reversed: if source_type not in (\"lecture\", \"recitation\", \"lab\", \"discussion\")",
+   "noticedBy": null,
+   "seconds": 71.8
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 371,
+   "fault": "condition reversed: if email and row.get(\"day\") in M.DAYS and slot is not None",
+   "noticedBy": null,
+   "seconds": 71.3
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 398,
+   "fault": "condition reversed: if info[\"staffPolicy\"] == \"Team-Taught Pool\"",
+   "noticedBy": null,
+   "seconds": 75.2
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 400,
+   "fault": "condition reversed: if rel[\"teamLectures\"] and info[\"kind\"] == \"sections\"",
+   "noticedBy": null,
+   "seconds": 76.5
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 506,
+   "fault": "condition reversed: if rows",
+   "noticedBy": "test_backend_paths",
+   "how": "ERROR: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 4.6
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 285,
+   "fault": "condition reversed: if hours",
+   "noticedBy": null,
+   "seconds": 74.7
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 350,
+   "fault": "condition reversed: if p.get(\"day\") and p.get(\"start\") and minutes(p[\"start\"]) in slot_of and p[\"day\"] in uni.days",
+   "noticedBy": "test_backend_paths",
+   "how": "ERROR: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 3.6
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 359,
+   "fault": "condition reversed: if not person",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_group_of_the_rules_page_keeps_a_free_choice_for_its_students (test_verification.RunsThatWentWrong.test_a_group_of_the_rules_page_keeps_a_free_choic",
+   "seconds": 5.7
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 507,
+   "fault": "condition reversed: if name == \"faculty_hours\"",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_a_lab_keeps_its_place_when_a_lecture_of_its_course_finds_none (test_verification.FoundByFuzzing.test_a_lab_keeps_its_place_when_a_lecture_of_its_cou",
+   "seconds": 4.6
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 513,
+   "fault": "condition reversed: if \"section\" in df.columns",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_a_lab_keeps_its_place_when_a_lecture_of_its_course_finds_none (test_verification.FoundByFuzzing.test_a_lab_keeps_its_place_when_a_lecture_of_its_cou",
+   "seconds": 4.9
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 515,
+   "fault": "condition reversed: if name == \"block_enrollment\" and \"block\" in df.columns and disabled_blocks",
+   "noticedBy": "test_verification",
+   "how": "ERROR: test_a_lab_keeps_its_place_when_a_lecture_of_its_course_finds_none (test_verification.FoundByFuzzing.test_a_lab_keeps_its_place_when_a_lecture_of_its_cou",
+   "seconds": 4.6
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 354,
+   "fault": "condition reversed: if locked and not rel[\"unlockFixedTimes\"]",
+   "noticedBy": "test_verification",
+   "how": "FAIL: test_a_group_of_the_rules_page_keeps_a_free_choice_for_its_students (test_verification.RunsThatWentWrong.test_a_group_of_the_rules_page_keeps_a_free_choic",
+   "seconds": 5.7
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 510,
+   "fault": "condition reversed: if not rows",
+   "noticedBy": null,
+   "seconds": 65.1
+  },
+  {
+   "file": "prototype/team_model.py",
+   "line": 363,
+   "fault": "condition reversed: if unavailable(person, d, st, ends[st], standard)",
+   "noticedBy": "test_backend_paths",
+   "how": "FAIL: test_a_start_that_fails_does_not_stop_the_run (test_backend_paths.OptionalHelp.test_a_start_that_fails_does_not_stop_the_run)",
+   "seconds": 3.5
+  }
+ ]
+}

@@ -197,6 +197,12 @@ class ModelTables(unittest.TestCase):
         state["modelInputs"] = dict(course=dict(tables=dict(instructor_preferences=[row, dict(row, instructor="nobody"), dict(row, day="Sun"), dict(row, slot=9)])))
         self.assertEqual(self.tables(state)[0]["instructor_preferences"].values.tolist(), [["t1@x.invalid", "Mon", 1, 3]])
 
+    def test_the_hours_of_a_faculty(self):
+        state = workspace(3, ROOMS, [sec("A 1-0", "A 1")])
+        hours = lambda *rows: self.tables(dict(state, modelInputs=dict(course=dict(tables=dict(faculty_hours=[dict(faculty="F", day=d, slot=h) for d, h in rows])))))[0].get("faculty_hours")
+        self.assertEqual(hours(("Mon", 1), ("Sun", 1), ("Mon", 9)).values.tolist(), [["F", "Mon", 1]])
+        self.assertIsNone(hours(("Sun", 1)))
+
     def test_who_may_teach_two_classes_at_once(self):
         state = workspace(3, ROOMS, [sec(f"A 1-{i}", "A 1") for i in range(3)] + [sec("A 1-L", "A 1", "lab"), sec("A 1-M", "A 1", "lab")])
         lectures, labs = state["courses"][0]["sections"], state["courses"][0]["labs"]
