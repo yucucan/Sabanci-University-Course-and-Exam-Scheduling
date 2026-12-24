@@ -13,7 +13,8 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | first pass done |
 | Exam planner: finals and midterms | `claude/zen-clarke-4mppoj-exams` | done |
 | 4 again | `claude/zen-clarke-4mppoj-r4` | done |
-| 5 to 9 again | `claude/zen-clarke-4mppoj-r5` and on | next |
+| 5 again | `claude/zen-clarke-4mppoj-r5` | done |
+| 6 to 9 again | `claude/zen-clarke-4mppoj-r6` and on | next |
 
 ## Baseline (commit e3eef54)
 
@@ -79,6 +80,14 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * All synthetic instances again: 472 of 472 clean for both checkers ([synthetic.json](../verification/results/synthetic.json)).
 * 600 random exam semesters, before and after: as many exams without a place (433 of 3,882), total cost 438,184 before and 438,181 after; lower in 18 semesters, higher in 5 ([before](evidence/results/exams-before-simplification.json), [after](evidence/results/exams-after-simplification.json), `verification/same_exams.py`).
 
+## Tests of the model and backend, second pass
+
+* Planted faults of the exam planner and the room model: 207 of 241 noticed; the other 34 change nothing that a plan or its score could show, each with its reason ([mutations-exams.json](evidence/results/mutations-exams.json)).
+* Planted faults of the course model and its input: @@MUT@@
+* `verification/test_gate.py`: the site's last check of a plan agrees with the independent checker on 400 randomly damaged plans of the open universities in every test run, and on 3,000 when this was written (`GATE_SEEDS=0-299`).
+* The independent checker judges the midterm sheets of a download (X24 to X33). The older checker had four gaps, which are closed.
+* Found on the way: one open question about "Same Day" rules (D23) and one clarified sentence (D24). Branch coverage: @@COV@@
+
 ## Next step
 
-Phase 5 again on `claude/zen-clarke-4mppoj-r5`: tests that notice the planted faults of the exam planner and of the model's input.
+Phase 6 again on `claude/zen-clarke-4mppoj-r6`: the website for any university, and the faults its review found.

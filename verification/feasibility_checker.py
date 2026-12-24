@@ -135,6 +135,11 @@ def _share_week(a, b):
     return any(d.isocalendar()[:2] in weeks for d in b.dates)
 
 
+def _share_term(a, b):
+    """Whether the dates of two sections have a day in common (an open end has no limit)."""
+    return max(a.first or "", b.first or "") <= min(a.last or "9999", b.last or "9999")
+
+
 def _teaching_chains(state):
     """{weekday: {start minute: {number of blocks: end minute}}} of back-to-back blocks."""
     by_day = defaultdict(set)
@@ -583,7 +588,7 @@ def _named_rules(state, sections, found):
             continue
         for a in (e for group in picked(rule["before"]).values() for e in group):
             for b in (e for group in picked(rule["after"]).values() for e in group):
-                if a is not b and since(a, a.hi) > since(b, b.lo) and _share_week(a, b):
+                if a is not b and since(a, a.hi) > since(b, b.lo) and _share_week(a, b) and _share_term(a.sec, b.sec):
                     found("rule", f"Order: {a.sec.name} should end before {b.sec.name}")
 
 

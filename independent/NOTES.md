@@ -19,6 +19,7 @@ Written from `MODEL_SPEC.md`, `EXPORT_FORMAT.md` and the three example files onl
 | C20 | One practice class per course, not one per type. Section names in `elements` stand for that class. |
 | C21, C22 | The week begins with the first readable entry of the university's `days`, else Monday; the evaluator's `order` follows it too. Only the order of days changes: whether two classes share a week, and biweekly weeks, still go by weeks from Monday ("Can meet"). "Before" allows touching ends. "Finished one meeting" is the lecture's first meeting of the week. A class is a discussion when `activityType` **or** `sourceType` says so (the large example has `activityType` "Recitation" with `sourceType` "discussion"). |
 | C25, E13 | Placement fields: `day`, `start`, `end`, `classroom`; for exams also `date`, `extraRooms`, `invigilator`, `roomDetails`. Missing, blank, empty and false are equal; 0 is not blank. Added keys are tolerated unless the spec names them. |
+| C21 | Two classes are compared only when a calendar day lies in the dates of both, whether or not a class meets on it; a missing date is open. C22 and the evaluator's `order` have no such sentence in the spec and still compare two classes that change in mid-week. |
 | E2 | A period need only be matched by one of the windows that contain the exam. |
 | E9 | For a Midterm `avoidTeaching` is not looked at. Of a class only the course's own `code` counts as "the same course", not `codes`. |
 | E11 | `taCount` 0 or blank falls back to `assistantCount`. With 0 days left any positive demand is too much. |

@@ -20,7 +20,10 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `model_size.py` | Variables, constraints and nonzeros of the course model, by rule. |
 | `same_optimum.py` | Solves 400 small random instances to the proven optimum, to compare two versions of the model. |
 | `ab.py` | Compares versions or settings of the model on medium instances: same seeds, time and one thread. |
-| `mutate.py` | Plants 219 faults in the model, one at a time, and lists those that no test notices. |
+| `mutate.py` | Plants about 700 faults in the course model, the exam planner and the room model, one at a time, and lists those that no test notices. |
+| `test_gate.py` | The site's own last check of a plan against the independent checker, on plans of the invented universities damaged at random. |
+| `test_site_tables.py` | Every table that a semester becomes for the model. |
+| `test_exam_limits.py`, `test_one_exam.py`, `test_rooms.py`, `test_midterms.py` | The exam planner: limits met exactly, the cheapest place of one exam against trying all of them, the room model, and midterms through the term. |
 | `test_metamorphic.py` | How the optimum must change when an instance does: new names, one more room, one more rule, other weights. |
 | `test_formulations.py` | Compares a rule of the model with its plain meaning for every occupancy of small cases. |
 | `test_fuzz.py` | Properties that must hold for all of them: both checkers agree, every run gives a valid result, a run that keeps the timetable keeps it, any workbook is read or refused with a reason. |
