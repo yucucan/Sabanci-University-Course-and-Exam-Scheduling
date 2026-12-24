@@ -203,7 +203,7 @@ def grid_options(state):
 
 def choice_names(rule):
     """The courses and single classes of a hard "keep one combination free" rule, or an empty list."""
-    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or rule.get("enforcement", "Hard") != "Hard":
+    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or (rule.get("enforcement") or "Hard") != "Hard":
         return []
     names = list(dict.fromkeys(v.strip() for v in rule["elements"].split(",") if v.strip()))
     return names if len(names) > 1 else []
@@ -299,10 +299,10 @@ def relationship_rules(state, rel=None):
         bpol = r.get("blockPolicy") or "All-Pairs"
         if r["type"] == "Different Time" and (blocks_off or bpol in ("Off", "Soft (Weighted)")):
             continue
-        if r.get("enforcement", "Hard") == "Hard":
+        if (r.get("enforcement") or "Hard") == "Hard":
             rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), {bpol}))
     for r in state["orderRules"]:
-        if r.get("enforcement", "Hard") == "Hard":
+        if (r.get("enforcement") or "Hard") == "Hard":
             rules.append(
                 (
                     "Order",
@@ -359,6 +359,8 @@ def travel_times(state):
 
 
 def rule_broken(a, b, rule, order=DAY.index):
+    if a["name"] == b["name"]:  # rules are between two classes
+        return False
     name, x, y = rule
     at = {a["name"], a["course"]}
     bt = {b["name"], b["course"]}
@@ -950,13 +952,13 @@ def course_run(state, settings, deadline):
                     for t in base["activeTeam"]:
                         cap_t = (team_caps or {}).get((base["course"], t), 1)
                         for slot_m in range(start, end, uni.block):
-                            simul = 1 + sum(
-                                b["kind"] == "sections"
+                            simul = max(map(len, on_one_date([base] + [
+                                b for b in day_team[day, t]
+                                if b["kind"] == "sections"
                                 and b["course"] == base["course"]
                                 and b["start"] <= slot_m < b["end"]
                                 and dates_overlap(base, b, day)
-                                for b in day_team[day, t]
-                            )
+                            ], day)))
                             if simul > cap_t or (
                                 cap_t <= 1
                                 and any(
@@ -1452,7 +1454,7 @@ def exam_run(state, settings, deadline):
 
     def choose(e):
         """The cheapest sitting for one exam around all the others: (rank, date, start, end, rooms).
-        Without one at the usual starts, directly after or before another exam."""
+        Without one at the usual starts, directly after or before another exam, a class or a full hour."""
         return sitting(e) or sitting(e, beside=True)
 
     def sitting(e, beside=False):
@@ -1475,8 +1477,11 @@ def exam_run(state, settings, deadline):
             if win.get("workbookPeriod") or win.get("officialPeriod"):
                 starts = () if beside else starts[:1]
             elif beside:
-                first, last, taken_at = minutes(win["start"]), minutes(win["end"]) - e["duration"], [spot[id(o)] for o in booked[d]]
-                starts = sorted({x for _, a, b in taken_at for x in (b, a - e["duration"]) if first <= x <= last} - set(starts))
+                first, last = minutes(win["start"]), minutes(win["end"]) - e["duration"]
+                taken_at = [spot[id(o)][1:] for o in booked[d]] + [(h, h) for h in range(0, 24 * 60, 60)]  # closed hours are whole ones
+                if beside_classes(e, settings):
+                    taken_at += [x[:2] for x in teaching[day] if active_on(x[5], d)]
+                starts = sorted({x for a, b in taken_at for x in (b, a - e["duration"]) if first <= x <= last} - set(starts))
             for start in starts:
                 end = start + e["duration"]
                 over = [o for o in booked[d] if spot[id(o)][1] < end and start < spot[id(o)][2]]

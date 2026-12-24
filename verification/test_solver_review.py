@@ -209,6 +209,52 @@ class SolverReview(unittest.TestCase):
         for seed in (683, 700):  # a studio and a recitation at one hour are not "parallel classes of one type"
             self.assertIsNone(small_semesters.one(seed)["wrong"])
 
+    def test_dates_that_leave_no_common_room(self):
+        # At most two classes are held at once on Monday, but no two rooms hold these four and the fifth for the whole term.
+        quarter = [("2026-09-07", "2026-10-04"), ("2026-10-05", "2026-11-01"), ("2026-11-02", "2026-11-29"), ("2026-11-30", "2026-12-18")]
+        when = [(2, 3, 0, 1), (0, 0, 2, 3), (3, 3, 1, 3), (0, 3, 3, 3), (0, 2, 0, 2)]
+        courses = []
+        for i, (a, b, x, y) in enumerate(when):
+            name = "PQRSE"[i]
+            courses.append(course(name + " 1", [cls(name + "1", "ABCDE"[i], blocks=b - a + 1, day="MONDAY", start=f"{9 + a:02d}:00", end=f"{10 + b:02d}:00", fixedTime=i < 4,
+                                                    fromDate=quarter[x][0], toDate=quarter[y][1])]))
+        state = semester(2, 4, R[:2], "ABCDE", courses)
+        for leave in (False, True):
+            self.assertEqual(self.plan(state, leaveOut=leave)["metrics"]["placed"], 5)
+        for c in state["courses"]:  # nothing may move: then one class is left out
+            c["sections"][0]["fixedTime"] = True
+        self.assertEqual(self.plan(state, leaveOut=True)["metrics"]["placed"], 4)
+
+    def test_halves_of_the_term_are_not_lectures_at_once(self):
+        # Two half-term lectures at one hour do not allow a third one of the same person that lasts the whole term.
+        at = dict(day="MONDAY", start="09:00", end="10:00", classroom="R1")
+        state = semester(1, 1, R[:2], "A", [course("X 1", [cls("X1", **FIRST, **at), cls("X2", **SECOND, **at), cls("X3")])])
+        for engine in ("team", "builtin"):
+            out = self.plan(state, engine=engine, leaveOut=True, relaxations=dict(teamLectures=True))
+            self.assertEqual(out["metrics"]["placed"], 2)
+
+    def test_a_rule_does_not_compare_a_class_with_itself(self):
+        twice = cls("X1", pattern="1+1", additionalMeetings=[dict(day="", start="", end="", classroom="", fixedTime=False, blocks=1)])
+        rule = dict(name="o", before="X1", after="X 1", enforcement="Hard", importance=50)
+        for engine in ("team", "builtin"):
+            self.assertEqual(self.plan(semester(3, 2, R[:2], "AB", [course("X 1", [twice, cls("X2", "B")])], orderRules=[rule]), engine=engine)["metrics"]["placed"], 2)
+
+    def test_soft_groups_and_clash_weights_of_courses_with_only_a_lab(self):
+        courses = [course("X 1", labs=[lab("X1", "A", students=50)]), course("Y 1", labs=[lab("Y1", "B", students=50)])]
+        for inputs in (dict(blockPolicies=dict(G="Soft (Weighted)")), dict(clashWeights=[dict(courseA="X 1", courseB="Y 1", weight=100)])):
+            state = semester(1, 1, R[:2], "AB", courses, tables=group("X 1", "Y 1") if "blockPolicies" in inputs else {})
+            state["modelInputs"]["course"].update(inputs)
+            out = self.plan(state)
+            self.assertAlmostEqual(out["teamModel"]["objective"], evaluator.course_objective((state, out["candidate"]))["total"], 6)
+            state["timeStructure"] = hours(1, 2)
+            self.assertNotEqual(*(r["labs"][0]["start"] for r in self.plan(state)["candidate"]["courses"]))
+
+    def test_the_gap_counts_rooms_that_changed(self):
+        import varied_semesters
+
+        for seed in (2008, 20071):  # it said "gap 0" beside a cheaper timetable in which nobody changes the room
+            self.assertNotEqual(varied_semesters.one(seed == 20071, seed)[1], "wrong")
+
     def test_no_gap_for_a_timetable_that_was_changed_afterwards(self):
         # The team model plans the days of the university; the search beside it uses Saturday too.
         state = semester(1, 1, R[:1], "A", [course("X 1", [cls("X1")]), course("Y 1", [cls("Y1")])], slots=hours(1) + [dict(day="Saturday", start="09:00", end="10:00")])
@@ -218,10 +264,10 @@ class SolverReview(unittest.TestCase):
 
 
 class Exams(unittest.TestCase):
-    def plan(self, exams, windows, rooms=None):
+    def plan(self, exams, windows, rooms=None, courses=()):
         exam = lambda e: dict(dict(sourceExam=e["course"], number="", demand=10, date="", start="", end="", classroom="", extraRooms=[], invigilator="", roomDetails=[],
                                    confirmedGroups="", taCount="", assistantCount="", minGradingDays="", gradingLoad=0, preferredClassroomType=""), **e)
-        state = semester(5, 3, rooms or R[:1], [], [], exams=[exam(e) for e in exams], examWindows=windows)
+        state = semester(5, 3, rooms or R[:1], ["B"], list(courses), exams=[exam(e) for e in exams], examWindows=windows)
         with contextlib.redirect_stdout(io.StringIO()):
             out = process(dict(kind="exams", state=deepcopy(state), settings=dict(seconds=4)))
         self.assertEqual([str(v) for v in checker.check_exams(state, out["candidate"], {})], [])
@@ -230,6 +276,14 @@ class Exams(unittest.TestCase):
     def test_an_exam_without_students_yet_has_a_place(self):
         window = [dict(type="Final", date="2027-01-04", start="09:00", end="10:00")]
         self.assertEqual(self.plan([dict(course="X 1", type="Final", duration=60, demand=0)], window), [("09:00", "R1")])
+
+    def test_a_midterm_directly_after_a_class_or_a_closed_hour(self):
+        window = [dict(type="Midterm", date="2026-11-02", start="09:00", end="12:00")]
+        busy = [course("Y 1", [cls("Y1", "B", day="MONDAY", start="09:00", end="10:30", classroom="R1")])]
+        midterm = [dict(course="X 1", type="Midterm", duration=90)]
+        self.assertEqual(self.plan(midterm, window, courses=busy), [("10:30", "R1")])
+        shut = [room("R1", availability={"0-9": "Unavailable", "0-11": "Unavailable"})]
+        self.assertEqual(self.plan([dict(midterm[0], duration=60)], [dict(window[0], start="09:30")], shut), [("10:00", "R1")])
 
     def test_exams_directly_after_one_another(self):
         for kind, minutes, end in (("Midterm", 90, "21:00"), ("Final", 50, "19:40")):
@@ -243,7 +297,7 @@ class EveryTimetable(unittest.TestCase):
         """Forty-odd semesters of `small_semesters.py` that take seconds; 286 and 351 were wrong at first."""
         import small_semesters
 
-        for seed in sorted({*range(45), 286, 351, 386} - {4, 9, 16, 21, 27}):
+        for seed in sorted({*range(45), 286, 351, 386} - {4, 9, 16, 21, 27}):  # those five take 1 to 8 seconds each
             with self.subTest(seed=seed):
                 self.assertIsNone(small_semesters.one(seed)["wrong"])
 

@@ -138,3 +138,48 @@ test('"one combination stays free" of single classes: a class named itself is th
   const free = (...names: string[]) => checkBlockCohortFeasibility(core.data, names).feasible;
   expect([free('A 1', 'B 1'), free('A 1.1', 'B 1.1'), free('A 1.2', 'B 1.1'), free('A 1', 'A 1.1')]).toEqual([true, false, true, true]);
 });
+
+test('a day of two half-term classes is as long as its longest date', async () => {
+  const half = (name: string, start: string, end: string, more: object) => ({ name, ...at('MONDAY', start, end), ...more });
+  const classes = (max: number) => small({ people: [{ max }], courses: [{ code: 'A 1', sections: [half('A 1.1', '08:40', '09:30', {}),
+    half('A 1.2', '09:40', '10:30', { fromDate: '2026-09-07', toDate: '2026-10-25' }), half('A 1.3', '10:40', '11:30', { fromDate: '2026-10-26', toDate: '2026-12-18' })] }] });
+  await classes(2); // 100 minutes on any Monday, 150 over the term
+  expect(problems()).toEqual([]);
+  await classes(1);
+  expect(problems().length).toBeGreaterThan(0);
+});
+
+test('an order rule does not compare a class with itself', async () => {
+  const two = (name: string, day: string) => ({ name, ...at(day, '08:40', '09:30'), additionalMeetings: [at('WEDNESDAY', '08:40', '09:30')] });
+  await small({ courses: [{ code: 'A 1', sections: [two('A 1.1', 'MONDAY'), { name: 'A 1.2', ...at('THURSDAY', '08:40', '09:30') }] }], order: [{ before: 'A 1.1', after: 'A 1' }] });
+  expect(problems()).toEqual([]);
+  await small({ courses: [{ code: 'A 1', sections: [two('A 1.1', 'MONDAY'), { name: 'A 1.2', ...at('TUESDAY', '08:40', '09:30') }] }], order: [{ before: 'A 1.1', after: 'A 1' }] });
+  expect(about()).toEqual(['A 1.1 WEDNESDAY + A 1.2 TUESDAY']);
+});
+
+test('a lecture that is cross-listed under a code of a group brings its course into the group', async () => {
+  const c = (name: string, start: string, more = {}) => ({ name, ...at('MONDAY', start, start.replace(':40', ':59'), 'R' + name.slice(-1)), ...more });
+  const groups = { inputs: { course: { tables: { academic_blocks: [{ block: 'G', course: 'A 1' }, { block: 'G', course: 'Q 1' }] } } } };
+  const semester = (codes: string, start = '08:40') => small({ ...groups, slots: [[520, 539], [580, 599]], courses: [
+    { code: 'A 1', sections: [c('A 1.0', '08:40')] },
+    { code: 'B 1', sections: [c('B 1.1', '08:40', { codes, instructor: 'Bob M' }), c('B 1.2', start, { instructor: 'Cem K' })] }] });
+  await semester('B 1');
+  expect(problems()).toEqual([]);
+  await semester('B 1/Q 1');
+  expect(problems()).toHaveLength(1);
+  const { session } = await semester('B 1/Q 1', '09:40');
+  expect(problems()).toEqual([]);
+  const free = model.freeStarts(session('B 1.2'), undefined);
+  expect([free.has('MONDAY-520'), free.has('TUESDAY-520')]).toEqual([false, true]);
+});
+
+test('the link "Create timetable" of the other pages ends the choice of a class too', async () => {
+  const { timetable, selectedSession } = await import('../timetable/model.ts');
+  const { Timetable } = await import('./Timetable.tsx');
+  await small({ courses: [{ code: 'A 1', sections: [{ name: 'A 1.1', ...at('TUESDAY', '08:40', '09:30') }] }] });
+  timetable.select('0:Section:0');
+  location.hash = '#timetable/create';
+  render(<Timetable />);
+  expect(selectedSession()).toBeFalsy();
+  cleanup();
+});

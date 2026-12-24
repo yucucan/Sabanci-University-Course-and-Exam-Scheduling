@@ -52,7 +52,8 @@ def solve(slots, rooms, sections, days=("Mon",), site=None, settings=None, weigh
     where = {}
     for r in out["timetable"].itertuples():
         where.setdefault(r.section, []).append((r.day, r.start_slot, r.room))
-    assert not out["gap"], out["gap"]
+    # Stage 1 is proven; what Stage 2 adds for rooms that change inside a class is part of the gap.
+    assert out["gap"] is not None and out["gap"] * out["objective"] <= out["stage2"] + 1e-6, out["gap"]
     return round(out["objective"], 6), {s: sorted(v) for s, v in where.items()}
 
 

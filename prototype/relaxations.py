@@ -1,6 +1,6 @@
 """The rules that a run may relax, and the parallel lectures that a published timetable shows."""
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 
 from university import university
 from workbooks import minutes
@@ -44,17 +44,20 @@ def effective_team(c, kind, r, base_info, names, rel):
 def published_team_caps(state, original=None):
     """Max simultaneous lecture sections of the same course taught by one coded instructor."""
     uni = university(state)
-    from semester import context, parts, section_info, sections, tables
+    from semester import DAY, context, on_one_date, parts, section_info, sections, tables
 
     source = original if original is not None else state
     ctx = context(source)
     _, _, names, _ = ctx
     caps = defaultdict(lambda: 1)
+    dates = {r["name"]: section_info(c, kind, r, ctx) for c, kind, r in sections(source)}
+    # Halves of the term and alternate weeks at one hour are not at once.
+    at_once = lambda held, day: max(map(len, on_one_date(list(held.values()), next((d for d in DAY if d[:3] == str(day)[:3].upper()), "MONDAY"))))
 
     pub_rows = tables(source, "course").get("published_meetings", [])
     sec_rows = {r["section"]: r for r in tables(source, "course").get("sections", [])}
     if pub_rows and sec_rows:
-        occ = Counter()
+        occ = defaultdict(dict)
         for row in pub_rows:
             srow = sec_rows.get(row["section"])
             if not srow or srow.get("type") != "lecture" or not srow.get("instructor"):
@@ -63,12 +66,11 @@ def published_team_caps(state, original=None):
             lead = " ".join(str(srow["instructor"]).split(";")[0].split())
             email = names.get(lead) or names.get(lead + " (coded)") or (lead.lower() + "@import.invalid")
             for offset in range(int(row["length"])):
-                occ[(srow["course"], email, row["day"], int(row["start_slot"]) + offset)] += 1
-        for (ccode, email, _, _), cnt in occ.items():
-            if cnt > caps[(ccode, email)]:
-                caps[(ccode, email)] = cnt
+                occ[srow["course"], email, row["day"], int(row["start_slot"]) + offset][row["section"]] = dates.get(row["section"], {})
+        for (ccode, email, day, _), held in occ.items():
+            caps[ccode, email] = max(caps[ccode, email], at_once(held, day))
 
-    slot_counts = Counter()
+    slot_counts = defaultdict(dict)
     for c, kind, r in sections(source):
         if kind != "sections":
             continue
@@ -79,8 +81,7 @@ def published_team_caps(state, original=None):
             a, b = minutes(p["start"]), minutes(p["end"])
             for h in range(a, b, uni.block):
                 for staff in info["team"]:
-                    slot_counts[(c["code"], staff, p["day"], h)] += 1
-    for (ccode, staff, _, _), cnt in slot_counts.items():
-        if cnt > caps[(ccode, staff)]:
-            caps[(ccode, staff)] = cnt
+                    slot_counts[c["code"], staff, p["day"], h][r["name"]] = info
+    for (ccode, staff, day, _), held in slot_counts.items():
+        caps[ccode, staff] = max(caps[ccode, staff], at_once(held, day))
     return {k: v for k, v in caps.items() if v > 1}

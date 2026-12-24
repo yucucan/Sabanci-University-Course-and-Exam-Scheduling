@@ -1,5 +1,5 @@
 import { data, days } from './app.ts';
-import { attendsLecture, BLOCK_TEAM_RULE, blockPairConflict, blockRows, calendarsMeet, isScheduled, lecturesOutOfReach, minTravelMinutes, minutes, sessionCodes, sessionRecord, teachingBlockCount, usesFortyBlocks, workbookBlockPolicy } from './workspace.ts';
+import { attendsLecture, BLOCK_TEAM_RULE, blockPairConflict, blockRows, calendarsMeet, coursesInGroup, isScheduled, lecturesOutOfReach, minTravelMinutes, minutes, sessionCodes, sessionRecord, teachingBlockCount, usesFortyBlocks, workbookBlockPolicy } from './workspace.ts';
 import { sessionKey } from './occupancy.ts';
 import { givenTogether, leadConflictsChecked, leadPairConflictsChecked, mostHours, sessionStaff, sharedStaff, teachingOn } from './staff.ts';
 import { checkBlockCohortFeasibility } from './planning.ts';
@@ -106,6 +106,8 @@ function buildFastPlacementIndex(sessions: Session[]) {
       blocks: blocksOf(s, blocksByCourse)
     } as IndexedSession);
   }
+  const lectures = scheduled.filter(s => s.kind === 'Section');
+  const lecturesByBlock = new Map([...coursesByBlock].map(([block, courses]) => [block, coursesInGroup(courses, lectures)]));
   const teaching = new Map<Instructor, Session[]>();
   for (const s of scheduled) for (const person of sessionStaff(s)) teaching.set(person, [...(teaching.get(person) || []), s]);
   const hardStdRules = (data.standardRules || [])
@@ -119,7 +121,7 @@ function buildFastPlacementIndex(sessions: Session[]) {
       afterTokens: r.after.split(',').map(v => v.trim()).filter(Boolean)
     }));
   const dayOrder = new Map(days.map((d) => [d.toUpperCase(), dayInWeek(d)]));
-  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, coursesByBlock, teaching, hardStdRules, hardOrdRules, dayOrder};
+  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, coursesByBlock, lecturesByBlock, teaching, hardStdRules, hardOrdRules, dayOrder};
 }
 
 type PlacementIndex = ReturnType<typeof buildFastPlacementIndex>;
@@ -206,8 +208,10 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
   }
   // Rules about a choice of lectures: none may become impossible that is possible without this class.
   if (s.kind === 'Section') for (const [block, courses] of idx.coursesByBlock) {
-    if (!courses.has(s.course) || ![BLOCK_TEAM_RULE, 'Multi-Section Choice'].includes(workbookBlockPolicy(block))) continue;
-    const pool = others.filter(o => courses.has(o.course)), known = lecturesOutOfReach(courses, pool).map(f => f.multi + '|' + f.single);
+    if (![BLOCK_TEAM_RULE, 'Multi-Section Choice'].includes(workbookBlockPolicy(block))) continue;
+    const inside = idx.lecturesByBlock.get(block)!;
+    if (!inside.has(s.course) && !coursesInGroup(courses, [here]).size) continue;
+    const pool = others.filter(o => o.kind === 'Section' && (inside.has(o.course) || o.course === s.course)), known = lecturesOutOfReach(courses, pool).map(f => f.multi + '|' + f.single);
     if (lecturesOutOfReach(courses, [...pool, here]).some(f => !known.includes(f.multi + '|' + f.single))) return {freeRooms: [], rule: `Academic block violation: ${block}`, detail: ''};
   }
   for (const rule of idx.hardStdRules) {

@@ -42,6 +42,7 @@ export function Timetable() {
   const result = s.results.courses;
   // A class that is open keeps a result back; who asks for a new timetable is done with it.
   const create = () => { timetable.select(''); setCreating(true); };
+  useEffect(() => { if (creating) timetable.select(''); }, []); // the link of the other pages opens it at once
   const [showResult, setShowResult] = useShownResult(result?.id, creating || Boolean(selectedSession()));
   const running = s.jobs.find((j) => j.kind === 'courses' && ['queued', 'running'].includes(j.status));
   const m = useModel(() => {
