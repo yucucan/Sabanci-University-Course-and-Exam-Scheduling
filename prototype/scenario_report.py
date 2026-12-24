@@ -192,8 +192,8 @@ def exam_metrics(state, subset=None):
             exams_named[e.get("sourceExam") or e["course"]].append(e)
         for e, d in midterms:
             together = shared_by_course(e, [(o, n) for name, n in partners[e.get("sourceExam") or e["course"]] for o in exams_named[name]])
-            absent += sum(together.get(code, 0) for day, a, b, code, info in lone
-                          if day == DAY[d.weekday()] and a < minutes(e["end"]) and minutes(e["start"]) < b and active_on(info, e["date"]))
+            absent += sum({code: together.get(code, 0) for day, a, b, code, info in lone
+                           if day == DAY[d.weekday()] and a < minutes(e["end"]) and minutes(e["start"]) < b and active_on(info, e["date"])}.values())
     return {
         "placed": len(dated),
         "unplaced": len(entries) - len(dated),

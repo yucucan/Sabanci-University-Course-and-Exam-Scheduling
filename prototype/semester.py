@@ -1383,14 +1383,14 @@ def exam_run(state, settings, deadline):
                             info,
                         )
                     )
-    missed = defaultdict(list)  # (midterm, day) -> [(start, end, students, class)]: who would miss a class
+    missed = defaultdict(list)  # (midterm, day) -> [(start, end, course, students, class)]: who would miss a class
     if any(e["type"] == "Midterm" for e in queue):
         lone = lone_lectures(state)
         for e in queue:
             with_course = shared_by_course(e, partners[id(e)].values()) if e["type"] == "Midterm" else {}
             for day, a, b, code, info in lone:
                 if with_course.get(code):
-                    missed[id(e), day].append((a, b, with_course[code], info))
+                    missed[id(e), day].append((a, b, code, with_course[code], info))
     standard = cells_at_40(state)
     exam_inputs = state.get("modelInputs", {}).get("exam") or {}
     grading_deadline = settings.get("gradingDeadline") or exam_inputs.get("gradingDeadline")
@@ -1448,7 +1448,7 @@ def exam_run(state, settings, deadline):
                 clash += bool(shared or members[id(e)] & members[id(o)])
             elif max(a - end, start - b) < uni.short_break:
                 close += shared
-        absent = sum(n for a, b, n, info in missed.get((id(e), DAY[date.fromisoformat(d).weekday()]), ()) if a < end and start < b and active_on(info, d))
+        absent = sum({code: n for a, b, code, n, info in missed.get((id(e), DAY[date.fromisoformat(d).weekday()]), ()) if a < end and start < b and active_on(info, d)}.values())
         return (
             w["back_to_back"] * close / 100
             + w["missed_class"] * absent / 100
