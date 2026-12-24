@@ -3,9 +3,11 @@ import { courseIsEnabled, data, foldSearch, notify, persist, render } from '../c
 import { ask } from '../core/confirm.ts';
 import { BLOCK_TEAM_RULE, checkpoint, workbookBlockPolicy } from '../core/workspace.ts';
 import { clashWeightsModel, prefillClashWeights, removeClashWeight, setBlockPolicy, setClashWeight } from '../core/planning.ts';
+import { clock } from '../core/workspace.ts';
+import { protectedHours } from '../core/university.ts';
 import { useModel } from '../hooks.ts';
 import type { TimeBlock } from '../../../shared/workspace.ts';
-import { findings, groupName, siteRules, type Level } from './model.ts';
+import { dayText, findings, groupName, siteRules, type Level } from './model.ts';
 import { assistantsTeach, levelOf, setAssistantsTeach, setRules, type Preference } from './run.ts';
 import { Combo, Empty, Found, Modal, Search, Segments, Switch, usePages } from './ui.tsx';
 import { N, T } from './text.ts';
@@ -29,18 +31,19 @@ export function Rules({ view }: { view: string }) {
 }
 
 const Row = ({ text, note, children }: { text: string; note?: string; children: ReactNode }) => <div className="li rule"><span>{text}{note && <small>{note}</small>}</span>{children}</div>;
-const FRIDAY = ['12:40', '13:40'];
-const fridayOpen = () => data.timeStructure.some((s) => s.day === 'Friday' && FRIDAY.includes(s.start));
-function setFriday(closed: boolean) {
+type Protected = ReturnType<typeof protectedHours>[number];
+const covers = (p: Protected, start: string) => p.slots.some((x) => clock(x.start) === start);
+const isOpen = (p: Protected) => data.timeStructure.some((s) => s.day === p.day && covers(p, s.start));
+function setProtected(p: Protected, closed: boolean) {
   checkpoint();
-  if (closed) data.timeStructure = data.timeStructure.filter((s) => !(s.day === 'Friday' && FRIDAY.includes(s.start)));
-  else data.timeStructure.push(...FRIDAY.filter((start) => !data.timeStructure.some((s) => s.day === 'Friday' && s.start === start)).map((start): TimeBlock => ({ day: 'Friday', start, end: start.replace(':40', ':30').replace(/^\d+/, (h) => String(Number(h) + 1)) })));
+  if (closed) data.timeStructure = data.timeStructure.filter((s) => !(s.day === p.day && covers(p, s.start)));
+  else data.timeStructure.push(...p.slots.filter((x) => !data.timeStructure.some((s) => s.day === p.day && s.start === clock(x.start))).map((x): TimeBlock => ({ day: p.day, start: clock(x.start), end: clock(x.end) })));
   persist();
   render();
 }
 
 function General() {
-  const m = useModel(() => ({ rules: siteRules(), friday: !fridayOpen(), teach: assistantsTeach(), usesForty: data.timeStructure.some((s) => FRIDAY.includes(s.start)), faculty: data.modelInputs?.course?.tables?.faculty_hours?.length, levels: ['moved', 'room_change', 'instructor_pref', 'faculty_hour', 'morning_rec'].map((k) => levelOf(k as Preference)) }), []);
+  const m = useModel(() => ({ rules: siteRules(), shut: protectedHours().filter((p) => data.timeStructure.some((s) => covers(p, s.start))).map((p) => ({ p, closed: !isOpen(p) })), teach: assistantsTeach(), faculty: data.modelInputs?.course?.tables?.faculty_hours?.length, levels: ['moved', 'room_change', 'instructor_pref', 'faculty_hour', 'morning_rec'].map((k) => levelOf(k as Preference)) }), []);
   const always = <span className="muted nw" style={{ fontSize: 14 }}>{T('Always on')}</span>;
   const rule = (key: 'unavailability' | 'capacity' | 'together', label: string) => <Switch label={label} on={m.rules[key] !== false} onChange={(on) => setRules({ [key]: on })} />;
   const level = (key: Preference, text: string, note?: string) => (
@@ -53,7 +56,10 @@ function General() {
         <Row text={T('No one has two classes at the same time')}>{always}</Row>
         <Row text={T('A classroom holds one class at a time')}>{always}</Row>
         <Row text={T('A lab or recitation never overlaps its own lecture')}>{always}</Row>
-        {(m.usesForty || m.friday) && <Row text={T('No classes on Friday between 12:40 and 14:30')}><Switch label={T('No classes on Friday between 12:40 and 14:30')} on={m.friday} onChange={setFriday} /></Row>}
+        {m.shut.map(({ p, closed }) => {
+          const text = T('No classes on {day} between {start} and {end}', { day: dayText(p.day), start: p.start, end: p.end });
+          return <Row key={p.day + p.start} text={text}><Switch label={text} on={closed} onChange={(on) => setProtected(p, on)} /></Row>;
+        })}
         <Row text={T('No classes in unavailable hours')} note={T('Mark the hours on the page of each person or classroom.')}>{rule('unavailability', T('No classes in unavailable hours'))}</Row>
         <Row text={T('Courses taken together do not overlap')}>{rule('together', T('Courses taken together do not overlap'))}</Row>
         <Row text={T('A class gets a room with enough seats')}>{rule('capacity', T('A class gets a room with enough seats'))}</Row>

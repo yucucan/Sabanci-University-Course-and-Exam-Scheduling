@@ -27,6 +27,7 @@ from semester import (
     block_pair_conflict,
     block_policy,
     block_rows,
+    cells_at_40,
     context,
     course_run,
     dates_overlap,
@@ -39,16 +40,23 @@ from semester import (
     section_info,
     sections,
     tables,
+    travel_times,
     unavailable,
     weights,
 )
 from semester_check import evict_violators, verify_courses
-from workbooks import DAYS, clock, minutes
+from university import university
+from workbooks import clock, minutes
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "model"))
 import comet_sighted as M  # noqa: E402
 
-SHORT = list(DAYS)[:5]  # Mon..Fri: the model plans weekdays only
+
+
+def short(day):
+    """MONDAY or Monday -> Mon, as the model and the workbooks name the days."""
+    return day[:3].title()
+
 WEIGHT_MAP = {  # website weight name -> model weight name
     "moved": "moved",
     "room_change": "room",
@@ -63,11 +71,11 @@ EXTRA_TABLES = ("prerequisites", "order_exceptions", "order_required", "block_en
 
 LEAVE_OUT_HINT = " Tick Leave out sections that do not fit to schedule the rest."
 NO_ROOM_LEFT = (
-    "Monday to Friday has no timetable that holds every section under the hard rules; "
+    "The teaching days have no timetable that holds every section under the hard rules; "
     "leaving this one out lets the rest be scheduled"
 )
 NO_TIME_LEFT = "The time ran out before the solver could show whether this one fits; more search seconds may place it"
-OFF_GRID_LOCK = "Its fixed time is outside the team model's Monday to Friday teaching grid"
+OFF_GRID_LOCK = "Its fixed time is outside the teaching days and hours"
 RULE_CLASH = "Its place broke a website rule that the team model does not plan: "
 
 
@@ -133,14 +141,15 @@ def grid(state):
     by_day = defaultdict(dict)
     for s in state["timeStructure"]:
         by_day[s["day"].upper()][minutes(s["start"])] = minutes(s["end"])
-    weekdays = [d.upper() for d in DAYS.values()][:5]
+    uni = university(state)
+    weekdays = uni.days
     starts = sorted({st for d in weekdays for st in by_day.get(d, {})})
     ends = {}
     for d in weekdays:
         for st, en in by_day.get(d, {}).items():
             if ends.setdefault(st, en) != en:
                 raise ValueError(f"Teaching blocks starting at {clock(st)} end at different times on different days.")
-    closed = [(SHORT[i], h) for i, d in enumerate(weekdays) for h, st in enumerate(starts) if st not in by_day.get(d, {})]
+    closed = [(short(d), h) for d in weekdays for h, st in enumerate(starts) if st not in by_day.get(d, {})]
     breaks = set()  # slots that do not continue the one before (a meeting cannot span them)
     for h in range(1, len(starts)):
         pause = starts[h] - ends[starts[h - 1]]
@@ -148,10 +157,10 @@ def grid(state):
             raise ValueError(
                 f"The team model needs teaching blocks that do not overlap; {clock(starts[h - 1])} and {clock(starts[h])} do."
             )
-        if pause > 10:
+        if pause > uni.pause:
             breaks.add(h)
-    weekend = any(by_day.get(d) for d in ("SATURDAY", "SUNDAY"))
-    return starts, ends, closed, weekend, breaks
+    other_days = [d for d in by_day if d not in weekdays]
+    return starts, ends, closed, other_days, breaks
 
 
 def site_relations(state, infos, rel, native):
@@ -226,13 +235,35 @@ def slot_numbers(source, starts):
     return lambda day, slot: table.get((day, slot)) if table else slot if isinstance(slot, int) and 0 <= slot < len(starts) else None
 
 
+def travel_sites(state, starts, ends):
+    """Rooms with equal travel times are one site. near: for two sites, the (ending, starting) slots
+    between which there is less time than the way takes. Empty when no way matters in this grid."""
+    routes = travel_times(state)
+    if not routes:
+        return {}
+    codes = [r["code"] for r in state["classrooms"]]
+    site_of, kinds = {}, {}
+    for a in codes:
+        site_of[a] = kinds.setdefault(tuple(routes.get((a, b), 0) for b in codes), len(kinds))
+    way = {}
+    for (a, b), gap in routes.items():
+        p, q = sorted((site_of[a], site_of[b]))
+        way[p, q] = gap
+    slots = range(len(starts))
+    near = {pair: [(e, s) for e in slots for s in slots if e < s and starts[s] - ends[starts[e]] < gap] for pair, gap in way.items()}
+    near = {pair: found for pair, found in near.items() if found}
+    return dict(sites=site_of, near=near) if near else {}
+
+
 def build_tables(state, settings):
     rel = normalize_relaxations(settings)
     ctx = context(state)
     _, people, names, rooms = ctx
-    starts, ends, closed, weekend, breaks = grid(state)
+    uni = university(state)
+    M.DAYS = [short(d) for d in uni.days]
+    starts, ends, closed, other_days, breaks = grid(state)
     slot_of = {st: h for h, st in enumerate(starts)}
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     margin = max(0.0, min(100.0, float(settings.get("capacityMargin", 0)))) / 100
     source = tables(state, "course")
     slot_here = slot_numbers(source, starts)
@@ -249,7 +280,7 @@ def build_tables(state, settings):
     if not rel["ignoreUnavailability"]:
         for r in usable:
             hours = [
-                (d, h) for i, d in enumerate(SHORT) for h, st in enumerate(starts) if unavailable(r, DAY[i], st, ends[st], standard)
+                (short(d), h) for d in uni.days for h, st in enumerate(starts) if unavailable(r, d, st, ends[st], standard)
             ]
             if hours:
                 room_closed[r["code"]] = hours
@@ -270,7 +301,7 @@ def build_tables(state, settings):
         for i, p in enumerate(meetings):
             # As in the built-in search, a meeting's own start and end win over a stored block count.
             n = (
-                max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+                uni.length(minutes(p["end"]) - minutes(p["start"]))
                 if p.get("start") and p.get("end")
                 else p.get("blocks") or (int(pattern[i]) if i < len(pattern) and pattern[i].strip().isdecimal() else 0)
             )
@@ -286,7 +317,7 @@ def build_tables(state, settings):
         if not rel["unlockFixedTimes"] and any(
             (p.get("fixedTime") or settings.get("freezeTimes"))
             and p.get("day")
-            and (p["day"] not in DAY[:5] or not p.get("start") or minutes(p["start"]) not in slot_of)
+            and (p["day"] not in uni.days or not p.get("start") or minutes(p["start"]) not in slot_of)
             for p in meetings
         ):
             unplaced[r["name"]] = OFF_GRID_LOCK
@@ -316,8 +347,8 @@ def build_tables(state, settings):
         )
         staff.update(team)
         for k, p in enumerate(meetings[: len(lengths)]):
-            if p.get("day") and p.get("start") and minutes(p["start"]) in slot_of and p["day"] in DAY[:5]:
-                where = (SHORT[DAY.index(p["day"])], slot_of[minutes(p["start"])])
+            if p.get("day") and p.get("start") and minutes(p["start"]) in slot_of and p["day"] in uni.days:
+                where = (short(p["day"]), slot_of[minutes(p["start"])])
                 published.append(dict(section=r["name"], meeting=k + 1, day=where[0], slot=where[1], room=p.get("classroom") or ""))
                 locked = p.get("fixedTime") or settings.get("freezeTimes")
                 if locked and not rel["unlockFixedTimes"]:
@@ -327,17 +358,17 @@ def build_tables(state, settings):
             person = people.get(t)
             if not person:
                 continue
-            for i, d in enumerate(SHORT):
+            for d in uni.days:
                 for h, st in enumerate(starts):
-                    if unavailable(person, DAY[i], st, ends[st], standard):
-                        unavail.add((t, d, h))
+                    if unavailable(person, d, st, ends[st], standard):
+                        unavail.add((t, short(d), h))
     # The preferences table names people by id (INS007), which preference_ids finds for each person.
     by_code = {pid: names[full] for full, pid in preference_ids(state).items() if full in names}
     prefs = []
     for row in source.get("instructor_preferences", []):
         email = by_code.get(str(row.get("instructor")))
         slot = slot_here(row.get("day"), row.get("slot"))
-        if email and row.get("day") in SHORT and slot is not None:
+        if email and row.get("day") in M.DAYS and slot is not None:
             prefs.append(dict(instructor=email, day=row["day"], slot=slot, penalty=row.get("penalty", 0)))
     course_inputs = state.get("modelInputs", {}).get("course") or {}
     block_policies = course_inputs.get("blockPolicies") or {}
@@ -376,14 +407,18 @@ def build_tables(state, settings):
         for (a, x), (b, y) in combinations(rows_, 2)
         if all(at_once.get((code, person), 1) > 1 for person in x & y)
     }
-    lesson = {n: max([ends[starts[h + n - 1]] - starts[h] for h in range(len(starts) - n + 1)] or [60 * n]) for n in range(1, len(starts) + 1)}
+    lesson = {n: max([ends[starts[h + n - 1]] - starts[h] for h in range(len(starts) - n + 1)] or [uni.block * n]) for n in range(1, len(starts) + 1)}
     site_rules = dict(
         breaks=breaks,
         room_closed=room_closed,
-        # Slots that a room stays empty after a meeting; consecutive slots already leave 10 minutes.
-        turnover={} if rel["hardRulesToSoft"] else {r["code"]: ceil((r["gap"] - 10) / 60) for r in usable if (r.get("gap") or 0) > 10},
+        # For each slot: how many slots a room stays empty after a meeting that ends with it.
+        turnover={} if rel["hardRulesToSoft"] else {
+            r["code"]: after for r in usable if any(after := tuple(sum(0 <= st - ends[last] < r.get("gap", 0) for st in starts) for last in starts))
+        },
+        morning=sum(st < uni.morning for st in starts),
+        **({} if rel["hardRulesToSoft"] else travel_sites(state, starts, ends)),
         never=never_together(infos),
-        not_held={(name, d) for name, info in infos.items() for i, d in enumerate(SHORT) if not meets_within_term(info, DAY[i])},
+        not_held={(name, short(d)) for name, info in infos.items() for d in uni.days if not meets_within_term(info, d)},
         pooled=may_share,
         at_once={
             person_course: cap for person_course, cap in at_once.items()
@@ -471,7 +506,7 @@ def build_tables(state, settings):
         if rows:
             if name == "faculty_hours":
                 rows = [dict(row, slot=slot_here(row["day"], row["slot"])) for row in rows]
-                rows = [row for row in rows if row["slot"] is not None and row["day"] in SHORT]
+                rows = [row for row in rows if row["slot"] is not None and row["day"] in M.DAYS]
                 if not rows:
                     continue
             df = pd.DataFrame(rows)
@@ -480,8 +515,8 @@ def build_tables(state, settings):
             if name == "block_enrollment" and "block" in df.columns and disabled_blocks:
                 df = df[~df["block"].isin(disabled_blocks)]
             sheets[name] = df
-    if weekend:
-        findings.append("The team model plans Monday–Friday; weekend teaching blocks were not used.")
+    if other_days:
+        findings.append("The team model plans the teaching days of the university; blocks on other days were not used.")
     return sheets, unplaced, findings, starts, ends, rel
 
 
@@ -510,14 +545,10 @@ def configure(settings, rel, sheets, seconds):
     M.KEEP_PUBLISHED = not sheets["published_meetings"].empty
     M.TIME_LIMIT = max(5, int(seconds))
     M.DEADLINE = time.monotonic() + seconds
-    for flag in ("COREQ", "INSTR_ALL_TYPES", "PREREQ", "ORDER", "SAME_CODE", "SPREAD_SECTIONS", "BLOCK_PRACTICE"):
-        setattr(M, flag, True)
-    M.MAX_GAP = None
     M.WARM_START, M.START_PROVEN, M.BUILD_SECONDS = None, False, 0.0
     M.MAX_ROOM_CLASSES = room_class_limit(sheets, 400_000)
     M.LEAVE_OUT, M.MAY_LEAVE_OUT, M.EXPLAIN = False, False, False
-    # Practice before 12:40 is a morning meeting whatever its slot number is in this grid.
-    M.MORNING_LIMIT = sum(minutes(t) < 760 for t in sheets["time_grid"]["start"])
+    M.MORNING_LIMIT = sheets["site_rules"]["morning"]
 
 
 def room_class_limit(sheets, most):
@@ -555,7 +586,7 @@ def drop_impossible(D, unplaced, hint=None):
     published = {s for (s, _k) in known}
     load = {}
     for s in D["S"]:
-        if s not in unplaced and M.instructor_rule_applies(D, s):
+        if s not in unplaced:
             for i in D["instrs"][s]:
                 load.setdefault(i, []).append(s)
     shared = {s for pair in D["never"] | D["pooled"] for s in pair}
@@ -590,7 +621,7 @@ def drop_impossible(D, unplaced, hint=None):
     # Room hours (the model's precheck): the sections that fit only in a set of rooms must fit
     # into that set's weekly slots, or the whole model is infeasible. Leave out sections until
     # every set fits: first those without a published weekday time, longest first. The
-    # built-in search may still place them (weekend blocks), see fill_from_builtin.
+    # built-in search may still place them (on another day), see fill_from_builtin.
     rooms_of = {
         s: frozenset(D["compatible_rooms"][s])
         for s in D["S"]
@@ -608,7 +639,7 @@ def drop_impossible(D, unplaced, hint=None):
                 break
             need -= sum(D["K"][s])
             unplaced[s] = (
-                f"Not enough room hours Monday to Friday: the sections that fit only in {names} "
+                f"Not enough room hours in the week: the sections that fit only in {names} "
                 f"need more than {have} hours a week"
             )
 
@@ -672,12 +703,13 @@ def warm_start(state, settings, starts, budget):
     """A quick built-in search gives the solver a starting timetable. The built-in rules are
     close to the team model's, so most of it is usually feasible; the solver repairs the
     rest. Without a start, the solver can spend minutes before it finds any feasible timetable.
-    It searches Monday to Friday only, like the model: a class it put on a weekend would have
+    It searches the teaching days only, like the model: a class it put on another day would have
     no start, and a full term is too large to complete a start without moving other classes.
     Returns the hint and the built-in timetable itself (None, None when there is none)."""
     if budget < 2:
         return None, None
-    state = dict(state, timeStructure=[s for s in state["timeStructure"] if s["day"].upper() in DAY[:5]])
+    days = university(state).days
+    state = dict(state, timeStructure=[s for s in state["timeStructure"] if s["day"].upper() in days])
     slot_of = {st: h for h, st in enumerate(starts)}
     quick = {k: v for k, v in settings.items() if k not in ("engine", "fitAll")}
     try:
@@ -688,8 +720,8 @@ def warm_start(state, settings, starts, budget):
     hint = {}
     for _, _, r in sections(result["candidate"]):
         for k, p in enumerate(parts(r)):
-            if p.get("day") in DAY[:5] and p.get("start") and minutes(p["start"]) in slot_of:
-                hint[(r["name"], k)] = (SHORT[DAY.index(p["day"])], slot_of[minutes(p["start"])], p.get("classroom") or "")
+            if p.get("day") in days and p.get("start") and minutes(p["start"]) in slot_of:
+                hint[(r["name"], k)] = (short(p["day"]), slot_of[minutes(p["start"])], p.get("classroom") or "")
     return hint, result["candidate"]
 
 
@@ -726,14 +758,15 @@ def order_broken(state):
     place does not hold the others up, as in the model. The built-in search does not know this rule."""
     source = tables(state, "course")
     strict = {r["course"] for r in source.get("order_required", [])} - {r["course"] for r in source.get("order_exceptions", [])}
-    when = lambda p, k: (DAY.index(p["day"]), minutes(p[k]))
+    order = university(state).order
+    when = lambda p, k: (order(p["day"]), minutes(p[k]))
     broken = set()
     for c in state["courses"]:
         if c["code"] not in strict or c.get("scheduleStatus") == "Off":
             continue
         lectures = [[when(p, "end") for p in parts(r) if p.get("day")] for r in c["sections"]]
         for r in c["labs"]:
-            if practice_type(r) == "discussion":  # the model orders labs and recitations only
+            if "discussion" in (practice_type(r), str(r.get("sourceType") or "").lower()):  # the model orders labs and recitations only
                 continue
             starts = [when(p, "start") for p in parts(r) if p.get("day")]
             if starts and any(ends and min(ends) > min(starts) for ends in lectures):
@@ -804,9 +837,9 @@ def seats_taken(original, candidate, settings):
 def fill_from_builtin(state, builtin, unplaced, settings, D):
     """Sections the team model left out keep the quick built-in search's placement when
     that adds no clash to the team model's timetable (checked with the website's own
-    checker). The search around the team timetable (around_team) may use weekend blocks, which
+    checker). The search around the team timetable (around_team) may use other days, which
     the team model never plans. In a term with far too few rooms the built-in search alone,
-    which plans the weekend from the beginning, can still place a few sections more.
+    which plans all days from the beginning, can still place a few sections more.
     Returns the names of the sections it filled."""
     if not builtin or not unplaced:
         return set()
@@ -1002,7 +1035,7 @@ def course_run_team(state, settings, deadline):
                 day, h, length, room = placed_at[(name, k)]
                 start = starts[h]
                 end = ends[starts[h + length - 1]]
-                after_rows.append((DAY[SHORT.index(day)], clock(start), clock(end), room))
+                after_rows.append((next(d for d in DAY if short(d) == day), clock(start), clock(end), room))
                 meetings[k]["blocks"] = length
             placed += 1
             book += len(meetings)
@@ -1049,10 +1082,10 @@ def course_run_team(state, settings, deadline):
             del unplaced[r["name"]]
         findings.append(
             f"{len(filled)} section(s) the team model could not place keep the built-in search's time and room"
-            " (it may use weekend blocks, which the team model does not plan): " + ", ".join(sorted(filled)[:12])
+            " (it may use days that the team model does not plan): " + ", ".join(sorted(filled)[:12])
             + (" ..." if len(filled) > 12 else "")
         )
-        findings = [f for f in findings if not f.startswith("The team model plans Monday–Friday")]
+        findings = [f for f in findings if not f.startswith("The team model plans the teaching days")]
     total = placed + len(unplaced)
     findings = [f"{n} — {why}" for n, why in sorted(unplaced.items())] + findings
     if out is not None:

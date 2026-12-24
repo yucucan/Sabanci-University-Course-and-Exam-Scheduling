@@ -211,7 +211,7 @@ Each run writes:
 
 To rebuild the workspaces from the saved SUchedule files without contacting BannerWeb, run `.venv\Scripts\python.exe prototype/rebuild_past_semesters.py` (optionally with term codes). Room capacities come from the university's official classroom list (`university-classrooms.json`, 79 rooms); other rooms are sized to the largest section that met there. Joint and cross-listed CRNs that met together (same person, time and room) become one booking whose **Codes** field lists every course. Sections with a TBA or building-only place are imported unplaced. One person listed on parallel sections of a course is marked **Coordinator Only**.
 
-Both schedulers were run on every term: the built-in search on December 13, 2026, and the team model with Gurobi on December 23. Each places 98.2% of sections, with no conflicts in any term. This leaves out three online terms of 2020–21 that have almost no rooms. Fall 2026 is complete with both (975/975). See [PAST_TERMS_CHECK.md](./PAST_TERMS_CHECK.md) for the method, causes and per-term table.
+Both schedulers were run on every term: the built-in search on December 13, 2026, and the course model with HiGHS on December 24. Each places 98.2% of sections, with no conflicts in any term. This leaves out three online terms of 2020–21 that have almost no rooms. Fall 2026 is complete with both (975/975). See [PAST_TERMS_CHECK.md](./PAST_TERMS_CHECK.md) for the method, causes and per-term table.
 
 ## Fall 2026 course placement limit
 

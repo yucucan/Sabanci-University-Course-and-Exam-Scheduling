@@ -48,7 +48,7 @@
       {name:'Classroom turnaround gap', scope:'All teaching spaces · consecutive classes', requirement:'Preserve each classroom’s minimum turnaround gap between sequential sessions before the next class begins.'},
       {name:'Common academic event blocks', scope:'University-wide · protected hours', requirement:'Protect university-wide common academic event periods from regular course placements across all faculties.'},
       {name:'Confirmed fixed faculty time blocks', scope:'Courses with mandatory fixed slots', requirement:'Lock confirmed mandatory faculty time blocks (sabit zaman talepleri) in Schedule review. Record ordinary time requests as preferences.'},
-      {name:'Approved institutional teaching windows', scope:'All course sessions · 08:40–19:30 structure', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals (08:40–19:30 slots configured in General).'},
+      {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals (08:40–19:30 slots configured in General).'},
       {name:'Classroom capacity & technical attributes', scope:'Each section and lab · Class Reqs', requirement:'Ensure classroom seat capacity meets expected section demand and matches required physical/technical attributes (Lecture Hall, Computer Laboratory, Science Lab).'},
       {name:'Faculty-defined weekly patterns & section counts', scope:'Course intake · alternative patterns (e.g., 2+2, 3+1)', requirement:'Select exactly one approved weekly hour distribution pattern per section (e.g., 2+2 or 3+1) and preserve faculty-defined section counts.'},
       {name:'Registration & Add/Drop schedule freeze', scope:'Published timetable · protected periods', requirement:'Freeze meeting days and times during student course registration and Add/Drop windows; allow post-registration room re-allocation when enrollments shift.'}
@@ -550,6 +550,23 @@
         return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
       };
       if (!isObj(mi)) throw new Error('Invalid workbook inputs.');
+      // The numbers of the university, as prototype/university.py writes them at an import.
+      if (mi.university !== undefined) {
+        const u = mi.university, rules = isObj(u) ? u.rules ?? {} : {};
+        const whole = (key, low, high) => rules[key] === undefined || (Number.isInteger(rules[key]) && rules[key] >= low && rules[key] <= high);
+        const first = isObj(u) && Array.isArray(u.days) ? DAYS.indexOf(u.days[0]) : 0;
+        const place = isObj(u) && Array.isArray(u.days) ? u.days.map(day => (DAYS.includes(day) ? (DAYS.indexOf(day) - first + 7) % 7 : -1)) : [0];
+        if (
+          !isObj(u) || !isObj(rules) ||
+          ['name', 'campus'].some(key => u[key] !== undefined && (typeof u[key] !== 'string' || !u[key].trim())) ||
+          (u.days !== undefined && !Array.isArray(u.days)) || !place.length || place.some((at, i) => at < 0 || (i && at <= place[i - 1])) ||
+          Object.keys(rules).some(key => !['block_minutes', 'max_break_minutes', 'morning_until', 'short_break_minutes', 'exams_per_group_per_day'].includes(key)) ||
+          !whole('block_minutes', 5, 480) || !whole('max_break_minutes', 0, 240) || !whole('short_break_minutes', 0, 1440) || !whole('exams_per_group_per_day', 1, 20) ||
+          (rules.max_break_minutes ?? 10) >= (rules.block_minutes ?? 60) || (rules.morning_until !== undefined && !validClock(rules.morning_until))
+        ) {
+          throw new Error('Invalid university settings.');
+        }
+      }
       for (const side of ['course', 'exam']) {
         if (mi[side] === undefined) continue;
         if (!isObj(mi[side])) throw new Error('Invalid workbook inputs.');

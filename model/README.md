@@ -16,7 +16,7 @@ is authoritative: the PDF describes an older version.
 
 ```bash
 pip install highspy pandas openpyxl
-python comet_sighted.py                      # DATA_FILE in the settings block; None = small example
+python comet_sighted.py veri_s1.0.xlsx timetable_result.xlsx
 python real_rooms.py "sınıf kapasiteleri.xlsx" veri_s1.0.xlsx veri_s1.0_real_rooms.xlsx
 ```
 
@@ -48,12 +48,11 @@ HiGHS 1.16.0 sometimes reports a wrong objective when it gets a starting solutio
   recitation or lab option. On `veri_s1.0` with the real rooms, that built 192 million
   coefficients and needed more than 13 GB of memory. A cumulative "lectures finished by
   time T" chain gives the same model with 14 million coefficients.
-* `BLOCK_PRACTICE` (new, on by default) extends rule (4a). If a course has only one
+* Rule (4a) is extended. If a course has only one
   recitation, lab or discussion of a type, every block student must attend it, so it is
   kept apart from the block's other required sections, like a single-section lecture.
   Without this rule, the website's browser check found the only recitation of ECON 301 at
   the same time as the only OPIM 390 lecture, in a block that contains both courses.
-  Set it to `False` for the earlier behaviour.
 * `soft_blocks` sheet (optional, columns `block` and `weight` from 0 to 100): the listed
   academic blocks leave rules (4a) and (4b-c). Each extra required section of the block in
   the same slot costs `weight / 100 × soft_block` in the objective instead. The website

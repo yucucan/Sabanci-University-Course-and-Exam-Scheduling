@@ -1,6 +1,7 @@
 import { Fragment, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { t, tDay } from '../i18n.ts';
 import RecordFields from '../RecordFields.tsx';
+import { university } from '../core/university.ts';
 import { closeDialog, useRecordDialog } from './dialogState.ts';
 import { now } from '../hooks.ts';
 import type { Meeting } from '../../../shared/workspace.ts';
@@ -96,7 +97,7 @@ function Meetings({ meetings }: { meetings: NonNullable<RecordDialogModel['meeti
             </label>
             <label>
               {t('records.start')}
-              <input data-meeting-field="start" type="time" defaultValue={source.start || (waiting ? '' : '08:40')} required={!waiting} />
+              <input data-meeting-field="start" type="time" defaultValue={source.start || (waiting ? '' : university.slots?.first || '08:40')} required={!waiting} />
             </label>
             <label>
               {t('records.end')}

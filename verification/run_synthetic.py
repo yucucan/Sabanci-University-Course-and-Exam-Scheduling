@@ -54,7 +54,7 @@ def run_model_alone(tables, seconds=SECONDS):
     import comet_sighted as M
     import pandas as pd
 
-    M.VERBOSE, M.TIME_LIMIT = False, seconds
+    M.VERBOSE, M.TIME_LIMIT, M.DAYS = False, seconds, ["Mon", "Tue", "Wed", "Thu", "Fri"]
     M.DEADLINE, M.WARM_START, M.MAX_ROOM_CLASSES, M.DIFF_DAYS = None, None, None, True
     M.MORNING_LIMIT, M.LEAVE_OUT, M.EXPLAIN, M.START_PROVEN = 4, False, True, False  # the website path sets these per run
     M.KEEP_PUBLISHED, M.MAY_LEAVE_OUT, M.WEIGHT_OVERRIDES = bool(tables.get("published_meetings")), False, {}

@@ -387,7 +387,7 @@ class Search:
         """Gives every shared variable the lowest value its rows allow."""
         e = self.push
         col, a, row = self.idx[e], self.val[e], self.row[e]
-        for _ in range(4):  # one may depend on another, a few steps deep
+        for _ in range(8):  # one may depend on another, a few steps deep
             rest = self.activity(v)[row] - a * v[col]
             need = np.where(a > 0, self.lo[row] - rest, self.hi[row] - rest) / a
             new = v.copy()
@@ -428,7 +428,7 @@ class Search:
         mask = np.zeros(len(self.groups) + 1, bool)
         mask[[self.groups[g] for g in free if g in self.groups]] = True
         live = mask[self.group] & (self.group >= 0)
-        for _ in range(4):  # shared variables that a live one pushes
+        for _ in range(8):  # shared variables that a live one pushes
             touched = np.zeros(len(self.lo), bool)
             touched[self.row[live[self.idx]]] = True
             more = self.idx[self.push[touched[self.row[self.push]]]]

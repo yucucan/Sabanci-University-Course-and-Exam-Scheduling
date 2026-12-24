@@ -1,7 +1,7 @@
 import { data, courseIsEnabled } from '../core/app.ts';
 import { examIsAssigned } from '../core/exams.ts';
 import { useModel } from '../hooks.ts';
-import { clock, findings, minutes, weekDays, weekSlots, allSessions, isScheduled, num } from './model.ts';
+import { clock, findings, minutes, slotEnd, weekDays, weekSlots, allSessions, isScheduled, num } from './model.ts';
 import { downloadSample } from './book.ts';
 import { showHour } from './Classrooms.tsx';
 import { Heat } from './week.tsx';
@@ -14,7 +14,7 @@ export function roomsInUse(): (day: string, start: string) => number {
   for (const s of allSessions()) {
     if (!isScheduled(s) || !s.classroom || !known.has(s.classroom)) continue;
     for (const at of hours) {
-      if (!(at < minutes(s.end) && minutes(s.start) < at + 50)) continue;
+      if (!(at < minutes(s.end) && minutes(s.start) < slotEnd(at))) continue;
       const key = s.day + '-' + at;
       if (!used.has(key)) used.set(key, new Set());
       used.get(key)!.add(s.classroom);

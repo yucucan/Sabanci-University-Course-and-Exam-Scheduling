@@ -13,7 +13,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "resolveJsonModule": true,
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": { "@university": ["../config/university.json"] }
   },
   "include": ["src", "../shared"]
 }

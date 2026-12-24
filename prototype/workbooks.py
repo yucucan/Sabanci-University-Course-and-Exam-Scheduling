@@ -11,10 +11,11 @@ import unicodedata
 import zipfile
 import zlib
 from collections import defaultdict
-from pathlib import Path
 from xml.etree.ElementTree import ParseError
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
+
+from university import calendar_hours, config, faculty_of, stamp, university
 
 DAYS = dict(
     zip(
@@ -125,15 +126,21 @@ def named(rows, value):
         rows.append({"name": value})
 
 
-# The faculty of each Sabancı University subject (the website reads the same file).
-FACULTIES = json.loads((Path(__file__).parent.parent / "shared" / "faculties.json").read_text(encoding="utf-8"))
 OTHER_FACULTY = "Other"
-SUBJECT_FACULTY = {subject: name for name, subjects in FACULTIES.items() for subject in subjects.split()}
 
 
 def ascii_name(text):
     text = text.replace("ı", "i").replace("İ", "I")
     return "".join(c for c in unicodedata.normalize("NFKD", text) if c.isascii())
+
+
+def slot_hours(grid, day, slot):
+    """The hours of an availability calendar that stand for one teaching slot: those that touch no
+    other slot of the day, or else the hour in which it starts."""
+    standard = any(start.endswith(":40") for start, _ in grid.values())
+    hours = lambda cell: set(calendar_hours(minutes(cell[0]), minutes(cell[1]), standard))
+    others = set().union(*(hours(cell) for (d, h), cell in grid.items() if d == day and h != slot))
+    return hours(grid[day, slot]) - others or {minutes(grid[day, slot][0]) // 60}
 
 
 def staff_member(state, person, faculty, department, availability):
@@ -171,7 +178,7 @@ def course(state, code, faculty=None):
     if found:
         return found
     subject = code.split()[0]
-    faculty = str(faculty or SUBJECT_FACULTY.get(subject, OTHER_FACULTY))
+    faculty = str(faculty or faculty_of().get(subject, OTHER_FACULTY))
     named(state["faculties"], faculty)
     if not any(d["abbreviation"] == subject for d in state["departments"]):
         state["departments"].append({"name": subject, "abbreviation": subject, "faculty": faculty})
@@ -190,7 +197,7 @@ def course(state, code, faculty=None):
 
 
 def rooms(state, rows, exam=False):
-    campus = "Sabancı University"
+    campus = university(state).campus
     named(state["campuses"], campus)
     seen = set()
     for i, r in enumerate(rows, 2):
@@ -287,9 +294,8 @@ def course_tables(state, t):
     staff_slots = defaultdict(dict)
     for r in t["instructor_unavailability"]:
         d, h = r["day"], r["slot"]
-        staff_slots[" ".join(str(r["instructor"]).split())][f"{list(DAYS).index(d)}-{minutes(grid[d, h][0]) // 60}"] = (
-            "Unavailable"
-        )
+        mine = staff_slots[" ".join(str(r["instructor"]).split())]
+        mine.update({f"{list(DAYS).index(d)}-{hour}": "Unavailable" for hour in slot_hours(grid, d, h)})
     seen, unplaced, unstaffed = set(), 0, 0
     for i, r in enumerate(t["sections"], 2):
         sid, code, person = r["section"], r["course"], r["instructor"]
@@ -500,7 +506,6 @@ def exam_tables(state, t):
 
 TEAM_WEIGHT_NAMES = {"room": "room_change", "morning": "morning_rec", "pref": "instructor_pref",
                      "empty": "empty_seats", "fac": "faculty_hour"}
-WEEKDAYS = list(DAYS)[:5]
 
 
 def _cell(v):
@@ -534,9 +539,10 @@ def team_tables(t):
         starts[r["slot"]] = begin
     if sorted(starts) != list(range(len(starts))):
         raise ValueError("time_grid: slots must be numbered 0, 1, 2, ... without gaps")
+    length = config().get("slots", {}).get("minutes", 50)
     grid = [
-        dict(day=d, slot=h, label=f"{clock(starts[h])}-{clock(starts[h] + 50)}")
-        for d in WEEKDAYS
+        dict(day=d, slot=h, label=f"{clock(starts[h])}-{clock(starts[h] + length)}")
+        for d in (day[:3].title() for day in university().days)
         for h in sorted(starts)
     ]
     sections = []
@@ -624,7 +630,7 @@ def room_list(state, t):
     Matching rooms get the official capacity and category; rooms missing from the list
     are kept and reported, because departmental rooms are an open question."""
     rows = next(iter(t.values()))
-    campus = "Sabancı University"
+    campus = university(state).campus
     named(state["campuses"], campus)
     seen, updated, added = set(), 0, 0
     for i, raw in enumerate(rows, 2):
@@ -653,7 +659,7 @@ def room_list(state, t):
             building=building,
             gap=(old or {}).get("gap", 0),
             equipment=";".join(sorted(equipment)),
-            capacitySource="Sabancı University classroom list",
+            capacitySource=f"{university(state).name} classroom list",
         )
         if old:
             updated += any(old.get(k) != v for k, v in record.items())
@@ -666,6 +672,7 @@ def room_list(state, t):
 
 
 def import_book(state, raw):
+    stamp(state)
     content = base64.b64decode(raw, validate=True)
     if len(content) > 2_000_000:
         raise ValueError("Workbook exceeds the 2 MB upload limit")

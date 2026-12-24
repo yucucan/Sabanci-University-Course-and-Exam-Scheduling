@@ -1,6 +1,7 @@
 """Seven invented universities that differ in their week, hours, campuses, rooms, terms and rules.
 
     python verification/universities.py              writes a summary of each
+    python verification/universities.py --fixture    writes the timetables that the website tests read
     term(name, seed, scale=1.0, kind="feasible")    a website semester, or None if it could not be built
 
 Each university is only data (SPECS): the numbers its planner would enter in a configuration file, and
@@ -14,6 +15,7 @@ that they show what a university nobody tuned for would get.
 """
 
 import json
+import os
 import random
 import sys
 from collections import defaultdict
@@ -195,6 +197,12 @@ def planted(name, seed, scale=1.0, tight=False):
             cell = (a // 60) if a % 60 != 40 else a // 60
             if not any(m["day"] == d and m["a"] < 60 * cell + 100 and 60 * cell < m["b"] for m in staff_at[p["name"]]):
                 p["availability"][f"{d}-{cell}"] = "Unavailable"
+    # What the website's own tables ask for besides.
+    state["faculties"] = [dict(name="Faculty")]
+    state["departments"] = [dict(name=s, abbreviation=s, faculty="Faculty") for s in sorted({c["department"] for c in state["courses"]} | {"Z"})]
+    state["buildings"] = [dict(name=b, campus=c) for b, c in dict(sorted((x["building"], x["campus"]) for x in state["classrooms"])).items()]
+    for i, p in enumerate(state["instructors"]):
+        p.update(faculty="Faculty", department=state["departments"][i % len(state["departments"])]["abbreviation"])
     state["exams"], state["examWindows"], shared = plan_exams(spec, r, courses, rooms)
     state["modelInputs"] = dict(
         university=dict(name=spec["name"], campus=campuses[0], days=[WEEK[d].title() for d in spec["days"]], rules=dict(spec["rules"])),
@@ -227,7 +235,7 @@ def plan_exams(spec, r, courses, rooms):
             if plan is not None:
                 sat[plan].append((w["date"], a, b))
             exams.append(exam(course, size, minutes=length, assistantCount=r.randint(0, 3), date=w["date"], start=w["start"], end=clock(b), classroom=chosen[0], extraRooms=chosen[1:],
-                              **(dict(confirmedGroups=[f"P{plan}"]) if plan is not None else {})))
+                              **(dict(confirmedGroups=f"P{plan}") if plan is not None else {})))
             break
     by_plan = defaultdict(list)
     for course, size, plan in courses:
@@ -279,7 +287,19 @@ def term(name, seed, scale=1.0, kind="feasible"):
     return state, why
 
 
+FIXTURE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "frontend", "src", "test", "universities.json")
+
+
+def fixture():
+    """A small timetable of each open university, for the tests of the website."""
+    return json.dumps({name: planted(name, 1, 0.12) for name in SPECS if name not in HELD_OUT}, ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
 def main():
+    if "--fixture" in sys.argv:
+        with open(FIXTURE, "w", encoding="utf-8") as f:
+            f.write(fixture())
+        return
     from independent.checker import check_courses, check_exams
 
     for name in SPECS:

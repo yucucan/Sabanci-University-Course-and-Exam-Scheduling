@@ -5,6 +5,7 @@ from datetime import date
 from itertools import combinations
 from math import ceil
 
+from university import university
 from workbooks import DAYS, minutes
 
 
@@ -111,6 +112,7 @@ def active_relaxation_labels(kind, settings=None, base_settings=None):
 
 def published_team_caps(state, original=None):
     """Max simultaneous lecture sections of the same course taught by one coded instructor."""
+    uni = university(state)
     from semester import context, parts, section_info, sections, tables
 
     source = original if original is not None else state
@@ -144,7 +146,7 @@ def published_team_caps(state, original=None):
             if not p.get("day") or not p.get("start") or not p.get("end"):
                 continue
             a, b = minutes(p["start"]), minutes(p["end"])
-            for h in range(a, b, 60):
+            for h in range(a, b, uni.block):
                 for staff in info["team"]:
                     slot_counts[(c["code"], staff, p["day"], h)] += 1
     for (ccode, staff, _, _), cnt in slot_counts.items():
@@ -155,10 +157,12 @@ def published_team_caps(state, original=None):
 
 def diagnose_course_gaps(candidate, original=None, settings=None, search_meta=None):
     """Explain why unplaced sections failed and recommend concrete constraint changes to fit all."""
+    uni = university(candidate)
     if original is None:
         original = candidate
     from section_evidence import build_course_evidence
     from semester import (
+        cells_at_40,
         context,
         grid_options,
         meets_within_term,
@@ -172,7 +176,7 @@ def diagnose_course_gaps(candidate, original=None, settings=None, search_meta=No
     ctx = context(candidate)
     _, people, _, rooms = ctx
     options = grid_options(candidate)
-    standard = any(s["start"].endswith(":40") for s in candidate["timeStructure"])
+    standard = cells_at_40(candidate)
     margin = max(0, min(100, float((settings or {}).get("capacityMargin", 0)))) / 100
     types = {t["name"] for t in candidate["classroomTypes"]}
     total_grid_slots = len({(s["day"].upper(), s["start"]) for s in candidate["timeStructure"]}) or 53
@@ -191,7 +195,7 @@ def diagnose_course_gaps(candidate, original=None, settings=None, search_meta=No
         b_len = sum(
             p.get("blocks")
             or (
-                max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+                uni.length(minutes(p["end"]) - minutes(p["start"]))
                 if p.get("end") and p.get("start")
                 else 1
             )
@@ -451,6 +455,7 @@ def audit_course_relaxations(state, original, settings, base_settings=None):
     """Audit exact rule exceptions permitted by active relaxations on `state`."""
     from semester import (
         busy_minutes,
+        cells_at_40,
         context,
         dates_overlap,
         grid_options,
@@ -465,6 +470,7 @@ def audit_course_relaxations(state, original, settings, base_settings=None):
         unavailable,
     )
 
+    uni = university(state)
     rel = normalize_relaxations(settings)
     active = active_relaxation_labels("courses", settings, base_settings)
     ctx = context(state)
@@ -472,7 +478,7 @@ def audit_course_relaxations(state, original, settings, base_settings=None):
     margin = max(0, min(100, float((settings or {}).get("capacityMargin", 0)))) / 100
     types = {r["name"] for r in state["classroomTypes"]}
     grid = grid_options(state)
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     rules = relationship_rules(state)
     travel = travel_times(state)
     grid_labels = {
@@ -581,7 +587,7 @@ def audit_course_relaxations(state, original, settings, base_settings=None):
                     if team and gap < travel.get((event["room"], other["room"]), 0):
                         buckets["Inter-building travel exception"].append(f"{event['name']} & {other['name']}")
                 for r_item in rules:
-                    if rule_broken(event, other, r_item):
+                    if rule_broken(event, other, r_item, uni.order):
                         buckets["Hard course relationship exception"].append(
                             f"{event['name']} & {other['name']} ({r_item[0]})"
                         )
@@ -615,10 +621,11 @@ def audit_course_relaxations(state, original, settings, base_settings=None):
 
 
 def audit_exam_relaxations(state, original, settings, base_settings=None):
-    from semester import DAY, active_on, confirmed_groups, context, exam_rooms, parts, proctors, section_info, sections, tables, unavailable
+    uni = university(state)
+    from semester import DAY, active_on, cells_at_40, confirmed_groups, context, exam_rooms, parts, proctors, section_info, sections, tables, unavailable
 
     active = active_relaxation_labels("exams", settings, base_settings)
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     rooms = {r["code"]: r for r in state["classrooms"]}
     groups = confirmed_groups(state)
     pairs = {
@@ -672,7 +679,7 @@ def audit_exam_relaxations(state, original, settings, base_settings=None):
     for d, exams in daily.items():
         gcounts = Counter(g for e in exams for g in groups.get(label(e), []))
         for g, n in gcounts.items():
-            if n > 2:
+            if n > uni.exams_per_day:
                 buckets["Confirmed group >2 exams/day"].append(f"{g} on {d} ({n} exams)")
         for a, b in combinations(exams, 2):
             if a["start"] < b["end"] and b["start"] < a["end"]:

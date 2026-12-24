@@ -4,7 +4,9 @@ from collections import Counter, defaultdict
 from datetime import date
 from itertools import combinations
 from relaxations import effective_team, normalize_relaxations, published_team_caps
+from university import university
 from semester import (
+    cells_at_40,
     DAY,
     DAYS,
     active_on,
@@ -134,6 +136,7 @@ def verify_courses(state, settings=None, original=None):
     """Hard-rule violations of a timetable. original: the semester the run started from; its
     locked meetings are the ones that must not have moved (without it, the workbook's
     fixed_times table, which later edits on the website do not update)."""
+    uni = university(state)
     rel = normalize_relaxations(settings)
     block_policies = state.get("modelInputs", {}).get("course", {}).get("blockPolicies") or {}
     team_caps = (settings or {}).get("_teamCap") if rel["teamLectures"] else None
@@ -144,7 +147,7 @@ def verify_courses(state, settings=None, original=None):
     margin = (settings or {}).get("capacityMargin", 0) / 100
     types = {r["name"] for r in state["classroomTypes"]}
     grid = grid_options(state)
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     rules = [] if rel["hardRulesToSoft"] else relationship_rules(state, rel)
     travel = {} if rel["hardRulesToSoft"] else travel_times(state)
     lec_counts = {c["code"]: len(c["sections"]) for c in state["courses"] if c.get("scheduleStatus") != "Off"}
@@ -174,7 +177,7 @@ def verify_courses(state, settings=None, original=None):
                 errors.append(section["name"] + " has an incomplete placement")
                 continue
             d, a, b = p["day"], minutes(p["start"]), minutes(p["end"])
-            block_len = p.get("blocks") or max(1, round((b - a + 10) / 60))
+            block_len = p.get("blocks") or uni.length(b - a)
             locked = p.get("lockedSlot")
             if original:
                 before = was.get(section["name"], [])[part_idx : part_idx + 1]
@@ -271,13 +274,13 @@ def verify_courses(state, settings=None, original=None):
                         if (
                             ev_names & r_left
                             and others & r_right
-                            and (DAY.index(d), b) > (DAY.index(other["day"]), other["start"])
+                            and (uni.order(d), b) > (uni.order(other["day"]), other["start"])
                         ):
                             conflict = True
                         if (
                             others & r_left
                             and ev_names & r_right
-                            and (DAY.index(other["day"]), other["end"]) > (DAY.index(d), a)
+                            and (uni.order(other["day"]), other["end"]) > (uni.order(d), a)
                         ):
                             conflict = True
                     elif r_left & ev_names and r_left & others and len(r_left & (ev_names | others)) > 1:
@@ -322,7 +325,7 @@ def verify_courses(state, settings=None, original=None):
                 continue
             for member in event["activeTeam"]:
                 cap_t = (team_caps or {}).get((event["course"], member), 1)
-                for slot_m in range(event["start"], event["end"], 60):
+                for slot_m in range(event["start"], event["end"], uni.block):
                     simul = sum(
                         e["day"] == event["day"]
                         and e["kind"] == "sections"
@@ -374,6 +377,7 @@ def verify_courses(state, settings=None, original=None):
 
 
 def verify_exams(state, settings):
+    uni = university(state)
     rel = normalize_relaxations(settings)
     exam_inputs = state.get("modelInputs", {}).get("exam") or {}
     grading_deadline = (settings or {}).get("gradingDeadline") or exam_inputs.get("gradingDeadline")
@@ -387,7 +391,7 @@ def verify_exams(state, settings):
     def label(e):
         return e.get("sourceExam") or e["course"]
 
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     groups = confirmed_groups(state)
     pairs = {
         frozenset((r["exam_a"], r["exam_b"]))
@@ -472,7 +476,7 @@ def verify_exams(state, settings):
         daily[d].append(e)
     for d, exams in daily.items():
         group_counts = Counter(g for e in exams for g in groups.get(label(e), []))
-        if not rel["examSoftConflicts"] and any(n > 2 for n in group_counts.values()):
+        if not rel["examSoftConflicts"] and any(n > uni.exams_per_day for n in group_counts.values()):
             errors.append(d + " exceeds the daily limit for a confirmed group")
         for a, b in combinations(exams, 2):
             if a["start"] >= b["end"] or b["start"] >= a["end"]:

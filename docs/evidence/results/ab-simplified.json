@@ -1,0 +1,1104 @@
+{
+"commit": "b275e6cec65bd867131896732d9d22be7670d449",
+"command": "verification/ab.py before=/tmp/claude-0/s/318714944556/scratchpad/before now=/tmp/claude-0/s/318714944556/scratchpad/now --only 10,11 --seeds 3 --seconds 10 --jobs 2 --out /tmp/claude-0/s/318714944556/scratchpad/ab1.json",
+"solver": "HiGHS 1.16.0",
+"python": "3.13.18",
+"hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+"date": "2026-12-24",
+"secondsLimit": 10.0,
+"threads": 1,
+"versions": [
+{
+"label": "before",
+"settings": "",
+"commit": "91e94050a4b81e2fecfa1b6a48c45c2aa085947a"
+},
+{
+"label": "now",
+"settings": "",
+"commit": "b275e6cec65bd867131896732d9d22be7670d449"
+}
+],
+"rows": [
+{
+"instance": "100-planted",
+"seed": 1,
+"objective": 14.7,
+"gap": 0.0,
+"seconds": 9.15,
+"memoryMB": 172,
+"version": "before"
+},
+{
+"instance": "100-planted",
+"seed": 1,
+"objective": 14.7,
+"gap": 0.0,
+"seconds": 9.1,
+"memoryMB": 174,
+"version": "now"
+},
+{
+"instance": "101-planted",
+"seed": 1,
+"objective": 29.8,
+"gap": 0.14765100671140935,
+"seconds": 10.5,
+"memoryMB": 265,
+"version": "before"
+},
+{
+"instance": "101-planted",
+"seed": 1,
+"objective": 28.4,
+"gap": 0.10563380281690128,
+"seconds": 10.08,
+"memoryMB": 159,
+"version": "now"
+},
+{
+"instance": "102-planted",
+"seed": 1,
+"objective": 22.11,
+"gap": 0.0,
+"seconds": 8.44,
+"memoryMB": 287,
+"version": "before"
+},
+{
+"instance": "102-planted",
+"seed": 1,
+"objective": 23.26,
+"gap": 0.04944110060189083,
+"seconds": 10.1,
+"memoryMB": 257,
+"version": "now"
+},
+{
+"instance": "103-planted",
+"seed": 1,
+"objective": 70.51,
+"gap": 0.9512125939583038,
+"seconds": 10.17,
+"memoryMB": 338,
+"version": "before"
+},
+{
+"instance": "103-planted",
+"seed": 1,
+"objective": 66.84,
+"gap": 0.2541891083183724,
+"seconds": 10.11,
+"memoryMB": 363,
+"version": "now"
+},
+{
+"instance": "104-planted",
+"seed": 1,
+"objective": 75.67,
+"gap": null,
+"seconds": 10.29,
+"memoryMB": 214,
+"version": "before"
+},
+{
+"instance": "104-planted",
+"seed": 1,
+"objective": 55.17,
+"gap": 0.9695486677542143,
+"seconds": 10.19,
+"memoryMB": 211,
+"version": "now"
+},
+{
+"instance": "105-planted",
+"seed": 1,
+"objective": 54.54,
+"gap": null,
+"seconds": 10.41,
+"memoryMB": 243,
+"version": "before"
+},
+{
+"instance": "105-planted",
+"seed": 1,
+"objective": 57.52,
+"gap": 0.5205146036161333,
+"seconds": 10.26,
+"memoryMB": 216,
+"version": "now"
+},
+{
+"instance": "106-planted",
+"seed": 1,
+"objective": 56.87,
+"gap": null,
+"seconds": 10.65,
+"memoryMB": 286,
+"version": "before"
+},
+{
+"instance": "106-planted",
+"seed": 1,
+"objective": 60.25,
+"gap": 0.9375933609958507,
+"seconds": 10.24,
+"memoryMB": 248,
+"version": "now"
+},
+{
+"instance": "107-planted",
+"seed": 1,
+"objective": 74.84,
+"gap": null,
+"seconds": 10.46,
+"memoryMB": 281,
+"version": "before"
+},
+{
+"instance": "107-planted",
+"seed": 1,
+"objective": 77.44,
+"gap": 0.9080578512396693,
+"seconds": 10.21,
+"memoryMB": 275,
+"version": "now"
+},
+{
+"instance": "108-planted",
+"seed": 1,
+"objective": 36.28,
+"gap": null,
+"seconds": 10.4,
+"memoryMB": 271,
+"version": "before"
+},
+{
+"instance": "108-planted",
+"seed": 1,
+"objective": 43.56,
+"gap": 0.9235537190082646,
+"seconds": 10.3,
+"memoryMB": 229,
+"version": "now"
+},
+{
+"instance": "109-planted",
+"seed": 1,
+"objective": 100.73,
+"gap": null,
+"seconds": 11.09,
+"memoryMB": 310,
+"version": "before"
+},
+{
+"instance": "109-planted",
+"seed": 1,
+"objective": 90.66,
+"gap": 0.9397749834546659,
+"seconds": 11.39,
+"memoryMB": 236,
+"version": "now"
+},
+{
+"instance": "110-planted",
+"seed": 1,
+"objective": 88.73,
+"gap": null,
+"seconds": 10.51,
+"memoryMB": 319,
+"version": "before"
+},
+{
+"instance": "110-planted",
+"seed": 1,
+"objective": 82.14,
+"gap": 0.8890917944971999,
+"seconds": 10.28,
+"memoryMB": 214,
+"version": "now"
+},
+{
+"instance": "111-planted",
+"seed": 1,
+"objective": 128.51,
+"gap": null,
+"seconds": 10.83,
+"memoryMB": 360,
+"version": "before"
+},
+{
+"instance": "111-planted",
+"seed": 1,
+"objective": 172.99,
+"gap": 0.9677438002196658,
+"seconds": 10.46,
+"memoryMB": 251,
+"version": "now"
+},
+{
+"instance": "112-planted",
+"seed": 1,
+"objective": 155.71,
+"gap": null,
+"seconds": 10.62,
+"memoryMB": 351,
+"version": "before"
+},
+{
+"instance": "112-planted",
+"seed": 1,
+"objective": 173.95,
+"gap": 0.9786145444093131,
+"seconds": 10.29,
+"memoryMB": 236,
+"version": "now"
+},
+{
+"instance": "113-planted",
+"seed": 1,
+"objective": 346.2,
+"gap": null,
+"seconds": 10.72,
+"memoryMB": 388,
+"version": "before"
+},
+{
+"instance": "113-planted",
+"seed": 1,
+"objective": 250.85,
+"gap": 0.9889176798883795,
+"seconds": 10.48,
+"memoryMB": 248,
+"version": "now"
+},
+{
+"instance": "114-planted",
+"seed": 1,
+"objective": 255.09,
+"gap": null,
+"seconds": 10.86,
+"memoryMB": 390,
+"version": "before"
+},
+{
+"instance": "114-planted",
+"seed": 1,
+"objective": 221.91,
+"gap": 0.978369609301068,
+"seconds": 10.41,
+"memoryMB": 285,
+"version": "now"
+},
+{
+"instance": "115-planted",
+"seed": 1,
+"objective": 233.33,
+"gap": null,
+"seconds": 11.17,
+"memoryMB": 393,
+"version": "before"
+},
+{
+"instance": "115-planted",
+"seed": 1,
+"objective": 317.37,
+"gap": 0.9766833664177459,
+"seconds": 10.41,
+"memoryMB": 267,
+"version": "now"
+},
+{
+"instance": "116-planted",
+"seed": 1,
+"objective": 260.62,
+"gap": null,
+"seconds": 10.81,
+"memoryMB": 400,
+"version": "before"
+},
+{
+"instance": "116-planted",
+"seed": 1,
+"objective": 257.04,
+"gap": 0.9883286647992531,
+"seconds": 10.37,
+"memoryMB": 262,
+"version": "now"
+},
+{
+"instance": "117-planted",
+"seed": 1,
+"objective": 249.8,
+"gap": null,
+"seconds": 10.85,
+"memoryMB": 423,
+"version": "before"
+},
+{
+"instance": "117-planted",
+"seed": 1,
+"objective": 243.0,
+"gap": 0.9804938271604938,
+"seconds": 10.54,
+"memoryMB": 271,
+"version": "now"
+},
+{
+"instance": "118-planted",
+"seed": 1,
+"objective": 261.74,
+"gap": null,
+"seconds": 10.68,
+"memoryMB": 309,
+"version": "before"
+},
+{
+"instance": "118-planted",
+"seed": 1,
+"objective": 288.07,
+"gap": 0.9677508938799596,
+"seconds": 10.58,
+"memoryMB": 288,
+"version": "now"
+},
+{
+"instance": "119-planted",
+"seed": 1,
+"objective": 299.68,
+"gap": null,
+"seconds": 11.09,
+"memoryMB": 477,
+"version": "before"
+},
+{
+"instance": "119-planted",
+"seed": 1,
+"objective": 377.85,
+"gap": 0.9818446473468307,
+"seconds": 10.58,
+"memoryMB": 301,
+"version": "now"
+},
+{
+"instance": "100-planted",
+"seed": 2,
+"objective": 14.7,
+"gap": 0.0,
+"seconds": 9.39,
+"memoryMB": 172,
+"version": "before"
+},
+{
+"instance": "100-planted",
+"seed": 2,
+"objective": 15.7,
+"gap": 0.06369426751592097,
+"seconds": 10.11,
+"memoryMB": 207,
+"version": "now"
+},
+{
+"instance": "101-planted",
+"seed": 2,
+"objective": 31.9,
+"gap": 0.2037617554858934,
+"seconds": 10.28,
+"memoryMB": 278,
+"version": "before"
+},
+{
+"instance": "101-planted",
+"seed": 2,
+"objective": 27.9,
+"gap": 0.08960573476702369,
+"seconds": 10.13,
+"memoryMB": 153,
+"version": "now"
+},
+{
+"instance": "102-planted",
+"seed": 2,
+"objective": 22.11,
+"gap": 0.0,
+"seconds": 8.42,
+"memoryMB": 181,
+"version": "before"
+},
+{
+"instance": "102-planted",
+"seed": 2,
+"objective": 22.11,
+"gap": 0.0,
+"seconds": 7.17,
+"memoryMB": 178,
+"version": "now"
+},
+{
+"instance": "103-planted",
+"seed": 2,
+"objective": 51.22,
+"gap": 0.02674736431081604,
+"seconds": 10.36,
+"memoryMB": 240,
+"version": "before"
+},
+{
+"instance": "103-planted",
+"seed": 2,
+"objective": 56.54,
+"gap": 0.11832331093031252,
+"seconds": 10.1,
+"memoryMB": 207,
+"version": "now"
+},
+{
+"instance": "104-planted",
+"seed": 2,
+"objective": 56.77,
+"gap": 0.9704069050554871,
+"seconds": 10.18,
+"memoryMB": 264,
+"version": "before"
+},
+{
+"instance": "104-planted",
+"seed": 2,
+"objective": 84.82,
+"gap": 0.9801933506248526,
+"seconds": 10.14,
+"memoryMB": 385,
+"version": "now"
+},
+{
+"instance": "105-planted",
+"seed": 2,
+"objective": 41.65,
+"gap": null,
+"seconds": 10.54,
+"memoryMB": 364,
+"version": "before"
+},
+{
+"instance": "105-planted",
+"seed": 2,
+"objective": 46.28,
+"gap": 0.4040622299049265,
+"seconds": 10.14,
+"memoryMB": 221,
+"version": "now"
+},
+{
+"instance": "106-planted",
+"seed": 2,
+"objective": 41.97,
+"gap": null,
+"seconds": 10.5,
+"memoryMB": 283,
+"version": "before"
+},
+{
+"instance": "106-planted",
+"seed": 2,
+"objective": 60.81,
+"gap": 0.9381680644630818,
+"seconds": 10.2,
+"memoryMB": 218,
+"version": "now"
+},
+{
+"instance": "107-planted",
+"seed": 2,
+"objective": 74.11,
+"gap": null,
+"seconds": 10.4,
+"memoryMB": 253,
+"version": "before"
+},
+{
+"instance": "107-planted",
+"seed": 2,
+"objective": 72.73,
+"gap": 0.9021036711123332,
+"seconds": 10.29,
+"memoryMB": 227,
+"version": "now"
+},
+{
+"instance": "108-planted",
+"seed": 2,
+"objective": 43.04,
+"gap": null,
+"seconds": 10.42,
+"memoryMB": 274,
+"version": "before"
+},
+{
+"instance": "108-planted",
+"seed": 2,
+"objective": 46.15,
+"gap": 0.9278439869989166,
+"seconds": 10.22,
+"memoryMB": 195,
+"version": "now"
+},
+{
+"instance": "109-planted",
+"seed": 2,
+"objective": 101.23,
+"gap": null,
+"seconds": 12.19,
+"memoryMB": 359,
+"version": "before"
+},
+{
+"instance": "109-planted",
+"seed": 2,
+"objective": 83.1,
+"gap": 0.9342960288808665,
+"seconds": 11.76,
+"memoryMB": 231,
+"version": "now"
+},
+{
+"instance": "110-planted",
+"seed": 2,
+"objective": 89.74,
+"gap": null,
+"seconds": 10.51,
+"memoryMB": 423,
+"version": "before"
+},
+{
+"instance": "110-planted",
+"seed": 2,
+"objective": 90.32,
+"gap": 0.8991364038972542,
+"seconds": 10.26,
+"memoryMB": 228,
+"version": "now"
+},
+{
+"instance": "111-planted",
+"seed": 2,
+"objective": 131.71,
+"gap": null,
+"seconds": 10.56,
+"memoryMB": 355,
+"version": "before"
+},
+{
+"instance": "111-planted",
+"seed": 2,
+"objective": 115.69,
+"gap": 0.9517676549399257,
+"seconds": 10.32,
+"memoryMB": 216,
+"version": "now"
+},
+{
+"instance": "112-planted",
+"seed": 2,
+"objective": 190.06,
+"gap": null,
+"seconds": 10.63,
+"memoryMB": 351,
+"version": "before"
+},
+{
+"instance": "112-planted",
+"seed": 2,
+"objective": 186.72,
+"gap": 0.980077120822622,
+"seconds": 10.36,
+"memoryMB": 235,
+"version": "now"
+},
+{
+"instance": "113-planted",
+"seed": 2,
+"objective": 185.45,
+"gap": null,
+"seconds": 10.79,
+"memoryMB": 380,
+"version": "before"
+},
+{
+"instance": "113-planted",
+"seed": 2,
+"objective": 313.7,
+"gap": 0.9911380299649347,
+"seconds": 10.39,
+"memoryMB": 252,
+"version": "now"
+},
+{
+"instance": "114-planted",
+"seed": 2,
+"objective": 230.95,
+"gap": null,
+"seconds": 10.73,
+"memoryMB": 403,
+"version": "before"
+},
+{
+"instance": "114-planted",
+"seed": 2,
+"objective": 272.85,
+"gap": 0.9824079164376031,
+"seconds": 10.36,
+"memoryMB": 250,
+"version": "now"
+},
+{
+"instance": "115-planted",
+"seed": 2,
+"objective": 197.72,
+"gap": null,
+"seconds": 10.72,
+"memoryMB": 394,
+"version": "before"
+},
+{
+"instance": "115-planted",
+"seed": 2,
+"objective": 223.0,
+"gap": 0.9668161434977578,
+"seconds": 10.39,
+"memoryMB": 258,
+"version": "now"
+},
+{
+"instance": "116-planted",
+"seed": 2,
+"objective": 329.58,
+"gap": null,
+"seconds": 10.73,
+"memoryMB": 422,
+"version": "before"
+},
+{
+"instance": "116-planted",
+"seed": 2,
+"objective": 245.95,
+"gap": 0.9878023988615572,
+"seconds": 10.4,
+"memoryMB": 264,
+"version": "now"
+},
+{
+"instance": "117-planted",
+"seed": 2,
+"objective": 358.3,
+"gap": null,
+"seconds": 10.82,
+"memoryMB": 425,
+"version": "before"
+},
+{
+"instance": "117-planted",
+"seed": 2,
+"objective": 422.45,
+"gap": 0.9887797372470115,
+"seconds": 10.4,
+"memoryMB": 286,
+"version": "now"
+},
+{
+"instance": "118-planted",
+"seed": 2,
+"objective": 314.98,
+"gap": 0.9705060638770715,
+"seconds": 10.62,
+"memoryMB": 390,
+"version": "before"
+},
+{
+"instance": "118-planted",
+"seed": 2,
+"objective": 293.41,
+"gap": 0.9683378207968372,
+"seconds": 10.46,
+"memoryMB": 288,
+"version": "now"
+},
+{
+"instance": "119-planted",
+"seed": 2,
+"objective": 497.13,
+"gap": null,
+"seconds": 11.06,
+"memoryMB": 474,
+"version": "before"
+},
+{
+"instance": "119-planted",
+"seed": 2,
+"objective": 347.95,
+"gap": 0.9802845236384538,
+"seconds": 10.52,
+"memoryMB": 288,
+"version": "now"
+},
+{
+"instance": "100-planted",
+"seed": 3,
+"objective": 14.7,
+"gap": 0.0,
+"seconds": 9.36,
+"memoryMB": 172,
+"version": "before"
+},
+{
+"instance": "100-planted",
+"seed": 3,
+"objective": 14.7,
+"gap": 0.0,
+"seconds": 8.89,
+"memoryMB": 169,
+"version": "now"
+},
+{
+"instance": "101-planted",
+"seed": 3,
+"objective": 31.4,
+"gap": 0.1910828025477706,
+"seconds": 10.35,
+"memoryMB": 277,
+"version": "before"
+},
+{
+"instance": "101-planted",
+"seed": 3,
+"objective": 31.9,
+"gap": 0.20376175548589295,
+"seconds": 10.21,
+"memoryMB": 210,
+"version": "now"
+},
+{
+"instance": "102-planted",
+"seed": 3,
+"objective": 22.11,
+"gap": 0.0,
+"seconds": 8.53,
+"memoryMB": 181,
+"version": "before"
+},
+{
+"instance": "102-planted",
+"seed": 3,
+"objective": 22.11,
+"gap": 0.0,
+"seconds": 7.29,
+"memoryMB": 147,
+"version": "now"
+},
+{
+"instance": "103-planted",
+"seed": 3,
+"objective": 52.08,
+"gap": 0.042818740399385505,
+"seconds": 10.14,
+"memoryMB": 255,
+"version": "before"
+},
+{
+"instance": "103-planted",
+"seed": 3,
+"objective": 55.35,
+"gap": 0.09936766034327023,
+"seconds": 10.1,
+"memoryMB": 245,
+"version": "now"
+},
+{
+"instance": "104-planted",
+"seed": 3,
+"objective": 99.37,
+"gap": 0.9830934889805775,
+"seconds": 10.24,
+"memoryMB": 299,
+"version": "before"
+},
+{
+"instance": "104-planted",
+"seed": 3,
+"objective": 79.82,
+"gap": 0.9789526434477573,
+"seconds": 10.17,
+"memoryMB": 220,
+"version": "now"
+},
+{
+"instance": "105-planted",
+"seed": 3,
+"objective": 51.76,
+"gap": null,
+"seconds": 10.41,
+"memoryMB": 253,
+"version": "before"
+},
+{
+"instance": "105-planted",
+"seed": 3,
+"objective": 56.25,
+"gap": 0.5096888888888902,
+"seconds": 10.32,
+"memoryMB": 224,
+"version": "now"
+},
+{
+"instance": "106-planted",
+"seed": 3,
+"objective": 48.21,
+"gap": null,
+"seconds": 10.47,
+"memoryMB": 316,
+"version": "before"
+},
+{
+"instance": "106-planted",
+"seed": 3,
+"objective": 61.21,
+"gap": 0.9385721287371345,
+"seconds": 10.22,
+"memoryMB": 251,
+"version": "now"
+},
+{
+"instance": "107-planted",
+"seed": 3,
+"objective": 82.39,
+"gap": null,
+"seconds": 10.4,
+"memoryMB": 299,
+"version": "before"
+},
+{
+"instance": "107-planted",
+"seed": 3,
+"objective": 95.12,
+"gap": 0.9251471825063078,
+"seconds": 10.24,
+"memoryMB": 260,
+"version": "now"
+},
+{
+"instance": "108-planted",
+"seed": 3,
+"objective": 43.92,
+"gap": null,
+"seconds": 10.45,
+"memoryMB": 455,
+"version": "before"
+},
+{
+"instance": "108-planted",
+"seed": 3,
+"objective": 44.38,
+"gap": 0.9249662009914377,
+"seconds": 10.2,
+"memoryMB": 239,
+"version": "now"
+},
+{
+"instance": "109-planted",
+"seed": 3,
+"objective": 72.84,
+"gap": null,
+"seconds": 11.15,
+"memoryMB": 343,
+"version": "before"
+},
+{
+"instance": "109-planted",
+"seed": 3,
+"objective": 111.42,
+"gap": 0.9509962304792684,
+"seconds": 10.75,
+"memoryMB": 237,
+"version": "now"
+},
+{
+"instance": "110-planted",
+"seed": 3,
+"objective": 93.64,
+"gap": null,
+"seconds": 10.52,
+"memoryMB": 336,
+"version": "before"
+},
+{
+"instance": "110-planted",
+"seed": 3,
+"objective": 81.42,
+"gap": 0.8881110292311472,
+"seconds": 10.27,
+"memoryMB": 213,
+"version": "now"
+},
+{
+"instance": "111-planted",
+"seed": 3,
+"objective": 160.77,
+"gap": null,
+"seconds": 10.56,
+"memoryMB": 325,
+"version": "before"
+},
+{
+"instance": "111-planted",
+"seed": 3,
+"objective": 150.51,
+"gap": 0.9629260514251544,
+"seconds": 10.36,
+"memoryMB": 260,
+"version": "now"
+},
+{
+"instance": "112-planted",
+"seed": 3,
+"objective": 140.92,
+"gap": null,
+"seconds": 10.61,
+"memoryMB": 348,
+"version": "before"
+},
+{
+"instance": "112-planted",
+"seed": 3,
+"objective": 177.23,
+"gap": 0.9790103255656492,
+"seconds": 10.3,
+"memoryMB": 237,
+"version": "now"
+},
+{
+"instance": "113-planted",
+"seed": 3,
+"objective": 289.3,
+"gap": null,
+"seconds": 10.72,
+"memoryMB": 389,
+"version": "before"
+},
+{
+"instance": "113-planted",
+"seed": 3,
+"objective": 222.28,
+"gap": 0.9874932517545437,
+"seconds": 10.33,
+"memoryMB": 255,
+"version": "now"
+},
+{
+"instance": "114-planted",
+"seed": 3,
+"objective": 283.77,
+"gap": null,
+"seconds": 10.71,
+"memoryMB": 404,
+"version": "before"
+},
+{
+"instance": "114-planted",
+"seed": 3,
+"objective": 250.61,
+"gap": 0.9808467339691154,
+"seconds": 10.4,
+"memoryMB": 248,
+"version": "now"
+},
+{
+"instance": "115-planted",
+"seed": 3,
+"objective": 255.86,
+"gap": null,
+"seconds": 10.75,
+"memoryMB": 404,
+"version": "before"
+},
+{
+"instance": "115-planted",
+"seed": 3,
+"objective": 257.96,
+"gap": 0.9713133819196774,
+"seconds": 10.36,
+"memoryMB": 259,
+"version": "now"
+},
+{
+"instance": "116-planted",
+"seed": 3,
+"objective": 258.65,
+"gap": null,
+"seconds": 10.83,
+"memoryMB": 412,
+"version": "before"
+},
+{
+"instance": "116-planted",
+"seed": 3,
+"objective": 278.77,
+"gap": 0.9892384402912795,
+"seconds": 10.4,
+"memoryMB": 296,
+"version": "now"
+},
+{
+"instance": "117-planted",
+"seed": 3,
+"objective": 450.73,
+"gap": null,
+"seconds": 10.83,
+"memoryMB": 459,
+"version": "before"
+},
+{
+"instance": "117-planted",
+"seed": 3,
+"objective": 244.38,
+"gap": 0.9806039774122268,
+"seconds": 10.39,
+"memoryMB": 281,
+"version": "now"
+},
+{
+"instance": "118-planted",
+"seed": 3,
+"objective": 258.82,
+"gap": 0.9641063287226644,
+"seconds": 10.85,
+"memoryMB": 374,
+"version": "before"
+},
+{
+"instance": "118-planted",
+"seed": 3,
+"objective": 292.65,
+"gap": 0.9682555954211516,
+"seconds": 10.52,
+"memoryMB": 287,
+"version": "now"
+},
+{
+"instance": "119-planted",
+"seed": 3,
+"objective": 319.92,
+"gap": null,
+"seconds": 11.07,
+"memoryMB": 476,
+"version": "before"
+},
+{
+"instance": "119-planted",
+"seed": 3,
+"objective": 303.76,
+"gap": 0.9774163813537002,
+"seconds": 10.48,
+"memoryMB": 289,
+"version": "now"
+}
+]
+}

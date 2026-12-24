@@ -7,6 +7,7 @@ import time
 import pulp
 from relaxations import normalize_relaxations
 from semester import (
+    cells_at_40,
     active_on,
     context,
     dates_overlap,
@@ -30,7 +31,7 @@ def course_items(state, original, settings, weights):
     people = ctx[1]
     types = {t["name"] for t in state["classroomTypes"]}
     travel = bool(travel_times(state)) and not rel["hardRulesToSoft"]
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     for (c, k, r), (_, _, prior) in zip(sections(state), sections(original)):
         info = section_info(c, k, r, ctx)
         for n, p in enumerate(parts(r)):
@@ -82,7 +83,7 @@ def course_items(state, original, settings, weights):
 def exam_items(state, original, settings, weights):
     rel = normalize_relaxations(settings)
     rooms = context(state)[3]
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     if tables(state, "exam").get("exam_rooms"):
         rooms = {k: r for k, r in rooms.items() if isinstance(r.get("examCapacity"), int)}
     ctx = context(state)

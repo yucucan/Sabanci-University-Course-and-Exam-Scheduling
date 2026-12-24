@@ -110,6 +110,13 @@ def get_rules(semester, rules=None):
     return out
 
 
+def first_weekday(semester):
+    """The day the university's week begins with: the first readable one of `days`, else Monday (0)."""
+    days = dig(semester, "modelInputs", "university", "days")
+    found = (weekday(d) for d in days) if isinstance(days, list) else ()
+    return next((d for d in found if d is not None), 0)
+
+
 class Settings:
     """Run settings with the relaxations folded in. `s.on("teamLectures")` is a yes/no question."""
 
@@ -176,15 +183,16 @@ class Meeting:
         self.weeks = cls.weeks_on(self.day) if self.ok else None
 
     def week_start(self):
-        return self.day * 1440 + self.start
+        """Minutes since the university's week began."""
+        return (self.day - self.cls.week_begins) % 7 * 1440 + self.start
 
     def week_end(self):
-        return self.day * 1440 + self.end
+        return self.week_start() + self.end - self.start
 
 
 class Class_:
-    def __init__(self, course, raw, kind, uid):
-        self.course, self.raw, self.kind, self.uid = course, raw, kind, uid
+    def __init__(self, course, raw, kind, uid, week_begins=0):
+        self.course, self.raw, self.kind, self.uid, self.week_begins = course, raw, kind, uid, week_begins
         self.code, self.name = text(course.get("code")), text(raw.get("name"))
         self.lecture = kind == "lecture"
         self.type = "lecture" if self.lecture else key(raw.get("activityType")) or key(raw.get("sourceType")) or "lab"
@@ -238,7 +246,7 @@ class Semester:
             self.rooms.setdefault(text(r.get("code")), r)
         self.rooms.pop("", None)
         self._people()
-        self.classes, seen = [], defaultdict(int)
+        self.classes, seen, week_begins = [], defaultdict(int), first_weekday(self.raw)
         for course in rows(self.raw, "courses"):
             if key(course.get("scheduleStatus")) == "off":
                 continue
@@ -247,7 +255,7 @@ class Semester:
                 for r in rows(course, table):
                     uid = (text(course.get("code")), kind, text(r.get("name")))
                     seen[uid] += 1
-                    mine.append(Class_(course, r, kind, uid + (seen[uid],)))
+                    mine.append(Class_(course, r, kind, uid + (seen[uid],), week_begins))
             for c in mine:
                 c.single = sum(o.type == c.type and o.kind == c.kind for o in mine) == 1
             self.classes += mine

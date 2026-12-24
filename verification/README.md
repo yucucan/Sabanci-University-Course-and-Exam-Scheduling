@@ -16,6 +16,13 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `sweep.py` | Plans the same terms with many weights and keeps the settings that nothing else beats. The findings are in [SCORING_REPORT.md](../docs/SCORING_REPORT.md). |
 | `benchmark.py` | Time, model size, gap and memory against the number of sections. |
 | `fuzzing.py` | Random semesters, exam plans and workbooks for [Hypothesis](https://hypothesis.works): rooms and people booked twice, overlapping meetings, few proctors, the first and last hour of the day, empty and single-record tables, names in many scripts. |
+| `run_universities.py` | Runs the invented universities through the website's whole course and exam run, judged by the checker in `independent/`. `--held-out` runs the two that were kept back. |
+| `model_size.py` | Variables, constraints and nonzeros of the course model, by rule. |
+| `same_optimum.py` | Solves 400 small random instances to the proven optimum, to compare two versions of the model. |
+| `ab.py` | Compares versions or settings of the model on medium instances: same seeds, time and one thread. |
+| `mutate.py` | Plants 219 faults in the model, one at a time, and lists those that no test notices. |
+| `test_metamorphic.py` | How the optimum must change when an instance does: new names, one more room, one more rule, other weights. |
+| `test_formulations.py` | Compares a rule of the model with its plain meaning for every occupancy of small cases. |
 | `test_fuzz.py` | Properties that must hold for all of them: both checkers agree, every run gives a valid result, a run that keeps the timetable keeps it, any workbook is read or refused with a reason. |
 | `test_quality.py` | Tests of the quality numbers, worked out by hand, and of what the sweep found wrong in the planners. |
 | `test_verification.py` | Tests of the checker itself, and regression tests for the bugs it found. |

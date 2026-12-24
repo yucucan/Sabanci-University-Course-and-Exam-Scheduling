@@ -387,7 +387,9 @@ def workspace(slots, rooms, sections, days=DAYS, people=None, **extra):
                    equipment="lab" if s["room_req"] == "lab" else "", pattern=s["distribution"], blocks=lengths[0],
                    additionalMeetings=[dict(empty, blocks=n) for n in lengths[1:]], **empty)
         if s["type"] != "lecture":
-            row.update(activityType=s["type"].title(), scheduleType="Weekly", linkedSection="")
+            # As an import stores them: the website knows labs and recitations, a discussion is one of the latter.
+            row.update(activityType="Lab" if s["type"] == "lab" else "Recitation", scheduleType="Weekly", linkedSection="",
+                       **(dict(sourceType="discussion") if s["type"] == "discussion" else {}))
         row.update(s.get("web", {}))
         c["sections" if s["type"] == "lecture" else "labs"].append(row)
     state.update(extra)

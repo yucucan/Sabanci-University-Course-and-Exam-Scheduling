@@ -22,13 +22,12 @@ Bir hoca hiçbir zaman aynı anda iki derste olamaz. Birden fazla kişinin verdi
 bir şubede hocalar "I11;I12" gibi noktalı virgülle yazılır; birleşik şubeler
 veride tek şube olarak girilir (çift kodlu derslerde olduğu gibi).
 
-Kullanım: pip install highspy pandas openpyxl; DATA_FILE'ı yazıp dosyayı çalıştırın.
-DATA_FILE = None iken küçük bir örnek Excel üretilir ve o kullanılır.
+Kullanım: pip install highspy pandas openpyxl; python comet_sighted.py veri.xlsx [sonuç.xlsx]
 """
 
 import math
-import os
 import random
+import sys
 import time
 
 import numpy as np
@@ -37,24 +36,10 @@ import highs_mip as gp
 from highs_mip import GRB
 
 # ---------------------------------------------------------------------------
-# 0. AYARLAR  (Colab'da sadece bu bölümü değiştirmeniz yeterli)
+# 0. AYARLAR  
 # ---------------------------------------------------------------------------
-DATA_FILE = "veri_s1.0.xlsx"         # kendi Excel dosyanız; None = örnek veri kullanılır
-EXAMPLE_VERSION = 12     # örnek veri sürümü (kod geliştikçe artar)
-OUTPUT_FILE = "timetable_result.xlsx"
 KEEP_PUBLISHED = False   # True: "re-plan" modu, yayınlanan programdan sapma cezalı
 DIFF_DAYS = True         # kısıt (2): bir şubenin toplantıları farklı günlerde [TEAM]
-COREQ = True             # kısıt (5): recitation/lab kendi dersinin hiçbir lecture'ıyla çakışmaz
-MAX_GAP = None           # kısıt (2b): toplantılar arası en fazla G gün; None = kapalı [TEAM]
-INSTR_ALL_TYPES = True   # kısıt (3b): hoca kuralları recitation/lab/discussion için de geçerli
-PREREQ = True            # kural (5b): ders ile ön koşulu (zincir dahil) çakışma cezasından muaf [EKİP]
-ORDER = True             # kural (5c): recitation/lab haftanın ilk lecture'ından SONRA (soft;
-                         #   order_required listesindeki derslerde SERT) [EKİP]
-SAME_CODE = True         # kural (5d): aynı ön ekli farklı dersler aynı saatte olmasın (ceza) [EKİP]
-BLOCK_PRACTICE = True    # kural (4a) genişletmesi [ÖNERİ]: bir dersin türündeki TEK recitation/lab/
-                         #   discussion şubesine bloktaki herkes girer; bu yüzden o şube de bloğun
-                         #   tek şubeli lecture'larıyla ve benzerleriyle çakışmaz. False = eski davranış
-SPREAD_SECTIONS = True   # kural (5e): aynı dersin şubeleri farklı saatlerde olsun (ceza) [EKİP]
 TIME_LIMIT = 300         # saniye, her aşama için
 MIP_GAP = 0.001          # %0,1
 THREADS = 0              # çözücünün iş parçacığı sayısı; 0 = kendisi seçer
@@ -96,96 +81,7 @@ DEFAULT_WEIGHTS = {      # belgedeki "Weights" tablosu
 
 
 # ---------------------------------------------------------------------------
-# 1. ÖRNEK VERİ  (tamamen uydurma; sadece modeli denemek için)
-# ---------------------------------------------------------------------------
-def create_example_excel(path):
-    """Belgedeki veri yapısında küçük bir örnek Excel dosyası üretir."""
-    time_grid = pd.DataFrame({"slot": range(10),
-                              "start": [f"{8 + i:02d}:40" for i in range(10)]})
-
-    rooms = pd.DataFrame([
-        # room,     capacity, equipment, building
-        ("FENS-1", 200, "none", "FENS"),
-        ("FASS-1", 120, "none", "FASS"),
-        ("FENS-2",  80, "none", "FENS"),
-        ("FENS-3",  60, "none", "FENS"),
-        ("SBS-1",   50, "none", "SBS"),
-        ("FASS-2",  40, "none", "FASS"),
-        ("FASS-3",  40, "none", "FASS"),
-        ("LAB-1",   30, "lab",  "FENS"),
-        ("LAB-2",   25, "lab",  "FENS"),
-    ], columns=["room", "capacity", "equipment", "building"])
-
-    sections = pd.DataFrame([
-        # section,     course,     type,         instructor, enrollment, room_req, distribution, faculty
-        ("MATH201-0", "MATH 201", "lecture",    "I01", 160, "none", "2+2", "FENS"),
-        ("MATH201-R1", "MATH 201", "recitation", "TA01", 40, "none", "1",   "FENS"),
-        ("MATH201-R2", "MATH 201", "recitation", "TA02", 40, "none", "1",   "FENS"),
-        ("IE301-0",   "IE 301",   "lecture",    "I02",  70, "none", "2+1", "FENS"),
-        ("IE301-R1",  "IE 301",   "recitation", "TA03", 70, "none", "1",   "FENS"),
-        ("IE311-0",   "IE 311",   "lecture",    "I03",  60, "none", "2+1", "FENS"),
-        ("IE311-L1",  "IE 311",   "lab",        "TA04", 25, "lab",  "2",   "FENS"),
-        ("IE311-L2",  "IE 311",   "lab",        "TA05", 25, "lab",  "2",   "FENS"),
-        ("CS201-A",   "CS 201",   "lecture",    "I04",  90, "none", "2+1", "FENS"),
-        ("CS201-B",   "CS 201",   "lecture",    "I05",  90, "none", "2+1", "FENS"),
-        ("CS201-R1",  "CS 201",   "recitation", "TA06", 60, "none", "1",   "FENS"),
-        ("ECON201-0", "ECON 201", "lecture",    "I06", 110, "none", "2+1", "FASS"),
-        ("MGMT201-0", "MGMT 201", "lecture",    "I07",  45, "none", "2+1", "SBS"),
-        ("SPS101-A",  "SPS 101",  "lecture",    "I08", 100, "none", "2+1", "FASS"),
-        ("SPS101-B",  "SPS 101",  "lecture",    "I08", 100, "none", "2+1", "FASS"),
-        ("IE312-0",   "IE 312",   "lecture",    "I10",  55, "none", "2+1", "FENS"),
-        ("NS101-0",   "NS 101",   "lecture",    "I11;I01", 150, "none", "2+1", "FENS"),
-        ("IE412-0",   "IE 412",   "lecture",    "I12",  40, "none", "2+1", "FENS"),
-    ], columns=["section", "course", "type", "instructor", "enrollment",
-                "room_req", "distribution", "faculty"])
-
-    common_hours = pd.DataFrame([("Thu", 4)], columns=["day", "slot"])
-    unavail = pd.DataFrame([("I01", "Fri", h) for h in range(10)] +
-                           [("I03", "Mon", h) for h in range(4)],
-                           columns=["instructor", "day", "slot"])
-    prefs = pd.DataFrame([("I02", d, 0, 10) for d in DAYS] +
-                         [("I06", "Fri", h, 5) for h in range(6, 10)],
-                         columns=["instructor", "day", "slot", "penalty"])
-    fixed = pd.DataFrame([("ECON201-0", 1, "Tue", 2)],
-                         columns=["section", "meeting", "day", "slot"])
-    faculty_hours = pd.DataFrame([("FENS", "Wed", 5)], columns=["faculty", "day", "slot"])
-    blocks = pd.DataFrame([("IE_Y3", "MATH 201"), ("IE_Y3", "IE 301"),
-                           ("IE_Y3", "IE 311"), ("IE_Y3", "CS 201"),
-                           ("ECON_Y2", "ECON 201"), ("ECON_Y2", "MGMT 201"),
-                           ("ECON_Y2", "SPS 101"),
-                           ("CS_Y2", "CS 201"), ("CS_Y2", "SPS 101")], columns=["block", "course"])
-    # Her bloktan, her şubede kaç öğrenci var (şube kaydının bölüm/dönem dağılımı)
-    block_enr = pd.DataFrame([
-        ("IE_Y3", "MATH201-0", 50), ("IE_Y3", "IE301-0", 50), ("IE_Y3", "IE311-0", 50),
-        ("IE_Y3", "CS201-A", 25), ("IE_Y3", "CS201-B", 25),
-        ("ECON_Y2", "ECON201-0", 40), ("ECON_Y2", "MGMT201-0", 40),
-        ("ECON_Y2", "SPS101-A", 20), ("ECON_Y2", "SPS101-B", 20),
-        ("CS_Y2", "CS201-A", 40), ("CS_Y2", "CS201-B", 40),
-        ("CS_Y2", "SPS101-A", 40), ("CS_Y2", "SPS101-B", 40),
-    ], columns=["block", "section", "students"])
-    published = pd.DataFrame(columns=["section", "meeting", "day", "slot", "room"])
-    prerequisites = pd.DataFrame([("IE 312", "IE 311"), ("IE 412", "IE 312")],
-                                 columns=["course", "prerequisite"])
-    order_exceptions = pd.DataFrame(columns=["course"])   # uygulaması önce olan dersler
-    order_required = pd.DataFrame([("IE 301",)], columns=["course"])  # hocası sırayı şart koşan
-    weights = pd.DataFrame(list(DEFAULT_WEIGHTS.items()), columns=["name", "weight"])
-
-    with pd.ExcelWriter(path) as xw:
-        for name, df in [("time_grid", time_grid), ("rooms", rooms), ("sections", sections),
-                         ("common_hours", common_hours),
-                         ("instructor_unavailability", unavail),
-                         ("instructor_preferences", prefs), ("fixed_times", fixed),
-                         ("faculty_hours", faculty_hours), ("academic_blocks", blocks),
-                         ("published_meetings", published), ("weights", weights),
-                         ("prerequisites", prerequisites), ("block_enrollment", block_enr),
-                         ("order_exceptions", order_exceptions),
-                         ("order_required", order_required)]:
-            df.to_excel(xw, sheet_name=name, index=False)
-    print(f"Örnek veri oluşturuldu: {path}")
-
-
-# ---------------------------------------------------------------------------
-# 2. VERİYİ OKUMA
+# VERİYİ OKUMA
 # ---------------------------------------------------------------------------
 def load_data(path):
     """Excel dosyasını okur; bütün sayfalar prepare_data'ya verilir."""
@@ -394,7 +290,8 @@ def prepare_data(xl):
             D["lectures_of_course"].setdefault(D["course"][s], []).append(s)
     # Web sitesinin ek kuralları (prototype/team_model.py doldurur; Excel'de yoktur, hepsi boş kalır):
     #   breaks: bu slot ile bir önceki arasında ders yapılamayan boşluk var (toplantı aşamaz)
-    #   room_closed: derslik -> kapalı (gün, slot)'lar; turnover: dersten sonra boş kalacak slot sayısı
+    #   room_closed: derslik -> kapalı (gün, slot)'lar; turnover: derslik -> her slot için, o slotta biten
+    #   dersten sonra boş kalacak slot sayısı
     #   never: hiçbir hafta karşılaşmayan şube çiftleri; pooled: aynı hocayı paylaşabilen çiftler
     #   at_once: (ders, hoca) -> bu hocanın dersin aynı saatte en çok kaç lecture'ını verebileceği
     #   stay: dışarıda bırakılamayan şubeler; hold: (şube, toplantı) -> değişmeyecek derslik
@@ -406,7 +303,10 @@ def prepare_data(xl):
     site = xl.get("site_rules") or {}
     D["breaks"] = set(site.get("breaks", ()))
     D["room_closed"] = {r: frozenset(site.get("room_closed", {}).get(r, ())) for r in D["rooms"]}
-    D["turnover"] = {r: site.get("turnover", {}).get(r, 0) for r in D["rooms"]}
+    D["turnover"] = {r: site.get("turnover", {}).get(r, ()) for r in D["rooms"]}
+    # sites: derslik -> yerleşke/bina grubu; near: (grup, grup) -> aralarında yol süresine yetmeyen
+    # (biten slot, başlayan slot) çiftleri. Bir hoca bu iki yerde art arda ders veremez.
+    D["sites"], D["near"] = dict(site.get("sites", {})), {k: frozenset(v) for k, v in site.get("near", {}).items()}
     D["never"] = set(site.get("never", ()))
     D["not_held"] = set(site.get("not_held", ()))
     D["pooled"] = set(site.get("pooled", ()))
@@ -432,8 +332,8 @@ def prepare_data(xl):
     # toplantıların derslikleri tek başına bir sınıftır)
     held = set(D["hold"].values())
     D["class_of"] = {r: (D["cap"][r], D["eq"][r]) + (
-        (tuple(sorted(D["room_closed"][r])), D["turnover"][r]) if D["room_closed"][r] or D["turnover"][r] or r in held
-        else ()) + ((r,) if r in held else ())
+        (tuple(sorted(D["room_closed"][r])), D["turnover"][r], D["sites"].get(r, 0))
+        if D["room_closed"][r] or D["turnover"][r] or D["near"] or r in held else ()) + ((r,) if r in held else ())
                      for r in D["rooms"]}
     D["classes"] = sorted(set(D["class_of"].values()))
     D["class_rooms"] = {c: [r for r in D["rooms"] if D["class_of"][r] == c] for c in D["classes"]}
@@ -512,18 +412,13 @@ def warn_prereq_in_block(D):
                           f"veri kontrol edilmeli.")
 
 
-def instructor_rule_applies(D, s):
-    """Kısıt (3) ve müsaitlik bu şubeye uygulanır mı? (3b açıksa her tür)"""
-    return D["type"][s] == LECTURE or INSTR_ALL_TYPES
-
-
 def warn_published_conflicts(D):
     """Yayınlanan programda aynı anda iki derste görünen hocaları listeler.
     Model bunlara izin vermez; bu satırlar veri düzeltmesi gerektirir:
     ya şubeler birleşik (tek şube yapılmalı) ya da hoca yanlış/eksik yazılmış."""
     busy, found = {}, set()
     for (s, k), (d, t, _) in D["pub"].items():
-        if s not in D["type"] or k >= len(D["K"][s]) or not instructor_rule_applies(D, s):
+        if s not in D["type"] or k >= len(D["K"][s]):
             continue
         for i in D["instrs"][s]:
             for h in range(t, t + D["K"][s][k]):
@@ -671,8 +566,13 @@ def _finite_gap(gap):
 
 
 # ---------------------------------------------------------------------------
-# 3. STAGE 1: GÜN VE BAŞLANGIÇ SAATİ
+# STAGE 1: GÜN VE BAŞLANGIÇ SAATİ
 # ---------------------------------------------------------------------------
+def room_slots(c, t, length):
+    """t'de başlayan toplantının c sınıfından bir dersliği tuttuğu slotlar (sonraki boşluk dahil)."""
+    return range(t, t + length + (c[3][t + length - 1] if len(c) > 3 and c[3] else 0))
+
+
 def open_class(D, c, d, hours):
     """c sınıfının derslikleri d günü bu saatlerin hepsinde açık mı?"""
     closed = D["closed_in"][c]
@@ -710,7 +610,7 @@ def allowed_starts(D):
                     if D["compatible_classes"][s] and not any(
                             open_class(D, c, d, hs) for c in D["compatible_classes"][s]):
                         continue                                   # uygun dersliklerin hepsi kapalı
-                    if instructor_rule_applies(D, s) and any(
+                    if any(
                             (i, d, h) in D["U"] for i in D["instrs"][s] for h in hs):
                         continue                                   # hoca müsait değil (R4, 3b)
                     if (s, k) in D["F"] and D["F"][(s, k)] != (d, t):
@@ -741,19 +641,18 @@ def find_start(D):
 
 def block_singles(D, courses):
     """Bloktaki her öğrencinin girmek zorunda olduğu şubeler: tek lecture şubeli derslerin
-    lecture'ı ve (BLOCK_PRACTICE açıksa) bir dersin kendi türündeki TEK recitation/lab/
+    lecture'ı ve bir dersin kendi türündeki TEK recitation/lab/
     discussion şubesi. Kural (4a) bunları birbirinden ayırır."""
     out = []
     for c in courses:
         lecs = D["lectures_of_course"].get(c, [])
         if len(lecs) == 1 and not D["gone"].get((c, LECTURE)):
             out.append(lecs[0])
-        if BLOCK_PRACTICE:
-            by_type = {}
-            for s in D["S"]:
-                if D["course"][s] == c and D["type"][s] != LECTURE:
-                    by_type.setdefault(D["type"][s], []).append(s)
-            out += [v[0] for t, v in by_type.items() if len(v) == 1 and not D["gone"].get((c, t))]
+        by_type = {}
+        for s in D["S"]:
+            if D["course"][s] == c and D["type"][s] != LECTURE:
+                by_type.setdefault(D["type"][s], []).append(s)
+        out += [v[0] for t, v in by_type.items() if len(v) == 1 and not D["gone"].get((c, t))]
     return out
 
 
@@ -830,6 +729,39 @@ def seated(D, whole, start_of):
         whole.discard(min(bad))
 
 
+def pairs_together(m, here, counts, exempt, most, where):
+    """counts içindeki çiftlerden kaçı aynı anda derste (here: şube -> derste mi, 0 ya da 1).
+
+    Bir saatte N ders varsa çakışan çift sayısı N(N-1)/2'dir; tamsayı N'de bu sayı, k = 1, 2, ... için
+    kN - k(k+1)/2 doğrularının en büyüğüdür. Böylece her çift için bir değişken yerine tek değişken yeter.
+    Sayılmayacak çiftler (exempt) gerçekten birlikteyse düşülür; onlar çoksa çiftler tek tek sayılır.
+    most: aynı anda en fazla kaç ders olabilir (derslik sayısı)."""
+    if len(counts) <= 2 * len(exempt):
+        single = []
+        for i, j in counts:
+            single.append(m.addVar(name=f"both[{i},{j}]{where}"))
+            m.addConstr(single[-1] >= here[i] + here[j] - 1, name=f"both[{i},{j}]{where}")
+        return gp.quicksum(single)
+    total = gp.quicksum(here.values())
+    if len(here) > 2:      # yalnızca satırları kısaltır
+        hour = m.addVar(name="hour" + where)
+        m.addConstr(hour >= total, name="hour" + where)
+        total = hour
+    pairs = m.addVar(name="pairs" + where)
+    for k in range(1, min(len(here), most)):
+        m.addConstr(pairs >= k * total - k * (k + 1) / 2, name="pairs" + where)
+    if not exempt:
+        return pairs
+    apart = []      # 1: bu çift o saatte birlikte değil
+    for i, j in exempt:
+        apart.append(m.addVar(name=f"apart[{i},{j}]{where}"))
+        m.addConstr(apart[-1] >= 1 - here[i], name="apart" + where)
+        m.addConstr(apart[-1] >= 1 - here[j], name="apart" + where)
+    counted = m.addVar(name="counted" + where)
+    m.addConstr(counted >= pairs - len(exempt) + gp.quicksum(apart), name="counted" + where)
+    return counted
+
+
 def solve_stage1(D):
     n, w = D["n_slots"], D["w"]
     S, K = D["S"], D["K"]
@@ -879,19 +811,18 @@ def solve_stage1(D):
         by_sk.setdefault(key[:2], []).append(key)
 
     # Model kurulmadan önce, çünkü tam dönemde kurulum uzun sürer.
-    if ORDER:
-        # Sert sıra kuralını (order_required) bozan öneriler atılır; o toplantıları çözücü yerleştirir.
-        T_of = lambda d, t: DAYS.index(d) * n + t
-        for c in D["order_req"] - D["order_exc"]:
-            lecs = D["lectures_of_course"].get(c, [])
-            for r in S:
-                if D["course"][r] != c or D["type"][r] not in ("recitation", "lab"):
-                    continue
-                for k in range(len(K[r])):
-                    if (r, k) in hint and not all(
-                            any((l, j) in hint and T_of(*hint[(l, j)][:2]) + K[l][j] <= T_of(*hint[(r, k)][:2])
-                                for j in range(len(K[l]))) for l in lecs):
-                        del hint[(r, k)]
+    # Sert sıra kuralını (order_required) bozan öneriler atılır; o toplantıları çözücü yerleştirir.
+    T_of = lambda d, t: DAYS.index(d) * n + t
+    for c in D["order_req"] - D["order_exc"]:
+        lecs = D["lectures_of_course"].get(c, [])
+        for r in S:
+            if D["course"][r] != c or D["type"][r] not in ("recitation", "lab"):
+                continue
+            for k in range(len(K[r])):
+                if (r, k) in hint and not all(
+                        any((l, j) in hint and T_of(*hint[(l, j)][:2]) + K[l][j] <= T_of(*hint[(r, k)][:2])
+                            for j in range(len(K[l]))) for l in lecs):
+                    del hint[(r, k)]
     # Öneriyi derslik sınıflarına dağıt: önce önerilen dersliğin sınıfı, sonra en küçük uygun
     # sınıf; (6') sınıf kapasitesini aşacak öneri atılır.
     # Sert kuralları (hoca, blok, ders-lab çakışması, aynı gün) bozan öneriler de atılır:
@@ -909,6 +840,15 @@ def solve_stage1(D):
             related.setdefault(s, []).append(rule)
 
     dropped = {}
+    going = {}     # (hoca, gün) -> [(şube, ilk slot, son slot, yer)]: yerler arası yol süresi için
+
+    def too_far(s, d, t, L, c):
+        """Hocalarından biri bu yere, o günkü başka bir dersinden zamanında yetişemez mi?"""
+        if not D["near"]:
+            return False
+        return any(r != s and here != c[4] and meet(D, s, r) and (
+                       (b, t) if b < t else (t + L - 1, a)) in D["near"].get((min(here, c[4]), max(here, c[4])), ())
+                   for i in D["instrs"][s] for r, a, b, here in going.get((i, d), ()))
 
     def breaks_relation(s, k, d, t):
         """Sitenin adlandırılmış kuralları, yeri belli olan öteki şubelerle birlikte (model: 5w)."""
@@ -928,7 +868,7 @@ def solve_stage1(D):
 
     def too_long_a_day(s, k, d):
         for i in D["instrs"][s]:
-            if i not in D["daily_max"] or not instructor_rule_applies(D, s):
+            if i not in D["daily_max"]:
                 continue
             day = day_of.get((i, d), []) + [(s, D["lesson"][K[s][k]])]
             if any(sum(length for r, length in day if r == q or meet(D, r, q)) > D["daily_max"][i] for q, _ in day):
@@ -944,11 +884,11 @@ def solve_stage1(D):
         why = None
         if any(("sec", s, d, h) in busy for h in hours) or (DIFF_DAYS and ("day", s, d) in busy):
             why = "aynı şube"
-        elif instructor_rule_applies(D, s) and any(teacher_taken(s, i, d, h) for i in D["instrs"][s] for h in hours):
+        elif any(teacher_taken(s, i, d, h) for i in D["instrs"][s] for h in hours):
             why = "hoca"
         elif any(meet(D, s, r) for b in single_in.get(s, ()) for h in hours for r in at_hour.get(("blk", b, d, h), ())):
             why = "blok"
-        elif COREQ and any(meet(D, s, r) for h in hours for r in at_hour.get(
+        elif any(meet(D, s, r) for h in hours for r in at_hour.get(
                 ("lec" if D["type"][s] != LECTURE else "prac", D["course"][s], d, h), ())):
             why = "lecture-lab"
         elif too_long_a_day(s, k, d):
@@ -959,16 +899,18 @@ def solve_stage1(D):
             dropped[why] = dropped.get(why, 0) + 1
         return why is not None
 
-    def take(s, k, d, t):
+    def take(s, k, d, t, c):
+        if D["near"]:
+            for i in D["instrs"][s]:
+                going.setdefault((i, d), []).append((s, t, t + K[s][k] - 1, c[4]))
         busy.add(("day", s, d))
         placed_at.setdefault(s, {})[k] = (d, t)
-        for i in D["daily_max"].keys() & set(D["instrs"][s]) if instructor_rule_applies(D, s) else ():
+        for i in D["daily_max"].keys() & set(D["instrs"][s]):
             day_of.setdefault((i, d), []).append((s, D["lesson"][K[s][k]]))
         for h in range(t, t + K[s][k]):
             busy.add(("sec", s, d, h))
-            if instructor_rule_applies(D, s):
-                for i in D["instrs"][s]:
-                    teaching.setdefault((i, d, h), []).append(s)
+            for i in D["instrs"][s]:
+                teaching.setdefault((i, d, h), []).append(s)
             for b in single_in.get(s, ()):
                 at_hour.setdefault(("blk", b, d, h), []).append(s)
             at_hour.setdefault(("lec" if D["type"][s] == LECTURE else "prac", D["course"][s], d, h), []).append(s)
@@ -981,11 +923,11 @@ def solve_stage1(D):
         keys.sort(key=lambda key: key[4] != D["class_of"].get(room))
         for key in keys:
             _, _, d, t, c = key
-            hours = [(c, d, h) for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0))]
-            if all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
+            hours = [(c, d, h) for h in room_slots(c, t, K[s][k])]
+            if all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours) and not too_far(s, d, t, K[s][k], c):
                 for ch in hours:
                     used[ch] = used.get(ch, 0) + 1
-                take(s, k, d, t)
+                take(s, k, d, t, c)
                 start_of[(s, k)] = key
                 break
     if hint and not LEAVE_OUT:
@@ -1002,11 +944,12 @@ def solve_stage1(D):
                     continue
                 for key in sorted(by_sk.get((s, k), []), key=lambda key: cost(*key)):
                     _, _, d, t, c = key
-                    hours = [(c, d, h) for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0))]
-                    if not taken(s, k, d, t) and all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
+                    hours = [(c, d, h) for h in room_slots(c, t, K[s][k])]
+                    if (all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours)
+                            and not too_far(s, d, t, K[s][k], c) and not taken(s, k, d, t)):
                         for ch in hours:
                             used[ch] = used.get(ch, 0) + 1
-                        take(s, k, d, t)
+                        take(s, k, d, t, c)
                         places[(s, k)] = key
                         break
                 else:
@@ -1047,7 +990,7 @@ def solve_stage1(D):
     for key in xkeys:
         s, k, d, t, c = key
         # c sınıfında d/h'de kaç ders (ders arası boşluk isteyen dersliklerde boşluk dahil)
-        for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0)):
+        for h in room_slots(c, t, K[s][k]):
             cls_occ.setdefault((c, d, h), []).append(x[key])
 
     def OCC(s, d, h):
@@ -1077,26 +1020,12 @@ def solve_stage1(D):
             if len(K[s]) > 1 and len(terms) > 1:
                 m.addConstr(gp.quicksum(terms) <= 1, name=f"diffday[{s},{d}]")
 
-    # (2b) Bir şubenin toplantıları en fazla G gün arayla [TEAM]
-    if MAX_GAP is not None:
-        day_idx = {d: i for i, d in enumerate(DAYS)}
-        for s in S:
-            if len(K[s]) < 2:
-                continue
-            dayexpr = {k: gp.quicksum(day_idx[key[2]] * z[key] for key in by_st.get((s, k), []))
-                       for k in range(len(K[s]))}
-            for k in range(len(K[s])):
-                for k2 in range(k + 1, len(K[s])):
-                    m.addConstr(dayexpr[k] - dayexpr[k2] <= MAX_GAP, name=f"gapA[{s},{k},{k2}]")
-                    m.addConstr(dayexpr[k2] - dayexpr[k] <= MAX_GAP, name=f"gapB[{s},{k},{k2}]")
-
     # (3) Bir hoca aynı anda tek derste (R3) - istisnasız (belgedeki I_ex yok)
-    # (3b) INSTR_ALL_TYPES açıksa recitation/lab/discussion hocaları da dahil
+    # (3b) Recitation/lab/discussion hocaları da dahil
     lec_of = {}
     for s in S:
-        if instructor_rule_applies(D, s):
-            for i in D["instrs"][s]:
-                lec_of.setdefault(i, []).append(s)
+        for i in D["instrs"][s]:
+            lec_of.setdefault(i, []).append(s)
     by_skd = {}
     if D["daily_max"] or D["relations"]:
         for key in z:
@@ -1120,6 +1049,37 @@ def solve_stage1(D):
                     here = gp.quicksum(v for k in range(len(K[s])) for v in by_skd.get((s, k, d), []))
                     m.addConstr(taught[s] + gp.quicksum(taught[r] for r in others) <= most + slack * (1 - here),
                                 name=f"daily[{i},{d},{s}]")
+
+    # (3c) Yerleşke ve binalar arası yol (web sitesi): bir hocanın iki dersi arasında yol süresi kadar
+    # ara yoksa ikisi farklı yerde olamaz. İkisi de o günün aynı haftasında yapılan dersler için.
+    if D["near"]:
+        there = {}      # (hoca, gün, slot, yer) -> [(şube, x)]
+        busy_staff = {i: secs for i, secs in lec_of.items() if len(secs) > 1}
+        for key in xkeys:
+            s, k, d, t, c = key
+            for i in D["instrs"][s]:
+                if s in busy_staff.get(i, ()):
+                    for h in range(t, t + K[s][k]):
+                        there.setdefault((i, d, h, c[4]), []).append((s, x[key]))
+        for i, secs in busy_staff.items():
+            alone = all(meet(D, a, b, "hoca") for j, a in enumerate(secs) for b in secs[j + 1:]) and not any(
+                i == person for _, person in D["at_once"])
+            for (p, q), pairs in D["near"].items():
+                for d in DAYS:
+                    for h1, h2 in pairs:
+                        for one, two in ((p, q), (q, p)):
+                            first, then = there.get((i, d, h1, one)), there.get((i, d, h2, two))
+                            if not first or not then or len({s for s, _ in first + then}) < 2:
+                                continue
+                            name = f"travel[{i},{d},{h1},{h2},{one}]"
+                            if alone:      # aynı anda tek derste olduğu için toplamlar en çok 1'dir
+                                m.addConstr(gp.quicksum(v for _, v in first + then) <= 1, name=name)
+                                continue
+                            for a in dict.fromkeys(s for s, _ in first):
+                                for b in dict.fromkeys(s for s, _ in then):
+                                    if a != b and meet(D, a, b):
+                                        m.addConstr(gp.quicksum([v for s, v in first if s == a] + [v for s, v in then if s == b]) <= 1,
+                                                    name=name + f"[{a},{b}]")
 
     for (crs, i), most in D["at_once"].items():      # web sitesi: ortak verilen paralel lecture sayısı
         secs = [s for s in D["lectures_of_course"].get(crs, []) if i in D["instrs"][s]]
@@ -1181,12 +1141,10 @@ def solve_stage1(D):
                     for a in lec[P]:
                         free = {}
                         for r in lec[Q]:
-                            free[r] = 1 - clash_var(a, r)
-                            if LEAVE_OUT:      # dışarıda kalan şubenin koltuğu yoktur
-                                lost = m.addVar(lb=0, ub=1, name=f"lost[{b},{a},{r}]")
-                                m.addConstr(lost >= 1 - free[r], name=f"lostA[{b},{a},{r}]")
-                                m.addConstr(lost >= 0 + out[r], name=f"lostB[{b},{a},{r}]")
-                                free[r] = 1 - lost
+                            clash = clash_var(a, r)
+                            if LEAVE_OUT and type(clash) is not int:     # dışarıda kalan şubenin koltuğu yoktur
+                                m.addConstr(clash >= out[r], name=f"lost[{b},{a},{r}]")
+                            free[r] = 1 - (out[r] if type(clash) is int else clash)
                         m.addConstr(
                             gp.quicksum(D["nb"][(b, r)] * free[r] for r in lec[Q])
                             >= D["nb"][(b, a)] * (held - out[a]), name=f"seats[{b},{a},{Q}]")
@@ -1219,16 +1177,25 @@ def solve_stage1(D):
     # (5) Recitation/lab/discussion kendi dersinin HİÇBİR lecture şubesiyle çakışmaz
     # [EKİP KARARI: çok lecture'lı dersler de dahil]. Böylece her lecture şubesinin
     # öğrencisi her recitation/lab şubesine gidebilir.
-    if COREQ:
-        for c, lecs in D["lectures_of_course"].items():
-            for l in lecs:
-                for r in S:
-                    if D["course"][r] == c and D["type"][r] != LECTURE and meet(D, r, l):
-                        for d in DAYS:
-                            for h in range(n):
-                                if (r, d, h) in occ and (l, d, h) in occ:
-                                    m.addConstr(OCC(r, d, h) + OCC(l, d, h) <= 1,
-                                                name=f"coreq[{r},{l},{d},{h}]")
+    for c, lecs in D["lectures_of_course"].items():
+        others = [r for r in S if D["course"][r] == c and D["type"][r] != LECTURE]
+        # Çift başına bir satır yerine: "dersin bir lecture'ı var" (en az her birinin değeri) ile her uygulama arasında.
+        merge = len(lecs) * len(others) > len(lecs) + len(others) and all(meet(D, r, l) for r in others for l in lecs)
+        for d in DAYS:
+            for h in range(n):
+                on = [l for l in lecs if (l, d, h) in occ]
+                here = [r for r in others if (r, d, h) in occ]
+                if merge and on and here:
+                    some = m.addVar(ub=1, name=f"theory[{c},{d},{h}]")
+                    for l in on:
+                        m.addConstr(some >= OCC(l, d, h), name=f"coreq[{l},{d},{h}]")
+                    for r in here:
+                        m.addConstr(OCC(r, d, h) + some <= 1, name=f"coreq[{r},{d},{h}]")
+                    continue
+                for r in here:
+                    for l in on:
+                        if meet(D, r, l):
+                            m.addConstr(OCC(r, d, h) + OCC(l, d, h) <= 1, name=f"coreq[{r},{l},{d},{h}]")
 
     # (5w) Web sitesinin adlandırılmış kuralları ve blok politikaları; boşsa hiçbir şey eklenmez.
     for (rule, a, b) in D["relations"]:
@@ -1270,31 +1237,25 @@ def solve_stage1(D):
     # (5b) Ders ile ön koşulu (zincir dahil) aynı saatte olabilir: ödül YOK, sadece
     # çakışma cezalarından (5d) muaf. Model onları aynı saate çekmez; aynı saatte
     # olmaları ancak başka bir faydası varsa seçilir. [EKİP KARARI]
-    prereq_set = D["prereq_set"] if PREREQ else set()
+    prereq_set = D["prereq_set"]
 
     # (5d) Aynı ön ekli (aynı bölüm kodlu) farklı dersler aynı saatte olmasın (soft, ceza)
     # [EKİP KARARI]. Ön koşul çiftleri hariç (5b: muaf).
-    # q[i,j,d,h] >= 1 ancak ikisi de o saatte derste ise; her ortak slot cezalı.
-    q = {}
-    if SAME_CODE:
-        by_subject = {}
-        for s in S:
-            if D["type"][s] == LECTURE:
-                by_subject.setdefault(str(D["course"][s]).split()[0], []).append(s)
-        for subj, secs in by_subject.items():
-            for a in range(len(secs)):
-                for b in range(a + 1, len(secs)):
-                    i, j = secs[a], secs[b]
-                    ci, cj = D["course"][i], D["course"][j]
-                    if ci == cj or frozenset((ci, cj)) in prereq_set:
-                        continue          # aynı dersin şubeleri ya da ön koşul çifti
-                    for d in DAYS:
-                        for h in range(n):
-                            if (i, d, h) in occ and (j, d, h) in occ:
-                                v = m.addVar(lb=0, name=f"q[{i},{j},{d},{h}]")
-                                m.addConstr(v >= OCC(i, d, h) + OCC(j, d, h) - 1)
-                                q[(i, j, d, h)] = v
-        extra_obj += w["samecode"] * gp.quicksum(q.values())
+    by_subject = {}
+    for s in S:
+        if D["type"][s] == LECTURE:
+            by_subject.setdefault(str(D["course"][s]).split()[0], []).append(s)
+    for subj, secs in by_subject.items():
+        exempt, counts = [], []
+        for a, i in enumerate(secs):
+            for j in secs[a + 1:]:
+                ci, cj = D["course"][i], D["course"][j]
+                (exempt if ci == cj or frozenset((ci, cj)) in prereq_set else counts).append((i, j))
+        for d in DAYS:
+            for h in range(n):
+                here = {s: OCC(s, d, h) for s in secs if (s, d, h) in occ}
+                both = lambda pairs: [(i, j) for i, j in pairs if i in here and j in here]
+                extra_obj += w["samecode"] * pairs_together(m, here, both(counts), both(exempt), len(D["rooms"]), f"[{subj},{d},{h}]")
 
     # Yumuşak bloklar (soft_blocks): (4a) ile aynı şubeler, ama çakışma yasak değil;
     # o saatteki her FAZLA zorunlu şube weight/100 x w["soft_block"] ile cezalı.
@@ -1315,22 +1276,21 @@ def solve_stage1(D):
     # Gruplar: (ders, tür) -> örn. CS 201'in lecture'ları, MATH 201'in recitation'ları.
     # e[grup,d,h] >= (o saatteki şube sayısı) - 1 : her FAZLA şube cezalı.
     e = {}
-    if SPREAD_SECTIONS:
-        groups = {}
-        for s in S:
-            groups.setdefault((D["course"][s], D["type"][s]), []).append(s)
-        for (crs, typ), secs in groups.items():
-            if len(secs) < 2:
-                continue
-            weight = w["spread_lec"] if typ == LECTURE else w["spread_other"]
-            for d in DAYS:
-                for h in range(n):
-                    terms = [v for s in secs for v in occ.get((s, d, h), [])]
-                    if len(terms) > 1:
-                        v = m.addVar(lb=0, name=f"e[{crs},{typ},{d},{h}]")
-                        m.addConstr(v >= gp.quicksum(terms) - 1)
-                        e[(crs, typ, d, h)] = v
-                        extra_obj += weight * v
+    groups = {}
+    for s in S:
+        groups.setdefault((D["course"][s], D["type"][s]), []).append(s)
+    for (crs, typ), secs in groups.items():
+        if len(secs) < 2:
+            continue
+        weight = w["spread_lec"] if typ == LECTURE else w["spread_other"]
+        for d in DAYS:
+            for h in range(n):
+                terms = [v for s in secs for v in occ.get((s, d, h), [])]
+                if len(terms) > 1:
+                    v = m.addVar(lb=0, name=f"e[{crs},{typ},{d},{h}]")
+                    m.addConstr(v >= gp.quicksum(terms) - 1)
+                    e[(crs, typ, d, h)] = v
+                    extra_obj += weight * v
 
     # (5c) Önce teori, sonra uygulama [EKİP KARARI]. Haftayı tek bir zaman çizgisi
     # sayıyoruz: tau(gün, slot) = gün_sırası * n + slot. Bir recitation/lab toplantısı
@@ -1340,53 +1300,52 @@ def solve_stage1(D):
     #   g[r,l] >= x[r başlar tau'da] - bitmis[l](tau)   ->   g = 1 ise sıra bozuk
     # Normal derslerde g cezalı (soft); order_required listesindeki derslerde g = 0 (sert).
     g = {}
-    if ORDER:
-        tau = lambda d, t: DAYS.index(d) * n + t
-        horizon = len(DAYS) * n
+    tau = lambda d, t: DAYS.index(d) * n + t
+    horizon = len(DAYS) * n
 
-        # done[l][T] = l'nin T anına kadar biten toplantı sayısı. Her T için bütün x'leri
-        # yeniden toplamak yerine birikimli bir zincirle tanımlanır:
-        #   done[l][T] = done[l][T-1] + (tam T anında biten seçenekler)
-        # Matematiksel olarak eski "finished_by" toplamıyla aynıdır, ama her x yalnızca
-        # bir kısıtta yer alır; büyük veride (ör. veri_s1.0) model yüz milyonlarca sıfır
-        # olmayan katsayıdan kurtulur ve belleğe sığar.
-        done = {}
+    # done[l][T] = l'nin T anına kadar biten toplantı sayısı. Her T için bütün x'leri
+    # yeniden toplamak yerine birikimli bir zincirle tanımlanır:
+    #   done[l][T] = done[l][T-1] + (tam T anında biten seçenekler)
+    # Matematiksel olarak eski "finished_by" toplamıyla aynıdır, ama her x yalnızca
+    # bir kısıtta yer alır; büyük veride (ör. veri_s1.0) model yüz milyonlarca sıfır
+    # olmayan katsayıdan kurtulur ve belleğe sığar.
+    done = {}
 
-        def finished(l):
-            if l not in done:
-                ends = {}
-                for k in range(len(K[l])):
-                    for key in by_st.get((l, k), []):
-                        ends.setdefault(tau(key[2], key[3]) + K[l][k], []).append(z[key])
-                chain = [m.addVar(name=f"done[{l}][{T}]", group=l) for T in range(horizon + 1)]
-                m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")
-                for T in range(1, horizon + 1):
-                    m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])),
-                                name=f"done[{l},{T}]")
-                done[l] = chain
-            return done[l]
+    def finished(l):
+        if l not in done:
+            ends = {}
+            for k in range(len(K[l])):
+                for key in by_st.get((l, k), []):
+                    ends.setdefault(tau(key[2], key[3]) + K[l][k], []).append(z[key])
+            chain = [m.addVar(name=f"done[{l}][{T}]", group=l) for T in range(horizon + 1)]
+            m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")
+            for T in range(1, horizon + 1):
+                m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])),
+                            name=f"done[{l},{T}]")
+            done[l] = chain
+        return done[l]
 
-        for c, lecs in D["lectures_of_course"].items():
-            if c in D["order_exc"]:
-                continue
-            practice = [s for s in S if D["course"][s] == c and D["type"][s] in ("recitation", "lab")]
-            hard = c in D["order_req"]
-            for r in practice:
-                # r'nin T anında başlayan toplantısı (en fazla bir tane: toplantılar üst üste binmez)
-                starts_at = {}
-                for k in range(len(K[r])):
-                    for key in by_st.get((r, k), []):
-                        starts_at.setdefault(tau(key[2], key[3]), []).append(z[key])
-                for l in lecs:
-                    if not hard:
-                        g[(r, l)] = m.addVar(lb=0, name=f"g[{r},{l}]")
-                    fin = finished(l)
-                    for T, terms in starts_at.items():
-                        if hard:
-                            m.addConstr(gp.quicksum(terms) <= fin[T] + out[l], name=f"orderHard[{r},{l},{T}]")
-                        else:
-                            m.addConstr(g[(r, l)] >= gp.quicksum(terms) - fin[T], name=f"order[{r},{l},{T}]")
-        extra_obj += w["order"] * gp.quicksum(g.values())
+    for c, lecs in D["lectures_of_course"].items():
+        if c in D["order_exc"]:
+            continue
+        practice = [s for s in S if D["course"][s] == c and D["type"][s] in ("recitation", "lab")]
+        hard = c in D["order_req"]
+        for r in practice:
+            # r'nin T anında başlayan toplantısı (en fazla bir tane: toplantılar üst üste binmez)
+            starts_at = {}
+            for k in range(len(K[r])):
+                for key in by_st.get((r, k), []):
+                    starts_at.setdefault(tau(key[2], key[3]), []).append(z[key])
+            for l in lecs:
+                if not hard:
+                    g[(r, l)] = m.addVar(lb=0, name=f"g[{r},{l}]")
+                fin = finished(l)
+                for T, terms in starts_at.items():
+                    if hard:
+                        m.addConstr(gp.quicksum(terms) <= fin[T] + out[l], name=f"orderHard[{r},{l},{T}]")
+                    else:
+                        m.addConstr(g[(r, l)] >= gp.quicksum(terms) - fin[T], name=f"order[{r},{l},{T}]")
+    extra_obj += w["order"] * gp.quicksum(g.values())
 
     # (6') Derslik sınıfı kapasitesi (R9, R10) - eski (6)'nın yerine, seçenek B.
     # Her gün, her saat, c sınıfındaki ders sayısı o sınıftaki derslik sayısını geçmez.
@@ -1476,7 +1435,7 @@ def solve_stage1(D):
 
 
 # ---------------------------------------------------------------------------
-# 4. STAGE 2: DERSLİK (her gün ve her derslik sınıfı ayrı)
+# STAGE 2: DERSLİK (her gün ve her derslik sınıfı ayrı)
 # ---------------------------------------------------------------------------
 def solve_stage2(D, start, cls):
     """Stage 1 her toplantıya bir derslik sınıfı verdi. Burada o sınıfın içinden
@@ -1503,7 +1462,7 @@ def solve_stage2(D, start, cls):
         for r in D["rooms"]:
             for h in range(D["n_slots"]):
                 terms = [y[s, k, r] for (s, k, t) in M
-                         if t <= h < t + K[s][k] + D["turnover"][r] and (s, k, r) in y]
+                         if h in room_slots(D["class_of"][r], t, K[s][k]) and (s, k, r) in y]
                 if len(terms) > 1:
                     m.addConstr(gp.quicksum(terms) <= 1)
 
@@ -1525,7 +1484,7 @@ def solve_stage2(D, start, cls):
             if sol[y[s, k, r]] > 0.5:
                 room_of[(s, k)] = r
 
-    print(f"Stage 2 amaç değeri (5 günün toplamı): {total_obj:.2f}")
+    print(f"Stage 2 amaç değeri (günlerin toplamı): {total_obj:.2f}")
     return room_of, total_obj
 
 
@@ -1546,9 +1505,8 @@ def precheck(D, A):
     # Bir hocanın toplam ders saati, müsait olduğu saatlerden fazla olamaz (kısıt 3/3b)
     need = {}
     for s in D["S"]:
-        if instructor_rule_applies(D, s):
-            for i in D["instrs"][s]:
-                need[i] = need.get(i, 0) + sum(D["K"][s])
+        for i in D["instrs"][s]:
+            need[i] = need.get(i, 0) + sum(D["K"][s])
     shared = {s for pair in D["never"] | D["pooled"] for s in pair}   # aynı saati paylaşabilen şubeler
     for i, total in sorted(need.items()):
         if shared and any(i in D["instrs"].get(s, ()) for s in shared):
@@ -1620,7 +1578,7 @@ def explain_failure(m, stage, sol):
 
 
 # ---------------------------------------------------------------------------
-# 5. SONUÇ TABLOSU VE BAĞIMSIZ KONTROL
+# SONUÇ TABLOSU VE BAĞIMSIZ KONTROL
 # ---------------------------------------------------------------------------
 def build_result(D, start, room_of):
     rows = []
@@ -1660,7 +1618,7 @@ def check(D, df):
             occ.setdefault((row.day, h), []).append(row)
             if (row.day, h) in D["C"]:
                 errors.append(f"{row.section}: ortak etkinlik saatinde ({row.day} {h})")
-            if instructor_rule_applies(D, row.section) and any(
+            if any(
                     (i, row.day, h) in D["U"] for i in D["instrs"][row.section]):
                 errors.append(f"{row.section}: hoca müsait değil ({row.day} {h})")
         if pd.isna(row.room) or pd.isna(row.capacity) or row.capacity < row.enrollment:
@@ -1678,9 +1636,8 @@ def check(D, df):
                 errors.append(f"{d} {h}: {s_} şubesinin iki toplantısı üst üste")
         lec = {}
         for s_ in set(secs_here):
-            if instructor_rule_applies(D, s_):
-                for i in D["instrs"][s_]:
-                    lec.setdefault(i, []).append(s_)
+            for i in D["instrs"][s_]:
+                lec.setdefault(i, []).append(s_)
         for i, secs in lec.items():
             if any(meet(D, a, b, "hoca") for n_, a in enumerate(secs) for b in secs[n_ + 1:]):
                 errors.append(f"{d} {h}: {i} aynı anda iki derste")
@@ -1689,28 +1646,22 @@ def check(D, df):
             here = [r.section for r in rows if r.section in single]
             if any(meet(D, p, q) for n_, p in enumerate(here) for q in here[n_ + 1:]):
                 errors.append(f"{d} {h}: {b} bloğunda çakışma {here}")
-    if COREQ:
-        sl = {}
-        for row in df.itertuples():
-            sl.setdefault(row.section, set()).update(
-                (row.day, h) for h in range(row.start_slot, row.start_slot + row.length))
-        for c, lecs in D["lectures_of_course"].items():
-            for r in sl:
-                if D["course"][r] == c and D["type"][r] != LECTURE:
-                    for l in lecs:
-                        if sl[r] & sl.get(l, set()) and meet(D, r, l):
-                            errors.append(f"{r}: kendi dersinin lecture'ı {l} ile çakışıyor")
-    if ORDER:
-        for r in order_violations(D, df):
-            if D["course"][r] in D["order_req"]:
-                errors.append(f"{r}: hocanın şart koştuğu sıra bozuk (lecture'dan önce)")
+    sl = {}
+    for row in df.itertuples():
+        sl.setdefault(row.section, set()).update(
+            (row.day, h) for h in range(row.start_slot, row.start_slot + row.length))
+    for c, lecs in D["lectures_of_course"].items():
+        for r in sl:
+            if D["course"][r] == c and D["type"][r] != LECTURE:
+                for l in lecs:
+                    if sl[r] & sl.get(l, set()) and meet(D, r, l):
+                        errors.append(f"{r}: kendi dersinin lecture'ı {l} ile çakışıyor")
+    for r in order_violations(D, df):
+        if D["course"][r] in D["order_req"]:
+            errors.append(f"{r}: hocanın şart koştuğu sıra bozuk (lecture'dan önce)")
     for s, grp in df.groupby("section"):
         if DIFF_DAYS and grp["day"].duplicated().any():
             errors.append(f"{s}: iki toplantı aynı günde")
-        if MAX_GAP is not None:
-            idx = [DAYS.index(d) for d in grp["day"]]
-            if max(idx) - min(idx) > MAX_GAP:
-                errors.append(f"{s}: toplantılar {MAX_GAP} günden fazla aralıklı")
     print("\nBağımsız kontrol:", "tüm sert kurallar sağlandı ✓" if not errors else "")
     for e in errors:
         print("  HATA:", e)
@@ -1792,7 +1743,7 @@ def soft_summary(D, df):
                  for i in D["lectures_of_course"].get(pre, [])
                  for j in D["lectures_of_course"].get(crs, []))
     order_bad = order_violations(D, df)
-    prereq_set = D["prereq_set"] if PREREQ else set()
+    prereq_set = D["prereq_set"]
     lecs = [s for s in slots if D["type"][s] == LECTURE]
     samecode = sum(len(slots[i] & slots[j]) for a, i in enumerate(lecs) for j in lecs[a + 1:]
                    if str(D["course"][i]).split()[0] == str(D["course"][j]).split()[0]
@@ -1831,7 +1782,7 @@ def soft_summary(D, df):
 
 
 # ---------------------------------------------------------------------------
-# 6. ÇALIŞTIR
+# ÇALIŞTIR
 # ---------------------------------------------------------------------------
 def run_model(D):
     """İki aşamayı çözer, sonucu bağımsız olarak kontrol eder ve özetler.
@@ -1866,24 +1817,15 @@ def run_model(D):
             "seconds": round(time.monotonic() - t0, 2)}
 
 
-def main():
-    path = DATA_FILE
-    if path is None:
-        path = f"ornek_veri_v{EXAMPLE_VERSION}.xlsx"
-        if not os.path.exists(path):
-            create_example_excel(path)
-        print(f"Örnek veri kullanılıyor: {path}")
-    elif not os.path.exists(path):
-        raise FileNotFoundError(f"Veri dosyası bulunamadı: {path}")
-    D = load_data(path)
-    df = run_model(D)["timetable"]
-
-    with pd.ExcelWriter(OUTPUT_FILE) as xw:
+def main(path, output="timetable_result.xlsx"):
+    df = run_model(load_data(path))["timetable"]
+    with pd.ExcelWriter(output) as xw:
         df.to_excel(xw, sheet_name="timetable", index=False)
-    print(f"\nSonuç kaydedildi: {OUTPUT_FILE}")
+    print(f"\nSonuç kaydedildi: {output}")
     return df
 
 
 if __name__ == "__main__":
-    result = main()
-
+    if len(sys.argv) < 2:
+        sys.exit("Kullanım: python comet_sighted.py veri.xlsx [sonuç.xlsx]")
+    main(*sys.argv[1:3])
