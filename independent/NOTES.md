@@ -59,9 +59,9 @@ A `Violation` on two meetings gives their common time, or the break between them
 4. C26 and section 1 say an unplaced class breaks no rule, while section 4 calls placing every class a hard rule. The checker follows the former.
 5. C24's first sentence ("on each date ... at least one weekly day must occur") does not match the explanation after the colon, which is what is checked: every meeting occurs at least once.
 
-## Exported workbooks (`check_export`, X1..X23)
+## Exported workbooks (`check_export`, X1..X33)
 
-* X2-X7 and X16-X20 compare file and semester; X8-X15 and X21-X23 judge the file alone. A fault can break both kinds.
+* X2-X7, X16-X20 and X24-X29 compare file and semester; X8-X15, X21-X23 and X30-X33 judge the file alone. A fault can break both kinds.
 * Only the exceptions come from the semester: calendars, teams, and classes whose lead does not teach ("Coordinator Only", `nonLectureStaff`).
 * X13 also wants the parts of a class on different days unless `sameDayParts` (C3). X12 uses `capacityMargin`. X9 has no counterpart among C1..C26.
 * A blank room is allowed when the semester has none either.
@@ -69,4 +69,18 @@ A `Violation` on two meetings gives their common time, or the break between them
 * Not compared, because the format does not say how they are written or the task did not ask: `type`, `class_req`, `equipment`, `teaching_assistants`,
   `weekday`, and whether `time_grid`, `common_hours`, `instructor_unavailability` and `exam_slots` are complete. An hour missing from
   `instructor_unavailability` therefore goes unnoticed here; C12 judges the semester itself.
-* Room codes with a comma cannot be told apart in `model_schedule.rooms`.
+* Room codes with a comma cannot be told apart in `model_schedule.rooms` and `midterm_schedule.rooms`.
+
+Midterm sheets:
+
+| Rule | Reading chosen |
+| --- | --- |
+| X24 | All three sheets are there as soon as the semester has one exam or one row of `examWindows` of type Midterm, also a sheet that then has only its first row; without both, none is there, not even an empty one. "An imported file may leave them out" is not about a downloaded one. A missing or superfluous sheet is reported once and not looked at any further. |
+| X25, X28 | A midterm is known by `exam` and `number`. One without a `number` in the semester is expected with its position among the midterms of its course, in the order of `exams` (1, 2, ...); a blank `number` in the file is a fault. |
+| X26 | As X17: `hours` may be rounded to a minute; `teaching_assistants` is not compared. |
+| X27 | One row for each date. Several windows on one date make one row, from the earliest start to the latest end; a gap between them, and the two period flags, cannot be seen in the file. |
+| X28 | "When no exam has a time, the imported rows stay" is said of `model_schedule` only. `midterm_schedule` has exactly the midterms with a date, so no row when none has one. |
+| X30 | The end is `start` plus `hours` of the sheet `midterms`; when the midterm is not listed there only its start is judged. |
+| X31 | Two midterms, and a midterm and a final of `model_schedule` (only when finals have dates). Two finals are X22. |
+| X32 | As X23: every room is in `exam_rooms` and together they have the seats. |
+| X33 | The sheets have no course: it comes from the semester, else the same `exam` means the same course. Exactly `midterm_gap_days` is allowed (E14). |
