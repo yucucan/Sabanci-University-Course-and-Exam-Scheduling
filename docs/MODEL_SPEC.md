@@ -162,6 +162,7 @@ C14 (travel): rooms with the same travel times form one *site*, and a room class
 * Exams: `sameDayShared` in the report counts pairs of the same exam type only; the search's objective counts all types.
 
 * With `allowOverflow` the model pays 240 for each missing seat, as the built-in search does, so that a large enough room comes first. This cost is not in the table above.
+* A clash weight whose other course has no class that can be placed at all is dropped by the model. The evaluator still counts it when the only lab and the only recitation of the remaining course overlap (`varied-semesters-left-out.json`, seed 20416).
 * An imported discussion counts as a recitation when the website's check and the checkers look for the only practice class of its type; the optimization model counts it as a type of its own, which is stricter. Making both strict would change what the built-in search accepts: a decision for the owner.
 
 ## 7. Gurobi features that were in use until commit e3eef54

@@ -1,0 +1,23 @@
+{
+ "commit": "dc6fbaa2107aa03cb3b6d17cb1efa0852b4bcc8e",
+ "command": "verification/varied_semesters.py 20000 20600 --leave --jobs 4 --out docs/evidence/results/varied-semesters-left-out.json",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "semesters": 600,
+ "said": {
+  "right": 549,
+  "too many timetables to try": 50,
+  "wrong": 1
+ },
+ "wrong": [
+  [
+   20416,
+   "wrong",
+   "says 4.5, costs 4.7"
+  ]
+ ],
+ "refused": [],
+ "more": []
+}
