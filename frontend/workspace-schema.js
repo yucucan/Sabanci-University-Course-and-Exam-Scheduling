@@ -550,6 +550,23 @@
         return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
       };
       if (!isObj(mi)) throw new Error('Invalid workbook inputs.');
+      // The numbers of the university, as prototype/university.py writes them at an import.
+      if (mi.university !== undefined) {
+        const u = mi.university, rules = isObj(u) ? u.rules ?? {} : {};
+        const whole = (key, low, high) => rules[key] === undefined || (Number.isInteger(rules[key]) && rules[key] >= low && rules[key] <= high);
+        const first = isObj(u) && Array.isArray(u.days) ? DAYS.indexOf(u.days[0]) : 0;
+        const place = isObj(u) && Array.isArray(u.days) ? u.days.map(day => (DAYS.includes(day) ? (DAYS.indexOf(day) - first + 7) % 7 : -1)) : [0];
+        if (
+          !isObj(u) || !isObj(rules) ||
+          ['name', 'campus'].some(key => u[key] !== undefined && (typeof u[key] !== 'string' || !u[key].trim())) ||
+          (u.days !== undefined && !Array.isArray(u.days)) || !place.length || place.some((at, i) => at < 0 || (i && at <= place[i - 1])) ||
+          Object.keys(rules).some(key => !['block_minutes', 'max_break_minutes', 'morning_until', 'short_break_minutes', 'exams_per_group_per_day'].includes(key)) ||
+          !whole('block_minutes', 5, 480) || !whole('max_break_minutes', 0, 240) || !whole('short_break_minutes', 0, 1440) || !whole('exams_per_group_per_day', 1, 20) ||
+          (rules.max_break_minutes ?? 10) >= (rules.block_minutes ?? 60) || (rules.morning_until !== undefined && !validClock(rules.morning_until))
+        ) {
+          throw new Error('Invalid university settings.');
+        }
+      }
       for (const side of ['course', 'exam']) {
         if (mi[side] === undefined) continue;
         if (!isObj(mi[side])) throw new Error('Invalid workbook inputs.');

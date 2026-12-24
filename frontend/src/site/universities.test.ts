@@ -67,3 +67,17 @@ describe.each([
     }
   });
 });
+
+test('a backup with impossible numbers of a university is refused', () => {
+  const wrong = [
+    [], 'x', { days: [] }, { days: ['Pazartesi'] }, { days: 'Monday' }, { days: ['Monday', 'Monday'] }, { rules: 3 }, { rules: { block_minutes: 'x' } }, { rules: { block_minutes: 0 } },
+    { rules: { block_minutes: 30, max_break_minutes: 30 } }, { rules: { morning_until: '25:00' } }, { rules: { exams_per_group_per_day: 1.5 } }, { rules: { unknown: 1 } }, { name: 5 },
+  ];
+  const check = (university: unknown) => () => {
+    const state = structuredClone(states.lakeside) as unknown as { modelInputs: Record<string, unknown> };
+    state.modelInputs.university = university;
+    window.WorkspaceSchema!.validateWorkspaceImport(state as never);
+  };
+  for (const university of wrong) expect(check(university), JSON.stringify(university)).toThrow('Invalid university settings');
+  for (const university of [undefined, {}, { days: ['Sunday'] }, { rules: { block_minutes: 90 } }]) expect(check(university)).not.toThrow();
+});
