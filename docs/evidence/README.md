@@ -40,7 +40,7 @@ Made with the final code. The comparisons under "Quality", the weights and the s
 | Five open universities, 50 terms of courses and exams, 10 s | 50 of 50 as they should be | [universities-open.json](results/universities-open.json) |
 | Two held-out universities, 20 terms, by configuration alone | 20 of 20 | [universities-held-out.json](results/universities-held-out.json) |
 | The same at full size, 60 s | 6 of 6 | [universities-held-out-full.json](results/universities-held-out-full.json) |
-| All 83 past terms of Sabancı, 60 s | no rule broken; 43,532 of 45,890 classes placed, 98.2% without the three online terms | [past-semesters.json](../../verification/results/past-semesters.json), [per term](../PAST_TERMS_CHECK.md) |
+| All 83 past terms of Sabancı, 60 s | no rule broken for any of three checkers; 43,534 of 45,890 classes placed, 98.2% without the three online terms | [past-semesters.json](../../verification/results/past-semesters.json), [per term](../PAST_TERMS_CHECK.md) |
 | Against what Gurobi had left in the repository | 140 instances proved and equal, none different, 19 not proved by HiGHS | [highs-vs-gurobi.json](results/highs-vs-gurobi.json) |
 | 99 valid plans damaged in one way each | the independent checker names all 99 | `independent/test_planted.py` |
 | Faults planted in the code | course model: *being measured*; exam planner and rooms: 207 of 241 noticed before the last fixes, the other 34 change nothing that a plan could show | [mutations.json](results/mutations.json), [mutations-exams.json](results/mutations-exams.json) |
