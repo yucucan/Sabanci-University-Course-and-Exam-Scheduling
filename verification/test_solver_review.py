@@ -322,6 +322,13 @@ class SolverReview(unittest.TestCase):
         self.assertTrue(self.fits(two, 2, standardRules=rule("Multi-Section Choice")))
         self.assertFalse(self.fits(two, 2, standardRules=rule("")))
 
+    def test_different_days_only_for_days_in_common(self):
+        # Their dates share one Wednesday, so the only day of this semester, a Monday, is never a day of both.
+        halves = [course("X 1", [dict(X, fromDate="2026-09-07", toDate="2026-10-28")]), course("Y 1", [dict(Y, fromDate="2026-10-28", toDate="2026-12-18")])]
+        rule = [dict(name="r", type="Different Day", elements="X1, Y1", importance=50, enforcement="Hard")]
+        self.assertTrue(self.fits(halves, standardRules=rule))
+        self.assertFalse(self.fits([course("X 1", [X]), course("Y 1", [Y])], standardRules=rule))
+
     def test_a_lab_and_the_class_it_is_linked_to(self):
         self.assertFalse(self.fits([course("X 1", labs=[lab("X1", "A", linkedSection="Y1")]), course("Y 1", [Y])]))
         self.assertFalse(self.fits([course("X 1", labs=[lab("X1", "A", linkedSection="X2"), lab("X2", "B", "Recitation")])]))
@@ -332,10 +339,11 @@ class SolverReview(unittest.TestCase):
         self.assertTrue(self.fits(courses, 2, tables=group("X 1", "Z 1")))
         courses.append(course("Z 1", labs=[lab("ZL", "D")]))
         out = self.fits(courses, 2, inputs=dict(clashWeights=[dict(courseA="X 1", courseB="Z 1", weight=100)]))
+        self.assertEqual(out["teamModel"]["soft"]["soft_block_slots"], 1)
         self.assertAlmostEqual(out["teamModel"]["objective"], evaluator.course_objective((deepcopy(out["candidate"]), out["candidate"]))["total"], 6)
 
     def test_a_clash_weight_of_the_only_two_courses(self):
-        out = self.fits([course("X 1", [X]), course("Y 1", [Y])], inputs=dict(clashWeights=[dict(courseA="X 1", courseB="Y 1", weight=100)]))
+        out = self.fits([course("X 1", [dict(X, codes="X 1")]), course("Y 1", [dict(Y, codes="Y 1")])], inputs=dict(clashWeights=[dict(courseA="X 1", courseB="Y 1", weight=100)]))
         self.assertEqual(out["teamModel"]["soft"]["soft_block_slots"], 1)
 
     def test_a_strict_run_asks_for_no_seats_in_a_group_with_a_choice(self):
