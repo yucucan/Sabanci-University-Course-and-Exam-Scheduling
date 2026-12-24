@@ -179,7 +179,7 @@ function checkSchedule(): Issue[] {
     for(const [field,role]of assistantFields){
       if(!session[field])continue;
       const person=byEmail.get(session[field]!);
-      if(!person||!session.sourceType&&staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex});
+      if(!person||!session.sourceType&&staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex,on:[session]});
     }
     if(isScheduled(session)){
       const lead=byName.get(session.instructor||'');
@@ -196,12 +196,12 @@ function checkSchedule(): Issue[] {
     if(!assigned.length)continue;
     assigned.forEach((a,i)=>{
       const roleA=staffAssignment(person,a);
-      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name,day:a.day}),courseIndex:a.courseIndex});
+      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name,day:a.day}),courseIndex:a.courseIndex,on:[a]});
       assigned.slice(i+1).forEach(b=>{
         if(a.day!==b.day)return;
         const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
-        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!givenTogether(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
+        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!givenTogether(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex,on:[a,b]});
       });
     });
     for(const day of dayList){

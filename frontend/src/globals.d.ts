@@ -8,7 +8,7 @@ declare global {
     EXAMPLE_DATA: Workspace;
     /** The import check shared with the server (workspace-schema.js). */
     WorkspaceSchema?: {
-      validateWorkspaceImport(input: unknown, options?: { exampleCourses?: Workspace['courses'] }): Workspace;
+      validateWorkspaceImport(input: unknown): Workspace;
       /** The workspace's tables, in the order a new semester lists them. */
       WORKSPACE_TABLE_KEYS?: string[];
     };

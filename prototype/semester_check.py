@@ -10,15 +10,18 @@ from semester import (
     cells_at_40,
     DAY,
     DAYS,
+    _pair_block_conflict,
     active_on,
     block_pair_conflict,
     block_policy,
     busy_minutes,
     confirmed_groups,
     context,
+    coupled,
     dates_overlap,
     exam_grading_violation,
     exam_rooms,
+    on_one_date,
     grid_options,
     minutes,
     travel_times,
@@ -33,10 +36,13 @@ from semester import (
 )
 
 
-def check_block_cohort_feasibility(state, course_codes):
-    code_set = set(course_codes)
+def check_block_cohort_feasibility(state, names):
+    """Whether one lecture and one practice class of each named course, and each class named itself, can be taken together."""
+    alone = lambda c, kind, r: {**c, "sections": [], "labs": [], kind: [r]}
     matched = [
-        c for c in state["courses"] if c.get("scheduleStatus") != "Off" and c["code"] in code_set
+        x
+        for c in state["courses"] if c.get("scheduleStatus") != "Off"
+        for x in [c] * (c["code"] in names) + [alone(c, kind, r) for kind in ("sections", "labs") for r in c[kind] if r["name"] in names]
     ]
     bundles_by_course = []
     for c in matched:
@@ -48,6 +54,7 @@ def check_block_cohort_feasibility(state, course_codes):
         def ivs(rec):
             when = {k: rec.get(k) or c.get(k) for k in ("fromDate", "toDate")}
             when["weekAnchor"] = rec.get("weekAnchor") if rec.get("scheduleType") == "Biweekly" else None
+            when["name"] = rec["name"]
             return [
                 (p["day"], minutes(p["start"]), minutes(p["end"]), when)
                 for p in parts(rec)
@@ -86,7 +93,7 @@ def check_block_cohort_feasibility(state, course_codes):
             if steps[0] > 200_000:
                 return True  # undecided: do not reject a timetable that may be fine
             if any(
-                da == db and sa < eb and sb < ea and dates_overlap(wa, wb, da)
+                da == db and sa < eb and sb < ea and wa["name"] != wb["name"] and dates_overlap(wa, wb, da)
                 for prev in chosen
                 for da, sa, ea, wa in prev
                 for db, sb, eb, wb in b
@@ -221,14 +228,7 @@ def verify_courses(state, settings=None, original=None):
                 same_room = event["room"] == other["room"]
                 team = info["activeTeam"] & other["activeTeam"]
                 overlap = same_day and a < other["end"] and other["start"] < b
-                linked = (
-                    same_course
-                    and (
-                        info["linked"] == other["name"]
-                        or other["linked"] == info["name"]
-                        or {event["kind"], other["kind"]} == {"sections", "labs"}
-                    )
-                )
+                linked = coupled(event, other)
                 team_conflict = bool(team)
                 if (
                     team_conflict
@@ -245,14 +245,7 @@ def verify_courses(state, settings=None, original=None):
                     and same_course
                 ):
                     team_conflict = False
-                block_conflict = False
-                if not same_course and rel["academicBlocks"] != "soft":
-                    if rel["academicBlocks"] == "strict" and (info["cohorts"] & other["cohorts"]):
-                        block_conflict = True
-                    shared_groups = info["groups"] & other["groups"]
-                    for g in shared_groups:
-                        if block_pair_conflict(block_policy(g, rel["academicBlocks"], block_policies), info, other):
-                            block_conflict = True
+                block_conflict = overlap and _pair_block_conflict(event, other, rel["academicBlocks"], block_policies)
                 conflict = overlap and (same_room or team_conflict or linked or block_conflict)
                 if same_day and same_course and event["name"] == other["name"]:
                     if overlap or not rel["sameDayParts"]:
@@ -340,8 +333,8 @@ def verify_courses(state, settings=None, original=None):
     if rel["academicBlocks"] == "lectures_single":
         block_map = ctx[0]
         by_block = defaultdict(set)
-        for c_code in lec_events:
-            for g in block_map[c_code]:
+        for c_code in lec_events:  # also a course with a lecture cross-listed under a code of the block
+            for g in block_map[c_code].union(*(e["groups"] for evs in lec_events[c_code].values() for e in evs)):
                 by_block[g].add(c_code)
         for g, c_codes in by_block.items():
             if block_policy(g, rel["academicBlocks"], block_policies) in ("Off", "Soft (Weighted)"):
@@ -363,14 +356,12 @@ def verify_courses(state, settings=None, original=None):
     if not rel["ignoreUnavailability"]:
         for event in events:
             for member in event["activeTeam"]:
-                occupied = busy_minutes(
-                    [
-                        (e["start"], e["end"])
-                        for e in events
-                        if e["day"] == event["day"] and member in e["activeTeam"] and dates_overlap(e, event)
-                    ]
-                )
-                if occupied > people[member].get("max", 24) * 60:
+                limit = people[member].get("max", 24) * 60
+                mine = [e for e in events if e["day"] == event["day"] and member in e["activeTeam"] and dates_overlap(e, event)]
+                if busy_minutes([(e["start"], e["end"]) for e in mine]) > limit and any(
+                    busy_minutes([(e["start"], e["end"]) for e in held]) > limit
+                    for held in on_one_date(mine, event["day"]) if any(e is event for e in held)
+                ):
                     errors.append(event["name"] + " exceeds the staff daily limit")
     return errors
 

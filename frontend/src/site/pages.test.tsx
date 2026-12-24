@@ -433,7 +433,8 @@ describe('the Excel files', () => {
     core.data.examWindows = ['11:00', '11:30'].map((end) => ({ type: 'Final', date: '2028-01-10', start: '09:00', end })) as never;
     const sheets = examBook();
     expect(table(sheets, 'exams').map((r) => r.exam)).toEqual(['CS201', 'CS201 / 2']);
-    expect(table(sheets, 'exam_slots')).toEqual([{ date: '2028-01-10', weekday: 'Mon', start: '09:00' }]);
+    // A period is named with its end, which the import reads: of two that begin together, the longer one.
+    expect(table(sheets, 'exam_slots')).toEqual([{ date: '2028-01-10', weekday: 'Mon', start: '09:00', end: '11:30' }]);
     expect(table(sheets, 'exam_rooms').every((r) => r.capacity_source)).toBe(true);
   });
   test('the exported exam file keeps to exams that exist, and has every room and the days to grade', async () => {

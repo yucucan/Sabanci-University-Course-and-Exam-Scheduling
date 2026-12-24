@@ -26,16 +26,7 @@ def solve_team(original, settings, final_deadline):
     from team_model import course_run_team
 
     run_settings = deepcopy(settings)
-    relax = run_settings.get("relaxations") if isinstance(run_settings.get("relaxations"), dict) else {}
-    other_blocks = relax.get("academicBlocks") not in (None, "lectures_single", "soft")
-    if other_blocks:
-        # The team model has one block rule; check its result against that rule.
-        run_settings["relaxations"] = dict(relax, academicBlocks="lectures_single")
     result = course_run_team(deepcopy(original), run_settings, final_deadline)
-    if other_blocks:
-        result["findings"].append(
-            "The team model always uses its own academic block rule; the Academic blocks setting applies to the built-in search only."
-        )
     result["searchAttempts"] = 1
     info = result["teamModel"]
     result["roomStage"] = {
@@ -44,6 +35,7 @@ def solve_team(original, settings, final_deadline):
         + (
             f", Stage 1 gap {100 * info['gap']:.2f}%"
             if isinstance(info.get("gap"), (int, float))
+            else ", Stage 1 gap unknown (classes were added or taken out after it)" if info.get("changedAfterwards")
             else (", Stage 1 gap unknown (time ran out before a lower bound)" if info["solver"] else "")
         ),
         "elapsedSeconds": info["seconds"],

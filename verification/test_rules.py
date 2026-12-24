@@ -63,6 +63,16 @@ pair = lambda a, b: frozenset((a["section"], b["section"]))
 blocks = lambda *courses: [dict(block="G", course=c) for c in courses]
 
 
+CLOCK = [(60 * h, 60 * h + 50) for h in range(12)]  # hours of 50 minutes with breaks of 10
+
+
+def halves(first, second):
+    """The site data of classes of the first and of the second half of the term."""
+    first, second = (x if isinstance(x, list) else [x] for x in (first, second))
+    names = [frozenset(x["section"] for x in half) for half in (first, second)]
+    return dict(never={pair(a, b) for a in first for b in second}, dated=names[0] | names[1], dates={d: names for d in ("Mon", "Tue", "Wed", "Thu", "Fri")})
+
+
 class Rules(unittest.TestCase):
     def rule(self, name, slots, rooms, sections, more, **same):
         """No timetable as it is; one when `more` changes something."""
@@ -87,26 +97,29 @@ class Rules(unittest.TestCase):
         self.rule("one person, one class at a time", 1, [R1, R2], [A, same], dict(slots=2))
         self.rule("a second teacher counts too", 1, [R1, R2], [A, dict(B, instructor="TB;TA")], dict(slots=2))
         self.rule("an hour off", 1, [R1], [A], dict(slots=2), instructor_unavailability=[dict(instructor="TA", day="Mon", slot=0)])
-        for free in ("never", "pooled"):  # never in the same week, or a pool of assistants
-            self.rule(free, 1, [R1, R2], [A, same], dict(site={free: {pair(A, same)}}))
+        # never in the same week, or a pool of assistants
+        for free, site in (("never", halves(A, same)), ("pooled", dict(pooled={pair(A, same)}))):
+            self.rule(free, 1, [R1, R2], [A, same], dict(site=site))
         self.rule("a pair that never meets does not free a third class", 1, [R1, R2, R3], [A, same, dict(C, instructor="TA")], dict(slots=2),
-                  site=dict(never={pair(A, same)}))
-        day = lambda most: dict(daily_max=dict(TA=most), lesson={1: 50, 2: 110})
+                  site=halves(A, same))
+        day = lambda most: dict(daily_max=dict(TA=most), clock=CLOCK)
         self.rule("hours of a day", 4, [R1], [A, dict(same, distribution="2")], dict(site=day(160)), site=day(159))
         self.rule("hours of a day, one class alone", 4, [R1], [dict(A, distribution="2")], dict(site=day(110)), site=day(109))
-        self.rule("hours of a day, half terms", 4, [R1], [A, same], dict(site=dict(day(50), never={pair(A, same)})), site=day(50))
-        # On the safe side, as the website's checker: beside a class of the whole term both halves count (docs/SCORING_REPORT.md).
-        self.rule("hours of a day, half and whole terms", 4, [R1], [A, same, dict(C, instructor="TA")], dict(site=dict(day(150), never={pair(A, same)})),
-                  site=dict(day(149), never={pair(A, same)}))
+        self.rule("hours of a day, half terms", 4, [R1], [A, same], dict(site=dict(day(50), **halves(A, same))), site=day(50))
+        # Beside a class of the whole term only one half counts at a time.
+        self.rule("hours of a day, half and whole terms", 4, [R1], [A, same, dict(C, instructor="TA")], dict(site=dict(day(100), **halves(A, same))),
+                  site=dict(day(99), **halves(A, same)))
+        pool = dict(pooled={pair(A, same)})
+        self.rule("hours of a day, given together", 1, [R1, R2], [A, same], dict(site=dict(day(50), **pool)), site=dict(day(49), **pool))
+        self.rule("the break inside a long class", 2, [R1, R2], [dict(A, distribution="2"), dict(same, distribution="2")], dict(site=dict(day(110), **pool)), site=dict(day(109), **pool))
         lectures = [sec(f"A 1-{i}", "A 1", staff="TA") for i in range(3)]
         self.rule("lectures given together", 1, [R1, R2, R3], lectures, dict(site=dict(at_once={("A 1", "TA"): 3}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b})),
                   site=dict(at_once={("A 1", "TA"): 2}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b}))
 
-        # Two that never meet do not count together; beside a third of the whole term they do (on the safe side, as below).
-        half = dict(at_once={("A 1", "TA"): 1}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b})
-        self.rule("lectures given together, half terms", 1, [R1, R2, R3], lectures, dict(site=dict(half, at_once={("A 1", "TA"): 3}, never={pair(*lectures[:2])})),
-                  site=dict(half, at_once={("A 1", "TA"): 2}, never={pair(*lectures[:2])}))
-        self.assertIsNotNone(solve(1, [R1, R2], lectures[:2], site=dict(half, never={pair(*lectures[:2])})))
+        # Two that never meet do not count together, also not beside a third of the whole term.
+        half = dict(at_once={("A 1", "TA"): 1}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b}, **halves(*lectures[:2]))
+        self.rule("lectures given together, half terms", 1, [R1, R2, R3], lectures, dict(site=dict(half, at_once={("A 1", "TA"): 2})), site=half)
+        self.assertIsNotNone(solve(1, [R1, R2], lectures[:2], site=half))
 
     def test_travel(self):
         far = [dict(R1), dict(R2)]
@@ -117,10 +130,10 @@ class Rules(unittest.TestCase):
                   site=dict(sites=sites, near={(0, 1): {(0, 1), (1, 2)}}), settings=dict(MAX_ROOM_CLASSES=1))
         self.assertIsNotNone(solve(2, far, [A, same], fixed_times=fixed, site=dict(sites=dict(R1=0, R2=0), near={(0, 1): {(0, 1)}})))
         self.rule("the same with a class of the other half", 2, need["rooms"], need["sections"] + [dict(C, instructor="TA")], dict(slots=3), fixed_times=fixed,
-                  site=dict(sites=sites, near={(0, 1): {(0, 1), (1, 2)}}, never={pair(A, C), pair(same, C)}), settings=dict(MAX_ROOM_CLASSES=1))
+                  site=dict(sites=sites, near={(0, 1): {(0, 1), (1, 2)}}, **halves([A, same], C)), settings=dict(MAX_ROOM_CLASSES=1))
 
         self.assertIsNotNone(solve(2, need["rooms"], need["sections"], fixed_times=fixed + [dict(fixed[0], section="B 1-0", slot=1)],
-                                   settings=dict(MAX_ROOM_CLASSES=1), site=dict(sites=sites, near={(0, 1): {(0, 1)}}, never={pair(A, same)})))
+                                   settings=dict(MAX_ROOM_CLASSES=1), site=dict(sites=sites, near={(0, 1): {(0, 1)}}, **halves(A, same))))
 
     def test_rooms_of_the_site(self):
         self.rule("closed hour", 1, [R1], [A], dict(slots=2), site=dict(room_closed=dict(R1={("Mon", 0)})))
@@ -144,8 +157,8 @@ class Rules(unittest.TestCase):
         self.rule("a lab beside its lecture", 1, [R1, R2], [A, lab], dict(slots=2))
         many = [*two("A"), *(sec(f"A 1-L{i}", "A 1", "lab", staff=f"L{i}") for i in range(3))]
         self.rule("labs beside lectures, several of each", 1, [room(f"R{i}", 20) for i in range(5)], many, dict(slots=2))
-        self.assertIsNone(solve(1, [R1, R2], many, site=dict(never={pair(many[0], x) for x in many[2:]})))
-        self.rule("a lab of the other half may", 1, [R1, R2], [A, lab], dict(site=dict(never={pair(A, lab)})))
+        self.assertIsNone(solve(1, [R1, R2], many, site=halves(many[0], many[2:])))
+        self.rule("a lab of the other half may", 1, [R1, R2], [A, lab], dict(site=halves(A, lab)))
         self.rule("lecture first", 2, [R1], [A, lab], dict(order_required=[]), order_required=[dict(course="A 1")], fixed_times=[dict(section="A 1-L1", meeting=1, day="Mon", slot=0)])
         self.rule("lectures of a group", 1, [R1, R2], [A, B], dict(slots=2), academic_blocks=blocks("A 1", "B 1"))
         self.rule("the only lab of a course in a group", 2, [R1, R2], [A, lab, B], dict(slots=3), academic_blocks=blocks("A 1", "B 1"))
@@ -320,13 +333,13 @@ class Start(unittest.TestCase):
             ("blok 1", {a: ("Mon", 0, "R1"), b: ("Mon", 0, "R2")}, [A, B], dict(academic_blocks=blocks("A 1", "B 1"))),
             ("lecture-lab 1", {a: ("Mon", 0, "R1"), lab: ("Mon", 0, "R2")}, [A, self.LAB], {}),
             ("aynı şube 1", {a: ("Mon", 0, "R1"), ("A 1-0", 1): ("Mon", 1, "R1")}, [dict(A, distribution="1+1")], {}),
-            ("günlük süre 1", {a: ("Mon", 0, "R1"), b: ("Mon", 1, "R1")}, [A, same], dict(site=dict(daily_max=dict(TA=60), lesson={1: 50}))),
+            ("günlük süre 1", {a: ("Mon", 0, "R1"), b: ("Mon", 1, "R1")}, [A, same], dict(site=dict(daily_max=dict(TA=60), clock=CLOCK))),
             ("site kuralı 1", {a: ("Mon", 0, "R1"), b: ("Mon", 1, "R1")}, [A, B], dict(site=dict(relations=[("different day", "A 1-0", "B 1-0")]))),
             ("2 toplantıdan 2", {a: ("Mon", 0, "R1"), b: ("Mon", 1, "R1")}, [A, B], dict(site=dict(relations=[("order", "A 1-0", "B 1-0")]))),
             ("site kuralı 1", {a: ("Mon", 1, "R1"), b: ("Mon", 0, "R1")}, [A, B], dict(site=dict(relations=[("order", "A 1-0", "B 1-0")]))),
-            ("2 toplantıdan 2", {a: ("Mon", 0, "R1"), b: ("Mon", 1, "R1")}, [A, same], dict(site=dict(daily_max=dict(TA=100), lesson={1: 50}))),
+            ("2 toplantıdan 2", {a: ("Mon", 0, "R1"), b: ("Mon", 1, "R1")}, [A, same], dict(site=dict(daily_max=dict(TA=100), clock=CLOCK))),
             ("2 toplantıdan 1", {a: ("Mon", 0, "R1"), b: ("Mon", 0, "R1")}, [A, B], dict(rooms=(R1,))),
-            ("2 toplantıdan 2", {a: ("Mon", 0, "R1"), b: ("Mon", 0, "R2")}, [A, same], dict(site=dict(never={pair(A, same)}))),
+            ("2 toplantıdan 2", {a: ("Mon", 0, "R1"), b: ("Mon", 0, "R2")}, [A, same], dict(site=halves(A, same))),
         ]
         for want, start, sections, more in cases:
             with self.subTest(want):
@@ -341,7 +354,7 @@ class Start(unittest.TestCase):
                  for kind in ("apart", "different day", "same day", "same time", "order") for a, b in (("A 1-0", "B 1-0"), ("B 1-0", "A 1-0"))]
         cases += [("one person", same, dict(site=held)),
                   ("a way", same, dict(site=dict(held, sites=dict(R1=0, R2=1), near={(0, 1): {(0, 1), (1, 2), (2, 3)}}))),
-                  ("hours of a day", same, dict(site=dict(held, daily_max=dict(TA=159), lesson={1: 50, 2: 110}))),
+                  ("hours of a day", same, dict(site=dict(held, daily_max=dict(TA=159), clock=CLOCK))),
                   ("a group", long, dict(site=held, academic_blocks=blocks("A 1", "B 1"))),
                   ("a lab", dict(long, course="A 1", type="lab"), dict(site=held))]
         for name, other, more in cases:

@@ -1,3 +1,4 @@
+import type { Session } from './core/workspace.ts';
 import { getLang, num, t, tOption, tRole, type MessageKey } from './i18n.ts';
 
 // A finding's title as the checks write it (in English, which the checks also match on), shown in the
@@ -68,6 +69,8 @@ export interface Issue {
   /** The description's key and values, for drawing it in the current language. */
   text?: { key: MessageKey; params: Record<string, string | number> };
   courseIndex: number;
+  /** The meetings it is about: one, or the two that do not go together. */
+  on?: Session[];
   category?: string;
 }
 

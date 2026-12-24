@@ -24,12 +24,12 @@ from queue import Queue
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 MODEL, TEAM, EXAMS, ROOMS = "model/comet_sighted.py", "prototype/team_model.py", "prototype/semester.py", "prototype/room_stage.py"
-PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "clash_var"),
-          TEAM: ("build_tables", "travel_sites", "grid"),
+PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "at_once", "together", "fewest_hours", "minutes_taught", "clash_var"),
+          TEAM: ("build_tables", "travel_sites", "grid", "site_relations", "linked_elsewhere", "dates_of"),
           EXAMS: ("exam_run", "exam_grading_violation", "beside_classes", "in_exam_run", "lone_lectures", "shared_by_course", "active_on", "confirmed_groups"),
           ROOMS: ("refine", "exam_items", "course_items")}
-SUITES = ("test_rules", "test_model_input", "test_site_tables", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
-EXAM_SUITES = ("test_backend_paths", "test_exam_limits", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
+SUITES = ("test_rules", "test_model_input", "test_site_tables", "test_solver_review", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+EXAM_SUITES = ("test_solver_review", "test_backend_paths", "test_exam_limits", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
 # Faults that change nothing a timetable or its score could show; each was looked at by hand.
 SAME_MEANING = {
     "condition reversed: if len(counts) <= 2 * len(exempt)": "chooses between two ways to write the same count (test_formulations.py proves both)",
@@ -120,8 +120,8 @@ def faults(file):
                 yield put(node, "pass", f"objective term left out: {short}")
             elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and getattr(node.value, "id", "") in ("w", "weights") and file in (EXAMS, ROOMS):
                 yield put(node, "0", f"weight taken as 0: {short} (column {node.col_offset})")
-            elif isinstance(node, ast.Return) and f.name in ("room_slots", "open_class", "meet", "pairs_together") and node.value is not None and not isinstance(node.value, ast.Constant):
-                yield put(node.value, f"(not ({source(node.value)}))" if f.name in ("open_class", "meet") else "[]" if f.name == "room_slots" else "0", f"{f.name} returns something else")
+            elif isinstance(node, ast.Return) and f.name in ("room_slots", "open_class", "meet", "at_once", "pairs_together", "fewest_hours", "minutes_taught") and node.value is not None and not isinstance(node.value, ast.Constant):
+                yield put(node.value, f"(not ({source(node.value)}))" if f.name in ("open_class", "meet", "at_once") else "[]" if f.name == "room_slots" else "0", f"{f.name} returns something else")
 
 
 def try_one(folder, file, line, what, code):
@@ -156,13 +156,13 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--files", default="", help="only these files, with commas between them")
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--quick", action="store_true", help="only the four suites that take a few seconds together")
+    ap.add_argument("--quick", action="store_true", help="only the five suites that take a few seconds together")
     ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed, and keep its other rows")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "evidence", "results", "mutations.json"))
     a = ap.parse_args()
     global SUITES
     if a.quick:
-        SUITES = SUITES[:4]
+        SUITES = SUITES[:5]
     todo = [(file, *x) for file in PLACES if not a.files or file in a.files.split(",") for x in faults(file) if a.only in x[1]]
     kept = []
     if a.again:

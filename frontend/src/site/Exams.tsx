@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { data, foldSearch, notify, persist, render } from '../core/app.ts';
+import { data, days, followHooks, foldSearch, notify, persist, render, type WhereNow } from '../core/app.ts';
 import { ask } from '../core/confirm.ts';
 import { checkpoint, clock, minutes } from '../core/workspace.ts';
 import {
-  computeProctorWorkloadMap, eligibleProctorsForBooking, examCohortIndex, examFindings, examGradingViolation, examIsAssigned, examOverlap, examProctors, examRoomList, examSeats,
+  computeProctorWorkloadMap, examDayIndex, teachingActiveOn, eligibleProctorsForBooking, examCohortIndex, examFindings, examGradingViolation, examIsAssigned, examOverlap, examProctors, examRoomList, examSeats,
   examTeachingSessions, setGradingRule,
   examAssistants, examAssistantsEntered, examGradingDays,
 } from '../core/exams.ts';
@@ -12,7 +12,7 @@ import type { Exam, ExamWindow } from '../../../shared/workspace.ts';
 import { finalsDays, teachingDays, usualSlots } from '../core/university.ts';
 import { getLang } from '../i18n.ts';
 import { tFailure } from '../serverText.ts';
-import { useModel } from '../hooks.ts';
+import { useModel, useShownResult } from '../hooks.ts';
 import { facultyNames, facultyOf, num, personName, seatsText, siteRules, studentsText } from './model.ts';
 import { useSemesters } from './App.tsx';
 import { Bar, Combo, Empty, Found, Head, listed, Modal, Pick, Search, Segments, Side, sorted, Switch, usePages } from './ui.tsx';
@@ -36,9 +36,13 @@ export function Exams({ view }: { view: string }) {
   const [open, setOpen] = useState<number | 'new' | null>(null);
   const [placing, setPlacing] = useState(false);
   const [periods, setPeriods] = useState(false);
-  const [showResult, setShowResult] = useState(true);
   const result = s.results.exams, running = s.jobs.find((j) => j.kind === 'exams' && ['queued', 'running'].includes(j.status));
-  useEffect(() => { if (result) setShowResult(true); }, [result?.id]);
+  const [showResult, setShowResult] = useShownResult(result?.id, open !== null || placing || periods);
+  useEffect(() => {
+    const follow = (now: WhereNow) => setOpen((at) => { const index = typeof at === 'number' ? now('exams', at) : at; return index === -1 ? null : index; });
+    followHooks.push(follow);
+    return () => { followHooks.splice(followHooks.indexOf(follow), 1); };
+  }, []);
   const page = ['midterms', 'list', 'grading'].includes(view) ? view : 'calendar', kind: Kind = page === 'midterms' ? 'Midterm' : 'Final';
   const total = useModel(() => ({ exams: data.exams.length, midterms: ofKind('Midterm').length }), []);
   if (result && showResult) return <ExamResult onLook={() => setShowResult(false)} onRetry={() => { setShowResult(false); setPlacing(true); }} />;
@@ -57,7 +61,7 @@ export function Exams({ view }: { view: string }) {
       {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
       {!total.exams ? <Empty title={T('No exams yet')} action={<button type="button" className="primary" onClick={() => setOpen('new')}>{T('Add exam')}</button>}>{T('Add them one by one, or update the semester from your exam file in the semester menu.')}</Empty>
         : page === 'list' ? <List open={open} onOpen={setOpen} /> : page === 'grading' ? <Grading open={open} onOpen={setOpen} /> : page === 'midterms' ? <Midterms onOpen={setOpen} onPeriods={() => setPeriods(true)} /> : <Calendar onOpen={setOpen} onPeriods={() => setPeriods(true)} />}
-      {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open + (open === 'new' ? '' : JSON.stringify(formOf(data.exams[open])))} index={open} onClose={() => setOpen(null)} />}
+      {open !== null && (open === 'new' || data.exams[open]) && <ExamPanel key={open === 'new' ? open : ((data.exams[open] as { _id?: string })._id || open) + JSON.stringify(formOf(data.exams[open]))} index={open} onClose={() => setOpen(null)} />}
       {placing && <PlaceDialog first={kind} onClose={() => setPlacing(false)} onPeriods={() => { setPlacing(false); setPeriods(true); }} />}
       {periods && <Periods first={kind} onClose={() => setPeriods(false)} />}
     </>
@@ -70,6 +74,8 @@ function periodRows(type: Kind) {
   for (const w of data.examWindows) if (w.type === type) rows.set(w.date + w.start + w.end, { date: w.date, start: w.start, end: w.end });
   return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
 }
+/** How many exams break a rule, for the overview. */
+export const examsWrong = () => (['Final', 'Midterm'] as const).reduce((n, type) => n + placedOf(type).wrong.length, 0);
 /** The exams of one kind with a place, how many have none, and the ones that break a rule. */
 function placedOf(type: Kind) {
   const all = data.exams.map((exam, index) => ({ exam, index })).filter(({ exam }) => exam.type === type), placed = all.filter(({ exam }) => examIsAssigned(exam));
@@ -303,7 +309,9 @@ function ExamPanel({ index: which, onClose }: { index: number | 'new'; onClose: 
   const m = useModel(() => {
     const placed = Boolean(draft.date && draft.start && draft.duration > 0);
     const sameTime = placed ? data.exams.filter((e, i) => i !== index && examIsAssigned(e) && e.date === draft.date && examOverlap(e, draft)) : [];
-    const busy = new Set(sameTime.flatMap(examRoomList));
+    const day = placed ? days[examDayIndex(draft.date!)].toUpperCase() : '';
+    const classes = placed ? examTeachingSessions(draft.type).filter((c) => c.day === day && teachingActiveOn(c, draft.date!) && examOverlap(c, draft)) : [];
+    const busy = new Set([...sameTime.flatMap(examRoomList), ...classes.map((c) => c.classroom!)]);
     const rooms = [...data.classrooms].sort((a, b) => Number(busy.has(a.code)) - Number(busy.has(b.code)) || examSeats(b) - examSeats(a));
     const people = placed && form.rooms.length ? eligibleProctorsForBooking({ exam: draft, examIndex: index, assignedEmail: '' } as Parameters<typeof eligibleProctorsForBooking>[0], examTeachingSessions(draft.type), computeProctorWorkloadMap()) : [];
     const own = new Set(examProctors(draft));
@@ -324,12 +332,12 @@ function ExamPanel({ index: which, onClose }: { index: number | 'new'; onClose: 
   function save() {
     if (adding && !data.courses.some((c) => c.code === form.course)) return setError(T('Choose a course.'));
     if (!(Number.isInteger(draft.demand) && draft.demand > 0)) return setError(T('Enter the number of students.'));
-    if (!(Number.isInteger(draft.duration) && draft.duration > 0)) return setError(T('Enter the length in minutes.'));
+    if (!(Number.isInteger(draft.duration) && draft.duration > 0 && draft.duration < 1440)) return setError(T('Enter the length in minutes.'));
     if (draft.taCount !== '' && !(Number.isInteger(draft.taCount) && Number(draft.taCount) >= 0)) return setError(T('Enter the number of assistants as a whole number.'));
     if (draft.minGradingDays !== '' && !(Number.isInteger(draft.minGradingDays) && Number(draft.minGradingDays) >= 0)) return setError(T('Enter the days to grade as a whole number.'));
     if (draft.number !== undefined && !(Number.isInteger(draft.number) && Number(draft.number) > 0)) return setError(T('Enter the number of the midterm as 1, 2 or 3.'));
     if (draft.date && !draft.start || draft.start && !draft.date) return setError(T('Enter both the day and the time.'));
-    if (draft.end && draft.end <= draft.start!) return setError(T('The exam must end on the same day.'));
+    if (draft.start && minutes(draft.start) + draft.duration >= 1440) return setError(T('The exam must end on the same day.'));
     if (draft.date && !draft.classroom) return setError(T('Choose a classroom, or leave the time empty as well.'));
     if (draft.classroom && !draft.date) return setError(T('Choose a time, or remove the classrooms.'));
     const write = () => {

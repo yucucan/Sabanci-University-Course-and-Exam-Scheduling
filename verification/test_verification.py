@@ -810,7 +810,7 @@ class SecondReview2026(unittest.TestCase):
 
         settings = dict(engine="team", keep="fix", leaveOut=True, seconds=30, relaxations=dict(academicBlocks="strict"))
         result, used, errors = keep_run(state, settings, time.monotonic(), 30, first_pass_fails)
-        self.assertEqual((result["metrics"]["placed"], errors, used.get("engine"), used["relaxations"]["academicBlocks"]), (1, [], "team", "lectures_single"))
+        self.assertEqual((result["metrics"]["placed"], errors, used.get("engine"), used["relaxations"]["academicBlocks"]), (1, [], "team", "strict"))
 
     def test_a_run_that_keeps_the_timetable_leaves_seats_for_the_students_of_a_block(self):
         # All 20 students of A need B at another hour, and the first section of B has ten seats.

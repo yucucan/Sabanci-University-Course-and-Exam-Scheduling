@@ -143,13 +143,13 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
       if (attendsLecture(s, o) || attendsLecture(o, s)) {
         return {freeRooms: [], rule: 'Linked lecture overlap', detail: t('notice.evOverlapOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
       }
-      if (o.courseIndex !== s.courseIndex) {
-        for (const blk of selfBlocks) {
-          if (o.blocks.has(blk)) {
-            if (!blockPairConflict(workbookBlockPolicy(blk), s, o)) continue;
-            return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: t('notice.evOverlapsIn', { a: s.name, b: o.name, block: blk })};
-          }
+      for (const blk of selfBlocks) {
+        if (o.blocks.has(blk)) {
+          if (!blockPairConflict(workbookBlockPolicy(blk), s, o)) continue;
+          return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: t('notice.evOverlapsIn', { a: s.name, b: o.name, block: blk })};
         }
+      }
+      if (o.courseIndex !== s.courseIndex) {
         if (selfCohorts.length && selfCohorts.some(ch => o.cohorts.includes(ch))) {
           return {freeRooms: [], rule: 'Student cohort clash (same department & term)', detail: t('notice.evOverlapsOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
         }

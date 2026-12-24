@@ -31,14 +31,17 @@ from semester import (
     context,
     course_run,
     dates_overlap,
-    group_courses,
+    choice_names,
+    practice_type,
     meets_within_term,
+    on_one_date,
     parts,
     practice_type,
     preference_ids,
     relationship_rules,
     section_info,
     sections,
+    slot_counter,
     tables,
     travel_times,
     unavailable,
@@ -103,8 +106,10 @@ def drop_short_block_seats(sheets, D, findings):
         return sheets, D
     given, short = {b for b, _ in D["nb_raw"]}, []
     for b in sorted(given & set(D["blocks"])):
-        counts = [[D["nb"][b, s] for s in D["lectures_of_course"][c]] for c in D["blocks"][b] if D["lectures_of_course"].get(c)]
-        if any(max(p) > sum(q) for i, p in enumerate(counts) for j, q in enumerate(counts) if i != j):
+        given_to = {c: [D["nb"][b, s] for s in D["lectures_of_course"][c]] for c in D["blocks"][b] if D["lectures_of_course"].get(c)}
+        # Two courses with one lecture each need no seat count: their lectures are simply kept apart.
+        several = {c for c, p in given_to.items() if len(p) + D["gone"].get((c, M.LECTURE), 0) > 1}
+        if any(max(p) > sum(q) for c, p in given_to.items() for c2, q in given_to.items() if c != c2 and {c, c2} & several):
             short.append(b)
     if not short:
         return sheets, D
@@ -171,9 +176,10 @@ def site_relations(state, infos, rel, native):
     apart, others = set(), []
     policies = (state.get("modelInputs", {}).get("course") or {}).get("blockPolicies") or {}
 
-    def pairs(group, test):
+    def pairs(group, test, within=False):
+        """within: also two classes of one course, the only ones of their kinds."""
         for a, b in combinations(group, 2):
-            if a["course"] != b["course"] and test(a, b):
+            if (a["course"] != b["course"] or within and a["single"] and b["single"]) and test(a, b):
                 apart.add(tuple(sorted((a["name"], b["name"]))))
 
     if rel["academicBlocks"] != "soft":
@@ -189,6 +195,7 @@ def site_relations(state, infos, rel, native):
             pairs(
                 members,
                 lambda a, b: block_pair_conflict(policy, a, b) and not {(g, a["name"]), (g, b["name"])} <= native,
+                within=policy not in ("All-Pairs", "Lectures Only"),
             )
         for members in cohorts.values():
             pairs(members, lambda a, b: True)
@@ -215,6 +222,27 @@ def site_relations(state, infos, rel, native):
                 others.append((kind.lower(), a["name"], b["name"]))
     found = [("apart", a, b) for a, b in sorted(apart)] + others
     return [x for x in found if dates_overlap(infos[x[1]], infos[x[2]])]
+
+
+def linked_elsewhere(infos):
+    """A practice class and its linked class, where the model's own rule (a practice class never
+    overlaps a lecture of its course) does not keep them apart: a lecture of another course, or
+    another practice class."""
+    return [
+        ("apart", info["name"], other["name"])
+        for info in infos.values()
+        if (other := infos.get(info["linked"])) and info is not other
+        and (other["course"] != info["course"] or other["kind"] != "sections") and dates_overlap(info, other)
+    ]
+
+
+def dates_of(infos, days):
+    """The classes that do not meet every week, and for each weekday which of them are held on one date."""
+    dated = [i for i in infos.values() if i["fromDate"] or i["toDate"] or i["weekAnchor"]]
+    return {
+        "dated": {i["name"] for i in dated},
+        "dates": {short(d): list({frozenset(i["name"] for i in held) for held in on_one_date(dated, d)}) for d in days} if dated else {},
+    }
 
 
 def never_together(infos):
@@ -286,6 +314,7 @@ def build_tables(state, settings):
                 room_closed[r["code"]] = hours
 
     sec_rows, fixed, published, unavail, staff = [], [], [], set(), set()
+    slots_filled = slot_counter(state)
     faculty_of = {d["abbreviation"]: d.get("faculty", "") for d in state.get("departments", [])}
     for c, kind, r in sections(state):
         info = section_info(c, kind, r, ctx)
@@ -301,7 +330,7 @@ def build_tables(state, settings):
         for i, p in enumerate(meetings):
             # As in the built-in search, a meeting's own start and end win over a stored block count.
             n = (
-                uni.length(minutes(p["end"]) - minutes(p["start"]))
+                slots_filled(p)
                 if p.get("start") and p.get("end")
                 else p.get("blocks") or (int(pattern[i]) if i < len(pattern) and pattern[i].strip().isdecimal() else 0)
             )
@@ -329,7 +358,7 @@ def build_tables(state, settings):
         if not fitting:
             unplaced[r["name"]] = "No classroom" + (f" of type {need_text[r['name']]}" if need_text[r["name"]] else "")
             continue
-        infos[r["name"]] = info
+        infos[r["name"]] = dict(info, sort=practice_type(r)) if kind == "labs" else info
         source_type = str(r.get("sourceType") or ("lecture" if kind == "sections" else r.get("activityType") or "lab")).lower()
         if source_type not in ("lecture", "recitation", "lab", "discussion"):
             source_type = "lecture" if kind == "sections" else "recitation"
@@ -381,7 +410,18 @@ def build_tables(state, settings):
     # Rules page) every block that is not Off is such a soft one.
     relaxed = rel["academicBlocks"] == "soft"
     blocks = block_rows(state)
+    # A lecture that is cross-listed under a code of a block brings its course into the block.
+    taking = defaultdict(set)
+    for b in blocks:
+        taking[b["block"]].add(b["course"])
+    for info in infos.values():
+        for g in info["groups"] if info["kind"] == "sections" else ():
+            if g in taking and info["course"] not in taking[g]:
+                blocks.append(dict(block=g, course=info["course"]))
+                taking[g].add(info["course"])
     disabled_blocks = {blk for blk, pol in block_policies.items() if pol == "Off" or not relaxed and pol in ("All-Pairs", "Lectures Only")}
+    if rel["academicBlocks"] == "strict":      # every pair of classes is kept apart instead (site_relations)
+        disabled_blocks |= {b["block"] for b in blocks if block_policy(b["block"], "strict", block_policies) == "All-Pairs"}
     is_soft = lambda blk: relaxed or block_policies.get(blk) == "Soft (Weighted)"
     lectured = {row["course"] for row in sec_rows if row["type"] == "lecture"}
     native = {
@@ -389,7 +429,7 @@ def build_tables(state, settings):
         for b in blocks
         if b["block"] not in disabled_blocks and not is_soft(b["block"]) and b["course"] in lectured
         for info in infos.values()
-        if info["course"] == b["course"] and info["single"]
+        if info["course"] == b["course"] and info["single"] and b["block"] in info["groups"]
     }
     # Sections that one person may teach at the same time: a course's Team-Taught Pool, and with
     # teamLectures its lectures, up to as many at once as the timetable already has (at_once).
@@ -407,7 +447,6 @@ def build_tables(state, settings):
         for (a, x), (b, y) in combinations(rows_, 2)
         if all(at_once.get((code, person), 1) > 1 for person in x & y)
     }
-    lesson = {n: max([ends[starts[h + n - 1]] - starts[h] for h in range(len(starts) - n + 1)] or [uni.block * n]) for n in range(1, len(starts) + 1)}
     site_rules = dict(
         breaks=breaks,
         room_closed=room_closed,
@@ -418,6 +457,10 @@ def build_tables(state, settings):
         morning=sum(st < uni.morning for st in starts),
         **travel_sites(state, starts, ends),
         never=never_together(infos),
+        **dates_of(infos, uni.days),
+        guests={(g, info["name"]) for g, members in taking.items() for info in infos.values() if info["course"] in members and g not in info["groups"]},
+        single={info["name"] for info in infos.values() if info["single"]},
+        any_size=rel["allowOverflow"],
         not_held={(name, short(d)) for name, info in infos.items() for d in uni.days if not meets_within_term(info, d)},
         pooled=may_share,
         at_once={
@@ -432,13 +475,14 @@ def build_tables(state, settings):
             for _, _, r in sections(state) if settings.get("_stay") == "rooms"
             for k, p in enumerate(parts(r)) if p.get("day") and p.get("classroom") in {x["code"] for x in usable}
         },
-        relations=site_relations(state, infos, rel, native),
-        choices=[] if relaxed else [(r["name"], group_courses(state, r)) for r in state["standardRules"] if group_courses(state, r)],
+        relations=site_relations(state, infos, rel, native) + linked_elsewhere(infos),
+        choices=[] if relaxed else [(r["name"], choice_names(r)) for r in state["standardRules"] if choice_names(r)],
+        sort={info["name"]: info["sort"] for info in infos.values() if "sort" in info},
         linked={r["name"]: r["linkedSection"] for _, kind, r in sections(state) if kind == "labs" and r.get("linkedSection")},
         daily_max={} if rel["ignoreUnavailability"] else {
-            t: people[t]["max"] * 60 for t in staff if t in people and people[t].get("max", 24) * 60 < lesson.get(len(starts), 0)
+            t: people[t]["max"] * 60 for t in staff if t in people and people[t].get("max", 24) * 60 < (max(ends.values()) - starts[0] if starts else 0)
         },
-        lesson=lesson,
+        clock=[(st, ends[st]) for st in starts],
         need=need_text,
     )
     listed_blocks = {b["block"] for b in blocks}
@@ -589,7 +633,7 @@ def drop_impossible(D, unplaced, hint=None):
         if s not in unplaced:
             for i in D["instrs"][s]:
                 load.setdefault(i, []).append(s)
-    shared = {s for pair in D["never"] | D["pooled"] for s in pair}
+    shared = D["dated"].union(*D["pooled"])
     for i, secs in load.items():
         if shared & set(secs):
             continue  # some of these may share an hour; the solver decides
@@ -629,7 +673,7 @@ def drop_impossible(D, unplaced, hint=None):
     }
     for R in sorted(set(rooms_of.values()), key=len):
         inside = [s for s, Rs in rooms_of.items() if s not in unplaced and Rs <= R]
-        need = sum(sum(D["K"][s]) for s in inside)
+        need = M.fewest_hours(D, inside)
         have = M.room_hours(D, R)
         if need <= have:
             continue
@@ -637,7 +681,8 @@ def drop_impossible(D, unplaced, hint=None):
         for s in sorted(inside, key=lambda s: (s in published, -sum(D["K"][s]), s)):
             if need <= have:
                 break
-            need -= sum(D["K"][s])
+            inside = [other for other in inside if other != s]
+            need = M.fewest_hours(D, inside)
             unplaced[s] = (
                 f"Not enough room hours in the week: the sections that fit only in {names} "
                 f"need more than {have} hours a week"
@@ -678,7 +723,7 @@ def can_pack(D, A, secs, budget=20_000):
                 return got
         return False
 
-    return go(0, frozenset(), frozenset()) if sum(sum(D["K"][s]) for s in secs) <= 5 * D["n_slots"] else False
+    return go(0, frozenset(), frozenset()) if sum(sum(D["K"][s]) for s in secs) <= len(M.DAYS) * D["n_slots"] else False
 
 
 def pack(D, A, s, busy, pub):
@@ -762,12 +807,13 @@ def order_broken(state):
     for c in state["courses"]:
         if c["code"] not in strict or c.get("scheduleStatus") == "Off":
             continue
-        lectures = [[when(p, "end") for p in parts(r) if p.get("day")] for r in c["sections"]]
+        dates = lambda r: {**{k: r.get(k) or c.get(k) for k in ("fromDate", "toDate")}, "weekAnchor": r.get("weekAnchor") if r.get("scheduleType") == "Biweekly" else None}
+        lectures = [([when(p, "end") for p in parts(r) if p.get("day")], dates(r)) for r in c["sections"]]
         for r in c["labs"]:
             if "discussion" in (practice_type(r), str(r.get("sourceType") or "").lower()):  # the model orders labs and recitations only
                 continue
             starts = [when(p, "start") for p in parts(r) if p.get("day")]
-            if starts and any(ends and min(ends) > min(starts) for ends in lectures):
+            if starts and any(ends and min(ends) > min(starts) and dates_overlap(dates(r), theirs) for ends, theirs in lectures):
                 broken.add(r["name"] + " starts before a lecture of its course")
     return broken
 
@@ -791,9 +837,9 @@ def seats_short(state, D):
         if len(placed) < 2:
             continue
         nb = {s: D["nb_raw"].get((b, s), 0) for v in placed.values() for s in v}
-        counts = [[nb[s] for s in v] for v in placed.values()]
+        counts = {c: [nb[s] for s in v] for c, v in placed.items()}
         if not any((b, s) in D["nb_raw"] for s in nb) or any(
-            max(p) > sum(q) for i, p in enumerate(counts) for j, q in enumerate(counts) if i != j
+            max(p) > sum(q) for c, p in counts.items() for c2, q in counts.items() if c != c2 and max(len(every[c]), len(every[c2])) > 1
         ):  # estimated, as in the model and in drop_short_block_seats
             total = {c: sum(D["enr"][s] for s in v) for c, v in placed.items()}
             nb = {s: math.ceil(min(total.values()) * D["enr"][s] / total[c]) if total[c] else 0 for c, v in placed.items() for s in v}
@@ -1112,7 +1158,9 @@ def course_run_team(state, settings, deadline):
             "solver": out["solver"] if out else None,
             "objective": _rounded(out["objective"]) if out else None,
             "stage1": _rounded(out["stage1"]) if out else None,
-            "gap": out["gap"] if out else None,
+            # The gap is that of the model's own timetable: it says nothing once another class was added or taken out.
+            "gap": out["gap"] if out and not (filled or evicted) else None,
+            "changedAfterwards": len(filled) + len(evicted),
             "seconds": out["seconds"] if out else 0,
             "modelErrors": out["errors"] if out else [],
             "blocksFeasible": out["blocks_ok"] if out else None,

@@ -137,7 +137,7 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 | `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with HiGHS, and returns a candidate for the same review. |
 | `scripts/dev.ts`, `scripts/site.ts` | Local and cloud server, same-origin static assets and JSON API, local sign-in delivery, integrated scheduling worker, startup and shutdown. |
 | `server/planner-auth.ts`, `server/planner.ts` | Code verification, session cookies, role checks, invitations, revision and job transactions. |
-| `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Courses and their nested activities are merged as one record when detecting a conflict. |
+| `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Two people may change different classes of one course; only changes to the same class, or to the same field of the course, are a conflict. |
 | `db/migrations/` | Checksummed PostgreSQL migrations for feedback, memberships, revisions, jobs and leases. |
 | `scripts/worker.ts`, `prototype/run_job.py` | Queue claiming, lease renewal, bounded execution, cancellation, retry and result staging. |
 | `prototype/workbooks.py`, `prototype/semester.py`, `prototype/relaxations.py`, `prototype/room_stage.py`, `prototype/semester_check.py`, `prototype/scenario_report.py` | Workbook mappings, weekday- and biweekly-aware date-overlap time search, the rules a run may relax, fixed-time room optimization, independent course and per-room proctor checks, measured comparisons and per-room allocations. |

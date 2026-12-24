@@ -389,6 +389,8 @@ export const site = {
   '{n} exam periods': '{n} sınav saati',
   '{n} exam classrooms': '{n} sınav dersliği',
   'Update {name} from Excel': 'Excel’den güncelle: {name}',
+  'The file was downloaded, but it cannot hold a time that is not one of the teaching hours. These classes are in it without a time: {list}': 'Dosya indirildi, ancak ders saatlerinden biri olmayan bir saati tutamaz. Bu dersler dosyada saatsiz yer alıyor: {list}',
+  'Exams that break a rule': 'Kuralı bozan sınavlar',
   'The file changes:': 'Dosyadaki değişiklikler:',
   'The file has nothing new. Accepting it brings back the file’s times and classrooms.': 'Dosyada yeni bir şey yok. Onaylarsanız dosyadaki saatler ve derslikler geri gelir.',
   '{n} sections are not in the new file. They stay in the semester.': '{n} şube yeni dosyada yok. Bunlar dönemde kalır.',

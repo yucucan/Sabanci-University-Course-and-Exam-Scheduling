@@ -84,11 +84,23 @@ class CourseRules(Case):
     def test_C2_teaching_interval(self):
         s = semester(course("P 1", cls("P 1-1", "Mon 08:50-09:40 R1")))
         self.one(check_courses(None, s), "C2", ("P 1-1",), "Monday", "08:50", "09:40", ("R1",))
-        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1", blocks=3)))
-        self.one(check_courses(None, s), "C2", ("P 1-1",), "Monday", "08:40", "10:30")
+        # `blocks` counts for a meeting that had no time in the input
+        before, after = (semester(course("P 1", cls("P 1-1", t, blocks=3))) for t in ("", "Mon 08:40-10:30 R1"))
+        self.one(check_courses(before, after), "C2", ("P 1-1",), "Monday", "08:40", "10:30")
         # the length comes from the input when `blocks` is missing: 1 block cannot become 2
         before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
         self.one(check_courses(before, semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1")))), "C2")
+
+    def test_C2_uneven_grid(self):
+        """Slots of 90 minutes and blocks of 60: 90 minutes are one slot, though 100 / 60 is rounded to 2."""
+        grid = [{"day": d, "start": a, "end": b} for d in ("Monday", "Tuesday") for a, b in (("09:00", "10:30"), ("10:40", "12:10"), ("13:00", "14:00"))]
+        make = lambda when, **more: semester(course("P 1", cls("P 1-1", when, **more)), timeStructure=grid)
+        self.none(check_courses(None, make("Mon 09:00-10:30 R1")))
+        self.none(check_courses(None, make("Mon 09:00-10:30 R1", blocks=2)))  # the slots are there: `blocks` is not looked at
+        self.none(check_courses(make("Mon 09:00-10:30 R1", blocks=2), make("Tue 10:40-12:10 R1", blocks=2)))
+        self.none(check_courses(make("Mon 09:00-10:30 R1"), make("Mon 13:00-14:00 R1")))  # still one slot
+        self.one(check_courses(make("Mon 09:00-10:30 R1"), make("Mon 09:00-12:10 R1")), "C2", ("P 1-1",), "Monday", "09:00", "12:10")
+        self.one(check_courses(make("", blocks=2), make("Mon 09:00-10:30 R1", blocks=2)), "C2")
 
     def test_C2_allowed(self):
         self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1", blocks=2)))))
@@ -282,6 +294,14 @@ class CourseRules(Case):
         s = semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1", linkedSection="Q 1-1")]), course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B")))
         self.one(check_courses(None, s), "C15", ("P 1-L", "Q 1-1"))
 
+    def test_C15_linked_practice(self):
+        """linkedSection may name another practice class, of this or of another course."""
+        pair = lambda code, when: semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1", linkedSection="X-R")] + ([cls("X-R", when, "Bob B", activityType="Recitation")] if code == "P 1" else [])),
+                                           *([course(code, labs=[cls("X-R", when, "Bob B")])] if code != "P 1" else []))
+        for code in ("P 1", "Q 1"):
+            self.one(check_courses(None, pair(code, "Mon 08:40-09:30 R2")), "C15", ("P 1-L", "X-R"))
+            self.none(check_courses(None, pair(code, "Mon 09:40-10:30 R2")))
+
     def test_C15_allowed(self):
         self.none(check_courses(None, self.practice("Mon 10:40-11:30 R2")))
         self.one(check_courses(None, self.practice("Mon 09:40-10:30 R2"), {"relaxations": {"hardRulesToSoft": True}}), "C15")
@@ -308,6 +328,23 @@ class CourseRules(Case):
                      course("Q 1", labs=[cls("Q 1-R", "Mon 08:40-09:30 R2", "Bob B", activityType="Recitation"), cls("Q 1-L", "Tue 08:40-09:30 R2", "Bob B")]),
                      modelInputs=blocks(("G", "P 1"), ("G", "Q 1")))
         self.one(check_courses(None, s), "C16", ("P 1-L", "Q 1-R", "G"))
+
+    def test_C16_single_classes_of_one_course(self):
+        """The only lab and the only recitation of P: all its students attend both."""
+        def plan_of(policy="", second=(), **settings):
+            s = semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1"), cls("P 1-R", "Mon 08:40-09:30 R2", "Bob B", activityType="Recitation"), *second]),
+                         modelInputs=blocks(("G", "P 1"), ("G", "Q 1"), policies={"G": policy}))
+            return check_courses(None, s, {"relaxations": settings})
+        for policy in ("", "Multi-Section Choice"):
+            self.one(plan_of(policy), "C16", ("P 1-L", "P 1-R", "G"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        self.one(plan_of("Multi-Section Choice", academicBlocks="strict"), "C16")
+        for policy in ("All-Pairs", "Lectures Only", "Off", "Soft (Weighted)"):
+            self.none(plan_of(policy))
+        self.none(plan_of(academicBlocks="strict"))
+        self.none(plan_of(academicBlocks="soft"))
+        self.none(plan_of(second=[cls("P 1-M", "Tue 08:40-09:30 R1")]))  # two labs: the students have a choice
+        s = semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1"), cls("P 1-R", "Mon 08:40-09:30 R2", "Bob B", activityType="Recitation")]))
+        self.none(check_courses(None, s))  # no group
 
     def test_C16_allowed(self):
         self.none(check_courses(None, self.group("Tue 08:40-09:30 R2")))  # Q has another lecture
@@ -402,6 +439,38 @@ class CourseRules(Case):
                      standardRules=[{"type": "Different Time", "elements": "P 1, Z 9", "enforcement": "Hard"}])
         self.none(check_courses(None, s))
 
+    def test_C19_only_with_a_common_week(self):
+        def pair(kind, one, other):
+            s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", **one)), course("Q 1", cls("Q 1-1", "Tue 09:40-10:30 R2", "Bob B", **other)),
+                         standardRules=[{"name": "N", "type": kind, "elements": "P 1,Q 1", "enforcement": "Hard"}])
+            return check_courses(None, s)
+        dated = lambda a, b: dict(fromDate=a, toDate=b)
+        weeks = lambda anchor: dict(scheduleType="Biweekly", weekAnchor=anchor)
+        first = dated("2026-09-28", "2026-11-15")  # to a Sunday
+        for kind in ("Same Day", "Same Time"):
+            self.none(pair(kind, first, dated("2026-11-16", "2027-01-08")))
+            self.none(pair(kind, weeks("2026-09-28"), weeks("2026-10-05")))
+            self.one(pair(kind, first, dated("2026-11-15", "2027-01-08")), "C19", ("N", "P 1-1", "Q 1-1"))  # the week of 9 November
+            self.one(pair(kind, weeks("2026-09-28"), weeks("2026-10-12")), "C19")
+            self.one(pair(kind, first, {}), "C19")
+            # one week in common, but it is not a week of the biweekly class
+            self.none(pair(kind, dated("2026-09-28", "2026-10-04"), weeks("2026-10-05")))
+
+    def test_C19_C20_C21_without_enforcement(self):
+        """Missing or blank is Hard."""
+        self.none(self.rule("Different Time", "Mon 08:40-09:30 R1", "Mon 08:40-09:30 R2", hard="Soft"))
+        choice = {"name": "N", "type": "Different Time", "elements": "P 1,Q 1", "blockPolicy": "Multi-Section Choice"}
+        pair = lambda *q: semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", *(cls(f"Q 1-{i}", "Mon 08:40-09:30 R2", "Bob B") for i in q)))
+        for blank in ({}, {"enforcement": ""}, {"enforcement": None}, {"enforcement": " "}):
+            s = pair(1)
+            s["standardRules"] = [{"name": "N", "type": "Different Time", "elements": "P 1,Q 1", **blank}]
+            self.one(check_courses(None, s), "C19", ("N", "P 1-1", "Q 1-1"))
+            s["standardRules"] = [{**choice, **blank}]  # C20, and a group for C16
+            self.assertEqual([v.rule for v in check_courses(None, s)], ["C16", "C20"])
+            s = self.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2")
+            s["orderRules"] = [{"name": "O", "before": "P 1", "after": "Q 1", **blank}]
+            self.one(check_courses(None, s), "C21", ("O", "P 1-1", "Q 1-1"))
+
     def choice(self, r_time, elements="P 1,Q 1,R 1", **settings):
         """P and Q each on Mon and Tue morning, R somewhere: P and Q need both mornings."""
         s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", "Tue 08:40-09:30 R1")),
@@ -476,6 +545,30 @@ class CourseRules(Case):
         self.none(check_courses(None, self.lecture_first("Tue 09:40-10:30 R2"), engine="team"))
         self.none(check_courses(None, self.lecture_first("Mon 10:40-11:30 R2", "Discussion"), engine="team"))
         self.none(check_courses(None, self.lecture_first("Mon 10:40-11:30 R2", order_exceptions=[{"course": "P 1"}]), engine="team"))
+
+    def test_C22_own_kinds_of_practice(self):
+        """Every kind but a discussion, also in the evaluator's `order`."""
+        from independent.evaluator import evaluate_courses
+        for kind in ("Studio", "Seminar", "Recitation", "LAB", ""):
+            s = self.lecture_first("Mon 10:40-11:30 R2", kind)
+            self.one(check_courses(None, s, engine="team"), "C22", ("P 1-R", "P 1-2"))
+            self.assertEqual(evaluate_courses(None, s)["order_pairs"], 1, kind)
+        for fields in ({"activityType": "discussion"}, {"activityType": "Studio", "sourceType": "Discussion"}):
+            s["courses"][0]["labs"][0].update(fields)
+            self.none(check_courses(None, s, engine="team"))
+            self.assertEqual(evaluate_courses(None, s)["order_pairs"], 0)
+
+    def test_C22_classes_that_cannot_meet(self):
+        s = self.lecture_first("Mon 10:40-11:30 R2")
+        lab, late = s["courses"][0]["labs"][0], s["courses"][0]["sections"][1]
+        lab.update(fromDate="2026-09-28", toDate="2026-11-13")  # Friday
+        late.update(fromDate="2026-11-16", toDate="2027-01-08")  # the Monday after it
+        self.none(check_courses(None, s, engine="team"))
+        lab.update(toDate="2026-11-20")  # one common week
+        self.one(check_courses(None, s, engine="team"), "C22", ("P 1-R", "P 1-2"))
+        for c, anchor in ((lab, "2026-09-28"), (late, "2026-10-05")):
+            c.update(fromDate="", toDate="", scheduleType="Biweekly", weekAnchor=anchor)
+        self.none(check_courses(None, s, engine="team"))
 
     def week_from(self, days, s):
         """The semester with teaching slots on all seven days and the university's `days` (None: not given)."""
@@ -784,6 +877,16 @@ class ExamRules(Case):
         # no deadline: 11 / (1 x 2) = 5.5 > 5
         self.one(graded({"maxGradingLoad": 5}, demand=11, assistantCount=1, minGradingDays=2), "E11")
 
+    def test_E11_no_assistants(self):
+        """taCount 0 means none; assistantCount counts only when taCount is missing or blank."""
+        def graded(**fields):
+            return check_exams(None, plan(exam("X", f"{TUE} 09:00-11:00 R1", demand=11, minGradingDays=2, assistantCount=1, **fields)), {"maxGradingLoad": 5})
+        for none_given in ({}, {"taCount": ""}, {"taCount": None}):
+            self.one(graded(**none_given), "E11")
+        self.none(graded(taCount=0))
+        self.none(graded(taCount="0"))
+        self.none(graded(taCount=2))
+
     def test_E11_allowed(self):
         def graded(settings, **fields):
             return check_exams(None, plan(exam("X", f"{TUE} 09:00-11:00 R1", **fields)), settings)
@@ -800,6 +903,11 @@ class ExamRules(Case):
         self.one(check_exams(before, plan(exam("X", f"{MON} 12:00-14:00 R1 R2 R3"))), "E12", ("X",), MON, "12:00", "14:00", ("R1", "R2", "R3"))
         self.one(check_exams(before, plan(exam("X", f"{MON} 09:00-11:00 R1 R2"))), "E12")
         self.one(check_exams(before, plan(exam("X"))), "E12")
+
+    def test_E12_date_without_room(self):
+        before = plan(exam("X", f"{MON} 09:00-11:00"))
+        self.none(check_exams(before, plan(exam("X", f"{TUE} 12:00-14:00 R1"))))
+        self.none(check_exams(before, plan(exam("X"))))
 
     def test_E12_allowed(self):
         before = plan(exam("X", f"{MON} 09:00-11:00 R1 R2 R3"), exam("Y"))

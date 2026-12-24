@@ -37,6 +37,25 @@ What they do, on the real Fall 2026 exams (296 exams, 40 periods, 82 rooms; the 
 
 **The price** is grading: it waits 23% to 43% longer. The deadline for grades and the most papers for one assistant a day stay hard rules. Who wants the earliest grades sets `grading` back to 0.5 in the workbook.
 
+## Audit of every course cost
+
+Each cost was checked by hand on two to five classes (`verification/test_rules.py`, `Costs`), and the independent evaluator counts the same amount from the finished timetable (`verification/small_semesters.py`, `run_universities.py`).
+
+| Cost | Sign | Unit | Can one thing be paid twice? |
+| --- | --- | --- | --- |
+| `moved` | cost of leaving the time in the input; a class without one pays nothing | meeting | with `room_change`, when the room changes too: two separate changes for students, meant so |
+| `room_change` | cost of leaving the room in the input; a meeting without a room pays nothing (it paid before the review) | meeting | see above |
+| `faculty_hour` | cost of a class in the faculty's meeting hour | slot | no |
+| `morning_rec` | cost of a practice class before `morning_until` | meeting | no; it pulls the same way as `order` (practice later in the week) |
+| `instructor_pref` | cost of a point of the teacher's requests | point and slot | once for each person of the class who is on the list |
+| `empty_seats` | cost of a seat nobody uses | seat and slot | no |
+| `order` | cost of practice before the lecture; not for courses where it is a rule | pair of classes | no; a course with many lectures and labs pays for every pair, so large courses weigh more |
+| `samecode` | cost of two courses of one subject at once | slot and pair | with `soft_block`, when both are in a soft group: the group is the stronger statement |
+| `spread` | cost of parallel classes of one course, from the second on | slot | no |
+| `soft_block` | cost of single classes of a soft group at once, from the second on | slot | see `samecode` |
+
+Two units meet here: a two-hour class pays per slot twice what a one-hour class pays, and per meeting the same. A university with a slot every 30 minutes (`delsol`) therefore pays twice as much per hour for `empty_seats`, `samecode` and `spread` as one with hours. **Weights cannot be carried over between universities with different slots without that factor.**
+
 ## What was wrong
 
 1. **Exams piled up on the first day.** Only grading and shared students counted, so an exam without known shared students always went to the first free period: 238 of 296 exams of Fall 2026 on one day, in all 82 rooms at once. The room count looked fair, but no pool of proctors can be in 82 rooms.
@@ -172,7 +191,6 @@ Exam plans end by themselves when 200 attempts in a row find nothing better, wel
 * The invented terms have the size, the rooms and the gaps of Fall 2026, but their students are invented. Real enrolments would settle the choice between the weights near the recommended one.
 * The course sweep used one invented and one real term, 120 seconds each.
 * Overlaps of groups set to "soft" on the Rules page and the clash weights of course pairs are counted by the planners, but not by `quality.py`.
-* A person's daily limit is checked as if classes of the first and the second half of the term met on the same days when a full-term class touches both. That can refuse an allowed place, never allow a wrong one.
 
 ## Repeat it
 

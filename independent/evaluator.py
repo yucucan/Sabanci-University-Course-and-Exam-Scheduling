@@ -310,8 +310,9 @@ def evaluate_courses(before, after, settings=None, rules=None):
                 x, y = a.cls.code, b.cls.code
                 same_code += x != y and y not in needs.get(x, ()) and x not in needs.get(y, ()) and common_weeks(a.weeks, b.weeks)
     blocks = {g: v for g, v in sem.groups().items() if g[0] == "block"}  # not the groups from rules
-    share = {text(k): number(v, 100) for k, v in mapping(sem.raw, "modelInputs", "course", "blockWeights").items()}
-    soft = [(name, codes, share.get(name, 100)) for (_, name), (policy, codes) in blocks.items() if policy == "soft (weighted)"]
+    share = {text(k): number(v, 50) for k, v in mapping(sem.raw, "modelInputs", "course", "blockWeights").items()}
+    soft = [(name, codes, share.get(name, 50)) for (_, name), (policy, codes) in blocks.items()
+            if policy == "soft (weighted)" or st.blocks == "soft" and policy != "off"]
     soft += [(f"{a} / {b}", {a, b}, number(x.get("weight"), 100)) for x in rows(sem.raw, "modelInputs", "course", "clashWeights")
              for a, b in [(text(x.get("courseA")), text(x.get("courseB")))]]
     soft_cost, soft_slots = 0, 0

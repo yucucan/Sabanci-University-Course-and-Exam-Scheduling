@@ -34,7 +34,7 @@ function RoomList() {
     const byRoom = grouped(allSessions(), (s) => [s.classroom || '']);
     const buildings = new Map(data.buildings.map((b) => [b.name, b.name]));
     const rows = data.classrooms.map((room, index) => { const sessions = byRoom.get(room.code) || []; return { room, index, sessions, hours: weekHours(sessions) }; });
-    return { rows, buildings: [...buildings.keys()].sort().map((v) => ({ value: v, label: v })), open: Math.max(1, openStarts().size || weekDays().length * weekSlots().length) };
+    return { rows, buildings: [...buildings.keys()].sort((a, b) => a.localeCompare(b, 'tr')).map((v) => ({ value: v, label: v })), open: Math.max(1, openStarts().size || weekDays().length * weekSlots().length) };
   }, []);
   const hours = weekSlots().map((at) => ({ value: clock(at), label: clock(at) })), ends = weekSlots().map((at) => clock(slotEnd(at))).filter((v) => !from || v > from);
   const end = to && to > from ? to : ends[1] || ends[0] || '';
