@@ -25,6 +25,10 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `test_formulations.py` | Compares a rule of the model with its plain meaning for every occupancy of small cases. |
 | `test_fuzz.py` | Properties that must hold for all of them: both checkers agree, every run gives a valid result, a run that keeps the timetable keeps it, any workbook is read or refused with a reason. |
 | `test_quality.py` | Tests of the quality numbers, worked out by hand, and of what the sweep found wrong in the planners. |
+| `test_rules.py` | Every rule and cost of the course model on its own, with two to five classes and an answer worked out by hand; leaving classes out; the start; running out of time. |
+| `test_model_input.py` | Every message of the model for tables it cannot use, and its command line. |
+| `test_backend_paths.py` | What the website's semester becomes for the model, and paths no whole run reaches: late runs, grading dates, merges, failing helpers. |
+| `test_instances.py` | The small families of `synthetic.py`, judged by both checkers in every test run. |
 | `test_verification.py` | Tests of the checker itself, and regression tests for the bugs it found. |
 
 ```powershell
@@ -35,6 +39,25 @@ $env:PYTHONUTF8 = 1
 .venv\Scripts\python verification\benchmark.py
 .venv\Scripts\python verification\sweep.py exams --jobs 6
 .venv\Scripts\python verification\sweep.py courses --jobs 1
+```
+
+## Do the tests notice a fault?
+
+`mutate.py` changes one row, comparison, condition or cost of the model at a time and runs the tests on each version. `--quick` uses only the four suites that take seconds; `--again FILE` tries the faults that were missed there with all of them:
+
+```powershell
+.venv\Scripts\python verification\mutate.py --quick --jobs 4 --out quick.json
+.venv\Scripts\python verification\mutate.py --again quick.json --jobs 4
+```
+
+Branch coverage of `model/` and `prototype/`, runs in child processes left out:
+
+```powershell
+.venv\Scripts\python -m pip install coverage
+.venv\Scripts\python -m coverage run -m unittest discover -s prototype
+.venv\Scripts\python -m coverage run -m unittest discover -s verification
+.venv\Scripts\python -m coverage combine
+.venv\Scripts\python -m coverage report
 ```
 
 ## Random tests

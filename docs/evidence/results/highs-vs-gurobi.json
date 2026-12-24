@@ -1,13 +1,13 @@
 {
- "commit": "24852b5c5c6f13195b2aa56a9deb2f45ef876dca",
+ "commit": "3e16af6b583c5b8e2a6aac62c0eddd3dd9a2356c",
  "command": "verification/compare_solvers.py",
  "solver": "HiGHS 1.16.0",
  "python": "3.13.18",
  "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
  "date": "2026-12-24",
  "run": {
-  "commit": "24852b5c5c6f13195b2aa56a9deb2f45ef876dca",
-  "command": "verification/run_synthetic.py --seconds 10 --jobs 4",
+  "commit": "9dac4479615f5b015627cd90fd08105b2c89a174",
+  "command": "verification/run_synthetic.py --jobs 3 --seconds 10 --out /tmp/claude-0/s/318714944556/scratchpad/syn3.json",
   "solver": "HiGHS 1.16.0",
   "python": "3.13.18",
   "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
@@ -21,156 +21,156 @@
  "differentOutcome": [],
  "notProvedByBoth": [
   {
-   "id": "100-planted",
-   "gurobi": 14.700000000000005,
-   "gurobiSeconds": 2.16,
-   "highs": 14.699999999999998,
-   "highsGap": 0.7836734693877551,
-   "highsSeconds": 8.23
-  },
-  {
    "id": "101-planted",
    "gurobi": 27.9,
    "gurobiSeconds": 11.26,
-   "highs": 29.799999999999986,
-   "highsGap": 0.14765100671140935,
-   "highsSeconds": 8.47
+   "highs": 28.400000000000002,
+   "highsGap": 0.10563380281690128,
+   "highsSeconds": 8.13
+  },
+  {
+   "id": "102-planted",
+   "gurobi": 22.11000000000001,
+   "gurobiSeconds": 2.69,
+   "highs": 23.259999999999998,
+   "highsGap": 0.04944110060189083,
+   "highsSeconds": 6.27
   },
   {
    "id": "103-planted",
    "gurobi": 50.85000000000001,
    "gurobiSeconds": 10.78,
-   "highs": 70.50999999999999,
-   "highsGap": 0.9512125939583038,
-   "highsSeconds": 8.21
+   "highs": 66.84,
+   "highsGap": 0.2541891083183724,
+   "highsSeconds": 8.35
   },
   {
    "id": "104-planted",
    "gurobi": 45.019999999999996,
    "gurobiSeconds": 10.88,
-   "highs": 75.67,
-   "highsGap": null,
-   "highsSeconds": 8.49
+   "highs": 59.47,
+   "highsGap": 0.9717504624180259,
+   "highsSeconds": 8.45
   },
   {
    "id": "105-planted",
    "gurobi": 38.08,
    "gurobiSeconds": 11.28,
-   "highs": 54.54,
-   "highsGap": null,
-   "highsSeconds": 8.4
+   "highs": 57.519999999999996,
+   "highsGap": 0.5205146036161333,
+   "highsSeconds": 8.36
   },
   {
    "id": "106-planted",
    "gurobi": 33.309999999999974,
    "gurobiSeconds": 10.99,
-   "highs": 55.73,
-   "highsGap": null,
-   "highsSeconds": 8.71
+   "highs": 60.249999999999986,
+   "highsGap": 0.9375933609958507,
+   "highsSeconds": 9.08
   },
   {
    "id": "107-planted",
    "gurobi": 61.08000000000004,
    "gurobiSeconds": 10.93,
-   "highs": 74.84000000000003,
-   "highsGap": null,
-   "highsSeconds": 8.68
+   "highs": 72.94000000000001,
+   "highsGap": 0.9023855223471345,
+   "highsSeconds": 8.58
   },
   {
    "id": "108-planted",
    "gurobi": 30.21999999999999,
    "gurobiSeconds": 11.14,
-   "highs": 38.28999999999999,
-   "highsGap": null,
+   "highs": 43.56,
+   "highsGap": 0.9235537190082646,
    "highsSeconds": 8.47
   },
   {
    "id": "109-planted",
    "gurobi": 80.30999999999999,
    "gurobiSeconds": 11.01,
-   "highs": 100.73000000000002,
+   "highs": 90.66,
    "highsGap": null,
-   "highsSeconds": 8.72
+   "highsSeconds": 20.36
   },
   {
    "id": "110-planted",
    "gurobi": 64.82000000000002,
    "gurobiSeconds": 11.01,
-   "highs": 79.21000000000004,
-   "highsGap": null,
-   "highsSeconds": 8.76
+   "highs": 82.70000000000002,
+   "highsGap": 0.8898428053204352,
+   "highsSeconds": 8.63
   },
   {
    "id": "111-planted",
    "gurobi": 113.85000000000005,
    "gurobiSeconds": 11.0,
-   "highs": 128.51000000000005,
-   "highsGap": null,
-   "highsSeconds": 8.86
+   "highs": 172.99,
+   "highsGap": 0.9677438002196658,
+   "highsSeconds": 8.49
   },
   {
    "id": "112-planted",
    "gurobi": 122.35999999999996,
    "gurobiSeconds": 11.2,
-   "highs": 167.30999999999992,
-   "highsGap": null,
-   "highsSeconds": 8.8
+   "highs": 173.94999999999993,
+   "highsGap": 0.9786145444093131,
+   "highsSeconds": 8.75
   },
   {
    "id": "113-planted",
    "gurobi": 405.0699999999999,
    "gurobiSeconds": 11.27,
-   "highs": 346.19999999999993,
+   "highs": 242.4899999999999,
    "highsGap": null,
-   "highsSeconds": 8.91
+   "highsSeconds": 8.77
   },
   {
    "id": "114-planted",
    "gurobi": 437.28,
    "gurobiSeconds": 11.48,
-   "highs": 255.09,
-   "highsGap": null,
-   "highsSeconds": 8.94
+   "highs": 268.45,
+   "highsGap": 0.9821195753399142,
+   "highsSeconds": 8.51
   },
   {
    "id": "115-planted",
    "gurobi": 460.87999999999994,
    "gurobiSeconds": 11.27,
-   "highs": 233.32999999999998,
-   "highsGap": null,
-   "highsSeconds": 9.56
+   "highs": 317.36999999999995,
+   "highsGap": 0.9766833664177459,
+   "highsSeconds": 9.06
   },
   {
    "id": "116-planted",
    "gurobi": 500.44000000000005,
    "gurobiSeconds": 11.41,
-   "highs": 260.61999999999995,
+   "highs": 257.03999999999996,
    "highsGap": null,
-   "highsSeconds": 9.05
+   "highsSeconds": 9.36
   },
   {
    "id": "117-planted",
    "gurobi": 451.0499999999999,
    "gurobiSeconds": 11.53,
-   "highs": 283.00000000000006,
+   "highs": 245.70000000000005,
    "highsGap": null,
-   "highsSeconds": 10.35
+   "highsSeconds": 8.65
   },
   {
    "id": "118-planted",
    "gurobi": 588.8299999999999,
    "gurobiSeconds": 11.56,
-   "highs": 259.85999999999996,
+   "highs": 316.66999999999996,
    "highsGap": null,
-   "highsSeconds": 10.01
+   "highsSeconds": 8.75
   },
   {
    "id": "119-planted",
    "gurobi": 607.6700000000003,
    "gurobiSeconds": 11.59,
-   "highs": 334.9799999999999,
+   "highs": 377.8499999999999,
    "highsGap": null,
-   "highsSeconds": 9.46
+   "highsSeconds": 8.89
   }
  ]
 }
