@@ -3,7 +3,7 @@ import { attendsLecture, BLOCK_TEAM_RULE, blockPairConflict, blockRows, calendar
 import { sessionKey } from './occupancy.ts';
 import { givenTogether, leadConflictsChecked, leadPairConflictsChecked, mostHours, sessionStaff, sharedStaff, teachingOn } from './staff.ts';
 import { checkBlockCohortFeasibility } from './planning.ts';
-import type { Classroom, Course } from '../../../shared/workspace';
+import type { Classroom, Course, Instructor } from '../../../shared/workspace';
 import { type Issue } from '../issues.ts';
 import { breakMinutes, dayInWeek } from './university.ts';
 import { t, tDay, tOption } from '../i18n.ts';
@@ -106,6 +106,8 @@ function buildFastPlacementIndex(sessions: Session[]) {
       blocks: blocksOf(s, blocksByCourse)
     } as IndexedSession);
   }
+  const teaching = new Map<Instructor, Session[]>();
+  for (const s of scheduled) for (const person of sessionStaff(s)) teaching.set(person, [...(teaching.get(person) || []), s]);
   const hardStdRules = (data.standardRules || [])
     .filter(r => r.enforcement !== 'Soft' && (together || r.type !== 'Different Time'))
     .map(r => ({...r, tokens: r.elements.split(',').map(v => v.trim()).filter(Boolean)}));
@@ -117,7 +119,7 @@ function buildFastPlacementIndex(sessions: Session[]) {
       afterTokens: r.after.split(',').map(v => v.trim()).filter(Boolean)
     }));
   const dayOrder = new Map(days.map((d) => [d.toUpperCase(), dayInWeek(d)]));
-  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, coursesByBlock, hardStdRules, hardOrdRules, dayOrder};
+  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, coursesByBlock, teaching, hardStdRules, hardOrdRules, dayOrder};
 }
 
 type PlacementIndex = ReturnType<typeof buildFastPlacementIndex>;
@@ -141,13 +143,13 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
       if (attendsLecture(s, o) || attendsLecture(o, s)) {
         return {freeRooms: [], rule: 'Linked lecture overlap', detail: t('notice.evOverlapOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
       }
-      if (o.courseIndex !== s.courseIndex) {
-        for (const blk of selfBlocks) {
-          if (o.blocks.has(blk)) {
-            if (!blockPairConflict(workbookBlockPolicy(blk), s, o)) continue;
-            return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: t('notice.evOverlapsIn', { a: s.name, b: o.name, block: blk })};
-          }
+      for (const blk of selfBlocks) {
+        if (o.blocks.has(blk)) {
+          if (!blockPairConflict(workbookBlockPolicy(blk), s, o)) continue;
+          return {freeRooms: [], rule: `Academic block violation: ${blk}`, detail: t('notice.evOverlapsIn', { a: s.name, b: o.name, block: blk })};
         }
+      }
+      if (o.courseIndex !== s.courseIndex) {
         if (selfCohorts.length && selfCohorts.some(ch => o.cohorts.includes(ch))) {
           return {freeRooms: [], rule: 'Student cohort clash (same department & term)', detail: t('notice.evOverlapsOn', { a: s.name, b: o.name, day: tDay(slot.day) })};
         }
@@ -199,7 +201,7 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
 
   const others = idx.scheduled.filter(o => o.key !== selfKey);
   if ((data.modelInputs?.rules as { unavailability?: boolean } | undefined)?.unavailability !== false) for (const person of sessionStaff(s)) {
-    const today = teachingOn(person, [...others.filter(o => sessionStaff(o).includes(person)), here], slot.day);
+    const today = teachingOn(person, [...(idx.teaching.get(person) || []).filter(o => sessionKey(o) !== selfKey), here], slot.day);
     if (mostHours(today) > person.max) return {freeRooms: [], rule: 'Daily teaching limit exceeded', detail: ''};
   }
   // Rules about a choice of lectures: none may become impossible that is possible without this class.

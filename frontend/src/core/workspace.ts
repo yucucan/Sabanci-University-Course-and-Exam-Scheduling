@@ -462,8 +462,10 @@ function sessionIsSingle(s: Pick<Session, 'courseIndex' | 'kind' | 'activityType
   const type=(r: { activityType?: string; sourceType?: string })=>String(r.activityType||r.sourceType||'Lab').trim().toLowerCase();
   return course.labs.filter(l=>type(l)===type(s)).length===1;
 }
+/** Within one course these are the only lab and the only recitation, which all its students attend. */
 function blockPairConflict(policy: WorkbookBlockPolicy, a: Session, b: Session): boolean {
   if(policy==='Off'||policy==='Soft (Weighted)')return false;
+  if(a.courseIndex===b.courseIndex&&(a.name===b.name||policy==='All-Pairs'||policy==='Lectures Only'))return false;
   if(policy==='All-Pairs')return true;
   if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
   return sessionIsSingle(a)&&sessionIsSingle(b);
@@ -641,7 +643,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const inBlock=coded.filter(({codes})=>codes.some(code=>courseSet.has(code))).map(({s})=>s);
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
-        if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
+        if(a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&!attendsLecture(a,b)&&!attendsLecture(b,a)&&blockPairConflict(bPolicy,a,b)){
           add('error',`Academic block violation: ${blockId}`,'checks.descBlockOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,block:blockId},a,'cohort',b);
         }
       }
