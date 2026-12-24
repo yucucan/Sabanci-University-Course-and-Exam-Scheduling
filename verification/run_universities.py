@@ -72,6 +72,8 @@ def bad(row):
         out += [f"{part}: {v}" for v in r["violations"]]
         if row["kind"] in ("feasible", "tight", "singleton") and r["placed"] != r["total"]:
             out.append(f"{part}: {r['placed']} of {r['total']} placed")
+        if row["kind"] == "infeasible" and part == "courses" and r["placed"] == r["total"]:
+            out.append("courses: every class is placed, although one has no room in the week of its teacher")
     return out
 
 

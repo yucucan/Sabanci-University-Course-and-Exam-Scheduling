@@ -33,10 +33,6 @@ def new_conflicts(kind, state, current, settings):
         names, days = moved_exams(state, current)
         about = lambda e: e[:10] in days or any(e.startswith((n + " ", n + ":")) or f" overlaps {n} on " in e for n in names)
         return sorted(set(verify_exams(state, settings)) - {e for e in verify_exams(current, settings) if not about(e)})
-    relax = settings.get("relaxations") or {}
-    if settings.get("engine") == "team" and relax.get("academicBlocks") not in (None, "lectures_single", "soft"):
-        # As in run_job: the team model keeps to its own block rule.
-        settings["relaxations"] = dict(relax, academicBlocks="lectures_single")
     if normalize_relaxations(settings)["teamLectures"]:
         settings["_teamCap"] = published_team_caps(current, current)
     # A section that broke a rule in its old place and breaks one in its new place reads the same.

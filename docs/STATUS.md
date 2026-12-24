@@ -15,7 +15,9 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 4 again | `claude/zen-clarke-4mppoj-r4` | done |
 | 5 again | `claude/zen-clarke-4mppoj-r5` | done |
 | 6 again | `claude/zen-clarke-4mppoj-r6` | done |
-| 7 to 9 | `claude/zen-clarke-4mppoj-r7` and on | next |
+| 7 Quality and performance | `claude/zen-clarke-4mppoj-r7` | scripts done, final runs open |
+| 8 Review | `claude/zen-clarke-4mppoj-r8` | findings fixed |
+| 9 Evidence | `claude/zen-clarke-4mppoj-r9` | next |
 
 ## Baseline (commit e3eef54)
 
@@ -49,7 +51,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 ## Simplify and generalize
 
 * Every number of a university is in [`config/university.json`](CONFIGURATION.md), checked when it is read. A semester carries its own copy.
-* The course model has 15% (Sabancı terms) to 92% (terms with many lectures of one subject) fewer variables, and the file is 111 lines shorter. Same meaning: 400 random instances have the same proven optimum and the same number of classes left out ([before](evidence/results/optimum-before.json), [after](evidence/results/optimum-after.json)). Sizes: [before](evidence/results/model-size-before.json), [after](evidence/results/model-size-after.json).
+* The course model has 15% (Sabancı terms) to 92% (terms with many lectures of one subject) fewer variables, and the file is 111 lines shorter. Same meaning: of 400 random instances the same 219 have no timetable, and the other 181 have the same proven optimum and the same number of classes left out ([before](evidence/results/optimum-before.json), [after](evidence/results/optimum-after.json)). Sizes: [before](evidence/results/model-size-before.json), [after](evidence/results/model-size-after.json).
 * It is not a better planner for that: on 20 medium terms with 3 seeds each, 10 seconds, the score is 0.7% higher with a 95% interval from 4.0% lower to 5.6% higher ([ab-simplified.json](evidence/results/ab-simplified.json)), so no difference can be shown. The model is built 1.2 to 11 times faster.
 * The five open universities: [50 of 50 terms](evidence/results/universities-open.json) as they should be. The two held out, first run after the model was final and nothing tuned: [20 of 20](evidence/results/universities-held-out.json) at a third of the size, [6 of 6](evidence/results/universities-held-out-full.json) at full size. Courses and exams, judged by the independent checker.
 * All 83 past terms with HiGHS: no broken rule, 43,530 of 45,890 classes placed, four fewer than with Gurobi ([PAST_TERMS_CHECK.md](PAST_TERMS_CHECK.md)).
@@ -96,6 +98,18 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * `tests/downloads.browser.ts`: the Excel files that each of the five open universities downloads are judged by the independent checker.
 * Speed with 1,000+ meetings and 320 exams: @@SPEED@@
 
+## Review (Phase 8)
+
+Three agents that had written none of the code tried to prove the solver, the backend and the website wrong. Fixed, each with a test that fails on the code before:
+
+* Solver (`verification/test_solver_review.py`): it said "impossible" for semesters that have a timetable, when classes of two halves of the term could share a room, an hour of a person or a day's limit, when the hours of the grid differ in length, or when a small room was allowed; it did not keep a lab from a linked class outside its course, or a group from a course that belongs to it only by a cross-listed code; it reported a gap for a timetable that was changed afterwards. The exam planner lost time between exams that do not last whole hours.
+* Backend (`tests/backend-regressions.test.ts`, `prototype/test_import_review.py`) and website (`frontend/src/site/review.test.tsx`): in the commit "Fix what the second review of the backend and the website found".
+* `verification/small_semesters.py` is new because of it: every timetable of tiny random semesters is tried, and the planner must find one exactly when there is one, and the cheapest.
+* Planted violations (`independent/test_planted.py`): 99 valid plans damaged in one way each, at least one for every rule C1 to C26 and E1 to E15. The checker missed one at first (a rule with a blank `enforcement`); now it names all 99. A hundredth, a field that the input did not have, is allowed by the specification.
+* The universities `kiyose` and `brannoch` were unseen only until the first run after Phase 4. Later fixes were not made for them, but they are no longer held out in the strict sense.
+
+Known and left: merged cells of a workbook are reported only through the classes that then have no instructor; D23 and D29 wait for the owner; where one class follows another in the middle of a week, the model asks for lecture before lab although they may share no week.
+
 ## Next step
 
-Phase 7 on `claude/zen-clarke-4mppoj-r7`: baselines, search settings, weights of several universities.
+Measure everything again with the final model: planted faults, branch coverage, synthetic terms, universities, past terms, baselines and weights. Then `docs/evidence/README.md`.

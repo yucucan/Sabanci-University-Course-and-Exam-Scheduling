@@ -20,6 +20,7 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `model_size.py` | Variables, constraints and nonzeros of the course model, by rule. |
 | `same_optimum.py` | Solves 400 small random instances to the proven optimum, to compare two versions of the model. |
 | `ab.py` | Compares versions or settings of the model on medium instances: same seeds, time and one thread. |
+| `small_semesters.py` | Tries every timetable of tiny random semesters; the planner must find one exactly when there is one, and the cheapest. Halves of a term, linked classes, cross-listed codes, groups and rules are mixed. |
 | `mutate.py` | Plants about 700 faults in the course model, the exam planner and the room model, one at a time, and lists those that no test notices. |
 | `test_gate.py` | The site's own last check of a plan against the independent checker, on plans of the invented universities damaged at random. |
 | `test_site_tables.py` | Every table that a semester becomes for the model. |
@@ -29,6 +30,7 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `test_fuzz.py` | Properties that must hold for all of them: both checkers agree, every run gives a valid result, a run that keeps the timetable keeps it, any workbook is read or refused with a reason. |
 | `test_quality.py` | Tests of the quality numbers, worked out by hand, and of what the sweep found wrong in the planners. |
 | `test_rules.py` | Every rule and cost of the course model on its own, with two to five classes and an answer worked out by hand; leaving classes out; the start; running out of time. |
+| `test_solver_review.py` | What the review of the solver found: small semesters whose timetable is known by hand, and 43 semesters of `small_semesters.py`. |
 | `test_model_input.py` | Every message of the model for tables it cannot use, and its command line. |
 | `test_backend_paths.py` | What the website's semester becomes for the model, and paths no whole run reaches: late runs, grading dates, merges, failing helpers. |
 | `test_instances.py` | The small families of `synthetic.py`, judged by both checkers in every test run. |

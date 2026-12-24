@@ -160,7 +160,6 @@
     "discussion": "tartışma",
     "Weights must be finite nonnegative numbers": "Ağırlıklar sonlu ve negatif olmayan sayılar olmalı",
     "Daily limits checked for supplied confirmed groups; pairwise overlaps are estimates.": "Günlük sınırlar, verilen onaylı gruplar için kontrol edildi; ikili ortak öğrenci sayıları tahmindir.",
-    "The team model always uses its own academic block rule; the Academic blocks setting applies to the built-in search only.": "Ekip modeli her zaman kendi akademik blok kuralını kullanır; Akademik bloklar ayarı yalnızca yerleşik aramada geçerlidir.",
 
     "{name} — {reason:must}": "{name} — {reason}",
     "Search time limit": "Arama süresi doldu",
@@ -238,6 +237,7 @@
     "Team model Stage 2: one room per meeting inside the room class chosen in Stage 1": "Ekip modeli 2. aşama: 1. aşamada seçilen derslik sınıfı içinde toplantı başına bir derslik",
     "Solved with {solver:text}, Stage 1 gap {gap}%": "Çözücü: {solver}, 1. aşama açığı %{gap}",
     "Solved with {solver:text}, Stage 1 gap unknown (time ran out before a lower bound)": "Çözücü: {solver}, 1. aşama açığı bilinmiyor (alt sınır bulunmadan süre doldu)",
+    "Solved with {solver:text}, Stage 1 gap unknown (classes were added or taken out after it)": "Çözücü: {solver}, 1. aşama açığı bilinmiyor (sonrasında ders eklendi ya da çıkarıldı)",
     "Solved with {solver:text}": "Çözücü: {solver}",
     "no solver": "yok",
     "highs": "HiGHS",
