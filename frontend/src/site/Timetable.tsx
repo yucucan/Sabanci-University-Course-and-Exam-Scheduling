@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { data, notify } from '../core/app.ts';
+import { data, days, notify } from '../core/app.ts';
+import { unavailableHours } from '../core/workspace.ts';
 import { sessionStaff, staffName } from '../core/staff.ts';
 import { semesters } from '../core/shared.ts';
 import type { ReviewedRun, RunMode } from '../core/semester-types.ts';
@@ -271,7 +272,7 @@ function WhyLeft({ left, onRetry }: { left: { section: string; reason: string }[
     for (const item of left) for (const p of byName.get(item.section) ? sessionStaff(byName.get(item.section)!) : []) load.set(p.email, (load.get(p.email) || 0) + 1);
     const [email, n = 0] = [...load].sort((a, b) => b[1] - a[1])[0] || [];
     const person = data.instructors.find((p) => p.email === email);
-    const open = person ? data.timeStructure.filter((t) => person.availability?.[`${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].indexOf(t.day)}-${Math.floor(minutes(t.start) / 60)}`] !== 'Unavailable').length : 0;
+    const open = person ? data.timeStructure.filter((t) => !unavailableHours(person, days.indexOf(t.day), t.start, t.end).length).length : 0;
     const all = person ? new Set(sessionsOf('person', staffName(person)).map((s) => s.name)).size : 0;
     return { names: left.map((item) => (byName.has(item.section) ? { s: byName.get(item.section)!, reason: item.reason } : null)).filter((x) => x !== null), person: n >= 3 && person ? personName(person) : '', all, open };
   }, [left]);

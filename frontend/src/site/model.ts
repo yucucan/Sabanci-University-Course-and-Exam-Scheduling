@@ -3,7 +3,7 @@ import { data, days } from '../core/app.ts';
 import { allSessions, calendarsMeet, clock, configuredTeachingStarts, isScheduled, minutes, type Session, unavailableHours, usesFortyBlocks } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
 import { knownIssues, leadConflictsChecked, sessionStaff, staffName } from '../core/staff.ts';
-import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, unplacedMeetingDuration } from '../core/placement.ts';
+import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, meetingLength } from '../core/placement.ts';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import type { Classroom, Instructor } from '../../../shared/workspace.ts';
 import { getLang, num, tDay } from '../i18n.ts';
@@ -248,7 +248,6 @@ export function findings(): Findings {
 // --- Free places ------------------------------------------------------------------------------------
 
 export interface Place { day: string; start: string; end: string; room: Classroom | null }
-export const duration = (s: Session) => (isScheduled(s) ? minutes(s.end) - minutes(s.start) : unplacedMeetingDuration(s));
 
 /** Rooms with enough seats and the right equipment for a class, the best fit first. */
 export function fittingRooms(s: Session): Classroom[] {
@@ -279,7 +278,7 @@ export function freePlaces(s: Session, limit = 3): Place[] {
   const dayIndex = (day: string) => days.findIndex((d) => d.toUpperCase() === day);
   const siblings = allSessions().filter((o) => o.name === s.name && sessionKey(o) !== key && isScheduled(o));
   const places: (Place & { cost: number })[] = [];
-  for (const slot of configuredBlocks(duration(s))) {
+  for (const slot of configuredBlocks(meetingLength(s))) {
     if (slot.day === s.day && slot.start === s.start) continue;
     if (siblings.some((o) => o.day === slot.day)) continue;
     if (people.some((p) => !open(p, slot))) continue;
@@ -299,7 +298,7 @@ export function freeStarts(s: Session, room?: Classroom | null): Map<string, { d
   const rooms = room ? [room] : fittingRooms(s);
   const taken = new Set(allSessions().filter((o) => o.courseIndex === s.courseIndex && o.kind === s.kind && o.sessionIndex === s.sessionIndex && o.meetingIndex !== s.meetingIndex && isScheduled(o)).map((o) => o.day));
   const map = new Map<string, { day: string; start: string; end: string }>();
-  for (const slot of configuredBlocks(duration(s))) {
+  for (const slot of configuredBlocks(meetingLength(s))) {
     if (slot.day === s.day && slot.start === s.start) continue;
     if (taken.has(slot.day)) continue;
     if (people.some((p) => !open(p, slot))) continue;

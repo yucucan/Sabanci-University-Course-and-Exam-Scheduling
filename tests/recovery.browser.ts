@@ -149,6 +149,12 @@ test('the connection is lost while something is saved, opened or read', async ()
     await change(!was);
     await page.getByText('Your last change is not saved.').waitFor();
     assert.equal(await revisions(site, term), first);
+    // Closing the tab would lose it: the browser asks first.
+    const question = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const dialog = await question;
+    assert.equal(dialog.type(), 'beforeunload');
+    await dialog.dismiss();
     await button(page, 'Save again').click();
     await page.getByText('Your last change is not saved.').waitFor();
     await context.setOffline(false);

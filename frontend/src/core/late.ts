@@ -28,6 +28,9 @@ interface Later {
   validateTeachingPlacement(record: FormRecord, key: RecordKey): string;
   // occupancy.ts
   windowValid(start: string | undefined, end: string | undefined): boolean;
+  // edits.ts
+  /** Tries a change on a copy; asks before it adds a hard conflict, and runs `yes` when nothing speaks against it. */
+  askFirst(change: () => void, yes: () => void, renamed: boolean): boolean;
   // staff.ts
   staffRole(person: Instructor): StaffRole;
   leadConflictsChecked(session: StaffedSession): boolean;

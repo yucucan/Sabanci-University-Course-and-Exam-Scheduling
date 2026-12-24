@@ -1,0 +1,94 @@
+{
+ "what": "Longest time in ms that the page is held up (tests/speed.browser.ts), Fall 2026 size, processor slowed down four times",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux; Chromium headless",
+ "date": "2026-12-24",
+ "seed": "the term is fixed (tests/helpers/site.ts)",
+ "before": {
+  "commit": "ec0d5dd",
+  "runs": [
+   {
+    "opening the site": 204,
+    "timetable": 85,
+    "exams": 71,
+    "exams, list": 80,
+    "courses": 129,
+    "classrooms": 142,
+    "classrooms, use": 150,
+    "people": 170,
+    "overview": 162,
+    "print by room": 58,
+    "print by person": 157,
+    "typing in the list of courses": 161,
+    "choosing a class": 114,
+    "saving it": 252
+   },
+   {
+    "opening the site": 244,
+    "timetable": 110,
+    "exams": 86,
+    "exams, list": 116,
+    "courses": 137,
+    "classrooms": 127,
+    "classrooms, use": 206,
+    "people": 156,
+    "overview": 174,
+    "print by room": 61,
+    "print by person": 172,
+    "typing in the list of courses": 140,
+    "choosing a class": 129,
+    "saving it": 278
+   }
+  ]
+ },
+ "foundOnTheWay": {
+  "commit": "ee8bb72",
+  "note": "second pass before the last fix: the check of a person's day read every class again for every free place",
+  "runs": [
+   {
+    "choosing a class": 1925,
+    "saving it": 1767
+   },
+   {
+    "choosing a class": 2286,
+    "saving it": 1881
+   }
+  ]
+ },
+ "after": {
+  "commit": "this commit",
+  "runs": [
+   {
+    "opening the site": 228,
+    "timetable": 125,
+    "exams": 65,
+    "exams, list": 138,
+    "courses": 133,
+    "classrooms": 165,
+    "classrooms, use": 173,
+    "people": 162,
+    "overview": 125,
+    "print by room": 106,
+    "print by person": 119,
+    "typing in the list of courses": 119,
+    "choosing a class": 165,
+    "saving it": 377
+   },
+   {
+    "opening the site": 178,
+    "timetable": 96,
+    "exams": 83,
+    "exams, list": 114,
+    "courses": 137,
+    "classrooms": 98,
+    "classrooms, use": 203,
+    "people": 122,
+    "overview": 169,
+    "print by room": 55,
+    "print by person": 127,
+    "typing in the list of courses": 128,
+    "choosing a class": 211,
+    "saving it": 551
+   }
+  ]
+ }
+}

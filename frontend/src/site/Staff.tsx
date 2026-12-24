@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { data, days, foldSearch, persist, render } from '../core/app.ts';
-import { checkpoint } from '../core/workspace.ts';
+import { checkpoint, clock, lessonHours, unavailableHours } from '../core/workspace.ts';
 import { staffName } from '../core/staff.ts';
 import { useModel } from '../hooks.ts';
 import { timetable } from '../timetable/model.ts';
-import { allSessions, busyHours, facultyNames, facultyOfPerson, grouped, hoursText, minutes, openStarts, personName, staffEmails } from './model.ts';
+import { allSessions, busyHours, facultyNames, facultyOfPerson, grouped, hoursText, minutes, openStarts, personName, slotEnd, staffEmails } from './model.ts';
 import { blockText } from './Timetable.tsx';
 import { Bar, Empty, Found, Head, Icon, listed, Pick, Search, sorted, usePages } from './ui.tsx';
 import { Key, Mini, Week } from './week.tsx';
@@ -55,17 +55,18 @@ type Table = 'instructors' | 'classrooms';
 export const markSlots = (table: Table, index: number) => ({
   free: (key: string) => !openStarts().size || openStarts().has(key), kind: 'mark' as const, label: T('Mark'),
   onPick: (day: string, start: string) => {
-    const cell = `${days.findIndex((d) => d.toUpperCase() === day)}-${Math.floor(minutes(start) / 60)}`;
+    const d = days.findIndex((x) => x.toUpperCase() === day);
     checkpoint();
-    const hours = (data[table][index].availability ||= {});
-    if (hours[cell] === 'Unavailable') delete hours[cell]; else hours[cell] = 'Unavailable';
+    const entity = data[table][index], hours = (entity.availability ||= {}), marked = unavailableHours(entity, d, start, clock(slotEnd(minutes(start))));
+    if (marked.length) for (const hour of marked) delete hours[`${d}-${hour}`];
+    else for (const hour of lessonHours(day, start)) hours[`${d}-${hour}`] = 'Unavailable';
     persist();
     render();
   },
 });
 /** What to do while hours are being marked, and a way to clear them all. */
 export function Availability({ on, table, index }: { on: boolean; table: Table; index: number }) {
-  const n = useModel(() => Object.values(data[table][index]?.availability || {}).filter((v) => v === 'Unavailable').length, [table, index]);
+  const n = useModel(() => data.timeStructure.filter((s) => unavailableHours(data[table][index], days.indexOf(s.day), s.start, s.end).length).length || Object.values(data[table][index]?.availability || {}).filter((v) => v === 'Unavailable').length, [table, index]);
   if (!on) return <div style={{ height: 12 }} />;
   return (
     <div className="notice" style={{ marginTop: 14 }}><span>{T('Choose the hours to mark them, and choose them again to open them.')} {N(n, '{n} hour is marked.', '{n} hours are marked.')}</span>

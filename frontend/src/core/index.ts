@@ -7,6 +7,7 @@ import './occupancy.ts';
 import './staff.ts';
 import './planning.ts';
 import './placement.ts';
+import './edits.ts';
 import './exams.ts';
 import './records.ts';
 import './shared.ts';

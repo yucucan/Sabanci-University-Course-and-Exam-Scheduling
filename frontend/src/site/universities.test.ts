@@ -43,10 +43,8 @@ describe.each([
   });
 
   test('a class of two hours is as long as two of its own hours, and every place offered is open', () => {
-    const length = placement.unplacedMeetingDuration({ kind: 'Lab', blocks: 2 } as never);
-    expect(length).toBe(two);
-    const places = placement.configuredBlocks(length);
-    expect(places.length).toBeGreaterThan(0);
+    const places = placement.configuredBlocks(placement.meetingLength({ kind: 'Lab', blocks: 2 } as never));
+    expect(places.map((p) => workspace.minutes(p.end) - workspace.minutes(p.start))).toContain(two);
     for (const p of places) expect(workspace.teachingBlockCount(p.start, p.end)).toBe(2);
   });
 

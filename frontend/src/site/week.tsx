@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { data, days } from '../core/app.ts';
 import { breakMinutes } from '../core/university.ts';
+import { unavailableHours } from '../core/workspace.ts';
 import { layoutEvents } from '../core/occupancy.ts';
 import { classTitle, clock, dayText, facultyKey, facultyNamed, hoursText, weekHours, isScheduled, minutes, openStarts, sessionKey, shortDay, slotEnd, timeText, weekDays, weekSlots, type FacultyKey, type Session } from './model.ts';
 import { nameText, T } from './text.ts';
@@ -49,7 +50,7 @@ export function Week({ sessions, entity, selected, clashes, onPick, right, lines
         {shown.map((day, column) => {
           const upper = day.toUpperCase(), index = days.indexOf(day);
           const closed = (at: number) => open.size > 0 && !open.has(upper + '-' + at);
-          const away = (at: number) => entity?.availability?.[`${index}-${Math.floor(at / 60)}`] === 'Unavailable';
+          const away = (at: number) => unavailableHours(entity, index, clock(at), clock(slotEnd(at))).length > 0;
           const list = sessions.filter((s) => isScheduled(s) && s.day === upper);
           return (
             <div key={day}>

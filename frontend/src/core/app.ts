@@ -300,11 +300,13 @@ document.addEventListener('submit', (e) => {
     notify(t('notice.identifierExists'));
     return;
   }
-  if (typeof later.checkpoint === 'function') later.checkpoint();
-  if (index === undefined) {
-    if (key === 'courses') Object.assign(record, { sections: [], labs: [], distributions: [] });
-    rows.push(record);
-  } else {
+  const apply = () => {
+    const rows = rowsFor(key, parent);
+    if (index === undefined) {
+      if (key === 'courses') Object.assign(record, { sections: [], labs: [], distributions: [] });
+      rows.push(record);
+      return;
+    }
     const old = rows[index];
     if (typeof later.renameReferences === 'function') later.renameReferences(key, old, record, parent);
     // Sessions name their lead instructor by full name and their room by code.
@@ -317,11 +319,17 @@ document.addEventListener('submit', (e) => {
       }));
     }
     rows[index] = { ...old, ...record };
-  }
-  const saved = persist();
-  dialog.close();
-  render();
-  if (saved) notify(t('notice.changesSaved'));
+  };
+  const before = index === undefined ? undefined : rows[index];
+  const renamed = Boolean(before) && (later.recordIdentity(key, before!) !== identity || (key === 'instructors' && before!.name + before!.surname !== record.name + record.surname));
+  later.askFirst(apply, () => {
+    later.checkpoint();
+    apply();
+    const saved = persist();
+    dialog.close();
+    render();
+    if (saved) notify(t('notice.changesSaved'));
+  }, renamed);
 });
 
 // Add, Edit and Delete buttons anywhere: data-action, data-key, and data-index / data-parent.

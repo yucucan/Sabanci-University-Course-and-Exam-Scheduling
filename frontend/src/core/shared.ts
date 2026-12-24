@@ -202,6 +202,8 @@ async function flush() {
     else render();
   }
 }
+// The browser asks before it closes a tab with an edit that the server does not have yet: the draft is kept for this tab only.
+window.addEventListener('beforeunload', (event) => { if (pending) event.preventDefault(); });
 workspaceHooks.checkpoint = () => {
   if (!term) checkpointLocally();
 };

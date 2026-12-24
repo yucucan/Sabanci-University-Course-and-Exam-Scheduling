@@ -14,7 +14,8 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | Exam planner: finals and midterms | `claude/zen-clarke-4mppoj-exams` | done |
 | 4 again | `claude/zen-clarke-4mppoj-r4` | done |
 | 5 again | `claude/zen-clarke-4mppoj-r5` | done |
-| 6 to 9 again | `claude/zen-clarke-4mppoj-r6` and on | next |
+| 6 again | `claude/zen-clarke-4mppoj-r6` | done |
+| 7 to 9 | `claude/zen-clarke-4mppoj-r7` and on | next |
 
 ## Baseline (commit e3eef54)
 
@@ -88,6 +89,13 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * The independent checker judges the midterm sheets of a download (X24 to X33). The older checker had four gaps, which are closed.
 * Found on the way: one open question about "Same Day" rules (D23) and one clarified sentence (D24). Branch coverage is measured with the final model too.
 
+## Tests of the website, second pass
+
+* The 16 faults that the review of the website found are fixed; `general-pages.test.tsx` has 15 tests of the pages in weeks that are not Sabancı's, with answers counted by hand.
+* Free places, problems, the calendar of a person and the sample file follow the university's own days and hours. The edit window asks before it saves a new conflict, and leaving with unsaved work asks too.
+* `tests/downloads.browser.ts`: the Excel files that each of the five open universities downloads are judged by the independent checker.
+* Speed with 1,000+ meetings and 320 exams: the longest hold is 0.55 s (saving a change) on a processor slowed down four times, and 0.23 s for every page; before the second pass 0.28 s and 0.24 s ([website-speed.json](evidence/results/website-speed.json)). Saving costs more because the edit window now checks every rule. On the way the test found a slow check of a person's day (choosing a class held the page for 2.3 s), which is fixed.
+
 ## Next step
 
-Phase 6 again on `claude/zen-clarke-4mppoj-r6`: the website for any university, and the faults its review found.
+Phase 7 on `claude/zen-clarke-4mppoj-r7`: baselines, search settings, weights of several universities.

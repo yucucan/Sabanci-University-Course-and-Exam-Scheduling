@@ -28,6 +28,9 @@ export const examsPerDay = (): number => own().rules?.exams_per_group_per_day ??
 export const finalsDays = (): number => own().rules?.finals_days ?? university.rules?.finals_days ?? 10;
 export const midtermGap = (): number => own().rules?.midterm_gap_days ?? university.rules?.midterm_gap_days ?? 21;
 export const teachingDays = (): string[] => own().days || university.days || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+const WEEK = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+/** 0 for the first day of the university's week: Sunday comes before Monday where the week begins with it. */
+export const dayInWeek = (day: string): number => (WEEK.indexOf(day.toUpperCase()) - WEEK.indexOf(teachingDays()[0].toUpperCase()) + 7) % 7;
 /** Teaching blocks in so many minutes (university.length in Python). */
 export const blocksIn = (minutes: number): number => Math.max(1, Math.round((minutes + breakMinutes()) / blockMinutes()));
 
