@@ -330,6 +330,17 @@ class Start(unittest.TestCase):
                     self.assertIn("2 toplantıdan 2" if allowed else "2 toplantıdan 1", self.used(start, [A, other], slots=4, rooms=rooms, **more))
             self.assertEqual(kept, {True, False}, name)
 
+    def test_starts_that_do_not_fit_the_term(self):
+        a, b = ("A 1-0", 0), ("B 1-0", 0)
+        gone = {a: ("Mon", 0, "R1"), ("A 1-0", 1): ("Tue", 0, "R1"), ("X 1-0", 0): ("Mon", 1, "R1")}
+        self.assertIn("3 toplantıdan 1", self.used(gone, [A, B]))  # a meeting and a class that no longer exist
+        self.assertIn("2 toplantıdan 2", self.used({a: ("Mon", 0), b: ("Mon", 0)}, [A, B]))  # hours without rooms
+        lectures = [sec(f"A 1-{i}", "A 1", staff="TA") for i in range(3)]
+        together = dict(pooled={pair(x, y) for x in lectures for y in lectures if x is not y})
+        start = {(x["section"], 0): ("Mon", 0, f"R{i + 1}") for i, x in enumerate(lectures)}
+        for most in (1, 2, 3):
+            self.assertIn(f"3 toplantıdan {most}", self.used(start, lectures, rooms=(R1, R2, R3), site=dict(together, at_once={("A 1", "TA"): most})))
+
     def test_a_lab_before_its_lecture(self):
         start = lambda lecture, lab: {("A 1-0", 0): ("Mon", lecture, "R1"), ("A 1-L", 0): ("Mon", lab, "R1"), ("B 1-0", 0): ("Tue", 0, "R1")}
         required = dict(order_required=[dict(course="A 1")])
