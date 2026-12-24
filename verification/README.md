@@ -48,7 +48,7 @@ $env:PYTHONUTF8 = 1
 
 ## Do the tests notice a fault?
 
-`mutate.py` changes one row, comparison, condition or cost of the model at a time and runs the tests on each version. `--quick` uses only the four suites that take seconds; `--again FILE` tries the faults that were missed there with all of them:
+`mutate.py` changes one row, comparison, condition or cost of the model at a time and runs the tests on each version. `--quick` uses only the five suites that take seconds; `--again FILE` tries the faults that were missed there with all of them:
 
 ```powershell
 .venv\Scripts\python verification\mutate.py --quick --jobs 4 --out quick.json

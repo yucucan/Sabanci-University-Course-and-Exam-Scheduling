@@ -172,7 +172,6 @@ Exam plans end by themselves when 200 attempts in a row find nothing better, wel
 * The invented terms have the size, the rooms and the gaps of Fall 2026, but their students are invented. Real enrolments would settle the choice between the weights near the recommended one.
 * The course sweep used one invented and one real term, 120 seconds each.
 * Overlaps of groups set to "soft" on the Rules page and the clash weights of course pairs are counted by the planners, but not by `quality.py`.
-* A person's daily limit is checked as if classes of the first and the second half of the term met on the same days when a full-term class touches both. That can refuse an allowed place, never allow a wrong one.
 
 ## Repeat it
 
