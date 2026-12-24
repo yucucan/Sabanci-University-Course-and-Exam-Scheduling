@@ -1,6 +1,6 @@
 {
- "commit": "73d548edbbef4b8b89aae620592ca8ce0fbcd4f3",
- "command": "verification/run_universities.py --held-out --seeds 1 --scale 1 --kinds feasible,tight,infeasible --seconds 60 --jobs 2 --out docs/evidence/results/universities-held-out-full.json",
+ "commit": "2e65128b7a4a859fe61a3d494225394fe9409cca",
+ "command": "verification/run_universities.py --held-out --seeds 1 --scale 1 --kinds feasible,tight,infeasible --seconds 60 --jobs 3 --out docs/evidence/results/universities-held-out-full.json",
  "solver": "HiGHS 1.16.0",
  "python": "3.13.18",
  "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
@@ -18,8 +18,8 @@
     "total": 120,
     "placed": 120,
     "findings": [],
-    "seconds": 58.9,
-    "objective": 77.8,
+    "seconds": 70.8,
+    "objective": 59.3,
     "gap": null,
     "violations": []
    },
@@ -27,7 +27,7 @@
     "total": 129,
     "placed": 129,
     "findings": [],
-    "seconds": 2.7,
+    "seconds": 5.6,
     "objective": null,
     "gap": null,
     "violations": []
@@ -45,8 +45,8 @@
     "total": 265,
     "placed": 265,
     "findings": [],
-    "seconds": 59.5,
-    "objective": 573.42,
+    "seconds": 109.0,
+    "objective": 530.42,
     "gap": null,
     "violations": []
    },
@@ -54,7 +54,7 @@
     "total": 128,
     "placed": 128,
     "findings": [],
-    "seconds": 3.2,
+    "seconds": 4.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -72,15 +72,15 @@
     "total": 145,
     "placed": 136,
     "findings": [
-     "Z 1.19 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.20 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.21 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.22 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.23 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.24 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.4 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.5 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.6 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+     "Z 1.6 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.7 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 53.2,
-    "objective": 93.15,
+    "seconds": 109.7,
+    "objective": null,
     "gap": null,
     "violations": []
    },
@@ -88,7 +88,7 @@
     "total": 129,
     "placed": 129,
     "findings": [],
-    "seconds": 2.7,
+    "seconds": 3.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -107,7 +107,7 @@
     "placed": 137,
     "findings": [],
     "seconds": 51.5,
-    "objective": 59.34,
+    "objective": 59.64,
     "gap": null,
     "violations": []
    },
@@ -115,7 +115,7 @@
     "total": 138,
     "placed": 138,
     "findings": [],
-    "seconds": 4.3,
+    "seconds": 4.5,
     "objective": null,
     "gap": null,
     "violations": []
@@ -133,8 +133,8 @@
     "total": 365,
     "placed": 365,
     "findings": [],
-    "seconds": 51.9,
-    "objective": 782.03,
+    "seconds": 52.0,
+    "objective": 801.37,
     "gap": null,
     "violations": []
    },
@@ -142,7 +142,7 @@
     "total": 143,
     "placed": 143,
     "findings": [],
-    "seconds": 18.7,
+    "seconds": 24.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -158,17 +158,17 @@
    "heldOut": true,
    "courses": {
     "total": 179,
-    "placed": 169,
+    "placed": 166,
     "findings": [
      "CHEM 144.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "GAEL 115.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "GAEL 147.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "GAEL 149.L2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "LAW 135.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.33 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+     "Z 1.17 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.20 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.22 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 51.8,
-    "objective": 69.59,
+    "seconds": 51.9,
+    "objective": 69.07,
     "gap": null,
     "violations": []
    },
@@ -176,7 +176,7 @@
     "total": 138,
     "placed": 138,
     "findings": [],
-    "seconds": 6.6,
+    "seconds": 4.7,
     "objective": null,
     "gap": null,
     "violations": []

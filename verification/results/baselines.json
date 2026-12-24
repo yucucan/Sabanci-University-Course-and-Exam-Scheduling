@@ -1,0 +1,1965 @@
+{
+ "commit": "ad3673e5944081d34be6fddcc4456c0930f89b0b",
+ "command": "verification/baselines.py --seconds 60 --jobs 4",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "secondsLimit": 60,
+ "threads": 1,
+ "rows": [
+  {
+   "kind": "courses",
+   "term": "202601",
+   "planner": "real",
+   "violations": 52,
+   "examples": [
+    "[C3] ENS 210-LEC-0: meetings 1 and 2 are on one day (Wednesday 15:30-15:40; FASS-G049)",
+    "[C7] ENS 203-LEC-A and ENS 203-LEC-B are both in FENS-L045 (Monday 09:40-11:30; FENS-L045)",
+    "[C7] DA 505-LEC-0 and DA 507-LEC-0 are both in Altunizade-Campus-G08 (Saturday 09:40-12:30; Altunizade-Campus-G08)"
+   ],
+   "total": 975,
+   "unplaced": 181,
+   "score": {
+    "total": 1324.11
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 130,
+    "pref": 0,
+    "empty": 29881.0,
+    "order": 78,
+    "samecode": 577,
+    "spread_lec": 121,
+    "spread_other": 249,
+    "soft_block": 0
+   }
+  },
+  {
+   "kind": "courses",
+   "term": "202501",
+   "planner": "real",
+   "violations": 30,
+   "examples": [
+    "[C3] MART 810-LEC-0: meetings 1 and 2 are on one day (Saturday 12:30-13:40; Altunizade-Campus-201)",
+    "[C3] MART 824-LEC-0: meetings 1 and 2 are on one day (Saturday 12:30-13:40; Altunizade-Campus-112, Altunizade-Campus-201)",
+    "[C3] ENS 210-LEC-0: meetings 1 and 2 are on one day (Wednesday 16:30-16:40; FENS-L030, FENS-G032)"
+   ],
+   "total": 938,
+   "unplaced": 125,
+   "score": {
+    "total": 1262.85
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 125,
+    "pref": 0,
+    "empty": 29605.0,
+    "order": 101,
+    "samecode": 499,
+    "spread_lec": 128,
+    "spread_other": 264,
+    "soft_block": 0
+   }
+  },
+  {
+   "kind": "courses",
+   "term": "202401",
+   "planner": "real",
+   "violations": 49,
+   "examples": [
+    "[C3] EE 307-LEC-0: meetings 1 and 2 are on one day (Tuesday 12:30-16:40; FENS-L056, FENS-L063)",
+    "[C3] GEN 341-LEC-0: meetings 1 and 2 are on one day (Wednesday 11:30-11:40; FASS-1089)",
+    "[C3] MGMT 402-LEC-B: meetings 1 and 2 are on one day (Wednesday 09:30-15:40; FASS-1011, FASS-1096)"
+   ],
+   "total": 966,
+   "unplaced": 128,
+   "score": {
+    "total": 1344.42
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 125,
+    "pref": 0,
+    "empty": 32572.0,
+    "order": 109,
+    "samecode": 535,
+    "spread_lec": 135,
+    "spread_other": 286,
+    "soft_block": 0
+   }
+  },
+  {
+   "kind": "courses",
+   "term": "202601",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 975,
+   "unplaced": 0,
+   "score": {
+    "total": 3291.38
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 381,
+    "pref": 0,
+    "empty": 18188.0,
+    "order": 715,
+    "samecode": 1413,
+    "spread_lec": 305,
+    "spread_other": 335,
+    "soft_block": 0
+   },
+   "seconds": 0.3
+  },
+  {
+   "kind": "courses",
+   "term": "202501",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 938,
+   "unplaced": 0,
+   "score": {
+    "total": 2925.96
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 399,
+    "pref": 0,
+    "empty": 21336.0,
+    "order": 494,
+    "samecode": 1207,
+    "spread_lec": 286,
+    "spread_other": 353,
+    "soft_block": 0
+   },
+   "seconds": 0.4
+  },
+  {
+   "kind": "courses",
+   "term": "202401",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 966,
+   "unplaced": 0,
+   "score": {
+    "total": 3148.56
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 409,
+    "pref": 0,
+    "empty": 23556.0,
+    "order": 643,
+    "samecode": 1221,
+    "spread_lec": 312,
+    "spread_other": 375,
+    "soft_block": 0
+   },
+   "seconds": 0.3
+  },
+  {
+   "kind": "courses",
+   "term": "invented-1",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 786,
+   "unplaced": 0,
+   "score": {
+    "total": 3923.87
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 338,
+    "pref": 153.0,
+    "empty": 84497.0,
+    "order": 223,
+    "samecode": 1978,
+    "spread_lec": 226,
+    "spread_other": 368,
+    "soft_block": 0
+   },
+   "seconds": 0.4
+  },
+  {
+   "kind": "courses",
+   "term": "invented-2",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 780,
+   "unplaced": 0,
+   "score": {
+    "total": 3880.45
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 354,
+    "pref": 132.0,
+    "empty": 83095.0,
+    "order": 232,
+    "samecode": 1890,
+    "spread_lec": 255,
+    "spread_other": 394,
+    "soft_block": 0
+   },
+   "seconds": 0.3
+  },
+  {
+   "kind": "courses",
+   "term": "anadolu:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 331,
+   "unplaced": 17,
+   "score": {
+    "total": 1669.26
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 37,
+    "pref": 0,
+    "empty": 26676.0,
+    "order": 22,
+    "samecode": 1288,
+    "spread_lec": 33,
+    "spread_other": 10,
+    "soft_block": 0
+   },
+   "seconds": 0.6
+  },
+  {
+   "kind": "courses",
+   "term": "lakeside:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 188,
+   "unplaced": 27,
+   "score": {
+    "total": 589.02
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 13,
+    "pref": 0,
+    "empty": 13812.0,
+    "order": 0,
+    "samecode": 415,
+    "spread_lec": 15,
+    "spread_other": 12,
+    "soft_block": 0
+   },
+   "seconds": 0.4
+  },
+  {
+   "kind": "courses",
+   "term": "alnoor:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 204,
+   "unplaced": 3,
+   "score": {
+    "total": 945.64
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 15,
+    "pref": 0,
+    "empty": 12864.0,
+    "order": 9,
+    "samecode": 769,
+    "spread_lec": 16,
+    "spread_other": 5,
+    "soft_block": 0
+   },
+   "seconds": 0.1
+  },
+  {
+   "kind": "courses",
+   "term": "nordhavn:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 287,
+   "unplaced": 105,
+   "score": {
+    "total": 872.04
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 10,
+    "pref": 0,
+    "empty": 14844.0,
+    "order": 10,
+    "samecode": 681,
+    "spread_lec": 24,
+    "spread_other": 3,
+    "soft_block": 0
+   },
+   "seconds": 1.8
+  },
+  {
+   "kind": "courses",
+   "term": "delsol:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 254,
+   "unplaced": 3,
+   "score": {
+    "total": 1174.23
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 8,
+    "pref": 0,
+    "empty": 34193.0,
+    "order": 10,
+    "samecode": 795,
+    "spread_lec": 21,
+    "spread_other": 4,
+    "soft_block": 0
+   },
+   "seconds": 0.1
+  },
+  {
+   "kind": "courses",
+   "term": "202601",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 975,
+   "unplaced": 0,
+   "score": {
+    "total": 2224.39
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 8,
+    "pref": 0,
+    "empty": 6529.0,
+    "order": 620,
+    "samecode": 1363,
+    "spread_lec": 287,
+    "spread_other": 83,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 2.3,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 121
+  },
+  {
+   "kind": "courses",
+   "term": "202501",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 938,
+   "unplaced": 0,
+   "score": {
+    "total": 2147.78
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 7,
+    "pref": 0,
+    "empty": 14798.0,
+    "order": 531,
+    "samecode": 1316,
+    "spread_lec": 246,
+    "spread_other": 79,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 2.3,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 120
+  },
+  {
+   "kind": "courses",
+   "term": "202401",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 966,
+   "unplaced": 0,
+   "score": {
+    "total": 2355.94
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 11,
+    "pref": 0,
+    "empty": 14834.0,
+    "order": 625,
+    "samecode": 1407,
+    "spread_lec": 272,
+    "spread_other": 88,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 2.0,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 120
+  },
+  {
+   "kind": "courses",
+   "term": "invented-1",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 786,
+   "unplaced": 0,
+   "score": {
+    "total": 1573.42
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 117.0,
+    "empty": 22312.0,
+    "order": 142,
+    "samecode": 1053,
+    "spread_lec": 214,
+    "spread_other": 183,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 3.5,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 115
+  },
+  {
+   "kind": "courses",
+   "term": "invented-2",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 780,
+   "unplaced": 0,
+   "score": {
+    "total": 1716.75
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 123.0,
+    "empty": 22115.0,
+    "order": 155,
+    "samecode": 1179,
+    "spread_lec": 215,
+    "spread_other": 209,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 3.0,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 115
+  },
+  {
+   "kind": "courses",
+   "term": "anadolu:1:1:tight",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 331,
+   "unplaced": 0,
+   "score": {
+    "total": 1024.72
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 18522.0,
+    "order": 10,
+    "samecode": 819,
+    "spread_lec": 15,
+    "spread_other": 15,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 3.7,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 105
+  },
+  {
+   "kind": "courses",
+   "term": "lakeside:1:1:tight",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 188,
+   "unplaced": 0,
+   "score": {
+    "total": 264.28
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6368.0,
+    "order": 0,
+    "samecode": 196,
+    "spread_lec": 6,
+    "spread_other": 8,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 0.3,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 87
+  },
+  {
+   "kind": "courses",
+   "term": "alnoor:1:1:tight",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 204,
+   "unplaced": 0,
+   "score": {
+    "total": 542.72
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 7412.0,
+    "order": 1,
+    "samecode": 459,
+    "spread_lec": 16,
+    "spread_other": 3,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 1.0,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 96
+  },
+  {
+   "kind": "courses",
+   "term": "nordhavn:1:1:tight",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 287,
+   "unplaced": 0,
+   "score": {
+    "total": 738.88
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 10448.0,
+    "order": 6,
+    "samecode": 612,
+    "spread_lec": 30,
+    "spread_other": 7,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 1.6,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 92
+  },
+  {
+   "kind": "courses",
+   "term": "delsol:1:1:tight",
+   "planner": "builtin",
+   "violations": 0,
+   "examples": [],
+   "total": 254,
+   "unplaced": 0,
+   "score": {
+    "total": 591.45
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 25855.0,
+    "order": 7,
+    "samecode": 321,
+    "spread_lec": 9,
+    "spread_other": 2,
+    "soft_block": 0
+   },
+   "seed": 0,
+   "seconds": 2.5,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 96
+  },
+  {
+   "kind": "courses",
+   "term": "202601",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 975,
+   "unplaced": 0,
+   "score": {
+    "total": 1174.76
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 10,
+    "pref": 0,
+    "empty": 9656.0,
+    "order": 299,
+    "samecode": 624,
+    "spread_lec": 232,
+    "spread_other": 96,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 53.6,
+   "objective": 1174.76,
+   "gap": null,
+   "memoryMB": 823
+  },
+  {
+   "kind": "courses",
+   "term": "202501",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 938,
+   "unplaced": 0,
+   "score": {
+    "total": 1035.08
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 11,
+    "pref": 0,
+    "empty": 16078.0,
+    "order": 123,
+    "samecode": 611,
+    "spread_lec": 199,
+    "spread_other": 94,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 53.6,
+   "objective": 1035.08,
+   "gap": null,
+   "memoryMB": 1014
+  },
+  {
+   "kind": "courses",
+   "term": "202401",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 966,
+   "unplaced": 0,
+   "score": {
+    "total": 899.39
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 6,
+    "pref": 0,
+    "empty": 17109.0,
+    "order": 132,
+    "samecode": 451,
+    "spread_lec": 225,
+    "spread_other": 104,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 54.2,
+   "objective": 899.39,
+   "gap": null,
+   "memoryMB": 868
+  },
+  {
+   "kind": "courses",
+   "term": "invented-1",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 786,
+   "unplaced": 0,
+   "score": {
+    "total": 1007.37
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 3,
+    "pref": 93.0,
+    "empty": 23357.0,
+    "order": 86,
+    "samecode": 575,
+    "spread_lec": 151,
+    "spread_other": 110,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 53.7,
+   "objective": 1007.37,
+   "gap": null,
+   "memoryMB": 765
+  },
+  {
+   "kind": "courses",
+   "term": "invented-2",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 780,
+   "unplaced": 0,
+   "score": {
+    "total": 807.85
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 1,
+    "pref": 63.0,
+    "empty": 24405.0,
+    "order": 66,
+    "samecode": 398,
+    "spread_lec": 125,
+    "spread_other": 145,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 52.8,
+   "objective": 807.85,
+   "gap": null,
+   "memoryMB": 688
+  },
+  {
+   "kind": "courses",
+   "term": "anadolu:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 331,
+   "unplaced": 0,
+   "score": {
+    "total": 620.12
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 4,
+    "pref": 0,
+    "empty": 19032.0,
+    "order": 5,
+    "samecode": 408,
+    "spread_lec": 14,
+    "spread_other": 9,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 52.2,
+   "objective": 620.12,
+   "gap": 1.0,
+   "memoryMB": 439
+  },
+  {
+   "kind": "courses",
+   "term": "lakeside:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 188,
+   "unplaced": 0,
+   "score": {
+    "total": 199.38
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6138.0,
+    "order": 0,
+    "samecode": 137,
+    "spread_lec": 2,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 51.3,
+   "objective": 199.38,
+   "gap": 1.0,
+   "memoryMB": 334
+  },
+  {
+   "kind": "courses",
+   "term": "alnoor:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 204,
+   "unplaced": 0,
+   "score": {
+    "total": 305.72
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6872.0,
+    "order": 0,
+    "samecode": 226,
+    "spread_lec": 22,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 51.3,
+   "objective": 305.72,
+   "gap": 1.0,
+   "memoryMB": 325
+  },
+  {
+   "kind": "courses",
+   "term": "nordhavn:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 287,
+   "unplaced": 0,
+   "score": {
+    "total": 337.08
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 10908.0,
+    "order": 0,
+    "samecode": 225,
+    "spread_lec": 6,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 52.0,
+   "objective": 337.08,
+   "gap": null,
+   "memoryMB": 489
+  },
+  {
+   "kind": "courses",
+   "term": "delsol:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 254,
+   "unplaced": 0,
+   "score": {
+    "total": 478.25
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 26475.0,
+    "order": 2,
+    "samecode": 209,
+    "spread_lec": 5,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 1,
+   "seconds": 51.7,
+   "objective": 478.25,
+   "gap": 1.0,
+   "memoryMB": 433
+  },
+  {
+   "kind": "courses",
+   "term": "202601",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 975,
+   "unplaced": 0,
+   "score": {
+    "total": 1300.26
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 9,
+    "pref": 0,
+    "empty": 9936.0,
+    "order": 176,
+    "samecode": 862,
+    "spread_lec": 241,
+    "spread_other": 122,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 53.3,
+   "objective": 1300.26,
+   "gap": null,
+   "memoryMB": 910
+  },
+  {
+   "kind": "courses",
+   "term": "202501",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 938,
+   "unplaced": 0,
+   "score": {
+    "total": 1131.69
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 9,
+    "pref": 0,
+    "empty": 15939.0,
+    "order": 124,
+    "samecode": 698,
+    "spread_lec": 221,
+    "spread_other": 109,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 53.7,
+   "objective": 1131.69,
+   "gap": null,
+   "memoryMB": 833
+  },
+  {
+   "kind": "courses",
+   "term": "202401",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 966,
+   "unplaced": 0,
+   "score": {
+    "total": 930.26
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 4,
+    "pref": 0,
+    "empty": 17776.0,
+    "order": 184,
+    "samecode": 438,
+    "spread_lec": 205,
+    "spread_other": 100,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 52.8,
+   "objective": 930.26,
+   "gap": null,
+   "memoryMB": 937
+  },
+  {
+   "kind": "courses",
+   "term": "invented-1",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 786,
+   "unplaced": 0,
+   "score": {
+    "total": 821.12
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 2,
+    "pref": 75.0,
+    "empty": 23962.0,
+    "order": 74,
+    "samecode": 415,
+    "spread_lec": 108,
+    "spread_other": 135,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 53.5,
+   "objective": 821.12,
+   "gap": null,
+   "memoryMB": 665
+  },
+  {
+   "kind": "courses",
+   "term": "invented-2",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 780,
+   "unplaced": 0,
+   "score": {
+    "total": 897.75
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 5,
+    "pref": 84.0,
+    "empty": 23935.0,
+    "order": 74,
+    "samecode": 480,
+    "spread_lec": 128,
+    "spread_other": 110,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 53.1,
+   "objective": 897.75,
+   "gap": null,
+   "memoryMB": 671
+  },
+  {
+   "kind": "courses",
+   "term": "anadolu:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 331,
+   "unplaced": 0,
+   "score": {
+    "total": 575.72
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 1,
+    "pref": 0,
+    "empty": 18832.0,
+    "order": 2,
+    "samecode": 374,
+    "spread_lec": 18,
+    "spread_other": 2,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 51.9,
+   "objective": 575.72,
+   "gap": 1.0,
+   "memoryMB": 452
+  },
+  {
+   "kind": "courses",
+   "term": "lakeside:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 188,
+   "unplaced": 0,
+   "score": {
+    "total": 198.88
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6138.0,
+    "order": 0,
+    "samecode": 137,
+    "spread_lec": 1,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 51.1,
+   "objective": 198.88,
+   "gap": 1.0,
+   "memoryMB": 347
+  },
+  {
+   "kind": "courses",
+   "term": "alnoor:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 204,
+   "unplaced": 0,
+   "score": {
+    "total": 300.62
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6812.0,
+    "order": 0,
+    "samecode": 220,
+    "spread_lec": 25,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 51.4,
+   "objective": 300.62,
+   "gap": 1.0,
+   "memoryMB": 276
+  },
+  {
+   "kind": "courses",
+   "term": "nordhavn:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 287,
+   "unplaced": 0,
+   "score": {
+    "total": 332.58
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 11078.0,
+    "order": 0,
+    "samecode": 213,
+    "spread_lec": 16,
+    "spread_other": 4,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 51.9,
+   "objective": 332.58,
+   "gap": null,
+   "memoryMB": 537
+  },
+  {
+   "kind": "courses",
+   "term": "delsol:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 254,
+   "unplaced": 0,
+   "score": {
+    "total": 479.25
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 26475.0,
+    "order": 2,
+    "samecode": 209,
+    "spread_lec": 7,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 2,
+   "seconds": 51.5,
+   "objective": 479.25,
+   "gap": 1.0,
+   "memoryMB": 724
+  },
+  {
+   "kind": "courses",
+   "term": "202601",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 975,
+   "unplaced": 0,
+   "score": {
+    "total": 1032.66
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 8,
+    "pref": 0,
+    "empty": 10416.0,
+    "order": 243,
+    "samecode": 539,
+    "spread_lec": 215,
+    "spread_other": 115,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 53.4,
+   "objective": 1032.66,
+   "gap": null,
+   "memoryMB": 946
+  },
+  {
+   "kind": "courses",
+   "term": "202501",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 938,
+   "unplaced": 0,
+   "score": {
+    "total": 744.97
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 5,
+    "pref": 0,
+    "empty": 16367.0,
+    "order": 98,
+    "samecode": 366,
+    "spread_lec": 171,
+    "spread_other": 109,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 53.7,
+   "objective": 744.97,
+   "gap": null,
+   "memoryMB": 871
+  },
+  {
+   "kind": "courses",
+   "term": "202401",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 966,
+   "unplaced": 0,
+   "score": {
+    "total": 1484.57
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 14,
+    "pref": 0,
+    "empty": 17457.0,
+    "order": 221,
+    "samecode": 934,
+    "spread_lec": 212,
+    "spread_other": 105,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 53.2,
+   "objective": 1484.57,
+   "gap": null,
+   "memoryMB": 1008
+  },
+  {
+   "kind": "courses",
+   "term": "invented-1",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 786,
+   "unplaced": 0,
+   "score": {
+    "total": 730.82
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 57.0,
+    "empty": 24532.0,
+    "order": 78,
+    "samecode": 326,
+    "spread_lec": 104,
+    "spread_other": 119,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 53.2,
+   "objective": 730.82,
+   "gap": null,
+   "memoryMB": 717
+  },
+  {
+   "kind": "courses",
+   "term": "invented-2",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 780,
+   "unplaced": 0,
+   "score": {
+    "total": 932.7
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 5,
+    "pref": 81.0,
+    "empty": 23960.0,
+    "order": 80,
+    "samecode": 499,
+    "spread_lec": 132,
+    "spread_other": 150,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 53.8,
+   "objective": 932.7,
+   "gap": null,
+   "memoryMB": 722
+  },
+  {
+   "kind": "courses",
+   "term": "anadolu:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 331,
+   "unplaced": 0,
+   "score": {
+    "total": 601.32
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 19582.0,
+    "order": 2,
+    "samecode": 393,
+    "spread_lec": 21,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 52.1,
+   "objective": 602.32,
+   "gap": 1.0,
+   "memoryMB": 452
+  },
+  {
+   "kind": "courses",
+   "term": "lakeside:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 188,
+   "unplaced": 0,
+   "score": {
+    "total": 197.58
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6158.0,
+    "order": 0,
+    "samecode": 135,
+    "spread_lec": 2,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 51.2,
+   "objective": 197.58,
+   "gap": 1.0,
+   "memoryMB": 331
+  },
+  {
+   "kind": "courses",
+   "term": "alnoor:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 204,
+   "unplaced": 0,
+   "score": {
+    "total": 308.92
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 6842.0,
+    "order": 2,
+    "samecode": 229,
+    "spread_lec": 19,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 51.4,
+   "objective": 308.92,
+   "gap": 1.0,
+   "memoryMB": 367
+  },
+  {
+   "kind": "courses",
+   "term": "nordhavn:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 287,
+   "unplaced": 0,
+   "score": {
+    "total": 328.98
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 11298.0,
+    "order": 1,
+    "samecode": 208,
+    "spread_lec": 14,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 51.5,
+   "objective": 328.98,
+   "gap": null,
+   "memoryMB": 520
+  },
+  {
+   "kind": "courses",
+   "term": "delsol:1:1:tight",
+   "planner": "team",
+   "violations": 0,
+   "examples": [],
+   "total": 254,
+   "unplaced": 0,
+   "score": {
+    "total": 461.55
+   },
+   "counts": {
+    "moved": 0,
+    "room": 0,
+    "fac": 0,
+    "morning": 0,
+    "pref": 0,
+    "empty": 25905.0,
+    "order": 0,
+    "samecode": 197,
+    "spread_lec": 11,
+    "spread_other": 0,
+    "soft_block": 0
+   },
+   "seed": 3,
+   "seconds": 51.6,
+   "objective": 461.55,
+   "gap": 1.0,
+   "memoryMB": 442
+  },
+  {
+   "kind": "exams",
+   "term": "exams-1",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 296,
+   "unplaced": 0,
+   "score": {
+    "total": 1349.96
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 108.91,
+    "next_day": 21.31,
+    "back_to_back": 54.98,
+    "grading": 31.96,
+    "same_week": 0.0,
+    "week_load": 0.0,
+    "missed_class": 0.0,
+    "room": 397,
+    "empty_seats": 5980,
+    "crowding": 154.37,
+    "wrong_type": 0
+   },
+   "seconds": 0.1
+  },
+  {
+   "kind": "exams",
+   "term": "exams-1",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 296,
+   "unplaced": 0,
+   "score": {
+    "total": 398.58
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 0.0,
+    "back_to_back": 0.0,
+    "grading": 187.22,
+    "same_week": 0.0,
+    "week_load": 0.0,
+    "missed_class": 0.0,
+    "room": 307,
+    "empty_seats": 1290,
+    "crowding": 31.88,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 10.1,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 106
+  },
+  {
+   "kind": "exams",
+   "term": "exams-2",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 296,
+   "unplaced": 0,
+   "score": {
+    "total": 1374.43
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 108.34,
+    "next_day": 22.23,
+    "back_to_back": 56.6,
+    "grading": 35.59,
+    "same_week": 0.0,
+    "week_load": 0.0,
+    "missed_class": 0.0,
+    "room": 404,
+    "empty_seats": 6781,
+    "crowding": 159.99,
+    "wrong_type": 0
+   },
+   "seconds": 0.1
+  },
+  {
+   "kind": "exams",
+   "term": "exams-2",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 296,
+   "unplaced": 0,
+   "score": {
+    "total": 399.43
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 0.0,
+    "back_to_back": 0.0,
+    "grading": 182.93,
+    "same_week": 0.0,
+    "week_load": 0.0,
+    "missed_class": 0.0,
+    "room": 303,
+    "empty_seats": 1866,
+    "crowding": 32.04,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 10.0,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 103
+  },
+  {
+   "kind": "exams",
+   "term": "anadolu:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 135,
+   "unplaced": 0,
+   "score": {
+    "total": 290.81
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.97,
+    "next_day": 2.04,
+    "back_to_back": 0.6,
+    "grading": 0.0,
+    "same_week": 1.7,
+    "week_load": 34.57,
+    "missed_class": 0.0,
+    "room": 151,
+    "empty_seats": 5257,
+    "crowding": 8.56,
+    "wrong_type": 0
+   },
+   "seconds": 0.0
+  },
+  {
+   "kind": "exams",
+   "term": "anadolu:1:1:tight",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 135,
+   "unplaced": 0,
+   "score": {
+    "total": 157.31
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 0.06,
+    "back_to_back": 0.0,
+    "grading": 0.0,
+    "same_week": 0.0,
+    "week_load": 2.7,
+    "missed_class": 0.0,
+    "room": 135,
+    "empty_seats": 1637,
+    "crowding": 0.48,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 5.4,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 90
+  },
+  {
+   "kind": "exams",
+   "term": "lakeside:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 112,
+   "unplaced": 0,
+   "score": {
+    "total": 219.7
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 1.63,
+    "next_day": 3.11,
+    "back_to_back": 0.91,
+    "grading": 0.0,
+    "same_week": 3.04,
+    "week_load": 18.89,
+    "missed_class": 0.0,
+    "room": 120,
+    "empty_seats": 4103,
+    "crowding": 5.38,
+    "wrong_type": 0
+   },
+   "seconds": 0.0
+  },
+  {
+   "kind": "exams",
+   "term": "lakeside:1:1:tight",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 112,
+   "unplaced": 0,
+   "score": {
+    "total": 136.13
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.09,
+    "next_day": 0.51,
+    "back_to_back": 0.0,
+    "grading": 0.0,
+    "same_week": 0.03,
+    "week_load": 2.09,
+    "missed_class": 0.0,
+    "room": 112,
+    "empty_seats": 1853,
+    "crowding": 0.45,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 2.6,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 90
+  },
+  {
+   "kind": "exams",
+   "term": "alnoor:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 121,
+   "unplaced": 0,
+   "score": {
+    "total": 255.57
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 1.72,
+    "next_day": 3.56,
+    "back_to_back": 1.03,
+    "grading": 0.0,
+    "same_week": 3.3,
+    "week_load": 23.33,
+    "missed_class": 0.0,
+    "room": 153,
+    "empty_seats": 3248,
+    "crowding": 6.53,
+    "wrong_type": 0
+   },
+   "seconds": 0.0
+  },
+  {
+   "kind": "exams",
+   "term": "alnoor:1:1:tight",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 121,
+   "unplaced": 0,
+   "score": {
+    "total": 152.05
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 0.05,
+    "back_to_back": 0.0,
+    "grading": 0.0,
+    "same_week": 0.0,
+    "week_load": 2.39,
+    "missed_class": 0.0,
+    "room": 121,
+    "empty_seats": 2582,
+    "crowding": 0.4,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 2.3,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 91
+  },
+  {
+   "kind": "exams",
+   "term": "nordhavn:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 96,
+   "unplaced": 0,
+   "score": {
+    "total": 174.58
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 1.8,
+    "back_to_back": 0.0,
+    "grading": 0.0,
+    "same_week": 1.59,
+    "week_load": 14.81,
+    "missed_class": 0.0,
+    "room": 102,
+    "empty_seats": 3580,
+    "crowding": 4.56,
+    "wrong_type": 0
+   },
+   "seconds": 0.0
+  },
+  {
+   "kind": "exams",
+   "term": "nordhavn:1:1:tight",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 96,
+   "unplaced": 0,
+   "score": {
+    "total": 110.76
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 0.0,
+    "back_to_back": 0.0,
+    "grading": 0.0,
+    "same_week": 0.0,
+    "week_load": 1.3,
+    "missed_class": 0.0,
+    "room": 96,
+    "empty_seats": 1200,
+    "crowding": 0.16,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 5.6,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 89
+  },
+  {
+   "kind": "exams",
+   "term": "delsol:1:1:tight",
+   "planner": "greedy",
+   "violations": 0,
+   "examples": [],
+   "total": 81,
+   "unplaced": 0,
+   "score": {
+    "total": 165.88
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.48,
+    "next_day": 0.36,
+    "back_to_back": 0.48,
+    "grading": 0.0,
+    "same_week": 0.47,
+    "week_load": 9.05,
+    "missed_class": 0.0,
+    "room": 85,
+    "empty_seats": 5560,
+    "crowding": 2.75,
+    "wrong_type": 0
+   },
+   "seconds": 0.0
+  },
+  {
+   "kind": "exams",
+   "term": "delsol:1:1:tight",
+   "planner": "search",
+   "violations": 0,
+   "examples": [],
+   "total": 81,
+   "unplaced": 0,
+   "score": {
+    "total": 94.18
+   },
+   "counts": {
+    "unplaced": 0,
+    "same_day": 0.0,
+    "next_day": 0.0,
+    "back_to_back": 0.0,
+    "grading": 0.0,
+    "same_week": 0.0,
+    "week_load": 0.8,
+    "missed_class": 0.0,
+    "room": 81,
+    "empty_seats": 1140,
+    "crowding": 0.18,
+    "wrong_type": 0
+   },
+   "seed": 0,
+   "seconds": 2.5,
+   "objective": null,
+   "gap": null,
+   "memoryMB": 88
+  }
+ ]
+}
