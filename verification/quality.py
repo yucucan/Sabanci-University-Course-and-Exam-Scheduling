@@ -20,7 +20,7 @@ from feasibility_checker import WEEK, _active_sections, _calendar, _hm, _rows, _
 
 SHORT_BREAK = 60  # minutes: a shorter break between two exams (or two duties) is back to back
 NOON = 12 * 60 + 40  # recitations and labs should not start earlier
-EXAM_WEIGHTS = dict(unplaced=1000, same_day=5, next_day=1, back_to_back=3, grading=0.25, room=1, empty_seats=0.01, crowding=1,
+EXAM_WEIGHTS = dict(unplaced=1000, same_day=5, next_day=1, back_to_back=3, grading=0.25, room=1, empty_seats=0.01, crowding=1, wrong_type=1,
                     same_week=0.5, week_load=2, missed_class=10)
 COURSE_WEIGHTS = dict(unplaced=1000, moved=10, room_change=5, faculty_hour=3, morning_rec=2, instructor_pref=0.1,
                       empty_seats=0.01, order=1, samecode=1, spread_lec=0.5, spread_other=0.2)
@@ -233,7 +233,7 @@ def exam_score(q, weights=None):
     w = dict(EXAM_WEIGHTS, **(weights or {}))
     return (w["unplaced"] * q["unplaced"] + (w["same_day"] * q["sameDay"] + w["next_day"] * q["nextDay"] + w["back_to_back"] * q["backToBack"]) / 100
             + w["grading"] * q["gradingDelay"] + w["room"] * q["rooms"]["bookings"] + w["empty_seats"] * q["rooms"]["emptySeats"]
-            + w["crowding"] * q["rooms"]["roomPairs"] / 100 + q["rooms"]["otherType"]
+            + w["crowding"] * q["rooms"]["roomPairs"] / 100 + w["wrong_type"] * q["rooms"]["otherType"]
             + (w["same_week"] * q["midterms"]["sameWeek"] + w["week_load"] * q["midterms"]["weekPairs"] + w["missed_class"] * q["midterms"]["missedClass"]) / 100)
 
 

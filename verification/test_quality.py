@@ -193,7 +193,7 @@ class MidtermRules(unittest.TestCase):
         self.assertEqual(self.codes(pair("2027-01-24")), ["exam-midterm-gap"])  # 20 days
         self.assertEqual(self.codes(pair("2027-01-25")), [])  # 21 days
         self.assertEqual(self.codes(pair(TUE, of="D 1")), [])
-        self.assertEqual(self.codes(pair("2027-01-24"), relaxations=dict(examSoftConflicts=True)), [])
+        self.assertEqual(self.codes(pair("2027-01-24"), relaxations=dict(examSoftConflicts=True)), ["exam-midterm-gap"])  # no longer a setting
         for gap, wrong in ((8, ["exam-midterm-gap"]), (7, [])):
             self.assertEqual(self.codes(pair("2027-01-11", university=dict(rules=dict(midterm_gap_days=gap)))), wrong)
         self.assertEqual(self.codes(term(mid("X", MON, of="C 1"), dict(sit("Y", WED, "09:00", "R1"), course="C 1"))), [])  # a midterm and a final
@@ -204,6 +204,18 @@ class MidtermRules(unittest.TestCase):
         self.assertEqual(self.codes(old, old), [])
         self.assertEqual(self.codes(old, old, reschedule=True), ["exam-midterm-gap"])
         self.assertEqual(self.codes(old, old, reschedule=True, examType="Final"), [])
+
+    def test_relaxations_that_no_longer_exist_change_nothing(self):
+        day = [sit(f"{c} 1", MON, start, "R1") for c, start in zip("ABC", ("09:00", "11:20", "14:00"))]
+        wrong = {"exam-seats": plan(sit("A 1", MON, "09:00", "R1", seats=51)),
+                 "exam-students": plan(sit("A 1", MON, "09:00", "R1"), sit("B 1", MON, "09:00", "R2"), shared=[("A 1", "B 1", 1)]),
+                 "exam-daily": plan(*day, groups={e["course"]: ["G"] for e in day}),
+                 "exam-grading": plan(sit("A 1", TUE, "09:00", "R1"), inputs=dict(gradingDeadline=MON)),
+                 "exam-midterm-gap": term(mid("X", MON, of="C 1"), mid("Y", "2027-01-24", of="C 1"))}
+        for old in ("unlockFixedTimes", "hardRulesToSoft", "examSoftConflicts", "softStudentLimits", "examAllowOverflow"):
+            for settings in (dict(relaxations={old: True}), {old: True}):
+                for code, state in wrong.items():
+                    self.assertEqual(self.codes(state, **settings), [code], settings)
 
     def test_a_run_for_one_type_leaves_the_other_alone(self):
         blank = dict(exam("M 1"), type="Midterm", invigilator="")
@@ -278,6 +290,14 @@ class Score(unittest.TestCase):
         w = dict(unplaced=1000, same_day=5, next_day=1, back_to_back=3, grading=0.5, room=1, empty_seats=0.1)
         # one unplaced, 200 the same day and back to back, 100 the next day, one day of grading, 3 rooms, 90 empty seats
         self.assertAlmostEqual(exam_score(exam_quality(state), w), 1000 + 10 + 1 + 6 + 0.5 + 3 + 9)
+
+
+    def test_a_room_of_another_type_has_a_weight(self):
+        q = exam_quality(plan(sit("A 1", MON, "09:00", "R1", "R2", seats=80, preferredClassroomType="Laboratory")))
+        # two rooms, no empty seat, both of another type
+        self.assertAlmostEqual(exam_score(q), 2 + 2)
+        self.assertAlmostEqual(exam_score(q, dict(wrong_type=5)), 2 + 10)
+        self.assertAlmostEqual(exam_score(q, dict(wrong_type=0)), 2)
 
 
 class Courses(unittest.TestCase):

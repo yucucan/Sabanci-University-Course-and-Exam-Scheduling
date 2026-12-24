@@ -344,20 +344,19 @@ class Semester:
         return n == int(n) and n >= 1 and end in ends
 
     # -- groups
-    def groups(self, settings):
+    def groups(self):
         """{(origin, name): (policy, set of course codes)}: academic blocks and choice rules (C16)."""
         out, policies = {}, {text(k): key(v) for k, v in mapping(self.raw, "modelInputs", "course", "blockPolicies").items()}
         for r in course_table(self.raw, "academic_blocks"):
             block, course = text(r.get("block")), text(r.get("course"))
             if block and course:
                 out.setdefault(("block", block), (policies.get(block, ""), set()))[1].add(course)
-        if not settings.on("hardRulesToSoft"):
-            codes = {text(c.get("code")) for c in rows(self.raw, "courses")}
-            for i, r in enumerate(rows(self.raw, "standardRules")):
-                names = set(words(r.get("elements")))
-                if (key(r.get("enforcement")), key(r.get("type")), key(r.get("blockPolicy"))) == \
-                        ("hard", "different time", "multi-section choice") and len(names) > 1 and names <= codes:
-                    out[("rule", text(r.get("name")) or f"rule {i + 1}")] = ("multi-section choice", names)
+        codes = {text(c.get("code")) for c in rows(self.raw, "courses")}
+        for i, r in enumerate(rows(self.raw, "standardRules")):
+            names = set(words(r.get("elements")))
+            if (key(r.get("enforcement")), key(r.get("type")), key(r.get("blockPolicy"))) == \
+                    ("hard", "different time", "multi-section choice") and len(names) > 1 and names <= codes:
+                out[("rule", text(r.get("name")) or f"rule {i + 1}")] = ("multi-section choice", names)
         return out
 
 
