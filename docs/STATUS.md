@@ -83,10 +83,10 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 ## Tests of the model and backend, second pass
 
 * Planted faults of the exam planner and the room model: 207 of 241 noticed; the other 34 change nothing that a plan or its score could show, each with its reason ([mutations-exams.json](evidence/results/mutations-exams.json)).
-* Planted faults of the course model and its input: @@MUT@@
+* Planted faults of the course model and its input: the first run is still the one in `mutations.json`. The review of Phase 8 changes this model, so the run after the new tests is made there.
 * `verification/test_gate.py`: the site's last check of a plan agrees with the independent checker on 400 randomly damaged plans of the open universities in every test run, and on 3,000 when this was written (`GATE_SEEDS=0-299`).
 * The independent checker judges the midterm sheets of a download (X24 to X33). The older checker had four gaps, which are closed.
-* Found on the way: one open question about "Same Day" rules (D23) and one clarified sentence (D24). Branch coverage: @@COV@@
+* Found on the way: one open question about "Same Day" rules (D23) and one clarified sentence (D24). Branch coverage is measured with the final model too.
 
 ## Next step
 
