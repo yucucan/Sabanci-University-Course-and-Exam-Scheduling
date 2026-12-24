@@ -1,0 +1,819 @@
+"""Independent feasibility checker for course timetables (C1..C26) and exam plans (E1..E13).
+
+Written from MODEL_SPEC.md alone; it shares nothing with the solver. Every broken rule instance is
+reported, not only the first. Readings of unclear sentences are listed in NOTES.md.
+
+    python -m independent.checker before.json after.json [--settings s.json] [--engine team] [--json]
+"""
+import argparse
+import json
+import math
+import sys
+from collections import Counter, defaultdict
+from dataclasses import asdict, dataclass
+from fractions import Fraction
+from itertools import combinations
+
+from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
+                    course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, in_week,
+                    key, minutes, num, number, overlap, read_exams, rows, shared_students, starts_too_early,
+                    text, weekday, words)
+
+
+@dataclass(frozen=True)
+class Violation:
+    """day/start/end: the meeting, the time two meetings share, or (C8, C14) the break between them."""
+    rule: str
+    message: str
+    entities: tuple = ()
+    day: str = ""
+    start: str = ""
+    end: str = ""
+    rooms: tuple = ()
+
+    def __str__(self):
+        when = " ".join(x for x in (self.day, f"{self.start}-{self.end}" if self.start or self.end else "") if x)
+        where = ", ".join(self.rooms)
+        return f"[{self.rule}] {self.message}" + (f" ({'; '.join(x for x in (when, where) if x)})" if when or where else "")
+
+
+class Report(list):
+    def add(self, rule, message, entities=(), m=None, n=None, day="", start=None, end=None, rooms=None):
+        """m: a meeting or exam. With n: the common time of both, or the break when they do not overlap."""
+        if m is not None:
+            day = m.date_text if isinstance(m, Exam) else DAYS[m.day] if m.day is not None else m.day_text
+            start, end = m.start, m.end
+            found = list(m.rooms) if isinstance(m, Exam) else [m.room]
+            if n is not None:
+                found += n.rooms if isinstance(n, Exam) else [n.room]
+                if isinstance(m, Exam) or m.day == n.day:
+                    start, end = sorted((max(m.start, n.start), min(m.end, n.end)))
+            rooms = found if rooms is None else rooms
+        self.append(Violation(rule, message, tuple(entities), day, clock(start), clock(end),
+                              tuple(dict.fromkeys(r for r in rooms or () if r))))
+
+    def in_order(self):
+        return sorted(self, key=lambda v: (v.rule[0], int(v.rule[1:])))
+
+
+# ==== courses =====================================================================================
+def check_courses(before, after, settings=None, engine="builtin", unplaced=None, rules=None):
+    """All violations of C1..C26. C18 and C22 only with engine="team".
+
+    before=None: C23 and C25 are skipped and the C11 cap has nothing earlier to allow more than 1
+    except `after` itself, so C11 cannot fail. unplaced=None: C26 is skipped.
+    """
+    st, num_rules, out = Settings(settings), get_rules(before or after, rules), Report()
+    sem, old = Semester(after), Semester(before) if before is not None else None
+    placed = [c for c in sem.classes if c.placed]
+    staff = {c: sem.active(c, st) for c in sem.classes}
+    old_class = {c.uid: c for c in old.classes} if old else {}
+
+    _places(out, sem, placed, old_class, st, num_rules)
+    by_person = defaultdict(list)
+    for c in placed:
+        for p in staff[c]:
+            by_person[p] += c.usable
+    _people(out, sem, by_person, st)
+    if st.on("teamLectures"):
+        _team_caps(out, sem, old or sem, by_person, st)
+    groups = sem.groups(st)
+    clash = _pairs(out, sem, placed, staff, groups, st)
+    if st.blocks == "lectures_single":
+        _reachable_lecture(out, sem, groups, clash)
+    if engine == "team":
+        if st.blocks != "soft":
+            _seats(out, sem, groups, clash)
+        _practice_after_lecture(out, sem)
+    _standard_rules(out, sem, placed, st)
+    if not st.on("hardRulesToSoft"):
+        _order_rules(out, sem, placed)
+    if old:
+        _fixed_times(out, sem, old_class, st)
+        _untouched(out, "C25", before, after, ("sections", "labs"), {"day", "start", "end", "classroom"}, set())
+    if unplaced is not None:
+        _reported(out, "C26", "class", [c.name for c in sem.classes], [c.name for c in sem.classes if not c.placed], unplaced)
+    return out.in_order()
+
+
+def _blocks(m, r):
+    """Number of blocks a meeting needs: `blocks`, else its length in hours, rounded (halves up)."""
+    if m.blocks is not None:
+        return m.blocks
+    if None in (m.start, m.end) or m.end <= m.start:
+        return None
+    return max(1, math.floor(Fraction(m.end - m.start + r["max_break_minutes"]) / Fraction(r["block_minutes"]) + Fraction(1, 2)))
+
+
+def _places(out, sem, placed, old_class, st, r):
+    """Rules about one class or one meeting at a time: C1..C6, C9, C24, and C12 for rooms."""
+    types = {key(t.get("name")) for t in rows(sem.raw, "classroomTypes")} - {""}
+    for c in placed:
+        lead = sem.lead(c)
+        if lead is None or not lead.known:
+            out.add("C9", f"{c.name} has no lead" if lead is None else f"{c.name}: lead {lead.label} is not in instructors",
+                    (c.name,) + ((lead.label,) if lead else ()))
+        for problem in c.bad_dates:
+            out.add("C24", f"{c.name}: cannot read {problem}", (c.name,))
+        wanted = set(map(key, words(c.raw.get("equipment"), ";,")))
+        kind = key(c.course.get("classRequirements"))
+        raw_demand = num(c.raw.get("demand"))
+        need = Fraction(str(c.demand)) * (100 + Fraction(str(st.margin))) / 100
+        for m in c.meetings:
+            room, who = sem.rooms.get(m.room), f"{c.name} meeting {m.index + 1}"
+            missing = [w for w, bad in (("day", m.day is None), ("start", m.start is None), ("end", m.end is None)) if bad]
+            if not missing and m.start >= m.end:
+                missing.append("positive length")
+            if room is None:
+                missing.append(f"existing room ({m.room or 'blank'})")
+            if missing:
+                out.add("C1", f"{who} has no {', no '.join(missing)}", (c.name,), m)
+            if m.ok:
+                earlier = old_class.get(c.uid)
+                source = earlier.meetings[m.index] if earlier and m.index < len(earlier.meetings) else m
+                n = _blocks(source, r) or _blocks(m, r)
+                if not sem.is_interval(m.day, m.start, m.end, n, r["max_break_minutes"]):
+                    out.add("C2", f"{who} does not fill {n} successive teaching slot(s)", (c.name,), m)
+                if m.weeks[2] is None and m.weeks[0] > m.weeks[1] or not common_weeks(m.weeks, m.weeks):
+                    out.add("C24", f"{who}: no {DAYS[m.day]} lies within the dates of the class", (c.name,), m)
+            if room is None:
+                continue
+            if raw_demand is None and not st.on("allowOverflow"):
+                out.add("C4", f"{c.name}: cannot read demand {c.raw.get('demand')!r}", (c.name,), m)
+            elif not st.on("allowOverflow") and number(room.get("capacity")) < need:
+                out.add("C4", f"{who} needs {math.ceil(need)} seats, {m.room} has {text(room.get('capacity')) or 0}", (c.name,), m)
+            lacking = wanted - set(map(key, words(room.get("equipment"), ";,")))
+            if lacking:
+                out.add("C5", f"{who}: {m.room} lacks {', '.join(sorted(lacking))}", (c.name,), m)
+            if c.lecture and kind in types and key(room.get("type")) != kind:
+                out.add("C6", f"{who} needs a room of type {text(c.course.get('classRequirements'))}, {m.room} is {text(room.get('type')) or 'untyped'}", (c.name,), m)
+            if m.ok and not st.on("ignoreUnavailability"):
+                closed = sem.cells(room, m.day, m.start, m.end, "unavailable")
+                if closed:
+                    out.add("C12", f"{m.room} is unavailable from {clock(closed[0][0])} to {clock(closed[-1][1])}, during {who}", (c.name, m.room), m)
+        for m, n in combinations(c.usable, 2):
+            if m.day == n.day and (not st.on("sameDayParts") or m.start < n.end and n.start < m.end):
+                word = "overlap" if m.start < n.end and n.start < m.end else "are on one day"
+                out.add("C3", f"{c.name}: meetings {m.index + 1} and {n.index + 1} {word}", (c.name,), m, n)
+
+
+def _travel(sem):
+    """A function giving the minutes needed between two rooms (C14)."""
+    tables = {}
+    for name in ("campusTravel", "buildingTravel", "campusBuildingTravel"):
+        tables[name] = t = {}
+        for r in rows(sem.raw, name):
+            pair = key(r.get("from")), key(r.get("to"))
+            t[pair] = max(t.get(pair, 0), number(r.get("minutes")))
+
+    def look(name, a, b):
+        return max(tables[name].get((a, b), 0), tables[name].get((b, a), 0))
+
+    def needed(a, b):
+        (ba, ca), (bb, cb) = ((key(x.get("building")), key(x.get("campus"))) for x in (a, b))
+        time = look("buildingTravel", ba, bb) if (ba, ca) != (bb, cb) else 0
+        if ca != cb:
+            time = max(time, look("campusTravel", ca, cb), look("campusBuildingTravel", ca, bb), look("campusBuildingTravel", cb, ba))
+        return time
+    return needed if any(tables.values()) else None
+
+
+def _people(out, sem, by_person, st):
+    """C12 (people), C13 and C14: the day of each person."""
+    travel = None if st.on("hardRulesToSoft") else _travel(sem)
+    limit_hours = not st.on("ignoreUnavailability") and not st.on("hardRulesToSoft")
+    for p, meetings in by_person.items():
+        days = defaultdict(list)
+        for m in meetings:
+            days[m.day].append(m)
+            if st.on("ignoreUnavailability"):
+                continue
+            closed = sem.cells(p.row, m.day, m.start, m.end, "unavailable")
+            if closed:
+                out.add("C12", f"{p.label} is unavailable from {clock(closed[0][0])} to {clock(closed[-1][1])}, during {m.cls.name}", (m.cls.name, p.label), m)
+            elif not p.known and p is not sem.lead(m.cls):  # an unknown lead is C9
+                out.add("C12", f"{p.label}, staff of {m.cls.name}, is not in instructors: availability unknown", (m.cls.name, p.label), m)
+        for day, mine in sorted(days.items()):
+            mine.sort(key=lambda m: (m.start, m.end))
+            if limit_hours:
+                load, held = _busiest(mine)
+                if load > 60 * p.max:
+                    out.add("C13", f"{p.label} teaches {load} minutes on {DAYS[day]}, more than {p.max} hours",
+                            [p.label] + sorted({m.cls.name for m in held}), day=DAYS[day], start=held[0].start,
+                            end=max(m.end for m in held), rooms=[m.room for m in held])
+            for m, n in combinations(mine, 2) if travel else ():
+                a, b = sem.rooms.get(m.room), sem.rooms.get(n.room)
+                if a and b and m.end <= n.start and n.start - m.end < travel(a, b) and common_weeks(m.weeks, n.weeks):
+                    out.add("C14", f"{p.label} has {n.start - m.end} minutes from {m.room} to {n.room}, needs {travel(a, b)}",
+                            (p.label, m.cls.name, n.cls.name), m, n)
+
+
+def _busiest(meetings):
+    """(minutes, meetings) of the fullest week for meetings of one weekday sorted by start; parallel time counts once."""
+    best = (0, [])
+    for w in candidate_weeks({m.weeks for m in meetings}):
+        held, total, until = [m for m in meetings if in_week(m.weeks, w)], 0, 0
+        for m in held:
+            total += max(0, m.end - max(m.start, until))
+            until = max(until, m.end)
+        if total > best[0]:
+            best = (total, held)
+    return best
+
+
+def _pairs(out, sem, placed, staff, groups, st):
+    """Rules on two classes at one time: C7, C8, C10, C15, C16. Returns {frozenset of classes: meeting pair}."""
+    clash, by_day = {}, defaultdict(list)
+    member = {c: {g for g, (_, codes) in groups.items() if codes.intersection(c.codes)} for c in placed}
+    for c in placed:
+        for m in c.usable:
+            by_day[m.day].append(m)
+    hard = not st.on("hardRulesToSoft")
+    gaps = {code: number(r.get("gap")) if hard else 0 for code, r in sem.rooms.items()}
+    longest = max(gaps.values(), default=0)
+    for day in sorted(by_day):
+        mine = sorted(by_day[day], key=lambda m: (m.start, m.end))
+        for i, m in enumerate(mine):
+            for n in mine[i + 1:]:
+                if n.start >= m.end + longest and n.start >= m.end:
+                    break
+                a, b = m.cls, n.cls
+                if n.start >= m.end:  # not at one time, but perhaps too soon in one room
+                    if m.room == n.room and n.start - m.end < gaps.get(m.room, 0) and common_weeks(m.weeks, n.weeks):
+                        out.add("C8", f"{m.room} is empty {n.start - m.end} of {gaps[m.room]} minutes between {a.name} and {b.name}", (a.name, b.name), m, n)
+                    continue
+                if a is b or not common_weeks(m.weeks, n.weeks):
+                    continue
+                clash.setdefault(frozenset((a, b)), (m, n))
+                names = (a.name, b.name)
+                if m.room and m.room == n.room:
+                    out.add("C7", f"{a.name} and {b.name} are both in {m.room}", names, m, n)
+                same = a.code == b.code
+                if not (same and (a.policy == b.policy == "team-taught pool" or st.on("teamLectures") and a.lecture and b.lecture)):
+                    for p in staff[a]:
+                        if p in staff[b]:
+                            out.add("C10", f"{p.label} is in {a.name} and {b.name} at once", (p.label,) + names, m, n)
+                if hard:
+                    for x, y in ((a, b), (b, a)):
+                        if not x.lecture and (same and y.lecture or x.linked and x.linked == y.name):
+                            out.add("C15", f"{x.name} overlaps {y.name}, {'a lecture of its course' if same and y.lecture else 'its linked section'}", (x.name, y.name), m, n)
+                            break
+                if not same and st.blocks != "soft":
+                    why = sorted(g[1] for g in member[a] & member[b] if _forbidden(groups[g][0], a, b, st))
+                    if why:
+                        out.add("C16", f"{a.name} and {b.name} overlap, both are needed by group {', '.join(why)}", names + tuple(why), m, n)
+    return clash
+
+
+def _forbidden(policy, a, b, st):
+    if policy == "all-pairs" or policy == "" and st.blocks == "strict":
+        return True
+    if policy == "lectures only":
+        return a.lecture and b.lecture
+    return policy in ("", "multi-section choice") and a.single and b.single
+
+
+def _count_parallel(sem, meetings):
+    """The most lectures of one course that one person has at one moment: (count, meetings held then)."""
+    best = (0, [])
+    for m in meetings:
+        held = [n for n in meetings if n.day == m.day and n.start <= m.start < n.end]
+        for w in candidate_weeks({n.weeks for n in held}):
+            now = [n for n in held if in_week(n.weeks, w)]
+            # a team-taught pool may overlap freely (C10), so together it counts as one lecture
+            pool = {n.cls for n in now if n.cls.policy == "team-taught pool"}
+            count = len({n.cls for n in now} - pool) + bool(pool)
+            if count > best[0]:
+                best = (count, now)
+    return best
+
+
+def _team_caps(out, sem, old, by_person, st):
+    """C11, one report per person, course and weekday."""
+    def lectures(s):
+        found = defaultdict(list)
+        for c in s.classes:
+            if c.lecture and c.placed:
+                for p in s.active(c, st):
+                    found[key(p.row.get("email")) or key(p.label), c.code] += c.usable
+        return found
+    published = _published(old)
+    earlier = lectures(old)
+    label = {key(p.row.get("email")) or key(p.label): p.label for p in by_person}
+    for (who, course), meetings in lectures(sem).items():
+        cap = max(1, _count_parallel(old, earlier.get((who, course), []))[0], published.get((who, course), 0))
+        for day in sorted({m.day for m in meetings}):
+            count, held = _count_parallel(sem, [m for m in meetings if m.day == day])
+            if count > cap:
+                out.add("C11", f"{label[who]} teaches {count} lectures of {course} at once, at most {cap} allowed",
+                        [label[who], course] + sorted({m.cls.name for m in held}), day=DAYS[day],
+                        start=max(m.start for m in held), end=min(m.end for m in held), rooms=[m.room for m in held])
+
+
+def _published(sem):
+    """Parallel lectures in `published_meetings`; its columns are not in the spec, so this is a best effort."""
+    at = defaultdict(set)
+    course_of = {c.name: c for c in sem.classes}
+    for r in course_table(sem.raw, "published_meetings"):
+        c, p = course_of.get(text(r.get("section"))), sem.table_person(r.get("instructor"))
+        if c is not None and not c.lecture:
+            continue
+        course = text(r.get("course")) or (c.code if c else "")
+        if p and course and weekday(r.get("day")) is not None:
+            at[key(p.row.get("email")) or key(p.label), course, weekday(r.get("day")), text(r.get("slot")) or text(r.get("start"))].add(text(r.get("section")))
+    best = {}
+    for (who, course, _, _), sections in at.items():
+        best[who, course] = max(best.get((who, course), 0), len(sections))
+    return best
+
+
+def _lectures(sem, codes):
+    """{course code: its lectures} for the courses of a group, also courses that are cross-listed under its codes."""
+    found = {}
+    for code, classes in sem.by_course.items():
+        lectures = [c for c in classes if c.lecture]
+        if lectures and (code in codes or any(codes.intersection(c.codes) for c in lectures)):
+            found[code] = lectures
+    return found
+
+
+def _reachable_lecture(out, sem, groups, clash):
+    """C17: some lecture of each course is compatible with the only lecture of every other course."""
+    broken = defaultdict(list)
+    for (_, name), (policy, codes) in groups.items():
+        if policy in ("off", "soft (weighted)"):
+            continue
+        lectures = _lectures(sem, codes)
+        for p, one in lectures.items():
+            for q, several in lectures.items():
+                options = [c for c in several if c.placed]
+                if p != q and len(one) == 1 < len(several) and one[0].placed and options and \
+                        all(frozenset((one[0], c)) in clash for c in options):
+                    broken[one[0], q].append(name)
+    for (single, q), names in broken.items():
+        first = next(c for c in sem.by_course[q] if c.lecture and c.placed)
+        out.add("C17", f"every placed lecture of {q} overlaps {single.name}, the only lecture of {single.code} (group {', '.join(sorted(names))})",
+                (single.name, q) + tuple(sorted(names)), *clash[frozenset((single, first))])
+
+
+def _seats(out, sem, groups, clash):
+    """C18: a group's students in one lecture find enough seats in lectures of the other course."""
+    enrolled = defaultdict(dict)
+    for r in course_table(sem.raw, "block_enrollment"):
+        block, section = text(r.get("block")), text(r.get("section"))
+        enrolled[block][section] = enrolled[block].get(section, 0) + number(r.get("students"))
+    for (origin, name), (policy, codes) in groups.items():
+        if origin != "block" or policy not in ("", "multi-section choice"):
+            continue
+        lectures = _lectures(sem, codes)
+        pairs = [(p, q) for p in lectures for q in lectures if p != q and max(len(lectures[p]), len(lectures[q])) > 1]
+        given = enrolled.get(name, {})
+        students = {c: given.get(c.name, 0) for p in lectures for c in lectures[p]}
+        # rows that fail even when nothing overlaps can never satisfy the rule
+        if not given or any(sum(students[b] for b in lectures[q]) < max(students[a] for a in lectures[p]) for p, q in pairs):
+            total = {p: sum(Fraction(str(c.demand)) for c in lectures[p]) for p in lectures}
+            size = min(total.values(), default=0)
+            students = {c: math.ceil(size * Fraction(str(c.demand)) / total[p]) if total[p] else 0 for p in lectures for c in lectures[p]}
+        for p, q in pairs:
+            options = [b for b in lectures[q] if b.placed]
+            for a in lectures[p]:
+                if not a.placed or not options:
+                    continue
+                free = sum(students[b] for b in options if frozenset((a, b)) not in clash)
+                if free < students[a]:
+                    hit = next((b for b in options if frozenset((a, b)) in clash), None)
+                    where = clash[frozenset((a, hit))] if hit else (first_meeting(a),)
+                    out.add("C18", f"group {name}: {students[a]} students of {a.name} find only {free} seats in lectures of {q} that do not overlap it",
+                            (name, a.name, q), *where)
+
+
+def _practice_after_lecture(out, sem):
+    """C22."""
+    required, free = ({text(r.get("course")) for r in course_table(sem.raw, t)} for t in ("order_required", "order_exceptions"))
+    for code in sorted(required - free - {""}):
+        classes = [c for c in sem.by_course.get(code, ()) if c.placed]
+        for p in classes:
+            for l in classes:
+                if p.ordered and l.lecture and starts_too_early(p, l):
+                    out.add("C22", f"{p.name} starts before {l.name} has finished a meeting that week (first ends {DAYS[first_meeting(l).day]} {clock(first_meeting(l).end)})",
+                            (p.name, l.name), first_meeting(p), rooms=(first_meeting(p).room, first_meeting(l).room))
+
+
+def _named(placed, names):
+    """[(class, the listed names it answers to)]"""
+    found = [(c, names & {c.name, c.code}) for c in placed]
+    return [(c, hit) for c, hit in found if hit]
+
+
+def _standard_rules(out, sem, placed, st):
+    """C19 and C20."""
+    if st.on("hardRulesToSoft"):
+        return
+    for i, r in enumerate(rows(sem.raw, "standardRules")):
+        kind, policy, names = key(r.get("type")), key(r.get("blockPolicy")), set(words(r.get("elements")))
+        rule = text(r.get("name")) or f"rule {i + 1}"
+        if key(r.get("enforcement")) != "hard" or kind == "different time" and (st.blocks == "soft" or policy in ("off", "soft (weighted)")):
+            continue
+        if kind == "different time" and policy == "multi-section choice":
+            _choice(out, sem, rule, words(r.get("elements")))
+            continue
+        for (a, x), (b, y) in combinations(_named(placed, names), 2):
+            if len(x | y) < 2:
+                continue
+            who = (rule, a.name, b.name)
+            if kind in ("same day", "same time"):
+                # every meeting of the class with fewer meetings has a partner in the other class
+                few, many = sorted((a, b), key=lambda c: len(c.usable))
+                place = (lambda m: m.day) if kind == "same day" else (lambda m: (m.day, m.start))
+                there = {place(m) for m in many.usable}
+                for m in few.usable:
+                    if place(m) not in there:
+                        out.add("C19", f"{rule}: {few.name} and {many.name} must be at the {kind}", who, m,
+                                rooms=[m.room] + [n.room for n in many.usable])
+            elif kind == "different day":
+                for m in a.usable:
+                    for n in b.usable:
+                        if m.day == n.day and common_weeks(m.weeks, n.weeks):
+                            out.add("C19", f"{rule}: {a.name} and {b.name} must be on different days", who, m, n)
+            elif kind == "different time" and (policy != "lectures only" or a.lecture and b.lecture):
+                for m in a.usable:
+                    for n in b.usable:
+                        if overlap(m, n):
+                            out.add("C19", f"{rule}: {a.name} and {b.name} must not overlap", who, m, n)
+
+
+def _choice(out, sem, rule, names):
+    """C20: one lecture and one practice class of each course such that nothing overlaps."""
+    domains = {}
+    for name in dict.fromkeys(names):
+        classes = [c for c in sem.classes if c.placed and name in (c.code, c.name)]
+        lectures, practice = [c for c in classes if c.lecture], [c for c in classes if not c.lecture]
+        if not classes:
+            continue
+        if lectures and practice:
+            options = [(l, p) for l in lectures for p in practice if p.linked in ("", l.name) and not classes_overlap(l, p)]
+        else:
+            options = [(c,) for c in classes]
+        # options at identical times are interchangeable
+        domains[name] = list({frozenset((m.day, m.start, m.end, m.weeks) for c in o for m in c.usable): o for o in options}.values())
+    cache = {}
+
+    def fits(a, b):
+        for x in a:
+            for y in b:
+                pair = frozenset((x, y))
+                if pair not in cache:
+                    cache[pair] = x is not y and classes_overlap(x, y)
+                if cache[pair]:
+                    return False
+        return True
+
+    def solve(left):
+        if not left:
+            return True
+        name = min(left, key=lambda n: len(left[n]))
+        for option in left[name]:
+            rest = {n: [o for o in d if fits(option, o)] for n, d in left.items() if n != name}
+            if all(rest.values()) and solve(rest):
+                return True
+        return False
+
+    if solve(domains):
+        return
+    stuck = [n for n, d in domains.items() if not d]
+    if not stuck:  # name the smallest impossible set of two courses when there is one
+        stuck = next(([a, b] for a, b in combinations(domains, 2) if not solve({a: domains[a], b: domains[b]})), list(domains))
+    classes = [c for c in sem.classes if c.placed and {c.code, c.name} & set(stuck)]
+    where = next(filter(None, (classes_overlap(a, b) for a, b in combinations(classes, 2))), ())
+    out.add("C20", f"{rule}: no choice of one lecture and one practice class each of {', '.join(stuck)} is free of overlaps", [rule] + stuck, *where)
+
+
+def _order_rules(out, sem, placed):
+    """C21."""
+    for i, r in enumerate(rows(sem.raw, "orderRules")):
+        if key(r.get("enforcement")) != "hard":
+            continue
+        first, then = (_named(placed, set(words(r.get(side)))) for side in ("before", "after"))
+        for a, _ in first:
+            for b, _ in then:
+                for m in a.usable if a is not b else ():
+                    for n in b.usable:
+                        if m.week_end() > n.week_start() and common_weeks(m.weeks, n.weeks):
+                            out.add("C21", f"{a.name} (ends {DAYS[m.day]} {clock(m.end)}) must end before {b.name} starts ({DAYS[n.day]} {clock(n.start)})",
+                                    (text(r.get("name")) or f"order rule {i + 1}", a.name, b.name), n, rooms=(m.room, n.room))
+
+
+def _fixed_times(out, sem, old_class, st):
+    """C23."""
+    if st.on("unlockFixedTimes"):
+        return
+    for c in sem.classes:
+        was = old_class.get(c.uid)
+        if not c.placed or was is None:
+            continue
+        for m in was.meetings:
+            if not m.day_text or not (m.fixed or st.on("freezeTimes")):
+                continue
+            now = c.meetings[m.index] if m.index < len(c.meetings) else None
+            if now is None or (m.day, m.start, m.end) != (now.day, now.start, now.end) or m.day is None and m.day_text != now.day_text:
+                out.add("C23", f"{c.name} meeting {m.index + 1} had to stay on {m.day_text} {clock(m.start)}-{clock(m.end)}", (c.name,), now or m)
+
+
+# ==== the input is untouched, everything is reported (both kinds) ===================================
+ID_FIELDS = {"courses": "code", "sections": "name", "labs": "name", "classrooms": "code", "instructors": "email"}
+SPEC_TABLES = ("timeStructure", "classroomTypes", "classrooms", "instructors", "courses", "campusTravel", "buildingTravel",
+               "campusBuildingTravel", "standardRules", "orderRules", "exams", "examWindows", "modelInputs")
+SPEC_CLASS = ("name", "demand", "instructor", "teachingAssistant", "learningAssistant", "staffPolicy", "equipment", "pattern",
+              "codes", "fromDate", "toDate", "scheduleType", "weekAnchor", "linkedSection", "activityType", "sourceType",
+              "fixedTime", "blocks")
+SPEC_FIELDS = {
+    "sections": SPEC_CLASS, "labs": SPEC_CLASS, "additionalMeetings": ("blocks", "fixedTime"),
+    "courses": ("scheduleStatus", "department", "patterns", "classRequirements", "roomRequest", "fromDate", "toDate", "sections", "labs"),
+    "classrooms": ("capacity", "examCapacity", "type", "building", "campus", "equipment", "gap", "availability"),
+    "instructors": ("name", "surname", "max", "availability", "accessRoomType"),
+    "exams": ("course", "sourceExam", "type", "duration", "demand", "confirmedGroups", "taCount", "assistantCount",
+              "minGradingDays", "gradingLoad", "preferredClassroomType")}
+
+
+def _plain(x):
+    """Missing, blank, empty and false are the same (section 1: missing fields are empty); 0 is a value."""
+    if x is None or x is False or x == "" or x == [] or x == {}:
+        return None
+    return x
+
+
+def _untouched(out, rule, before, after, placed_tables, class_fields, exam_fields):
+    """Report every changed, removed or added value apart from the placement fields."""
+    def add(path, message):
+        out.add(rule, f"{' / '.join(path)}: {message}", path)
+
+    def free(table):  # fields the run may write
+        return class_fields if table in placed_tables or table == "additionalMeetings" else exam_fields if table == "exams" else set()
+
+    def value(old, new, path, table):
+        old, new = _plain(old), _plain(new)
+        if old == new:
+            return
+        if isinstance(old, dict) and isinstance(new, dict):
+            record(old, new, path, table)
+        elif isinstance(old or new, list) and isinstance(old or [], list) and isinstance(new or [], list):
+            table_rows(old or [], new or [], path, table)
+        else:
+            add(path, f"was {_short(old)}, is {_short(new)}")
+
+    def record(old, new, path, table):
+        # keys the run adds are tolerated unless the spec gives them a meaning
+        for k in dict.fromkeys([*old, *SPEC_FIELDS.get(table, ())]):
+            if k == "additionalMeetings" and k not in free(table):
+                a, b = (x.get(k) if isinstance(x.get(k), list) else [] for x in (old, new))
+                if len(a) != len(b):
+                    add(path, f"had {len(a) + 1} meeting(s), has {len(b) + 1}")
+                for i, (x, y) in enumerate(zip(a, b)):
+                    value(x, y, path + (f"meeting {i + 2}",), k)
+            elif k not in free(table):
+                value(old.get(k), new.get(k), path + (str(k),), k)
+
+    def table_rows(old, new, path, table):
+        def named(items):
+            found, seen = {}, Counter()
+            for item in items:
+                if table in ID_FIELDS and isinstance(item, dict):
+                    name = text(item.get(ID_FIELDS[table]))
+                elif table == "exams" and isinstance(item, dict):
+                    name = f"{text(item.get('sourceExam')) or text(item.get('course'))} {text(item.get('type'))}".strip()
+                else:
+                    name = json.dumps(item, sort_keys=True, ensure_ascii=False, default=str)
+                seen[name] += 1
+                found[name, seen[name]] = item
+            return found
+        a, b = named(old), named(new)
+        for k in a:
+            if k not in b:
+                add(path + (_short(k[0], 120),), "was removed")
+            elif a[k] != b[k]:
+                value(a[k], b[k], path[:-1] + (k[0],) if len(path) > 1 else (k[0],), table)
+        for k in b:
+            if k not in a:
+                add(path + (_short(k[0], 120),), "was added")
+
+    before, after = (x if isinstance(x, dict) else {} for x in (before, after))
+    for table in dict.fromkeys([*before, *SPEC_TABLES]):
+        value(before.get(table), after.get(table), (str(table),), table)
+
+
+def _short(x, size=60):
+    s = x if isinstance(x, str) else "blank" if x is None else json.dumps(x, ensure_ascii=False, default=str)
+    return s if len(s) <= size else s[:size - 1] + "…"
+
+
+def _reported(out, rule, word, all_names, missing, reported):
+    """Everything without a place is reported exactly once (C26, E13). A mapping name -> reason also needs reasons."""
+    if isinstance(reported, dict):
+        for name, reason in reported.items():
+            if not text(str(reason or "")):
+                out.add(rule, f"{word} {text(name)} is reported unplaced without a reason", (text(name),))
+    missing, reported, known = Counter(missing), Counter(text(n) for n in reported), set(all_names)
+    for name in dict.fromkeys([*missing, *reported]):
+        if name not in known:
+            out.add(rule, f"{word} {name} is reported unplaced but does not exist", (name,))
+        elif missing[name] > reported[name]:
+            out.add(rule, f"{word} {name} has no place and is not reported", (name,))
+        elif missing[name] < reported[name]:
+            out.add(rule, f"{word} {name} is reported unplaced {reported[name]} time(s), {missing[name]} are unplaced", (name,))
+
+
+# ==== exams =======================================================================================
+def check_exams(before, after, settings=None, unplaced=None, rules=None):
+    """All violations of E1..E13. before=None skips E12 and the comparison in E13; unplaced=None skips its reporting part."""
+    st, r, out = Settings(settings), get_rules(before or after, rules), Report()
+    sem = Semester(after)
+    exams = read_exams(sem)
+    placed = [e for e in exams if e.placed]
+    usable = [e for e in placed if e.ok]
+    for e in placed:
+        _exam_place(out, sem, e, st)
+        _exam_staff(out, sem, e, st)
+        if e.date is not None:
+            _grading(out, sem, e, st)
+    by_date = defaultdict(list)
+    for e in usable:
+        by_date[e.date].append(e)
+    shared = shared_students(sem.raw)
+    for mine in by_date.values():
+        for a, b in combinations(mine, 2):
+            if exams_overlap(a, b):
+                _exam_pair(out, a, b, shared, st)
+        if st.on("avoidTeaching", True):
+            _teaching(out, sem, mine)
+    if not st.on("examSoftConflicts"):
+        days = defaultdict(list)
+        for e in placed:
+            for g in e.groups:
+                days[g, e.date_text if e.date is None else e.date].append(e)
+        for (g, _), mine in days.items():
+            if len(mine) > r["exams_per_group_per_day"]:
+                out.add("E7", f"group {g} has {len(mine)} exams on one date, at most {r['exams_per_group_per_day']}",
+                        [g] + [e.name for e in mine], day=mine[0].date_text, start=min((e.start for e in mine if e.ok), default=None),
+                        end=max((e.end for e in mine if e.ok), default=None), rooms=[x for e in mine for x in e.rooms])
+    if before is not None:
+        if not st.on("reschedule"):
+            now = {e.uid: e for e in exams}
+            for old in read_exams(Semester(before)):
+                e = now.get(old.uid)
+                if old.placed and e is not None and \
+                        (old.date_text, old.start, old.main, set(old.rooms)) != (e.date_text, e.start, e.main, set(e.rooms)):
+                    out.add("E12", f"{old.name} had to stay on {old.date_text} at {clock(old.start)} in {', '.join(old.rooms)}", (old.name,), e)
+        _untouched(out, "E13", before, after, (), set(), {"date", "start", "end", "classroom", "extraRooms", "invigilator", "roomDetails"})
+    if unplaced is not None:
+        _reported(out, "E13", "exam", [e.name for e in exams], [e.name for e in exams if not e.placed], unplaced)
+    return out.in_order()
+
+
+def _exam_place(out, sem, e, st):
+    """E1, E2 and the rooms of E8."""
+    if not e.rooms:
+        out.add("E1", f"{e.name} has no room", (e.name,), e)
+    for room, n in Counter(e.rooms).items():
+        if room not in sem.rooms:
+            out.add("E1", f"{e.name}: room {room} does not exist", (e.name, room), e, rooms=(room,))
+        if n > 1:
+            out.add("E1", f"{e.name}: room {room} is booked {n} times", (e.name, room), e, rooms=(room,))
+    seats = sum(exam_seats(sem.rooms[x]) for x in set(e.rooms) if x in sem.rooms)
+    if not st.on("examAllowOverflow") and e.rooms:
+        if num(e.raw.get("demand")) is None:
+            out.add("E1", f"{e.name}: cannot read demand {e.raw.get('demand')!r}", (e.name,), e)
+        elif seats < e.demand:
+            out.add("E1", f"{e.name} needs {e.demand} seats, its rooms have {seats}", (e.name,), e)
+    if not e.ok:
+        out.add("E2", f"{e.name} has no readable date, start and end", (e.name,), e)
+        return
+    duration = num(e.raw.get("duration"), None)
+    if duration != e.end - e.start:
+        out.add("E2", f"{e.name} lasts {e.end - e.start} minutes, not {text(e.raw.get('duration')) or 'the (missing) duration'}", (e.name,), e)
+    inside = late = False
+    for w in rows(sem.raw, "examWindows"):
+        a, b = minutes(w.get("start")), minutes(w.get("end"))
+        if key(w.get("type")) == e.type and day_number(w.get("date")) == e.date and None not in (a, b) and a <= e.start and e.end <= b:
+            at_start = any(v is True or key(v) in ("true", "yes") or text(v) not in ("", "0") and key(v) not in ("false", "no")
+                           for v in (w.get("workbookPeriod"), w.get("officialPeriod")))
+            inside, late = inside or not at_start or a == e.start, late or at_start and a != e.start
+    if not inside:
+        out.add("E2", f"{e.name} does not start at the start of its period" if late else f"{e.name} lies in no {text(e.raw.get('type'))} window", (e.name,), e)
+    if not st.on("ignoreUnavailability"):
+        for x in dict.fromkeys(e.rooms):
+            closed = sem.cells(sem.rooms.get(x), (e.date - 1) % 7, e.start, e.end, "unavailable")
+            if closed:
+                out.add("E8", f"{x} is unavailable from {clock(closed[0][0])} to {clock(closed[-1][1])}, during {e.name}", (e.name, x), e, rooms=(x,))
+
+
+def _exam_staff(out, sem, e, st):
+    """E8 (people) and E10."""
+    for p in e.proctors if e.ok and not st.on("ignoreUnavailability") else ():
+        closed = sem.cells(p.row, (e.date - 1) % 7, e.start, e.end, "unavailable")
+        if closed:
+            out.add("E8", f"{p.label} is unavailable from {clock(closed[0][0])} to {clock(closed[-1][1])}, during {e.name}", (e.name, p.label), e)
+        elif not p.known:
+            out.add("E8", f"{p.label}, proctor of {e.name}, is not in instructors: availability unknown", (e.name, p.label), e)
+    for room, n in Counter(room for room, _ in e.details).items():
+        if room not in e.rooms:
+            out.add("E10", f"{e.name}: roomDetails names {room or 'a blank room'}, which is not booked", (e.name, room), e, rooms=(room,))
+        if n > 1:
+            out.add("E10", f"{e.name}: roomDetails names {room} {n} times", (e.name, room), e, rooms=(room,))
+    for room, staff in e.details:
+        if room == e.main and room and staff:
+            out.add("E10", f"{e.name}: {room} is the main room, its proctor is the invigilator, not {staff[0].label}", (e.name, staff[0].label), e, rooms=(room,))
+    for p, n in Counter(e.duties).items():
+        if n > 1:
+            out.add("E10", f"{p.label} proctors {e.name} {n} times", (e.name, p.label), e)
+
+
+def _exam_pair(out, a, b, shared, st):
+    """E3..E6 for two exams that overlap."""
+    names = (a.name, b.name)
+    for x in sorted(set(a.rooms) & set(b.rooms)):
+        out.add("E3", f"{a.name} and {b.name} are both in {x}", names, a, b, rooms=(x,))
+    for p in a.proctors:
+        if p in b.proctors:
+            out.add("E4", f"{p.label} proctors {a.name} and {b.name} at once", (p.label,) + names, a, b)
+    if a.course and a.course == b.course:
+        out.add("E5", f"{a.name} and {b.name} are exams of one course, {a.course}", names, a, b)
+    if not st.on("examSoftConflicts"):
+        n = shared.get(frozenset(names), 0)
+        if n:
+            out.add("E6", f"{n} students have {a.name} and {b.name} at once", names, a, b)
+        for g in sorted(a.groups & b.groups):
+            out.add("E6", f"group {g} has {a.name} and {b.name} at once", names + (g,), a, b)
+
+
+def _teaching(out, sem, exams):
+    """E9 for the exams of one date."""
+    day, week = (exams[0].date - 1) % 7, (exams[0].date - 1) // 7
+    held = [m for c in sem.classes for m in c.usable if m.day == day and in_week(m.weeks, week)]
+    for e in exams:
+        for m in held:
+            if not (m.start < e.end and e.start < m.end):
+                continue
+            c, at = m.cls, dict(day=e.date_text, start=max(m.start, e.start), end=min(m.end, e.end))
+            if e.course and e.course == c.code:
+                out.add("E9", f"{e.name} overlaps {c.name}, a class of the same course", (e.name, c.name), rooms=e.rooms + [m.room], **at)
+            if m.room in e.rooms:
+                out.add("E9", f"{e.name} uses {m.room} during {c.name}", (e.name, c.name), rooms=(m.room,), **at)
+            for p in e.proctors:
+                if p in sem.listed(c):
+                    out.add("E9", f"{p.label} proctors {e.name} while teaching {c.name}", (e.name, c.name, p.label), rooms=e.rooms + [m.room], **at)
+
+
+def _grading(out, sem, e, st):
+    """E11."""
+    if e.type != "final" or st.on("examSoftConflicts"):
+        return
+    deadline = day_number(text(st.raw.get("gradingDeadline")) or dig(sem.raw, "modelInputs", "exam", "gradingDeadline"))
+    least = number(e.raw.get("minGradingDays"))
+    days = least if deadline is None else deadline - e.date
+    if deadline is not None and (days < 0 or days < least):
+        out.add("E11", f"{e.name} leaves {days} grading days before the deadline, needs {max(least, 0)}", (e.name,), e)
+    most = number(num(st.raw.get("maxGradingLoad"), None) if text(st.raw.get("maxGradingLoad")) else dig(sem.raw, "modelInputs", "exam", "maxGradingLoad"))
+    helpers = number(e.raw.get("taCount")) or number(e.raw.get("assistantCount"))
+    if most > 0 and helpers > 0 and days >= 0 and (deadline is not None or least > 0) and e.demand > most * helpers * days:
+        load = f"{e.demand / (helpers * days):.1f}" if days else "all"
+        out.add("E11", f"{e.name}: {load} papers per assistant and day, at most {most}", (e.name,), e)
+
+
+# ==== exported workbook ===========================================================================
+def check_export(semester, xlsx_path_or_bytes):
+    """TO DO: the export format has not been given yet. Only this function may import openpyxl."""
+    raise NotImplementedError("the export format is not specified yet")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="independent.checker", description="Check a course timetable and an exam plan.")
+    parser.add_argument("before")
+    parser.add_argument("after")
+    parser.add_argument("--settings")
+    parser.add_argument("--engine", choices=("builtin", "team"), default="builtin")
+    parser.add_argument("--only", choices=("courses", "exams"), help="which part was planned; default: both")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+
+    def load(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    before, after, settings = load(args.before), load(args.after), load(args.settings) if args.settings else None
+    found = []
+
+    def with_table(name):  # when both parts are checked, each answers for its own placements only
+        return {**before, name: after.get(name)} if args.only is None and isinstance(before, dict) and isinstance(after, dict) else before
+    if args.only != "exams":
+        found += check_courses(with_table("exams"), after, settings, args.engine)
+    if args.only != "courses":
+        found += check_exams(with_table("courses"), after, settings)
+    if args.json:
+        print(json.dumps([asdict(v) for v in found], indent=1, ensure_ascii=False))
+    else:
+        print("\n".join(map(str, found)) or "no violations")
+        print(f"{len(found)} violation(s)" if found else "", file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

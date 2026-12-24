@@ -20,11 +20,12 @@ from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model"), os.path.join(HERE, "..")]
 
 from exact_oracle import GaveUp, best_objective, is_feasible, most_sections  # noqa: E402
 from exam_checker import GaveUp as ExamsGaveUp, all_exams_fit, check_exams  # noqa: E402
 from feasibility_checker import check_kept, check_tables, check_workspace, objective  # noqa: E402
+from independent import checker as independent  # noqa: E402
 from synthetic import SITE, instances, workspace  # noqa: E402
 
 SECONDS = 10
@@ -96,6 +97,7 @@ def judge_exams(inst, seconds):
             note("checkers-disagree", f"website checker: {result['violations'][:3]}")
         if not m["unplaced"] and not broken and truth == "infeasible":
             note("exams-solve-infeasible", "every exam placed without a violation")
+        second_opinion(note, "exams", before, result, settings)
         # The search is a documented heuristic, so an exam it misses is counted, not an error;
         # with a single exam there is nothing to be unlucky about.
         record["missed"] = bool(m["unplaced"] and truth == "feasible")
@@ -103,6 +105,21 @@ def judge_exams(inst, seconds):
             note("exam-unplaced", result["findings"][:2])
     record["elapsed"] = round(time.monotonic() - t0, 2)
     return record
+
+
+def second_opinion(note, kind, before, result, settings, engine="builtin"):
+    """The checker in independent/, whose author never saw the planner or feasibility_checker.py."""
+    after, left = result["candidate"], result["metrics"]["unplaced"]
+    if kind == "courses":
+        broken = independent.check_courses(before, after, settings, engine=engine)
+        missing = sum(not all(m["day"] for m in [r] + r["additionalMeetings"]) for c in after["courses"] if c.get("scheduleStatus") != "Off" for r in c["sections"] + c["labs"])
+    else:
+        broken = independent.check_exams(before, after, settings)
+        missing = sum(not e.get("date") for e in after["exams"])
+    for v in broken[:8]:
+        note("independent-violation", v)
+    if missing != left:
+        note("independent-count", f"{missing} without a time, reported {left}")
 
 
 def judge(job):
@@ -196,6 +213,7 @@ def judge(job):
                 record["announced"] = sorted(announced)
             for v in broken[:8]:
                 note("website-violation", v)
+            second_opinion(note, "courses", before, result, extra_settings, "team" if team["solver"] != "built-in" else "builtin")
             if bool(broken) != bool(m["hardViolations"]) and not all("[metrics]" in v for v in broken):
                 note("checkers-disagree", f"website checker: {result['violations'][:3]}")
             if m["unplaced"] and truth == "feasible":

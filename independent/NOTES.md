@@ -1,0 +1,49 @@
+# Notes on the independent checker and evaluator
+
+Written from `MODEL_SPEC.md` and the three example files only. Rule numbers are those of the spec.
+
+## Ambiguities that can change a verdict
+
+| Rule | Reading chosen |
+| --- | --- |
+| C1/C9/C10/C12, E8 | A lead who is not in `instructors` breaks C9. The spec has no rule for an unknown *assistant* or *exam proctor*: reported as C12 / E8 ("availability unknown"), silent with `ignoreUnavailability`. Proctors are looked up by e-mail, then by full name. |
+| C2 | "Rounded" means halves up (140 minutes = 3 blocks). The number of blocks comes from the input (`before`) when it can be read there, else from the result. An empty `timeStructure` makes every meeting break C2. |
+| C6 | `classRequirements` is compared as one whole name, without regard to case. |
+| C8 | Also between two meetings of one class (possible with `sameDayParts`). |
+| C11 | A "Team-Taught Pool" may overlap freely (C10), so all its classes together count as one lecture. The columns of `published_meetings` are not described: `section`, `course`, `instructor`, `day`, `slot` or `start` are tried. Without `before` the cap is what `after` has, so C11 cannot fail. |
+| C13 | Real clock minutes per real week: breaks inside a block of slots count (08:40-10:30 = 110), breaks between classes do not, parallel time counts once, biweekly classes in opposite weeks are not added. So `max` = 5 permits six separate 50-minute classes. |
+| C14 | All pairs of a person's non-overlapping meetings on a day, not only neighbours; overlapping ones are C10/C11. `campusBuildingTravel` rows join one room's campus to the other room's building. |
+| C16-C18 | A course belongs to a group when its code, or a code in `codes` of a lecture, is in it. "Single" counts all classes, placed or not. Groups from rules disappear with `hardRulesToSoft`, like the rules. In C17 any placed lecture of the second course counts. C17 follows the text and is checked only with `lectures_single`. |
+| C18 | Both directions: students of each lecture of P against Q, and of Q against P. Rows "can never satisfy the rule" when they fail with nothing overlapping. Estimates are spread over *all* lectures of a course, seats are summed over the *placed* ones; a course with nothing placed is skipped. Not checked with `academicBlocks` "soft". |
+| C19 | Classes with several meetings: "Same Day" / "Same Time" ask that every meeting of the class with fewer meetings has a partner in the other class (all pairs would be impossible). "Different Day" ignores classes that cannot meet. Unknown rule types are ignored. |
+| C20 | One practice class per course, not one per type. Section names in `elements` stand for that class. |
+| C21, C22 | "Before" allows touching ends. "Finished one meeting" is the lecture's first meeting of the week. A class is a discussion when `activityType` **or** `sourceType` says so (the large example has `activityType` "Recitation" with `sourceType` "discussion"). |
+| C23 | `unlockFixedTimes` also cancels `freezeTimes`. |
+| C25, E13 | Placement fields: `day`, `start`, `end`, `classroom`; for exams also `date`, `extraRooms`, `invigilator`, `roomDetails`. Missing, blank, empty and false are equal; 0 is not blank. Added keys are tolerated unless the spec names them. |
+| E2 | A period need only be matched by one of the windows that contain the exam. |
+| E11 | `taCount` 0 or blank falls back to `assistantCount`. With 0 days left any positive demand is too much. |
+| E12 | Main room and set of extra rooms are compared; proctors may change. Losing the place counts as not keeping it. The setting `keep` is never explained and is ignored. |
+
+`before=None` skips C23, C25, E12, E13; `unplaced=None` skips C26 and the reporting half of E13. The command line cannot
+know the reported names, so it never checks those; without `--only` it checks both parts, each against its own placements.
+A `Violation` on two meetings gives their common time, or the break between them (C8, C14).
+
+## Evaluator
+
+* `moved` and `room` count only meetings that had a time or room in the input; a class that lost its place is `unplaced`, not moved.
+* Slots in tables are numbered from 0 within a day, unless `time_grid` labels them. `instructor` in `instructor_preferences`
+  may be an e-mail, its local part, a full name or a unique first name (the example has "T223" for "T223 X").
+* `samecode` counts pairs of lectures per slot; `spread` and `soft_block` count classes beyond the first, in the fullest week.
+* `soft_block` follows the text: only "Soft (Weighted)" groups and clash weights, also when `academicBlocks` is "soft".
+* `empty` uses capacity - demand x (1 + margin), not rounded and never negative.
+* An overlap is not a "break under 60 minutes". The first day of an exam type is its first window. Workbook weights for
+  exams are read from `modelInputs.exam.tables.weights`, since `room` and `empty_seats` mean something else for courses.
+* The large example has a table `common_hours` that the spec does not mention; it is ignored.
+
+## Where the spec disagrees with itself or says something surprising
+
+1. Exam `same_day`: section 4 counts "two exams of one kind", section 6 says the search counts all types. Default is section 4; `same_type_only=False` gives the other.
+2. C18 is symmetric. For P with one lecture p, a lecture of Q with any of the group's students may not overlap p at all, because those students have no second lecture of P. So C18 is far stricter than its summary ("enough seats") suggests, and C17 only follows from it when the group has students in p.
+3. C17 is "implied by C18", but C18 leaves out groups from rules and other policies, so C17 is checked for both engines.
+4. C26 and section 1 say an unplaced class breaks no rule, while section 4 calls placing every class a hard rule. The checker follows the former. Partly placed courses can still fail C18 for lack of placed seats.
+5. C24's first sentence ("on each date ... at least one weekly day must occur") does not match the explanation after the colon, which is what is checked: every meeting occurs at least once.

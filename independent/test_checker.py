@@ -1,0 +1,808 @@
+"""Hand-made cases: every rule once broken (and only that rule), and once nearly broken but allowed."""
+import ast
+import copy
+import io
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+
+from independent import checker
+from independent.checker import check_courses, check_exams, check_export
+
+HERE = Path(__file__).resolve().parent
+SLOTS = [(f"{h:02d}:40", f"{h + 1:02d}:30") for h in range(8, 18)]
+
+
+def place(when):
+    """'Mon 08:40-10:30 R1' -> meeting fields; '' -> no place."""
+    if not when:
+        return {"day": "", "start": "", "end": "", "classroom": ""}
+    day, hours, *room = when.split(" ")
+    start, end = hours.split("-")
+    full = {"Mon": "MONDAY", "Tue": "TUESDAY", "Wed": "WEDNESDAY", "Thu": "THURSDAY", "Fri": "FRIDAY"}[day]
+    return {"day": full, "start": start, "end": end, "classroom": room[0] if room else ""}
+
+
+def cls(name, when, lead="Ann A", *more, **fields):
+    return {"name": name, "demand": 10, "instructor": lead, **place(when), "additionalMeetings": [place(w) for w in more], **fields}
+
+
+def course(code, *sections, labs=(), **fields):
+    return {"code": code, "sections": list(sections), "labs": list(labs), "scheduleStatus": "On", **fields}
+
+
+def semester(*courses, **tables):
+    data = {
+        "timeStructure": [{"day": d, "start": a, "end": b} for d in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday") for a, b in SLOTS],
+        "classroomTypes": [{"name": "Classroom"}, {"name": "Laboratory"}],
+        "classrooms": [{"code": c, "capacity": 30, "type": "Classroom", "building": "B1", "campus": "Main", "equipment": "projector", "gap": 0} for c in ("R1", "R2", "R3")],
+        "instructors": [{"name": n, "surname": n[0], "email": f"{n.lower()}@x.invalid", "max": 24} for n in ("Ann", "Bob", "Cem", "Dan")],
+        "courses": list(courses), "exams": []}
+    data.update(tables)
+    return data
+
+
+def blocks(*pairs, policies=None, **tables):
+    """modelInputs with academic blocks given as ('G', 'C1')."""
+    return {"course": {"tables": {"academic_blocks": [{"block": b, "course": c} for b, c in pairs], **tables}, "blockPolicies": policies or {}}}
+
+
+class Case(unittest.TestCase):
+    def one(self, found, rule, entities=None, day=None, start=None, end=None, rooms=None):
+        """Exactly one violation, of this rule and with these details."""
+        self.assertEqual([v.rule for v in found], [rule], "\n".join(map(str, found)))
+        v = found[0]
+        for name, wanted in (("entities", entities), ("day", day), ("start", start), ("end", end), ("rooms", rooms)):
+            if wanted is not None:
+                self.assertEqual(getattr(v, name), wanted, name)
+        hash(v), str(v)
+        return v
+
+    def none(self, found):
+        self.assertEqual(found, [], "\n".join(map(str, found)))
+
+
+class CourseRules(Case):
+    def test_C1_complete_place(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Wed 08:40-09:30")))
+        self.one(check_courses(None, s), "C1", ("P 1-1",), "Wednesday", "08:40", "09:30", ())
+        s["courses"][0]["sections"][0]["additionalMeetings"][0]["classroom"] = "R9"
+        self.one(check_courses(None, s), "C1", ("P 1-1",), "Wednesday", "08:40", "09:30", ("R9",))
+        half = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "")))
+        self.one(check_courses(None, half), "C1", ("P 1-1",))
+
+    def test_C1_allowed(self):
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "", "Ann A", "")))))  # wholly unplaced
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R9"), scheduleStatus="Off"))))
+
+    def test_C2_teaching_interval(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:50-09:40 R1")))
+        self.one(check_courses(None, s), "C2", ("P 1-1",), "Monday", "08:50", "09:40", ("R1",))
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1", blocks=3)))
+        self.one(check_courses(None, s), "C2", ("P 1-1",), "Monday", "08:40", "10:30")
+        # the length comes from the input when `blocks` is missing: 1 block cannot become 2
+        before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
+        self.one(check_courses(before, semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1")))), "C2")
+
+    def test_C2_allowed(self):
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1", blocks=2)))))
+        # a break of exactly 10 minutes joins two slots, 11 minutes does not, unless configured
+        for start, rules, good in (("09:40", None, True), ("09:41", None, False), ("09:41", {"max_break_minutes": 11}, True)):
+            s = semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1", blocks=2)),
+                         timeStructure=[{"day": "Monday", "start": "08:40", "end": "09:30"}, {"day": "Monday", "start": start, "end": "10:30"}])
+            self.assertEqual(check_courses(None, s, rules=rules) == [], good, (start, rules))
+            s["modelInputs"] = {"university": {"rules": rules or {}}}
+            self.assertEqual(check_courses(None, s) == [], good, (start, rules))
+
+    def test_C3_one_day(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Mon 10:40-11:30 R1")))
+        self.one(check_courses(None, s), "C3", ("P 1-1",), "Monday", rooms=("R1",))
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1", "Ann A", "Mon 09:40-10:30 R2")))
+        self.one(check_courses(None, s, {"relaxations": {"sameDayParts": True}}), "C3", ("P 1-1",), "Monday", "09:40", "10:30", ("R1", "R2"))
+
+    def test_C3_allowed(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Mon 09:40-10:30 R1")))
+        self.none(check_courses(None, s, {"relaxations": {"sameDayParts": True}}))
+
+    def test_C4_capacity(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=31)))
+        self.one(check_courses(None, s), "C4", ("P 1-1",), "Monday", "08:40", "09:30", ("R1",))
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=28)))
+        self.one(check_courses(None, s, {"capacityMargin": 10}), "C4")  # 28 x 1.1 = 30.8 > 30
+
+    def test_C4_allowed(self):
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=30)))))
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=25)))
+        self.none(check_courses(None, s, {"capacityMargin": 20}))  # 25 x 1.2 = 30 exactly
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=99)))
+        self.none(check_courses(None, s, {"relaxations": {"allowOverflow": True}}))
+
+    def test_C5_equipment(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", equipment="projector;lab")))
+        v = self.one(check_courses(None, s), "C5", ("P 1-1",), "Monday", "08:40", "09:30", ("R1",))
+        self.assertIn("lacks lab", v.message)
+
+    def test_C5_allowed(self):
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", equipment="Projector")))))
+
+    def test_C6_room_type(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), classRequirements="Laboratory"))
+        self.one(check_courses(None, s), "C6", ("P 1-1",), "Monday", "08:40", "09:30", ("R1",))
+
+    def test_C6_allowed(self):
+        # not a type that exists; practice classes are free
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), classRequirements="quiet"))))
+        self.none(check_courses(None, semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1")], classRequirements="Laboratory"))))
+
+    def test_C7_one_room(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1")), course("Q 1", cls("Q 1-1", "Mon 09:40-11:30 R1", "Bob B")))
+        self.one(check_courses(None, s), "C7", ("P 1-1", "Q 1-1"), "Monday", "09:40", "10:30", ("R1",))
+
+    def test_C7_allowed(self):
+        touching = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", cls("Q 1-1", "Mon 09:30-10:20 R1", "Bob B")),
+                            timeStructure=[{"day": "Monday", "start": "08:40", "end": "09:30"}, {"day": "Monday", "start": "09:30", "end": "10:20"}])
+        self.none(check_courses(None, touching))
+
+        def pair(a, b):
+            return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", **a)), course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R1", "Bob B", **b)))
+        odd, even = {"scheduleType": "Biweekly", "weekAnchor": "2026-09-28"}, {"scheduleType": "Biweekly", "weekAnchor": "2026-10-07"}
+        self.none(check_courses(None, pair(odd, even)))  # weeks of 28 Sep and 5 Oct
+        self.one(check_courses(None, pair(odd, {**odd, "weekAnchor": "2026-10-14"})), "C7")  # two weeks after 28 Sep
+        # halves of a term: Monday 16 Nov 2026 belongs to the first half; the second may start on the 17th, not the 16th
+        self.none(check_courses(None, pair({"toDate": "2026-11-16"}, {"fromDate": "2026-11-17"})))
+        self.one(check_courses(None, pair({"toDate": "2026-11-16"}, {"fromDate": "2026-11-16"})), "C7")
+
+    def gap(self, minutes_empty):
+        rooms = [{"code": "R1", "capacity": 30, "gap": minutes_empty}]
+        return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", cls("Q 1-1", "Mon 09:40-10:30 R1", "Bob B")), classrooms=rooms)
+
+    def test_C8_gap(self):
+        self.one(check_courses(None, self.gap(11)), "C8", ("P 1-1", "Q 1-1"), "Monday", "09:30", "09:40", ("R1",))
+
+    def test_C8_allowed(self):
+        self.none(check_courses(None, self.gap(10)))
+        self.none(check_courses(None, self.gap(11), {"relaxations": {"hardRulesToSoft": True}}))
+
+    def test_C9_lead(self):
+        self.one(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Eve E")))), "C9", ("P 1-1", "Eve E"))
+        self.one(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "")))), "C9", ("P 1-1",))
+
+    def test_C9_allowed(self):
+        self.none(check_courses(None, semester(course("P 1", cls("P 1-1", "", "Eve E")))))
+
+    def parallel(self, **fields):
+        return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", **fields), cls("P 1-2", "Mon 08:40-09:30 R2", **fields)))
+
+    def test_C10_one_person(self):
+        self.one(check_courses(None, self.parallel()), "C10", ("Ann A", "P 1-1", "P 1-2"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        assistant = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")),
+                             course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B", learningAssistant="ann@x.invalid")))
+        self.one(check_courses(None, assistant), "C10", ("Ann A", "P 1-1", "Q 1-1"))
+
+    def test_C10_allowed(self):
+        self.none(check_courses(None, self.parallel(staffPolicy="Team-Taught Pool")))
+        self.none(check_courses(None, self.parallel(staffPolicy="Coordinator Only")))
+        # the lead of a practice class does not count with nonLectureStaff
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", labs=[cls("Q 1-L", "Mon 08:40-09:30 R2")]))
+        self.none(check_courses(None, s, {"relaxations": {"nonLectureStaff": True}}))
+        self.one(check_courses(None, s), "C10")
+
+    def test_C11_team_cap(self):
+        before = semester(course("P 1", *(cls(f"P 1-{i}", w) for i, w in enumerate(("Mon 08:40-09:30 R1", "Mon 08:40-09:30 R2", "Tue 08:40-09:30 R3")))))
+        after = copy.deepcopy(before)
+        after["courses"][0]["sections"][2].update(place("Mon 08:40-09:30 R3"))
+        team = {"relaxations": {"teamLectures": True}}
+        self.one(check_courses(before, after, team), "C11", ("Ann A", "P 1", "P 1-0", "P 1-1", "P 1-2"), "Monday", "08:40", "09:30", ("R1", "R2", "R3"))
+        self.none(check_courses(before, before, team))  # two at once, as before
+
+    def test_C11_allowed(self):
+        before, after = self.parallel(), self.parallel()
+        before["courses"][0]["sections"][1].update(place("Tue 08:40-09:30 R2"))
+        team = {"relaxations": {"teamLectures": True}}
+        self.one(check_courses(before, after, team), "C11")  # one at a time before, so the cap is 1
+        for s in (before, after):  # different weeks are not at the same time
+            for i, x in enumerate(s["courses"][0]["sections"]):
+                x.update(scheduleType="Biweekly", weekAnchor=("2026-09-28", "2026-10-05")[i])
+        self.none(check_courses(before, after, team))
+
+    def test_C12_unavailable(self):
+        # with slots at :40, cell 0-8 is Monday 08:40-09:30
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
+        s["instructors"][0]["availability"] = {"0-8": "Unavailable"}
+        self.one(check_courses(None, s), "C12", ("P 1-1", "Ann A"), "Monday", "08:40", "09:30", ("R1",))
+        self.none(check_courses(None, s, {"relaxations": {"ignoreUnavailability": True}}))
+        s["instructors"][0]["availability"] = {}
+        s["classrooms"][0]["availability"] = {"0-8": "Unavailable"}
+        self.one(check_courses(None, s), "C12", ("P 1-1", "R1"), "Monday", "08:40", "09:30", ("R1",))
+
+    def test_C12_allowed(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
+        s["instructors"][0]["availability"] = {"0-7": "Unavailable", "0-9": "Unavailable", "1-8": "Unavailable", "0-8": "Preferred"}
+        self.none(check_courses(None, s))
+        # without :40 slots cell 0-9 is 09:00-10:00 and touches 08:00-09:00
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:00-09:00 R1")), timeStructure=[{"day": "Monday", "start": "08:00", "end": "09:00"}])
+        s["instructors"][0]["availability"] = {"0-9": "Unavailable"}
+        self.none(check_courses(None, s))
+
+    def day_of(self, limit, *times, **fields):
+        s = semester(*(course(f"P {i}", cls(f"P {i}-1", f"Mon {t} R{i + 1}", **(fields if i else {}))) for i, t in enumerate(times)))
+        s["instructors"][0]["max"] = limit
+        return s
+
+    def test_C13_daily_hours(self):
+        s = self.day_of(1, "08:40-09:30", "10:40-11:30")  # 50 + 50 = 100 > 60
+        self.one(check_courses(None, s), "C13", ("Ann A", "P 0-1", "P 1-1"), "Monday", "08:40", "11:30", ("R1", "R2"))
+
+    def test_C13_allowed(self):
+        self.none(check_courses(None, self.day_of(2, "08:40-09:30", "10:40-11:30")))  # 100 <= 120
+        self.none(check_courses(None, self.day_of(1, "08:40-09:30")))
+        s = self.day_of(1, "08:40-09:30", "10:40-11:30")
+        self.none(check_courses(None, s, {"relaxations": {"hardRulesToSoft": True}}))
+        # opposite weeks: never more than 50 minutes on one real Monday
+        for c, anchor in zip(s["courses"], ("2026-09-28", "2026-10-05")):
+            c["sections"][0].update(scheduleType="Biweekly", weekAnchor=anchor)
+        self.none(check_courses(None, s))
+        # parallel classes count once: 50 minutes
+        s = self.parallel(staffPolicy="Team-Taught Pool")
+        s["instructors"][0]["max"] = 1
+        self.none(check_courses(None, s))
+
+    def trip(self, **tables):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", cls("Q 1-1", "Mon 09:40-10:30 R2")), **tables)
+        s["classrooms"][1].update(building="B2", campus="North")
+        return s
+
+    def test_C14_travel(self):
+        far = [{"from": "B2", "to": "B1", "minutes": 11}]  # the other direction counts too
+        self.one(check_courses(None, self.trip(buildingTravel=far)), "C14", ("Ann A", "P 1-1", "Q 1-1"), "Monday", "09:30", "09:40", ("R1", "R2"))
+        self.one(check_courses(None, self.trip(campusTravel=[{"from": "Main", "to": "North", "minutes": 11}])), "C14")
+        self.one(check_courses(None, self.trip(campusBuildingTravel=[{"from": "Main", "to": "B2", "minutes": 11}])), "C14")
+
+    def test_C14_allowed(self):
+        far = [{"from": "B1", "to": "B2", "minutes": 10}]
+        self.none(check_courses(None, self.trip(buildingTravel=far)))
+        far[0]["minutes"] = 11
+        self.none(check_courses(None, self.trip(buildingTravel=far), {"relaxations": {"hardRulesToSoft": True}}))
+        s = self.trip(campusTravel=[{"from": "Main", "to": "North", "minutes": 11}])
+        s["classrooms"][1]["campus"] = "Main"  # campus time only between campuses
+        self.none(check_courses(None, s))
+
+    def practice(self, when, **fields):
+        return semester(course("P 1", cls("P 1-1", "Mon 08:40-10:30 R1"), cls("P 1-2", "Tue 08:40-10:30 R1"), labs=[cls("P 1-L", when, "Bob B", **fields)]))
+
+    def test_C15_practice(self):
+        self.one(check_courses(None, self.practice("Mon 09:40-10:30 R2")), "C15", ("P 1-L", "P 1-1"), "Monday", "09:40", "10:30", ("R1", "R2"))
+        s = semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1", linkedSection="Q 1-1")]), course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B")))
+        self.one(check_courses(None, s), "C15", ("P 1-L", "Q 1-1"))
+
+    def test_C15_allowed(self):
+        self.none(check_courses(None, self.practice("Mon 10:40-11:30 R2")))
+        self.none(check_courses(None, self.practice("Mon 09:40-10:30 R2"), {"relaxations": {"hardRulesToSoft": True}}))
+
+    def group(self, q2=None, policies=None, **q):
+        """P and Q of group G at one time; Q may have a second lecture."""
+        sections = [cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B")] + ([cls("Q 1-2", q2, "Cem C")] if q2 is not None else [])
+        return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", *sections, **q),
+                        modelInputs=blocks(("G", "P 1"), ("G", "Q 1"), policies=policies))
+
+    def test_C16_groups(self):
+        self.one(check_courses(None, self.group()), "C16", ("P 1-1", "Q 1-1", "G"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        self.one(check_courses(None, self.group("Tue 08:40-09:30 R2", {"G": "All-Pairs"})), "C16", ("P 1-1", "Q 1-1", "G"))
+        self.one(check_courses(None, self.group("Tue 08:40-09:30 R2", {"G": "Lectures Only"})), "C16")
+        self.one(check_courses(None, self.group("Tue 08:40-09:30 R2"), {"relaxations": {"academicBlocks": "strict"}}), "C16")
+        # cross-listing: Q 1-1 is also X 9, which is in the group
+        s = self.group()
+        s["modelInputs"] = blocks(("G", "P 1"), ("G", "X 9"))
+        self.none(check_courses(None, s))
+        s["courses"][1]["sections"][0]["codes"] = "Q 1 / X 9"
+        self.one(check_courses(None, s), "C16", ("P 1-1", "Q 1-1", "G"))
+        # two single practice classes, of different types within Q
+        s = semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1", activityType="Lab")]),
+                     course("Q 1", labs=[cls("Q 1-R", "Mon 08:40-09:30 R2", "Bob B", activityType="Recitation"), cls("Q 1-L", "Tue 08:40-09:30 R2", "Bob B")]),
+                     modelInputs=blocks(("G", "P 1"), ("G", "Q 1")))
+        self.one(check_courses(None, s), "C16", ("P 1-L", "Q 1-R", "G"))
+
+    def test_C16_allowed(self):
+        self.none(check_courses(None, self.group("Tue 08:40-09:30 R2")))  # Q has another lecture
+        for policy in ("Off", "Soft (Weighted)"):
+            self.none(check_courses(None, self.group(policies={"G": policy})))
+        self.none(check_courses(None, self.group(), {"relaxations": {"academicBlocks": "soft"}}))
+        s = semester(course("P 1", labs=[cls("P 1-L", "Mon 08:40-09:30 R1")]), course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B")),
+                     modelInputs=blocks(("G", "P 1"), ("G", "Q 1"), policies={"G": "Lectures Only"}))
+        self.none(check_courses(None, s))
+
+    def test_C17_some_lecture(self):
+        self.one(check_courses(None, self.group("Mon 08:40-09:30 R3")), "C17", ("P 1-1", "Q 1", "G"), "Monday", "08:40", "09:30", ("R1", "R2"))
+
+    def test_C17_allowed(self):
+        self.none(check_courses(None, self.group("Mon 09:40-10:30 R3")))
+        self.none(check_courses(None, self.group("Mon 08:40-09:30 R3", {"G": "Off"})))
+        self.none(check_courses(None, self.group("Mon 08:40-09:30 R3"), {"relaxations": {"academicBlocks": "soft"}}))
+
+    def seats(self, enrolled, second="Tue 08:40-09:30 R2"):
+        s = self.group(second)
+        s["modelInputs"]["course"]["tables"]["block_enrollment"] = [{"block": "G", "section": n, "students": k} for n, k in enrolled.items()]
+        return s
+
+    def test_C18_seats(self):
+        # P 1-1 and Q 1-1 overlap; P 1-2 (Wed) and Q 1-2 (Tue) are free. 6 students of P 1-1 find 5 in Q 1-2;
+        # the 4 of Q 1-1 find exactly 4 in P 1-2
+        s = self.two_by_two({"P 1-1": 6, "P 1-2": 4, "Q 1-1": 4, "Q 1-2": 5})
+        self.one(check_courses(None, s, engine="team"), "C18", ("G", "P 1-1", "Q 1"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        self.none(check_courses(None, s))  # not promised by the built-in search
+        # estimate: size min(10, 10 + 10) = 10, so P 1-1 has 10 and Q 5 + 5. P 1-1: 5 < 10. Q 1-1: 0 < 5
+        found = check_courses(None, self.group("Tue 08:40-09:30 R2"), engine="team")
+        self.assertEqual([(v.rule, v.entities) for v in found], [("C18", ("G", "P 1-1", "Q 1")), ("C18", ("G", "Q 1-1", "P 1"))])
+
+    def two_by_two(self, enrolled):
+        s = self.seats(enrolled)
+        s["courses"][0]["sections"].append(cls("P 1-2", "Wed 08:40-09:30 R1"))
+        return s
+
+    def test_C18_allowed(self):
+        self.none(check_courses(None, self.two_by_two({"P 1-1": 6, "P 1-2": 4, "Q 1-1": 4, "Q 1-2": 6}), engine="team"))  # exactly enough
+        # 4 + 5 rows for Q can never seat 10, so the estimate decides: size min(4, 20) = 4, Q gets 2 + 2 = 4
+        s = self.seats({"P 1-1": 10, "Q 1-1": 4, "Q 1-2": 5})
+        s["courses"][0]["sections"][0].update(demand=4, **place("Wed 08:40-09:30 R1"))
+        self.none(check_courses(None, s, engine="team"))
+        self.none(check_courses(None, self.group("Tue 08:40-09:30 R2", {"G": "Off"}), engine="team"))
+
+    def rule(self, kind, a, b, policy="", hard="Hard", elements="P 1, Q 1-1", settings=None, **fields):
+        s = semester(course("P 1", cls("P 1-1", a)), course("Q 1", cls("Q 1-1", b, "Bob B", **fields)),
+                     standardRules=[{"name": "N", "type": kind, "elements": elements, "enforcement": hard, "blockPolicy": policy}])
+        return check_courses(None, s, settings)
+
+    def test_C19_standard_rules(self):
+        mon, tue = "Mon 08:40-09:30 R1", "Tue 08:40-09:30 R2"
+        self.one(self.rule("Same Day", mon, tue), "C19", ("N", "P 1-1", "Q 1-1"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        self.one(self.rule("Same Time", mon, "Mon 09:40-10:30 R2"), "C19", ("N", "P 1-1", "Q 1-1"), "Monday")
+        self.one(self.rule("Different Day", mon, "Mon 10:40-11:30 R2"), "C19", ("N", "P 1-1", "Q 1-1"), "Monday")
+        self.one(self.rule("Different Time", mon, "Mon 08:40-09:30 R2"), "C19", ("N", "P 1-1", "Q 1-1"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        self.one(self.rule("Different Time", mon, "Mon 08:40-09:30 R2", "Lectures Only"), "C19")
+
+    def test_C19_allowed(self):
+        mon, same = "Mon 08:40-09:30 R1", "Mon 08:40-09:30 R2"
+        self.none(self.rule("Same Day", mon, "Mon 10:40-11:30 R2"))
+        self.none(self.rule("Same Time", mon, same))
+        self.none(self.rule("Different Day", mon, "Tue 08:40-09:30 R1"))
+        self.none(self.rule("Different Time", mon, "Mon 09:40-10:30 R1"))
+        self.none(self.rule("Different Time", mon, same, hard="Soft"))
+        self.none(self.rule("Different Time", mon, same, "Off"))
+        self.none(self.rule("Different Time", mon, same, settings={"relaxations": {"hardRulesToSoft": True}}))
+        self.none(self.rule("Different Time", mon, same, settings={"relaxations": {"academicBlocks": "soft"}}))
+        self.none(self.rule("Different Time", mon, same, elements="P 1, P 1-1"))  # Q is not named
+        # one name matches both lectures: together they match one name only
+        s = semester(course("P 1", cls("P 1-1", mon), cls("P 1-2", same, "Bob B")),
+                     standardRules=[{"type": "Different Time", "elements": "P 1, Z 9", "enforcement": "Hard"}])
+        self.none(check_courses(None, s))
+
+    def choice(self, r_time, elements="P 1,Q 1,R 1", **settings):
+        """P and Q each on Mon and Tue morning, R somewhere: P and Q need both mornings."""
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", "Tue 08:40-09:30 R1")),
+                     course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B"), cls("Q 1-2", "Tue 08:40-09:30 R2", "Bob B")),
+                     course("R 1", cls("R 1-1", "Mon 08:40-09:30 R3", "Cem C"), cls("R 1-2", r_time, "Cem C")),
+                     standardRules=[{"name": "N", "type": "Different Time", "elements": elements, "enforcement": "Hard", "blockPolicy": "Multi-Section Choice"}])
+        return check_courses(None, s, {"relaxations": settings})
+
+    def test_C20_choice(self):
+        # any two courses fit, all three do not: three courses, two times
+        self.one(self.choice("Tue 08:40-09:30 R3"), "C20", ("N", "P 1", "Q 1", "R 1"), "Monday", "08:40", "09:30")
+        # the practice class is linked to the lecture that overlaps the other course
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", "Tue 08:40-09:30 R1"),
+                            labs=[cls("P 1-L", "Wed 08:40-09:30 R1", linkedSection="P 1-1")]),
+                     course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B"), cls("Q 1-2", "Wed 08:40-09:30 R2", "Bob B")),
+                     standardRules=[{"name": "N", "type": "Different Time", "elements": "P 1,Q 1", "enforcement": "Hard", "blockPolicy": "Multi-Section Choice"}])
+        self.one(check_courses(None, s), "C20", ("N", "P 1", "Q 1"), "Monday")
+        s["courses"][0]["labs"][0]["linkedSection"] = ""  # now P 1-2 with it, and Q 1-1
+        self.none(check_courses(None, s))
+        s["courses"][0]["labs"][0]["linkedSection"] = "P 1-2"
+        s["courses"][0]["labs"][0].update(place("Thu 08:40-09:30 R1"))
+        self.none(check_courses(None, s))
+
+    def test_C20_allowed(self):
+        self.none(self.choice("Wed 08:40-09:30 R3"))
+        self.none(self.choice("Tue 08:40-09:30 R3", academicBlocks="soft"))
+        self.none(self.choice("Tue 08:40-09:30 R3", hardRulesToSoft=True))
+        self.none(self.choice("Tue 08:40-09:30 R3", elements="P 1,Q 1,Z 1"))  # Z has nothing placed
+
+    def order(self, a, b, hard="Hard", **fields):
+        return semester(course("P 1", cls("P 1-1", a, **fields)), course("Q 1", cls("Q 1-1", b, "Bob B")),
+                        orderRules=[{"name": "O", "before": "P 1", "after": "Q 1-1", "enforcement": hard}])
+
+    def test_C21_order(self):
+        self.one(check_courses(None, self.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2")), "C21", ("O", "P 1-1", "Q 1-1"), "Monday", "08:40", "09:30", ("R1", "R2"))
+        self.one(check_courses(None, self.order("Mon 08:40-10:30 R1", "Mon 09:40-10:30 R2")), "C21")
+
+    def test_C21_allowed(self):
+        self.none(check_courses(None, self.order("Mon 08:40-09:30 R1", "Mon 09:40-10:30 R2")))
+        late = self.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2")
+        self.none(check_courses(None, late, {"relaxations": {"hardRulesToSoft": True}}))
+        self.none(check_courses(None, self.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2", "Soft")))
+        # never in one week
+        late["courses"][0]["sections"][0].update(scheduleType="Biweekly", weekAnchor="2026-09-28")
+        late["courses"][1]["sections"][0].update(scheduleType="Biweekly", weekAnchor="2026-10-05")
+        self.none(check_courses(None, late))
+
+    def lecture_first(self, when, kind="Recitation", **tables):
+        """Two lectures end their first meetings on Mon 09:30 and Tue 09:30."""
+        return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Thu 08:40-09:30 R1"), cls("P 1-2", "Tue 08:40-09:30 R1"),
+                               labs=[cls("P 1-R", when, "Bob B", activityType=kind)]),
+                        modelInputs=blocks(order_required=[{"course": "P 1"}], **tables))
+
+    def test_C22_practice_after_lecture(self):
+        s = self.lecture_first("Mon 10:40-11:30 R2")
+        self.one(check_courses(None, s, engine="team"), "C22", ("P 1-R", "P 1-2"), "Monday", "10:40", "11:30", ("R2", "R1"))
+        self.none(check_courses(None, s))
+
+    def test_C22_allowed(self):
+        self.none(check_courses(None, self.lecture_first("Tue 09:40-10:30 R2"), engine="team"))
+        self.none(check_courses(None, self.lecture_first("Mon 10:40-11:30 R2", "Discussion"), engine="team"))
+        self.none(check_courses(None, self.lecture_first("Mon 10:40-11:30 R2", order_exceptions=[{"course": "P 1"}]), engine="team"))
+
+    def moved(self, fixed, settings=None, to="Mon 09:40-10:30 R2"):
+        before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", fixedTime=fixed)))
+        return check_courses(before, semester(course("P 1", cls("P 1-1", to, fixedTime=fixed))), settings)
+
+    def test_C23_fixed_times(self):
+        self.one(self.moved(True), "C23", ("P 1-1",), "Monday", "09:40", "10:30", ("R2",))
+        self.one(self.moved(False, {"freezeTimes": True}), "C23", ("P 1-1",))
+
+    def test_C23_allowed(self):
+        self.none(self.moved(False))
+        self.none(self.moved(True, to="Mon 08:40-09:30 R2"))  # another room
+        self.none(self.moved(True, to=""))  # left out
+        self.none(self.moved(True, {"relaxations": {"unlockFixedTimes": True}}))
+
+    def test_C24_dates(self):
+        # Tue 1 Sep to Sun 6 Sep 2026 holds no Monday
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), fromDate="2026-09-01", toDate="2026-09-06"))
+        self.one(check_courses(None, s), "C24", ("P 1-1",), "Monday", "08:40", "09:30", ("R1",))
+        # a Monday, but in the week without a class
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", scheduleType="Biweekly", weekAnchor="2026-09-14"), fromDate="2026-09-01", toDate="2026-09-13"))
+        self.one(check_courses(None, s), "C24")
+
+    def test_C24_allowed(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), fromDate="2026-09-01", toDate="2026-09-07"))
+        self.none(check_courses(None, s))
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", toDate="2026-09-30"), fromDate="2026-09-01", toDate="2026-09-06"))
+        self.none(check_courses(None, s))  # the dates of the class win
+
+    def test_C25_untouched(self):
+        before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", "", "Bob B")))
+
+        def after(change):
+            s = copy.deepcopy(before)
+            change(s, s["courses"][0]["sections"])
+            return check_courses(before, s)
+        self.one(after(lambda s, c: c[0].update(demand=9)), "C25", ("P 1", "P 1-1", "demand"))
+        self.one(after(lambda s, c: c[0].update(instructor="Cem C")), "C25", ("P 1", "P 1-1", "instructor"))
+        self.one(after(lambda s, c: c.pop()), "C25", ("P 1", "sections", "P 1-2"))
+        self.one(after(lambda s, c: s["classrooms"][0].update(capacity=99)), "C25", ("R1", "capacity"))
+        self.one(after(lambda s, c: s["instructors"].pop()), "C25", ("instructors", "dan@x.invalid"))
+        self.one(after(lambda s, c: s["courses"].append(course("Z 1"))), "C25", ("courses", "Z 1"))
+        self.one(after(lambda s, c: c[0]["additionalMeetings"].append(place("Tue 08:40-09:30 R1"))), "C25", ("P 1", "P 1-1"))
+        self.one(after(lambda s, c: c[0].update(staffPolicy="Coordinator Only")), "C25", ("P 1", "P 1-1", "staffPolicy"))
+
+    def test_C25_allowed(self):
+        before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
+        after = copy.deepcopy(before)
+        after["courses"][0]["sections"][0].update(place("Tue 10:40-11:30 R3"), note="moved", equipment="", fixedTime=False)
+        after["report"] = {"seconds": 1}
+        self.none(check_courses(before, after))
+
+    def test_C26_reported(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", "")))
+        self.one(check_courses(None, s, unplaced=[]), "C26", ("P 1-2",))
+        self.one(check_courses(None, s, unplaced=["P 1-2", "P 1-1"]), "C26", ("P 1-1",))
+        self.one(check_courses(None, s, unplaced=["P 1-2", "P 1-2"]), "C26", ("P 1-2",))
+        self.one(check_courses(None, s, unplaced=["P 1-2", "X"]), "C26", ("X",))
+        self.one(check_courses(None, s, unplaced={"P 1-2": ""}), "C26", ("P 1-2",))
+
+    def test_C26_allowed(self):
+        s = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1"), cls("P 1-2", "")))
+        self.none(check_courses(None, s, unplaced=["P 1-2"]))
+        self.none(check_courses(None, s, unplaced={"P 1-2": "no room is large enough"}))
+
+    def test_every_pair_is_reported(self):
+        s = semester(*(course(f"P {i}", cls(f"P {i}-1", "Mon 08:40-09:30 R1", lead)) for i, lead in enumerate(("Ann A", "Bob B", "Cem C"))))
+        self.assertEqual([v.rule for v in check_courses(None, s)], ["C7"] * 3)
+
+
+# ---- exams: Monday 4 January 2027 is the first exam day --------------------------------------------
+MON, TUE = "2027-01-04", "2027-01-05"
+
+
+def exam(name, when="", **fields):
+    """'2027-01-04 09:00-11:00 R1 R2'"""
+    e = {"course": name, "type": "Final", "duration": 120, "demand": 10, **fields}
+    if when:
+        day, hours, *rooms = when.split(" ")
+        e.update(date=day, start=hours[:5], end=hours[6:], classroom=rooms[0] if rooms else "", extraRooms=rooms[1:])
+        e.update(fields)
+    return e
+
+
+def plan(*exams, courses=(), **tables):
+    windows = [{"type": "Final", "date": f"2027-01-0{d}", "start": "08:00", "end": "20:00"} for d in range(4, 9)]
+    return semester(*courses, exams=list(exams), **{"examWindows": windows, **tables})
+
+
+class ExamRules(Case):
+    def test_E1_rooms(self):
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00"))), "E1", ("X",), MON, "09:00", "11:00", ())
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R9"))), "E1", ("X", "R9"), MON, "09:00", "11:00", ("R9",))
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R1"))), "E1", ("X", "R1"))
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R2", demand=61))), "E1", ("X",), rooms=("R1", "R2"))
+        s = plan(exam("X", f"{MON} 09:00-11:00 R1", demand=16))
+        s["classrooms"][0]["examCapacity"] = 15
+        self.one(check_exams(None, s), "E1", ("X",))
+
+    def test_E1_allowed(self):
+        self.none(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R2", demand=60))))
+        self.none(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1", demand=99)), {"relaxations": {"examAllowOverflow": True}}))
+        self.none(check_exams(None, plan(exam("X"))))
+        s = plan(exam("X", f"{MON} 09:00-11:00 R1", demand=30))
+        s["classrooms"][0]["examCapacity"] = ""  # blank: the normal capacity counts
+        self.none(check_exams(None, s))
+
+    def test_E2_time(self):
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-10:50 R1"))), "E2", ("X",), MON, "09:00", "10:50", ("R1",))
+        self.one(check_exams(None, plan(exam("X", f"{MON} 18:01-20:01 R1"))), "E2", ("X",))
+        self.one(check_exams(None, plan(exam("X", "2027-01-11 09:00-11:00 R1"))), "E2")
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1", type="Midterm"))), "E2")
+        period = [{"type": "Final", "date": MON, "start": "08:30", "end": "20:00", "officialPeriod": True}]
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1"), examWindows=period)), "E2")
+
+    def test_E2_allowed(self):
+        self.none(check_exams(None, plan(exam("X", f"{MON} 18:00-20:00 R1"))))
+        period = [{"type": "Final", "date": MON, "start": "09:00", "end": "11:30", "workbookPeriod": True}]
+        self.none(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1"), examWindows=period)))
+
+    def pair(self, a=None, b=None, second="10:00-12:00 R2", **tables):
+        return plan(exam("X", f"{MON} 09:00-11:00 R1", **(a or {})), exam("Y", f"{MON} {second}", **(b or {})), **tables)
+
+    def test_E3_room(self):
+        self.one(check_exams(None, self.pair(second="10:00-12:00 R2 R1")), "E3", ("X", "Y"), MON, "10:00", "11:00", ("R1",))
+
+    def test_E3_allowed(self):
+        self.none(check_exams(None, self.pair(second="11:00-13:00 R1")))
+
+    def test_E4_proctor(self):
+        s = self.pair({"invigilator": "ann@x.invalid"}, {"extraRooms": ["R3"], "roomDetails": [{"room": "R3", "staff": "ann@x.invalid"}]})
+        self.one(check_exams(None, s), "E4", ("Ann A", "X", "Y"), MON, "10:00", "11:00", ("R1", "R2", "R3"))
+
+    def test_E4_allowed(self):
+        self.none(check_exams(None, self.pair({"invigilator": "ann@x.invalid"}, {"invigilator": "ann@x.invalid"}, "11:00-13:00 R2")))
+
+    def test_E5_one_course(self):
+        self.one(check_exams(None, self.pair({"course": "C", "sourceExam": "X"}, {"course": "C", "sourceExam": "Y"})), "E5", ("X", "Y"), MON, "10:00", "11:00", ("R1", "R2"))
+
+    def test_E5_allowed(self):
+        self.none(check_exams(None, self.pair({"course": "C", "sourceExam": "X"}, {"course": "C", "sourceExam": "Y"}, "11:00-13:00 R2")))
+
+    def test_E6_students(self):
+        shared = {"exam": {"tables": {"shared_students": [{"exam_a": "Y", "exam_b": "X", "shared_students": 1}]}}}
+        s = self.pair(modelInputs=shared)
+        self.one(check_exams(None, s), "E6", ("X", "Y"), MON, "10:00", "11:00", ("R1", "R2"))
+        self.none(check_exams(None, s, {"relaxations": {"examSoftConflicts": True}}))
+        s = self.pair({"confirmedGroups": ["G"]}, modelInputs={"confirmedExamGroups": {"Y": ["G"]}})
+        self.one(check_exams(None, s), "E6", ("X", "Y", "G"))
+
+    def test_E6_allowed(self):
+        shared = {"exam": {"tables": {"shared_students": [{"exam_a": "Y", "exam_b": "X", "shared_students": 0}]}}}
+        self.none(check_exams(None, self.pair(modelInputs=shared)))
+        shared["exam"]["tables"]["shared_students"][0]["shared_students"] = 5
+        self.none(check_exams(None, self.pair(second="11:00-13:00 R2", modelInputs=shared)))
+
+    def many(self, *times):
+        return plan(*(exam(f"X{i}", t, confirmedGroups=["G"]) for i, t in enumerate(times)))
+
+    def test_E7_two_a_day(self):
+        s = self.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1", f"{MON} 12:00-14:00 R1")
+        self.one(check_exams(None, s), "E7", ("G", "X0", "X1", "X2"), MON, "08:00", "14:00", ("R1",))
+        self.one(check_exams(None, self.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1"), rules={"exams_per_group_per_day": 1}), "E7")
+
+    def test_E7_allowed(self):
+        self.none(check_exams(None, self.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1", f"{TUE} 12:00-14:00 R1")))
+        three = self.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1", f"{MON} 12:00-14:00 R1")
+        self.none(check_exams(None, three, {"relaxations": {"examSoftConflicts": True}}))
+        three["modelInputs"] = {"university": {"rules": {"exams_per_group_per_day": 3}}}
+        self.none(check_exams(None, three))
+
+    def test_E8_availability(self):
+        # cell 0-10 is Monday 10:40-11:30
+        s = plan(exam("X", f"{MON} 09:00-11:00 R1", invigilator="ann@x.invalid"))
+        s["instructors"][0]["availability"] = {"0-10": "Unavailable"}
+        self.one(check_exams(None, s), "E8", ("X", "Ann A"), MON, "09:00", "11:00", ("R1",))
+        self.none(check_exams(None, s, {"relaxations": {"ignoreUnavailability": True}}))
+        s = plan(exam("X", f"{MON} 09:00-11:00 R1 R2"))
+        s["classrooms"][1]["availability"] = {"0-10": "Unavailable"}
+        self.one(check_exams(None, s), "E8", ("X", "R2"), MON, rooms=("R2",))
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1", invigilator="eve@x.invalid"))), "E8", ("X", "eve@x.invalid"))
+
+    def test_E8_allowed(self):
+        s = plan(exam("X", f"{MON} 09:00-10:40 R1", invigilator="ann@x.invalid", duration=100))
+        s["instructors"][0]["availability"] = {"0-10": "Unavailable", "1-9": "Unavailable"}
+        self.none(check_exams(None, s))
+
+    def teaching(self, code="C", room="R2", lead="Ann A", proctor="", **fields):
+        return plan(exam("X", f"{MON} 09:00-11:00 R1", invigilator=proctor), courses=[course(code, cls(f"{code}-1", f"Mon 08:40-09:30 {room}", lead, **fields))])
+
+    def test_E9_teaching(self):
+        self.one(check_exams(None, self.teaching(code="X")), "E9", ("X", "X-1"), MON, "09:00", "09:30", ("R1", "R2"))
+        self.one(check_exams(None, self.teaching(room="R1")), "E9", ("X", "C-1"), MON, "09:00", "09:30", ("R1",))
+        self.one(check_exams(None, self.teaching(proctor="ann@x.invalid")), "E9", ("X", "C-1", "Ann A"), MON)
+        self.one(check_exams(None, self.teaching(proctor="ann@x.invalid", staffPolicy="Coordinator Only")), "E9")  # listed, not only active staff
+
+    def test_E9_allowed(self):
+        self.none(check_exams(None, self.teaching(room="R1"), {"avoidTeaching": False}))
+        self.none(check_exams(None, self.teaching(room="R1", toDate="2027-01-03")))  # teaching ended the day before
+        self.one(check_exams(None, self.teaching(room="R1", toDate="2027-01-04")), "E9")
+        self.none(check_exams(None, self.teaching(room="R1", scheduleType="Biweekly", weekAnchor="2026-12-28")))
+        self.none(check_exams(None, self.teaching(proctor="bob@x.invalid")))
+
+    def test_E10_room_details(self):
+        def details(*rows, **fields):
+            return check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R2", roomDetails=[{"room": r, "staff": s} for r, s in rows], **fields)))
+        self.one(details(("R3", "")), "E10", ("X", "R3"), MON, "09:00", "11:00", ("R3",))
+        self.one(details(("R2", ""), ("R2", "")), "E10", ("X", "R2"))
+        self.one(details(("R1", "bob@x.invalid")), "E10", ("X", "Bob B"), rooms=("R1",))
+        self.one(details(("R2", "ann@x.invalid"), invigilator="ann@x.invalid"), "E10", ("X", "Ann A"))
+
+    def test_E10_allowed(self):
+        rows = [{"room": "R1", "staff": ""}, {"room": "R2", "staff": "bob@x.invalid"}]
+        self.none(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R2", invigilator="ann@x.invalid", roomDetails=rows))))
+
+    def test_E11_grading(self):
+        def graded(settings, **fields):
+            return check_exams(None, plan(exam("X", f"{TUE} 09:00-11:00 R1", **fields)), settings)
+        self.one(graded({"gradingDeadline": MON}), "E11", ("X",), TUE, "09:00", "11:00", ("R1",))
+        self.one(graded({"gradingDeadline": "2027-01-07"}, minGradingDays=3), "E11")  # 2 days left
+        # 21 papers / (2 x 2 days) = 5.25 > 5
+        self.one(graded({"gradingDeadline": "2027-01-07", "maxGradingLoad": 5}, demand=21, taCount=2), "E11")
+        # no deadline: 11 / (1 x 2) = 5.5 > 5
+        self.one(graded({"maxGradingLoad": 5}, demand=11, assistantCount=1, minGradingDays=2), "E11")
+
+    def test_E11_allowed(self):
+        def graded(settings, **fields):
+            return check_exams(None, plan(exam("X", f"{TUE} 09:00-11:00 R1", **fields)), settings)
+        self.none(graded({"gradingDeadline": "2027-01-07"}, minGradingDays=2))
+        self.none(graded({"gradingDeadline": TUE}))  # 0 days
+        self.none(graded({"gradingDeadline": "2027-01-07", "maxGradingLoad": 5}, demand=20, taCount=2))  # 5 exactly
+        self.none(graded({"maxGradingLoad": 5}, demand=30, taCount=1))  # neither deadline nor days
+        self.none(graded({"gradingDeadline": MON, "relaxations": {"examSoftConflicts": True}}))
+        windows = [{"type": "Midterm", "date": TUE, "start": "08:00", "end": "20:00"}]
+        self.none(check_exams(None, plan(exam("X", f"{TUE} 09:00-11:00 R1", type="Midterm"), examWindows=windows), {"gradingDeadline": MON}))
+
+    def test_E12_kept(self):
+        before = plan(exam("X", f"{MON} 09:00-11:00 R1 R2 R3"))
+        self.one(check_exams(before, plan(exam("X", f"{MON} 12:00-14:00 R1 R2 R3"))), "E12", ("X",), MON, "12:00", "14:00", ("R1", "R2", "R3"))
+        self.one(check_exams(before, plan(exam("X", f"{MON} 09:00-11:00 R1 R2"))), "E12")
+        self.one(check_exams(before, plan(exam("X"))), "E12")
+
+    def test_E12_allowed(self):
+        before = plan(exam("X", f"{MON} 09:00-11:00 R1 R2 R3"), exam("Y"))
+        after = plan(exam("X", f"{MON} 09:00-11:00 R1 R3 R2", invigilator="ann@x.invalid"), exam("Y", f"{TUE} 09:00-11:00 R1"))
+        self.none(check_exams(before, after))
+        self.none(check_exams(before, plan(exam("X", f"{TUE} 12:00-14:00 R1"), exam("Y")), {"reschedule": True}))
+
+    def test_E13_untouched(self):
+        before = plan(exam("X"), courses=[course("C", cls("C-1", "Mon 08:40-09:30 R1"))])
+        after = copy.deepcopy(before)
+        after["exams"][0]["demand"] = 11
+        self.one(check_exams(before, after), "E13", ("X Final", "demand"))
+        after = copy.deepcopy(before)
+        after["courses"][0]["sections"][0]["day"] = "TUESDAY"
+        self.one(check_exams(before, after), "E13", ("C", "C-1", "day"))
+        after = copy.deepcopy(before)
+        after["exams"] = []
+        self.one(check_exams(before, after), "E13", ("exams", "X Final"))
+        self.one(check_exams(before, before, unplaced=[]), "E13", ("X",))
+
+    def test_E13_allowed(self):
+        before = plan(exam("X"), exam("Y"))
+        self.none(check_exams(before, plan(exam("X", f"{MON} 09:00-11:00 R1", invigilator="ann@x.invalid"), exam("Y")), unplaced=["Y"]))
+
+
+class Robustness(Case):
+    def test_every_rule_has_both_cases(self):
+        names = [n for n in dir(CourseRules) + dir(ExamRules) if n.startswith("test_")]
+        for rule in [f"C{i}" for i in range(1, 27)] + [f"E{i}" for i in range(1, 14)]:
+            mine = [n for n in names if n.split("_")[1] == rule]
+            self.assertEqual(len(mine), 2, rule)
+            self.assertIn(f"test_{rule}_allowed", mine)
+
+    def test_odd_data_never_crashes(self):
+        """Put odd values in every field of a semester, one after the other."""
+        base = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Tue 08:40-09:30 R1", fromDate="2026-09-01", scheduleType="Biweekly", weekAnchor="2026-09-01"),
+                               labs=[cls("P 1-L", "Wed 08:40-09:30 R1", teachingAssistant="bob@x.invalid")]),
+                        course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B"), cls("Q 1-2", "Mon 08:40-09:30 R3", "Cem C")),
+                        exams=[exam("X", f"{MON} 09:00-11:00 R1 R2", confirmedGroups=["G"], roomDetails=[{"room": "R2", "staff": "ann@x.invalid"}]), exam("Y", f"{MON} 09:00-11:00 R3")],
+                        examWindows=[{"type": "Final", "date": MON, "start": "08:00", "end": "20:00"}],
+                        standardRules=[{"name": "N", "type": "Different Time", "elements": "P 1,Q 1", "enforcement": "Hard", "blockPolicy": "Multi-Section Choice"}],
+                        orderRules=[{"before": "P 1", "after": "Q 1", "enforcement": "Hard"}], buildingTravel=[{"from": "B1", "to": "B2", "minutes": 5}],
+                        modelInputs=blocks(("G", "P 1"), ("G", "Q 1"), block_enrollment=[{"block": "G", "section": "P 1-1", "students": 5}], order_required=[{"course": "P 1"}]))
+        base["classrooms"][0]["availability"] = {"0-8": "Unavailable"}
+        from independent.evaluator import course_objective, exam_objective
+        count = 0
+
+        def spots(x):
+            for k in list(x) if isinstance(x, dict) else range(len(x)):
+                yield x, k
+                if isinstance(x[k], (dict, list)):
+                    yield from spots(x[k])
+        for i in range(len(list(spots(base)))):
+            for odd in (None, "?", -1, 2.5, [], {}, [None], {"a": 1}, True):
+                s = copy.deepcopy(base)
+                holder, k = list(spots(s))[i]
+                if k in ("timeStructure",) or holder is s.get("timeStructure") or isinstance(holder, dict) and holder in s["timeStructure"][3:]:
+                    continue  # fifty equal slots: the first three are enough
+                holder[k] = odd
+                for v in check_courses(base, s, engine="team", unplaced=[]) + check_exams(base, s, unplaced=[]):
+                    hash(v), str(v)
+                course_objective((base, s)), exam_objective(s)
+                count += 1
+        self.assertGreater(count, 500)
+        for junk in (None, [], {}, "x", {"courses": 3, "exams": {"a": 1}}):
+            check_courses(junk, junk), check_exams(junk, junk), check_courses(None, junk), check_exams(None, junk)
+
+    def test_export_is_left_open(self):
+        with self.assertRaises(NotImplementedError):
+            check_export({}, b"")
+
+    def test_command_line(self):
+        good = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
+        bad = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=10), cls("P 1-2", "Mon 08:40-09:30 R1", "Bob B")))
+        with tempfile.TemporaryDirectory() as folder:
+            a, b = Path(folder, "a.json"), Path(folder, "b.json")
+            a.write_text(json.dumps(good)), b.write_text(json.dumps(bad))
+            out = io.StringIO()
+            with redirect_stdout(out), redirect_stderr(io.StringIO()):
+                self.assertEqual(checker.main([str(a), str(a)]), 0)
+                self.assertEqual(checker.main([str(b), str(b)]), 1)
+            self.assertIn("[C7]", out.getvalue())
+            done = subprocess.run([sys.executable, "-m", "independent.checker", str(b), str(b), "--json"], cwd=HERE.parent, capture_output=True, text=True)
+            self.assertEqual((done.returncode, json.loads(done.stdout)[0]["rule"]), (1, "C7"))
+
+
+class Independence(unittest.TestCase):
+    def test_imports(self):
+        """Only the standard library, this package, and openpyxl (inside check_export)."""
+        for path in HERE.glob("**/*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                    [node.module or ""] if isinstance(node, ast.ImportFrom) and node.level == 0 else []
+                if isinstance(node, ast.ImportFrom):
+                    self.assertLessEqual(node.level, 1, path)
+                for name in names:
+                    top = name.split(".")[0]
+                    self.assertTrue(top in sys.stdlib_module_names or top == "independent" or top == "openpyxl" and path.name == "checker.py", f"{path.name}: {name}")
+                if isinstance(node, ast.Call):  # no imports by other means
+                    called = getattr(node.func, "id", getattr(node.func, "attr", ""))
+                    self.assertNotIn(called, ("__import__", "import_module", "exec", "eval"), path)
+
+    def test_no_reference_to_the_solver(self):
+        words = "|".join(("proto" + "type", "mod" + "el/", "verifi" + "cation", "ser" + "ver"))
+        for path in HERE.glob("**/*.py"):
+            self.assertIsNone(re.search(words, path.read_text(encoding="utf-8")), path.name)
+
+
+class Examples(unittest.TestCase):
+    def test_large_is_fast(self):
+        path = HERE.parent / "example-large.json"
+        if not path.exists():
+            self.skipTest("example not shipped")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        start = time.perf_counter()
+        check_courses(data, data, engine="team")
+        self.assertLess(time.perf_counter() - start, 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
