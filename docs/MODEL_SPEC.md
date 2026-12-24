@@ -105,7 +105,7 @@ An exam's **name** is `sourceExam`, else `course`. An exam is placed when it has
 
 ## 4. Soft rules and objective
 
-Lower is better. There are no rewards, only costs. Weights come from the settings, then the workbook's `weights` table, then the defaults.
+Lower is better. There are no rewards, only costs. Weights come from the settings, then the workbook's `weights` table (`modelInputs.course.tables.weights` for courses, `modelInputs.exam.tables.weights` for exams), then the university's configuration, then the defaults.
 
 ### Courses, optimization model
 
