@@ -16,7 +16,7 @@ A local installation is one application instance per database folder on one comp
 | Collaboration | The server merges edits to different records and reports conflicts on overlapping edits. A browser draft can be retried or exported. Undo records a new revision and retains unrelated changes when possible. |
 | Workbooks | Both supplied Fall 2026 layouts produce a private staged preview. Reimport of identical content preserves the current revision. The source checksum, comparison tables, capacity sources and anonymous instructor identifiers accompany the semester. |
 | Scheduling | Background jobs read one immutable revision. The time search constructs feasible course or exam placements. HiGHS then optimizes competing room assignments jointly at the selected times. The worker checks the resulting candidate before enabling Apply. A course run uses the team model, also solved with HiGHS; the built-in search stands in when the solver is not installed. |
-| Existing prototype | The PuLP and HiGHS course model remains available for small exact-model experiments. The semester worker reports time-search attempts, room-model status and bounds, and the number left unplaced. |
+| Existing prototype | The semester worker reports time-search attempts, room-model status and bounds, and the number left unplaced. |
 | Feedback | The server still stores and lists feedback at `/api/feedback`. The pages no longer have a form for it. |
 | Language | **Settings**, **Language and colours** changes every page. Server errors and run reports are stored in English and translated when they are shown, so older runs read in Turkish too. Names, codes and a few solver notes that the team model writes in Turkish stay as they are. |
 | Hosting | Local, or one Railway container behind a shared password. |
@@ -67,7 +67,7 @@ The pages have one planner and no account sign-in. The server still supports nam
 
 The course time stage attempts several orderings within its budget, including fixed meetings first, room scarcity, and reconsidering previously unplaced sections. It keeps the candidate with the lowest measured weighted cost. The exam time stage accounts for eligible windows, conflicts and grading delay while reserving enough seats for each sitting.
 
-The second stage uses binary PuLP variables and HiGHS to assign rooms jointly at the selected times. Each course meeting gets one room. Each exam gets enough combined exam seats. Room exclusivity applies over overlapping intervals. Existing named exam coverage is preserved. The model includes the first-stage rooms and a shortlist of eligible alternatives. A better result goes through the independent checker before Apply. If optimization exhausts its budget, the valid first-stage placement remains available.
+The second stage uses binary variables and HiGHS to assign rooms jointly at the selected times. Each course meeting gets one room. Each exam gets enough combined exam seats. Room exclusivity applies over overlapping intervals. Existing named exam coverage is preserved. The model includes the first-stage rooms and a shortlist of eligible alternatives. A better result goes through the independent checker before Apply. If optimization exhausts its budget, the valid first-stage placement remains available.
 
 The stored result of a run has the model size, solver version and status, room cost, finite lower bound and relative gap when available. The pages do not show them. An optimal room result applies to the selected times and candidate rooms. The semester time search does not establish whole-schedule optimality.
 
@@ -88,13 +88,9 @@ Edit an assigned exam to choose extra rooms. The primary room uses the exam invi
 
 The course worker supports an accessibility room-type request on a teaching staff record, exact room-code preferences in course intake, preferred calendar blocks, and weighted soft relationships between courses or sections. Binding availability and hard relationships still constrain placements. Imported estimates and comparison schedules remain accessible in the reviewed run.
 
-### Section evidence inspector, unplaced diagnostics and hypothetical relaxations
+### What a run stores
 
-The run results that the server stores, and the workspace checks, include the following. Since the redesign the pages show only a part of it: the reasons for classes without a place, and the comparison of the new timetable with the current one.
-
-1. **Three-tier section & policy evidence ("Why wasn’t this section placed?"):** Selecting any unplaced section displays its activity type, linked lecture/lab relationship, imported instructor and role provenance (flagging coded coordinators assigned across >5 non-lecture sections), academic blocks, eligible classrooms, and a full candidate time-window table showing which rule and placed assignment eliminates each option. Each card records a deterministic SHA-256 `inputHash` (invalidating stale cards when inputs or rules change) and classifies the section without false impossibility claims into **Tier 1** (either *individually impossible* on an empty timetable, or belonging to a *certified combinatorial group bound* such as `PLAN_ALL_S1` while noting the count bound never forces omitting that specific named section), **Tier 2** (*blocked while current placements stay fixed — could replace another placed section*), or **Tier 3** (*open placement exists / search budget stopped — impossibility not proven*).
-2. **Traceable run provenance & honest baseline labels:** Every worker preview (`schedulerVersion: "semester-2"`) records `provenance` (`inputHash`, `stateHash`, `startingSettings`, `effectiveSettings`, `startingWasStrict`, `unplacedWithStartingSettings`, `strictBaselineUnplaced`, `configuredBudgetSeconds`, `elapsedSeconds`, `stopReason`, and Python/PuLP/HiGHS versions). A `strictBaselineUnplaced` figure is reported only when the initial pass actually ran under strict rules; otherwise the report labels the count **unplaced with your starting settings**.
-3. **Hypothetical constraint-relaxation previews (`Fit all sessions`):** Planners can toggle individual constraint relaxations, launch a scoped hypothetical preview directly from a section's evidence card, or run **Fit all sessions**, labeled **Best scenario found within N seconds (hypothetical relaxation preview — not approved university policy)**. Physical room exclusivity, configured teaching blocks and required lab equipment remain enforced, and every preview stays read-only with an explicit exception audit table until **Apply** (reversible via **Undo**). On the prepared Fall 2026 semester (December 22, 2026), the default rules place **749/786** sections with 0 exceptions, while **Fit all sessions** previews **786/786** sections (`1,006` meetings, `weightedCost = 3,196.32`, `196` moved meetings, `57` room changes, `0` physical or unrelaxed violations) with `377` audited hypothetical exceptions (`319` block/cohort overlaps, `50` TA-staffed non-lecture coordinator overlaps, and `8` published parallel lecture overlaps).
+A course run keeps the reason for every class without a place (`teamModel.leftOut`, or `leftOut` of the built-in search), the changes, and the comparison with the current timetable. `provenance` has the settings of the run, its time and the solver version. Before December 24, 2026 a run could also relax the rules step by step ("Fit all sessions") and wrote a long report about it. The pages have not shown that since the redesign, so it was removed ([D19](DECISIONS.md)).
 
 ## What is on disk
 
@@ -135,7 +131,7 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 
 | Location | What it owns |
 | --- | --- |
-| `frontend/src/core/shared.ts`, `frontend/src/core/schedule-review.ts`, `frontend/src/core/exams.ts`, `frontend/src/core/feedback.ts` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, multi-strategy ways-to-fit comparison, section splitting, course and exam constraint-relaxation previews (`Fit all`), revisions, and the feedback board. |
+| `frontend/src/core/shared.ts`, `frontend/src/core/schedule-review.ts`, `frontend/src/core/exams.ts`, `frontend/src/core/feedback.ts` | Profile and semester selection, save state and recovery, staging, run comparisons, unplaced diagnostics, section splitting, revisions, and the feedback board. |
 | `frontend/src/serverText.ts`, `frontend/src/i18n/server.tr.json` | Turkish text of server errors and run reports. |
 | `server/app-gate.ts` | The shared password page of a cloud deployment. |
 | `prototype/team_model.py`, `model/comet_sighted.py` | The team model engine: turns a semester into the model's tables, solves it with HiGHS, and returns a candidate for the same review. |
@@ -144,7 +140,7 @@ Sign in again, open the semester and verify its revision and board entries. Rest
 | `server/workspace-state.ts` | Shared import validation, record identifiers and concurrent-change detection. Courses and their nested activities are merged as one record when detecting a conflict. |
 | `db/migrations/` | Checksummed PostgreSQL migrations for feedback, memberships, revisions, jobs and leases. |
 | `scripts/worker.ts`, `prototype/run_job.py` | Queue claiming, lease renewal, bounded execution, cancellation, retry and result staging. |
-| `prototype/workbooks.py`, `prototype/semester.py`, `prototype/section_evidence.py`, `prototype/relaxations.py`, `prototype/room_stage.py`, `prototype/semester_check.py`, `prototype/scenario_report.py` | Workbook mappings, weekday- and biweekly-aware date-overlap time search, recheckable combinatorial bounds and 3-tier per-section infeasibility evidence, hypothetical constraint relaxations and exception auditing, fixed-time room optimization, independent course and per-room proctor checks, input-hash provenance, measured comparisons and per-room allocations. |
+| `prototype/workbooks.py`, `prototype/semester.py`, `prototype/relaxations.py`, `prototype/room_stage.py`, `prototype/semester_check.py`, `prototype/scenario_report.py` | Workbook mappings, weekday- and biweekly-aware date-overlap time search, the rules a run may relax, fixed-time room optimization, independent course and per-room proctor checks, measured comparisons and per-room allocations. |
 | `scripts/local-database.ts`, `scripts/backup.ts` | Exclusive local database access, migrations, physical backup, restore and session invalidation. |
 
 ## How the supplied project documents map to the implementation
@@ -215,7 +211,7 @@ Both schedulers were run on every term: the built-in search on December 13, 2026
 
 ## Fall 2026 course placement limit
 
-This section is about the November workbook semester (786 sections). With the default rules, the 30-second run places **749/786** sections and 969 meetings with 0 violations (measured December 22, 2026). All 37 sections left out belong to two people the workbook lists on every group of a course: 27 `SPS 101` discussions under `INS218` and 10 `MATH 101` recitations under `INS155`. They would need 100 and 69 teaching hours, and the week has 53. The run itself reports that at most 751 sections can fit.
+This section is about the November workbook semester (786 sections). With the default rules, the 30-second run places **749/786** sections and 969 meetings with 0 violations (measured December 22, 2026). All 37 sections left out belong to two people the workbook lists on every group of a course: 27 `SPS 101` discussions under `INS218` and 10 `MATH 101` recitations under `INS155`. They would need 100 and 69 teaching hours, and the week has 53. At most 751 sections can fit.
 
 * If assistants teach these groups, turn on **TA-staffed labs, recitations & discussions**. The run then places **786/786**.
 * With the team model (Gurobi, December 23, 2026) the default rules place 751/786 in 60 seconds and 750/786 in 300. The longer run has the better score, 3,296 instead of 3,968. With TA-staffed groups it places **786/786** in 60 seconds, and with 300 set it finishes after 108.

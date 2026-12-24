@@ -1,11 +1,11 @@
 {
- "commit": "451c259874e0237d796df25249dee07f05324dbf",
- "command": "verification/run_universities.py --seeds 2 --seconds 6 --jobs 3 --out /tmp/claude-0/s/318714944556/scratchpad/uni-open.json",
+ "commit": "73d548edbbef4b8b89aae620592ca8ce0fbcd4f3",
+ "command": "verification/run_universities.py --seeds 2 --seconds 10 --out docs/evidence/results/universities-open.json",
  "solver": "HiGHS 1.16.0",
  "python": "3.13.18",
  "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
  "date": "2026-12-24",
- "seconds": 6.0,
+ "seconds": 10.0,
  "terms": [
   {
    "university": "anadolu",
@@ -18,16 +18,16 @@
     "total": 35,
     "placed": 35,
     "findings": [],
-    "seconds": 5.1,
+    "seconds": 6.8,
     "objective": 28.39,
     "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 18,
-    "placed": 18,
+    "total": 42,
+    "placed": 42,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 1.8,
     "objective": null,
     "gap": null,
     "violations": []
@@ -45,16 +45,16 @@
     "total": 74,
     "placed": 74,
     "findings": [],
-    "seconds": 5.3,
+    "seconds": 8.3,
     "objective": 97.72,
     "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 16,
-    "placed": 16,
+    "total": 35,
+    "placed": 35,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 2.3,
     "objective": null,
     "gap": null,
     "violations": []
@@ -75,16 +75,16 @@
      "MAT 114.L1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.44 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 5.4,
-    "objective": 74.29,
-    "gap": null,
+    "seconds": 8.7,
+    "objective": 72.29,
+    "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 18,
-    "placed": 18,
+    "total": 42,
+    "placed": 42,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 2.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -102,7 +102,7 @@
     "total": 0,
     "placed": 0,
     "findings": [],
-    "seconds": 0.0,
+    "seconds": 0.2,
     "objective": null,
     "gap": null,
     "violations": []
@@ -129,7 +129,7 @@
     "total": 1,
     "placed": 1,
     "findings": [],
-    "seconds": 0.0,
+    "seconds": 0.1,
     "objective": 0.3,
     "gap": 0.0,
     "violations": []
@@ -156,16 +156,16 @@
     "total": 31,
     "placed": 31,
     "findings": [],
-    "seconds": 5.2,
-    "objective": 33.31,
+    "seconds": 8.2,
+    "objective": 23.81,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 18,
-    "placed": 18,
+    "total": 45,
+    "placed": 45,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 1.5,
     "objective": null,
     "gap": null,
     "violations": []
@@ -183,16 +183,16 @@
     "total": 91,
     "placed": 91,
     "findings": [],
-    "seconds": 5.2,
-    "objective": 134.54,
+    "seconds": 8.3,
+    "objective": 131.54,
     "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 18,
-    "placed": 18,
+    "total": 43,
+    "placed": 43,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 3.0,
     "objective": null,
     "gap": null,
     "violations": []
@@ -215,16 +215,16 @@
      "İKT 105.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "İKT 105.3 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 4.3,
+    "seconds": 8.6,
     "objective": 37.06,
-    "gap": null,
+    "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 18,
-    "placed": 18,
+    "total": 45,
+    "placed": 45,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 2.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -296,16 +296,16 @@
     "total": 28,
     "placed": 28,
     "findings": [],
-    "seconds": 0.9,
+    "seconds": 1.0,
     "objective": 11.59,
     "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 14,
-    "placed": 14,
+    "total": 32,
+    "placed": 32,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 1.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -323,16 +323,16 @@
     "total": 71,
     "placed": 71,
     "findings": [],
-    "seconds": 9.3,
+    "seconds": 7.3,
     "objective": 67.47,
-    "gap": null,
+    "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 14,
-    "placed": 14,
+    "total": 23,
+    "placed": 23,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 0.7,
     "objective": null,
     "gap": null,
     "violations": []
@@ -353,16 +353,18 @@
      "Z 1.24 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
      "Z 1.30 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
     ],
-    "seconds": 4.4,
+    "seconds": 7.9,
     "objective": 21.24,
-    "gap": null,
+    "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 14,
-    "placed": 14,
-    "findings": [],
-    "seconds": 0.4,
+    "total": 32,
+    "placed": 31,
+    "findings": [
+     "BIOL 102 midterm 1 — no eligible sitting within the selected constraints and weights"
+    ],
+    "seconds": 4.3,
     "objective": null,
     "gap": null,
     "violations": []
@@ -407,7 +409,7 @@
     "total": 1,
     "placed": 1,
     "findings": [],
-    "seconds": 0.1,
+    "seconds": 0.0,
     "objective": 0.4,
     "gap": 0.0,
     "violations": []
@@ -434,16 +436,16 @@
     "total": 25,
     "placed": 25,
     "findings": [],
-    "seconds": 1.4,
+    "seconds": 1.6,
     "objective": 5.76,
     "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 14,
-    "placed": 14,
+    "total": 32,
+    "placed": 32,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 1.2,
     "objective": null,
     "gap": null,
     "violations": []
@@ -461,16 +463,16 @@
     "total": 71,
     "placed": 71,
     "findings": [],
-    "seconds": 9.2,
+    "seconds": 10.7,
     "objective": 70.83,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 14,
-    "placed": 14,
+    "total": 27,
+    "placed": 27,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 0.9,
     "objective": null,
     "gap": null,
     "violations": []
@@ -495,16 +497,16 @@
      "Z 1.11 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
      "Z 1.19 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
     ],
-    "seconds": 4.0,
+    "seconds": 2.4,
     "objective": 16.54,
     "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 14,
-    "placed": 14,
+    "total": 32,
+    "placed": 32,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 0.9,
     "objective": null,
     "gap": null,
     "violations": []
@@ -576,16 +578,16 @@
     "total": 34,
     "placed": 34,
     "findings": [],
-    "seconds": 5.1,
-    "objective": 32.1,
-    "gap": null,
+    "seconds": 8.2,
+    "objective": 30.6,
+    "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 15,
-    "placed": 15,
+    "total": 34,
+    "placed": 34,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 1.8,
     "objective": null,
     "gap": null,
     "violations": []
@@ -603,16 +605,16 @@
     "total": 72,
     "placed": 72,
     "findings": [],
-    "seconds": 5.2,
+    "seconds": 8.3,
     "objective": 64.91,
     "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 15,
-    "placed": 15,
+    "total": 37,
+    "placed": 37,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 1.5,
     "objective": null,
     "gap": null,
     "violations": []
@@ -637,16 +639,16 @@
      "علم 104.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "هند 105.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 4.7,
+    "seconds": 8.6,
     "objective": 71.58,
-    "gap": null,
+    "gap": 1.0,
     "violations": []
    },
    "exams": {
-    "total": 15,
-    "placed": 15,
+    "total": 34,
+    "placed": 34,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 1.7,
     "objective": null,
     "gap": null,
     "violations": []
@@ -691,7 +693,7 @@
     "total": 1,
     "placed": 1,
     "findings": [],
-    "seconds": 0.1,
+    "seconds": 0.0,
     "objective": 0.57,
     "gap": 0.0,
     "violations": []
@@ -718,16 +720,16 @@
     "total": 29,
     "placed": 29,
     "findings": [],
-    "seconds": 5.1,
-    "objective": 34.85,
-    "gap": 0.24390243902439024,
+    "seconds": 6.6,
+    "objective": 26.35,
+    "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 15,
-    "placed": 15,
+    "total": 36,
+    "placed": 36,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 1.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -745,16 +747,16 @@
     "total": 68,
     "placed": 68,
     "findings": [],
-    "seconds": 5.2,
+    "seconds": 7.3,
     "objective": 32.57,
-    "gap": 1.0,
+    "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 15,
-    "placed": 15,
+    "total": 36,
+    "placed": 36,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 2.2,
     "objective": null,
     "gap": null,
     "violations": []
@@ -776,16 +778,16 @@
      "هند 101.1 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
      "هند 101.2 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
     ],
-    "seconds": 2.8,
+    "seconds": 3.3,
     "objective": 35.16,
     "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 15,
-    "placed": 15,
+    "total": 36,
+    "placed": 36,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 2.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -857,16 +859,16 @@
     "total": 24,
     "placed": 24,
     "findings": [],
-    "seconds": 4.4,
+    "seconds": 6.3,
     "objective": 18.64,
     "gap": 0.0,
     "violations": []
    },
    "exams": {
-    "total": 12,
-    "placed": 12,
+    "total": 32,
+    "placed": 32,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 3.8,
     "objective": null,
     "gap": null,
     "violations": []
@@ -884,16 +886,16 @@
     "total": 99,
     "placed": 99,
     "findings": [],
-    "seconds": 126.5,
+    "seconds": 151.1,
     "objective": 51.34,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 12,
-    "placed": 12,
+    "total": 27,
+    "placed": 27,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 3.0,
     "objective": null,
     "gap": null,
     "violations": []
@@ -909,25 +911,25 @@
    "heldOut": false,
    "courses": {
     "total": 97,
-    "placed": 76,
+    "placed": 86,
     "findings": [
      "FIN 105.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.38 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.40 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.41 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.46 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.47 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.48 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+     "Z 1.49 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 5.9,
-    "objective": 62.83,
+    "seconds": 9.0,
+    "objective": 80.18,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 12,
-    "placed": 12,
+    "total": 32,
+    "placed": 32,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 4.0,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1005,10 +1007,10 @@
     "violations": []
    },
    "exams": {
-    "total": 12,
-    "placed": 12,
+    "total": 24,
+    "placed": 24,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 2.8,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1026,16 +1028,16 @@
     "total": 102,
     "placed": 102,
     "findings": [],
-    "seconds": 120.0,
-    "objective": 84.34,
+    "seconds": 144.8,
+    "objective": 77.84,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 12,
-    "placed": 12,
+    "total": 28,
+    "placed": 28,
     "findings": [],
-    "seconds": 0.2,
+    "seconds": 3.4,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1051,25 +1053,25 @@
    "heldOut": false,
    "courses": {
     "total": 95,
-    "placed": 73,
+    "placed": 74,
     "findings": [
      "MKT 108.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.31 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.36 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.39 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.40 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.41 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+     "Z 1.41 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.42 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 5.8,
-    "objective": 55.78,
+    "seconds": 8.7,
+    "objective": 55.73,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 12,
-    "placed": 12,
+    "total": 24,
+    "placed": 24,
     "findings": [],
-    "seconds": 0.5,
+    "seconds": 3.9,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1141,16 +1143,16 @@
     "total": 21,
     "placed": 21,
     "findings": [],
-    "seconds": 5.2,
-    "objective": 18.86,
+    "seconds": 8.4,
+    "objective": 17.06,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 11,
-    "placed": 11,
+    "total": 23,
+    "placed": 23,
     "findings": [],
-    "seconds": 0.5,
+    "seconds": 8.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1168,16 +1170,16 @@
     "total": 155,
     "placed": 155,
     "findings": [],
-    "seconds": 5.7,
+    "seconds": 9.1,
     "objective": 217.16,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 11,
-    "placed": 11,
+    "total": 22,
+    "placed": 22,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 8.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1193,25 +1195,25 @@
    "heldOut": false,
    "courses": {
     "total": 92,
-    "placed": 80,
+    "placed": 75,
     "findings": [
      "DER 111.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "PSI 102.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.49 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.50 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.53 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.54 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
      "Z 1.55 — p0@delsol.invalid is listed on 90 teaching hours, more than one person's week can hold (68 free hours; a coordinator listed instead of the teaching staff?)"
     ],
-    "seconds": 5.7,
-    "objective": 66.81,
+    "seconds": 8.2,
+    "objective": 64.65,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 11,
-    "placed": 11,
+    "total": 23,
+    "placed": 23,
     "findings": [],
-    "seconds": 0.4,
+    "seconds": 8.1,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1256,7 +1258,7 @@
     "total": 1,
     "placed": 1,
     "findings": [],
-    "seconds": 0.1,
+    "seconds": 0.2,
     "objective": 0.84,
     "gap": 0.0,
     "violations": []
@@ -1283,16 +1285,16 @@
     "total": 23,
     "placed": 23,
     "findings": [],
-    "seconds": 5.2,
-    "objective": 14.43,
-    "gap": 1.0,
+    "seconds": 8.8,
+    "objective": 16.53,
+    "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 11,
-    "placed": 11,
+    "total": 26,
+    "placed": 26,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 5.2,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1310,16 +1312,16 @@
     "total": 153,
     "placed": 153,
     "findings": [],
-    "seconds": 5.7,
-    "objective": 156.88,
+    "seconds": 9.0,
+    "objective": 142.98,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 11,
-    "placed": 11,
+    "total": 19,
+    "placed": 19,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 2.6,
     "objective": null,
     "gap": null,
     "violations": []
@@ -1335,25 +1337,23 @@
    "heldOut": false,
    "courses": {
     "total": 94,
-    "placed": 87,
+    "placed": 90,
     "findings": [
      "CON 107.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.60 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.61 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
-     "Z 1.63 — p0@delsol.invalid is listed on 82 teaching hours, more than one person's week can hold (70 free hours; a coordinator listed instead of the teaching staff?)",
-     "Z 1.65 — p0@delsol.invalid is listed on 82 teaching hours, more than one person's week can hold (70 free hours; a coordinator listed instead of the teaching staff?)",
-     "Z 1.69 — p0@delsol.invalid is listed on 82 teaching hours, more than one person's week can hold (70 free hours; a coordinator listed instead of the teaching staff?)"
+     "DER 106.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.24 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.60 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
     ],
-    "seconds": 4.4,
-    "objective": 69.44,
+    "seconds": 9.5,
+    "objective": 63.62,
     "gap": null,
     "violations": []
    },
    "exams": {
-    "total": 11,
-    "placed": 11,
+    "total": 26,
+    "placed": 26,
     "findings": [],
-    "seconds": 0.3,
+    "seconds": 3.8,
     "objective": null,
     "gap": null,
     "violations": []

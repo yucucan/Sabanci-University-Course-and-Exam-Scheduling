@@ -167,7 +167,7 @@ class CourseRules(Case):
 
     def test_C8_allowed(self):
         self.none(check_courses(None, self.gap(10)))
-        self.none(check_courses(None, self.gap(11), {"relaxations": {"hardRulesToSoft": True}}))
+        self.one(check_courses(None, self.gap(11), {"relaxations": {"hardRulesToSoft": True}}), "C8")  # no longer a setting
 
     def test_C9_lead(self):
         self.one(check_courses(None, semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Eve E")))), "C9", ("P 1-1", "Eve E"))
@@ -243,7 +243,8 @@ class CourseRules(Case):
         self.none(check_courses(None, self.day_of(2, "08:40-09:30", "10:40-11:30")))  # 100 <= 120
         self.none(check_courses(None, self.day_of(1, "08:40-09:30")))
         s = self.day_of(1, "08:40-09:30", "10:40-11:30")
-        self.none(check_courses(None, s, {"relaxations": {"hardRulesToSoft": True}}))
+        self.one(check_courses(None, s, {"relaxations": {"hardRulesToSoft": True}}), "C13")
+        self.none(check_courses(None, s, {"relaxations": {"ignoreUnavailability": True}}))
         # opposite weeks: never more than 50 minutes on one real Monday
         for c, anchor in zip(s["courses"], ("2026-09-28", "2026-10-05")):
             c["sections"][0].update(scheduleType="Biweekly", weekAnchor=anchor)
@@ -268,7 +269,7 @@ class CourseRules(Case):
         far = [{"from": "B1", "to": "B2", "minutes": 10}]
         self.none(check_courses(None, self.trip(buildingTravel=far)))
         far[0]["minutes"] = 11
-        self.none(check_courses(None, self.trip(buildingTravel=far), {"relaxations": {"hardRulesToSoft": True}}))
+        self.one(check_courses(None, self.trip(buildingTravel=far), {"relaxations": {"hardRulesToSoft": True}}), "C14")
         s = self.trip(campusTravel=[{"from": "Main", "to": "North", "minutes": 11}])
         s["classrooms"][1]["campus"] = "Main"  # campus time only between campuses
         self.none(check_courses(None, s))
@@ -283,7 +284,7 @@ class CourseRules(Case):
 
     def test_C15_allowed(self):
         self.none(check_courses(None, self.practice("Mon 10:40-11:30 R2")))
-        self.none(check_courses(None, self.practice("Mon 09:40-10:30 R2"), {"relaxations": {"hardRulesToSoft": True}}))
+        self.one(check_courses(None, self.practice("Mon 09:40-10:30 R2"), {"relaxations": {"hardRulesToSoft": True}}), "C15")
 
     def group(self, q2=None, policies=None, **q):
         """P and Q of group G at one time; Q may have a second lecture."""
@@ -393,7 +394,7 @@ class CourseRules(Case):
         self.none(self.rule("Different Time", mon, "Mon 09:40-10:30 R1"))
         self.none(self.rule("Different Time", mon, same, hard="Soft"))
         self.none(self.rule("Different Time", mon, same, "Off"))
-        self.none(self.rule("Different Time", mon, same, settings={"relaxations": {"hardRulesToSoft": True}}))
+        self.one(self.rule("Different Time", mon, same, settings={"relaxations": {"hardRulesToSoft": True}}), "C19")
         self.none(self.rule("Different Time", mon, same, settings={"relaxations": {"academicBlocks": "soft"}}))
         self.none(self.rule("Different Time", mon, same, elements="P 1, P 1-1"))  # Q is not named
         # one name matches both lectures: together they match one name only
@@ -427,7 +428,7 @@ class CourseRules(Case):
     def test_C20_allowed(self):
         self.none(self.choice("Wed 08:40-09:30 R3"))
         self.none(self.choice("Tue 08:40-09:30 R3", academicBlocks="soft"))
-        self.none(self.choice("Tue 08:40-09:30 R3", hardRulesToSoft=True))
+        self.one(self.choice("Tue 08:40-09:30 R3", hardRulesToSoft=True), "C20")
         self.none(self.choice("Tue 08:40-09:30 R3", elements="P 1,Q 1,Z 1"))  # Z has nothing placed
 
     def order(self, a, b, hard="Hard", **fields):
@@ -441,7 +442,7 @@ class CourseRules(Case):
     def test_C21_allowed(self):
         self.none(check_courses(None, self.order("Mon 08:40-09:30 R1", "Mon 09:40-10:30 R2")))
         late = self.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2")
-        self.none(check_courses(None, late, {"relaxations": {"hardRulesToSoft": True}}))
+        self.one(check_courses(None, late, {"relaxations": {"hardRulesToSoft": True}}), "C21")
         self.none(check_courses(None, self.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2", "Soft")))
         # never in one week
         late["courses"][0]["sections"][0].update(scheduleType="Biweekly", weekAnchor="2026-09-28")
@@ -525,7 +526,7 @@ class CourseRules(Case):
         self.none(self.moved(False))
         self.none(self.moved(True, to="Mon 08:40-09:30 R2"))  # another room
         self.none(self.moved(True, to=""))  # left out
-        self.none(self.moved(True, {"relaxations": {"unlockFixedTimes": True}}))
+        self.one(self.moved(True, {"relaxations": {"unlockFixedTimes": True}}), "C23")
 
     def test_C24_dates(self):
         # Tue 1 Sep to Sun 6 Sep 2026 holds no Monday
@@ -623,7 +624,7 @@ class ExamRules(Case):
 
     def test_E1_allowed(self):
         self.none(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R2", demand=60))))
-        self.none(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1", demand=99)), {"relaxations": {"examAllowOverflow": True}}))
+        self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1", demand=99)), {"relaxations": {"examAllowOverflow": True}}), "E1")
         self.none(check_exams(None, plan(exam("X"))))
         s = plan(exam("X", f"{MON} 09:00-11:00 R1", demand=30))
         s["classrooms"][0]["examCapacity"] = ""  # blank: the normal capacity counts
@@ -668,7 +669,7 @@ class ExamRules(Case):
         shared = {"exam": {"tables": {"shared_students": [{"exam_a": "Y", "exam_b": "X", "shared_students": 1}]}}}
         s = self.pair(modelInputs=shared)
         self.one(check_exams(None, s), "E6", ("X", "Y"), MON, "10:00", "11:00", ("R1", "R2"))
-        self.none(check_exams(None, s, {"relaxations": {"examSoftConflicts": True}}))
+        self.one(check_exams(None, s, {"relaxations": {"examSoftConflicts": True}}), "E6")
         s = self.pair({"confirmedGroups": ["G"]}, modelInputs={"confirmedExamGroups": {"Y": ["G"]}})
         self.one(check_exams(None, s), "E6", ("X", "Y", "G"))
 
@@ -689,7 +690,7 @@ class ExamRules(Case):
     def test_E7_allowed(self):
         self.none(check_exams(None, self.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1", f"{TUE} 12:00-14:00 R1")))
         three = self.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1", f"{MON} 12:00-14:00 R1")
-        self.none(check_exams(None, three, {"relaxations": {"examSoftConflicts": True}}))
+        self.one(check_exams(None, three, {"relaxations": {"examSoftConflicts": True}}), "E7")
         three["modelInputs"] = {"university": {"rules": {"exams_per_group_per_day": 3}}}
         self.none(check_exams(None, three))
 
@@ -778,7 +779,7 @@ class ExamRules(Case):
         self.none(graded({"gradingDeadline": TUE}))  # 0 days
         self.none(graded({"gradingDeadline": "2027-01-07", "maxGradingLoad": 5}, demand=20, taCount=2))  # 5 exactly
         self.none(graded({"maxGradingLoad": 5}, demand=30, taCount=1))  # neither deadline nor days
-        self.none(graded({"gradingDeadline": MON, "relaxations": {"examSoftConflicts": True}}))
+        self.one(graded({"gradingDeadline": MON, "relaxations": {"examSoftConflicts": True}}), "E11")
         windows = [{"type": "Midterm", "date": TUE, "start": "08:00", "end": "20:00"}]
         self.none(check_exams(None, plan(exam("X", f"{TUE} 09:00-11:00 R1", type="Midterm"), examWindows=windows), {"gradingDeadline": MON}))
 
@@ -834,7 +835,7 @@ class ExamRules(Case):
         self.none(check_exams(None, term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", "2027-01-25 09:00-11:00 R1"))))  # 21 days
         close = term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", "2027-01-11 09:00-11:00 R1"))
         self.one(check_exams(None, close), "E14")
-        self.none(check_exams(None, close, {"relaxations": {"examSoftConflicts": True}}))
+        self.one(check_exams(None, close, {"relaxations": {"examSoftConflicts": True}}), "E14")
         close["modelInputs"] = {"university": {"rules": {"midterm_gap_days": 7}}}
         self.none(check_exams(None, close))
         self.none(check_exams(None, term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", f"{TUE} 09:00-11:00 R1", of="D"))))  # two courses
@@ -875,6 +876,33 @@ class ExamRules(Case):
         self.one(check_exams(s, s, unplaced=["F"]), "E13", ("M",))
         placed = self.kinds(mid=f"{MON} 09:00-11:00 R1")
         self.one(check_exams(placed, placed, {"examType": "Final"}, unplaced=["F", "M"]), "E13", ("M",))
+
+
+class OldSwitches(Case):
+    """Five relaxations no longer exist: each rule holds with every one of them, however it is written."""
+    OLD = ("unlockFixedTimes", "hardRulesToSoft", "examSoftConflicts", "softStudentLimits", "examAllowOverflow")
+
+    def test_every_rule_still_holds(self):
+        c, e = CourseRules(), ExamRules()
+        far = [{"from": "B1", "to": "B2", "minutes": 11}]
+        shared = {"exam": {"tables": {"shared_students": [{"exam_a": "X", "exam_b": "Y", "shared_students": 1}]}}}
+        fixed = [semester(course("P 1", cls("P 1-1", t, fixedTime=True))) for t in ("Mon 08:40-09:30 R1", "Mon 09:40-10:30 R1")]
+        apart = {"name": "N", "type": "Different Time", "elements": "P 1,Q 1", "enforcement": "Hard"}
+        plans = {
+            "C8": c.gap(11), "C13": c.day_of(1, "08:40-09:30", "10:40-11:30"), "C14": c.trip(buildingTravel=far), "C15": c.practice("Mon 09:40-10:30 R2"),
+            "C19": semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")), course("Q 1", cls("Q 1-1", "Mon 08:40-09:30 R2", "Bob B")), standardRules=[apart]),
+            "C21": c.order("Tue 08:40-09:30 R1", "Mon 08:40-09:30 R2"), "C23": fixed[1],
+            "E1": plan(exam("X", f"{MON} 09:00-11:00 R1", demand=31)), "E6": e.pair(modelInputs=shared),
+            "E7": e.many(f"{MON} 08:00-10:00 R1", f"{MON} 10:00-12:00 R1", f"{MON} 12:00-14:00 R1"), "E11": plan(exam("X", f"{TUE} 09:00-11:00 R1")),
+            "E14": term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", "2027-01-24 09:00-11:00 R1"))}
+        for old in self.OLD:
+            for settings in ({"relaxations": {old: True}}, {"relaxations": [old]}, {old: True}):
+                for rule, s in plans.items():
+                    with self.subTest(rule=rule, settings=settings):
+                        if rule[0] == "C":
+                            self.one(check_courses(fixed[0] if rule == "C23" else None, s, settings), rule)
+                        else:
+                            self.one(check_exams(None, s, {**settings, "gradingDeadline": MON} if rule == "E11" else settings), rule)
 
 
 class Export(Case):
@@ -1100,7 +1128,7 @@ class Export(Case):
         self.put(self.e, "exams", 1, students=46)
         self.put(self.e, "model_schedule", 1, students=46)
         self.one(self.check(), "X23", ("MAT 1",), MON, "09:00", "11:00", ("Ğ1", "R1"))
-        self.none(self.check("examAllowOverflow"))
+        self.one(self.check("examAllowOverflow"), "X23")
 
     def test_odd_cells_never_crash(self):
         for book in (self.c, self.e):

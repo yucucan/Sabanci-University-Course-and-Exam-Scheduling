@@ -12,7 +12,8 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 5 Tests of model and backend | `claude/zen-clarke-4mppoj-p5` | first pass done |
 | 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | first pass done |
 | Exam planner: finals and midterms | `claude/zen-clarke-4mppoj-exams` | done |
-| 4 to 9 again, with the new exam planner | `claude/zen-clarke-4mppoj-r4` and on | next |
+| 4 again | `claude/zen-clarke-4mppoj-r4` | done |
+| 5 to 9 again | `claude/zen-clarke-4mppoj-r5` and on | next |
 
 ## Baseline (commit e3eef54)
 
@@ -61,7 +62,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 ## Tests of the website (first pass)
 
 * New: the whole workflow at Fall 2026 size, judged by the independent checker (`tests/workflow.browser.ts`), failed runs and lost connections (`tests/recovery.browser.ts`), moves by hand with random semesters (`edits.test.ts`). `tests/speed.browser.ts` measures the pages with 1,000+ meetings and 320 exams.
-* An independent review of the website found 16 faults, and one of the backend 12. They are not fixed on this branch.
+* An independent review of the website found 16 faults, and one of the backend 12. The backend's are fixed in the second pass below, the website's on the branch for Phase 6.
 
 ## Exam planner
 
@@ -69,6 +70,15 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * Finals and midterms are planned by separate runs. Midterms are spread over the weeks, at least 21 days apart within a course, outside the classes of their own course, rooms and proctors ([MODEL_SPEC.md](MODEL_SPEC.md), section "The two kinds of exam"; decisions D16 to D18 wait for the owner).
 * The checkers were extended by an agent that read the specification and not the planner.
 
+## Simplify and generalize, second pass (with the exam planner)
+
+* 1,980 lines fewer in `model/` and `prototype/` (9,863 to 7,883, without tests and scrapers). Gone are settings that no page has sent since the redesign and the reports made for them (D19), and the room model of the exam planner uses the HiGHS layer of the course model instead of its own.
+* No rule changed its meaning; what a caller of the API could still notice is in D19 and D20.
+* Ten faults that the review of the backend found are fixed, each with a test that failed before (`test_import.py`, `test_backend_paths.py`, `tests/concurrent.test.ts`).
+* The invented universities have midterms through the term now. The five open ones: [50 of 50 terms](evidence/results/universities-open.json) as they should be. The two held out, nothing tuned for them: [20 of 20](evidence/results/universities-held-out.json) at a third of the size, [6 of 6](evidence/results/universities-held-out-full.json) at full size with 60 seconds.
+* All synthetic instances again: 472 of 472 clean for both checkers ([synthetic.json](../verification/results/synthetic.json)).
+* 600 random exam semesters, before and after: as many exams without a place (433 of 3,882), total cost 438,184 before and 438,181 after; lower in 18 semesters, higher in 5 ([before](evidence/results/exams-before-simplification.json), [after](evidence/results/exams-after-simplification.json), `verification/same_exams.py`).
+
 ## Next step
 
-Start again from Phase 4 (the owner's request), on `claude/zen-clarke-4mppoj-r4`, with the exam planner included: simplify, all numbers in the configuration, the held-out universities; then Phases 5 to 9. The 16 website faults and 12 backend faults found by the reviews are fixed there.
+Phase 5 again on `claude/zen-clarke-4mppoj-r5`: tests that notice the planted faults of the exam planner and of the model's input.

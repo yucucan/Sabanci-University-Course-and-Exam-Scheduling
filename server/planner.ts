@@ -274,8 +274,6 @@ export function plannerHandler(
                   'freezeTimes',
                   'avoidTeaching',
                   'reschedule',
-                  'fitAll',
-                  'repairMode',
                   'relaxations',
                   'engine',
                   'leaveOut',
@@ -285,10 +283,8 @@ export function plannerHandler(
             ) ||
             (b.settings.keep !== undefined && !(b.kind === 'courses' && ['fill', 'fix'].includes(b.settings.keep))) ||
             (b.settings.examType !== undefined && !(b.kind === 'exams' && ['Final', 'Midterm'].includes(b.settings.examType))) ||
-            // Relaxing the rules step by step plans everything again, so it cannot keep the timetable.
-            (b.settings.keep !== undefined && b.settings.fitAll) ||
             (b.settings.engine !== undefined && !(b.kind === 'courses' && ['builtin', 'team'].includes(b.settings.engine))) ||
-            ['freezeTimes', 'avoidTeaching', 'reschedule', 'fitAll', 'repairMode', 'leaveOut'].some(
+            ['freezeTimes', 'avoidTeaching', 'reschedule', 'leaveOut'].some(
               (k) => b.settings[k] !== undefined && typeof b.settings[k] !== 'boolean',
             )
           )
@@ -298,14 +294,9 @@ export function plannerHandler(
             const boolKeys = [
               'nonLectureStaff',
               'teamLectures',
-              'unlockFixedTimes',
               'sameDayParts',
-              'hardRulesToSoft',
               'allowOverflow',
               'ignoreUnavailability',
-              'examSoftConflicts',
-              'examAllowOverflow',
-              'softStudentLimits',
             ];
             if (
               !r ||
@@ -342,7 +333,7 @@ export function plannerHandler(
                       'spread_lec',
                       'spread_other',
                     ]
-                  : ['unplaced', 'same_day', 'next_day', 'back_to_back', 'grading', 'room', 'empty_seats', 'crowding', 'same_week', 'week_load', 'missed_class'];
+                  : ['unplaced', 'same_day', 'next_day', 'back_to_back', 'grading', 'room', 'empty_seats', 'crowding', 'wrong_type', 'same_week', 'week_load', 'missed_class'];
             const maxSeconds = s.engine === 'team' ? 900 : 120;
             if (
               (s.seconds !== undefined &&
@@ -377,8 +368,8 @@ export function plannerHandler(
             [b.term],
           );
           if (active!.n >= 5) throw new Problem(429, 'Five runs are already queued.');
-          await client.query(
-            'INSERT INTO defterdar.jobs(id,term,revision,actor,kind,settings,upload) VALUES($1,$2,$3,$4,$5,$6,$7)',
+          const made = await client.query(
+            'INSERT INTO defterdar.jobs(id,term,revision,actor,kind,settings,upload) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING RETURNING id',
             [
               b.operation,
               ...param,
@@ -388,6 +379,8 @@ export function plannerHandler(
               b.kind === 'import' ? b.upload : null,
             ],
           );
+          // The same ID sent for another semester at the same moment: the check above did not see it yet.
+          if (!made.rows.length) throw new Problem(409, 'This run ID is already in use. Start the run again.');
           return { id: b.operation };
         }
         if (b.action === 'cancel') {

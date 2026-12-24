@@ -81,7 +81,7 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
     _people(out, sem, by_person, st)
     if st.on("teamLectures"):
         _team_caps(out, sem, old or sem, by_person, st)
-    groups = sem.groups(st)
+    groups = sem.groups()
     clash = _pairs(out, sem, placed, staff, groups, st)
     if st.blocks == "lectures_single":
         _reachable_lecture(out, sem, groups, clash)
@@ -90,8 +90,7 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
             _seats(out, sem, groups, clash)
         _practice_after_lecture(out, sem)
     _standard_rules(out, sem, placed, st)
-    if not st.on("hardRulesToSoft"):
-        _order_rules(out, sem, placed)
+    _order_rules(out, sem, placed)
     if old:
         _fixed_times(out, sem, old_class, st)
         _untouched(out, "C25", before, after, ("sections", "labs"), {"day", "start", "end", "classroom"}, set())
@@ -184,8 +183,7 @@ def _travel(sem):
 
 def _people(out, sem, by_person, st):
     """C12 (people), C13 and C14: the day of each person."""
-    travel = None if st.on("hardRulesToSoft") else _travel(sem)
-    limit_hours = not st.on("ignoreUnavailability") and not st.on("hardRulesToSoft")
+    travel = _travel(sem)
     for p, meetings in by_person.items():
         days = defaultdict(list)
         for m in meetings:
@@ -199,7 +197,7 @@ def _people(out, sem, by_person, st):
                 out.add("C12", f"{p.label}, staff of {m.cls.name}, is not in instructors: availability unknown", (m.cls.name, p.label), m)
         for day, mine in sorted(days.items()):
             mine.sort(key=lambda m: (m.start, m.end))
-            if limit_hours:
+            if not st.on("ignoreUnavailability"):
                 load, held = _busiest(mine)
                 if load > 60 * p.max:
                     out.add("C13", f"{p.label} teaches {load} minutes on {DAYS[day]}, more than {p.max} hours",
@@ -232,8 +230,7 @@ def _pairs(out, sem, placed, staff, groups, st):
     for c in placed:
         for m in c.usable:
             by_day[m.day].append(m)
-    hard = not st.on("hardRulesToSoft")
-    gaps = {code: number(r.get("gap")) if hard else 0 for code, r in sem.rooms.items()}
+    gaps = {code: number(r.get("gap")) for code, r in sem.rooms.items()}
     longest = max(gaps.values(), default=0)
     for day in sorted(by_day):
         mine = sorted(by_day[day], key=lambda m: (m.start, m.end))
@@ -257,11 +254,10 @@ def _pairs(out, sem, placed, staff, groups, st):
                     for p in staff[a]:
                         if p in staff[b]:
                             out.add("C10", f"{p.label} is in {a.name} and {b.name} at once", (p.label,) + names, m, n)
-                if hard:
-                    for x, y in ((a, b), (b, a)):
-                        if not x.lecture and (same and y.lecture or x.linked and x.linked == y.name):
-                            out.add("C15", f"{x.name} overlaps {y.name}, {'a lecture of its course' if same and y.lecture else 'its linked section'}", (x.name, y.name), m, n)
-                            break
+                for x, y in ((a, b), (b, a)):
+                    if not x.lecture and (same and y.lecture or x.linked and x.linked == y.name):
+                        out.add("C15", f"{x.name} overlaps {y.name}, {'a lecture of its course' if same and y.lecture else 'its linked section'}", (x.name, y.name), m, n)
+                        break
                 if not same and st.blocks != "soft":
                     why = sorted(g[1] for g in member[a] & member[b] if _forbidden(groups[g][0], a, b, st))
                     if why:
@@ -413,8 +409,6 @@ def _named(placed, names):
 
 def _standard_rules(out, sem, placed, st):
     """C19 and C20."""
-    if st.on("hardRulesToSoft"):
-        return
     for i, r in enumerate(rows(sem.raw, "standardRules")):
         kind, policy, names = key(r.get("type")), key(r.get("blockPolicy")), set(words(r.get("elements")))
         rule = text(r.get("name")) or f"rule {i + 1}"
@@ -511,8 +505,6 @@ def _order_rules(out, sem, placed):
 
 def _fixed_times(out, sem, old_class, st):
     """C23."""
-    if st.on("unlockFixedTimes"):
-        return
     for c in sem.classes:
         was = old_class.get(c.uid)
         if not c.placed or was is None:
@@ -650,19 +642,18 @@ def check_exams(before, after, settings=None, unplaced=None, rules=None):
     for mine in by_date.values():
         for a, b in combinations(mine, 2):
             if exams_overlap(a, b):
-                _exam_pair(out, a, b, shared, st)
+                _exam_pair(out, a, b, shared)
         _teaching(out, sem, [e for e in mine if e.type == "midterm" or st.on("avoidTeaching", True)])
-    if not st.on("examSoftConflicts"):
-        days = defaultdict(list)
-        for e in placed:
-            for g in e.groups:
-                days[g, e.date_text if e.date is None else e.date].append(e)
-        for (g, _), mine in days.items():
-            if len(mine) > r["exams_per_group_per_day"]:
-                out.add("E7", f"group {g} has {len(mine)} exams on one date, at most {r['exams_per_group_per_day']}",
-                        [g] + [e.name for e in mine], day=mine[0].date_text, start=min((e.start for e in mine if e.ok), default=None),
-                        end=max((e.end for e in mine if e.ok), default=None), rooms=[x for e in mine for x in e.rooms])
-        _midterm_gap(out, placed, r["midterm_gap_days"])
+    days = defaultdict(list)
+    for e in placed:
+        for g in e.groups:
+            days[g, e.date_text if e.date is None else e.date].append(e)
+    for (g, _), mine in days.items():
+        if len(mine) > r["exams_per_group_per_day"]:
+            out.add("E7", f"group {g} has {len(mine)} exams on one date, at most {r['exams_per_group_per_day']}",
+                    [g] + [e.name for e in mine], day=mine[0].date_text, start=min((e.start for e in mine if e.ok), default=None),
+                    end=max((e.end for e in mine if e.ok), default=None), rooms=[x for e in mine for x in e.rooms])
+    _midterm_gap(out, placed, r["midterm_gap_days"])
     if before is not None:
         now, was = {e.uid: e for e in exams}, read_exams(Semester(before))
         if st.exam_type:
@@ -691,7 +682,7 @@ def _exam_place(out, sem, e, st):
         if n > 1:
             out.add("E1", f"{e.name}: room {room} is booked {n} times", (e.name, room), e, rooms=(room,))
     seats = sum(exam_seats(sem.rooms[x]) for x in set(e.rooms) if x in sem.rooms)
-    if not st.on("examAllowOverflow") and e.rooms:
+    if e.rooms:
         if num(e.raw.get("demand")) is None:
             out.add("E1", f"{e.name}: cannot read demand {e.raw.get('demand')!r}", (e.name,), e)
         elif seats < e.demand:
@@ -739,7 +730,7 @@ def _exam_staff(out, sem, e, st):
             out.add("E10", f"{p.label} proctors {e.name} {n} times", (e.name, p.label), e)
 
 
-def _exam_pair(out, a, b, shared, st):
+def _exam_pair(out, a, b, shared):
     """E3..E6 for two exams that overlap."""
     names = (a.name, b.name)
     for x in sorted(set(a.rooms) & set(b.rooms)):
@@ -749,12 +740,11 @@ def _exam_pair(out, a, b, shared, st):
             out.add("E4", f"{p.label} proctors {a.name} and {b.name} at once", (p.label,) + names, a, b)
     if a.course and a.course == b.course:
         out.add("E5", f"{a.name} and {b.name} are exams of one course, {a.course}", names, a, b)
-    if not st.on("examSoftConflicts"):
-        n = shared.get(frozenset(names), 0)
-        if n:
-            out.add("E6", f"{n} students have {a.name} and {b.name} at once", names, a, b)
-        for g in sorted(a.groups & b.groups):
-            out.add("E6", f"group {g} has {a.name} and {b.name} at once", names + (g,), a, b)
+    n = shared.get(frozenset(names), 0)
+    if n:
+        out.add("E6", f"{n} students have {a.name} and {b.name} at once", names, a, b)
+    for g in sorted(a.groups & b.groups):
+        out.add("E6", f"group {g} has {a.name} and {b.name} at once", names + (g,), a, b)
 
 
 def _midterm_gap(out, placed, gap):
@@ -803,7 +793,7 @@ def _teaching(out, sem, exams):
 
 def _grading(out, sem, e, st):
     """E11."""
-    if e.type != "final" or st.on("examSoftConflicts"):
+    if e.type != "final":
         return
     deadline = day_number(text(st.raw.get("gradingDeadline")) or dig(sem.raw, "modelInputs", "exam", "gradingDeadline"))
     least = number(e.raw.get("minGradingDays"))
@@ -1041,7 +1031,7 @@ def _exam_file(out, sem, sheets, st, r):
             if room not in seats:
                 out.add("X23", f"{name}: room {room} is not in the file", (name, room), rooms=(room,), **at)
         total, need = sum(seats.get(x, 0) for x in set(rooms)), number(x.get("students"))
-        if total < need and not st.on("examAllowOverflow"):
+        if total < need:
             out.add("X23", f"{name} needs {need} seats, its rooms have {total}", (name,), rooms=rooms, **at)
         if None not in (date, start):
             held.append((date, start, end, name, rooms, at["day"]))

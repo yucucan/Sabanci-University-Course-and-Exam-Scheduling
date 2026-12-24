@@ -81,6 +81,14 @@ class Exams(unittest.TestCase):
         # same_day is never less than 2 x next_day: 1.3 x 20 = 26
         self.assertAlmostEqual(exam_objective(self.s, {"next_day": 10})["costs"]["same_day"], 26)
 
+    def test_the_weight_of_a_wrong_room_type(self):
+        # D alone is in a room of another type: default, workbook, settings
+        self.assertEqual(exam_objective(self.s)["costs"]["wrong_type"], 1)
+        self.s["modelInputs"]["exam"]["tables"]["weights"] = [{"name": "wrong_type", "weight": 7}]
+        self.assertEqual(exam_objective(self.s)["costs"]["wrong_type"], 7)
+        self.assertAlmostEqual(exam_objective(self.s)["total"], 1018.085 + 6)
+        self.assertEqual(exam_objective(self.s, {"wrong_type": 0})["costs"]["wrong_type"], 0)
+
     def test_types(self):
         self.s["exams"][1]["type"] = "Midterm"  # B: only A-D (20) are now two exams of one kind on one day
         self.assertAlmostEqual(exam_objective(self.s)["terms"]["same_day"], 0.2)

@@ -309,7 +309,7 @@ def evaluate_courses(before, after, settings=None, rules=None):
             for a, b in combinations(mine, 2):
                 x, y = a.cls.code, b.cls.code
                 same_code += x != y and y not in needs.get(x, ()) and x not in needs.get(y, ()) and common_weeks(a.weeks, b.weeks)
-    blocks = sem.groups(Settings({"hardRulesToSoft": True}))  # academic blocks only
+    blocks = {g: v for g, v in sem.groups().items() if g[0] == "block"}  # not the groups from rules
     share = {text(k): number(v, 100) for k, v in mapping(sem.raw, "modelInputs", "course", "blockWeights").items()}
     soft = [(name, codes, share.get(name, 100)) for (_, name), (policy, codes) in blocks.items() if policy == "soft (weighted)"]
     soft += [(f"{a} / {b}", {a, b}, number(x.get("weight"), 100)) for x in rows(sem.raw, "modelInputs", "course", "clashWeights")

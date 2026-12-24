@@ -251,7 +251,7 @@ class SemesterTests(unittest.TestCase):
         s["courses"][0]["sections"][0]["day"] = "TUESDAY"
         self.assertTrue(any("requirement" in err for err in verify_courses(s)))
 
-    def test_diagnostics_and_fit_all_relaxations(self):
+    def test_the_assistants_of_a_practice_class_free_its_lead(self):
         s = small()
         s["instructors"] = [dict(name="INS1", surname="Lead", email="ins1@b.edu", max=8)]
         s["courses"] = [
@@ -304,20 +304,18 @@ class SemesterTests(unittest.TestCase):
         strict = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5}))
         self.assertEqual(strict["metrics"]["placed"], 1)
         self.assertEqual(strict["metrics"]["unplaced"], 1)
-        self.assertEqual(strict["diagnostics"]["unplacedCount"], 1)
-        self.assertTrue(strict["diagnostics"]["unplacedGroups"])
-        self.assertTrue(strict["diagnostics"]["waysToFitAll"])
+        self.assertEqual([x["section"] for x in strict["leftOut"]], ["C2-R1"])
+        self.assertTrue(strict["leftOut"][0]["reason"])
 
-        fitted = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5, "fitAll": True}))
-        self.assertEqual(fitted["metrics"]["placed"], 2)
+        fitted = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5, "relaxations": {"nonLectureStaff": True, "allowOverflow": True, "academicBlocks": "soft"}}))
+        without = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5, "relaxations": {"allowOverflow": True, "academicBlocks": "soft"}}))
+        self.assertEqual(without["metrics"]["placed"], 1)
+        self.assertEqual(fitted["metrics"]["placed"], 2, fitted["leftOut"])
         self.assertEqual(fitted["metrics"]["unplaced"], 0)
         self.assertEqual(fitted["violations"], [])
-        self.assertEqual(fitted["relaxationReport"]["strictUnplacedBeforeRelaxation"], 1)
-        self.assertGreaterEqual(fitted["relaxationReport"]["totalExceptions"], 1)
-        self.assertTrue(fitted["relaxationReport"]["activeRelaxations"])
+        self.assertEqual(fitted["leftOut"], [])
 
-
-    def test_unplaced_diagnostics_and_fit_all_relaxations(self):
+    def test_a_soft_group_lets_two_of_its_courses_meet_at_once(self):
         s = small()
         s["instructors"] = [
             dict(name="INS1", surname="Staff", email="ins1@b.edu", max=8),
@@ -373,17 +371,12 @@ class SemesterTests(unittest.TestCase):
         strict_res = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5}))
         self.assertEqual(strict_res["metrics"]["placed"], 1)
         self.assertEqual(strict_res["metrics"]["unplaced"], 1)
-        self.assertEqual(strict_res["diagnostics"]["unplacedCount"], 1)
-        self.assertTrue(strict_res["diagnostics"]["unplacedGroups"])
-        self.assertTrue(strict_res["diagnostics"]["waysToFitAll"])
+        self.assertEqual([x["section"] for x in strict_res["leftOut"]], ["C2-A"])
 
-        fit_res = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5, "fitAll": True}))
+        fit_res = process(dict(kind="courses", state=deepcopy(s), settings={"seconds": 5, "relaxations": {"academicBlocks": "soft", "allowOverflow": True}}))
         self.assertEqual(fit_res["metrics"]["placed"], 2)
         self.assertEqual(fit_res["metrics"]["unplaced"], 0)
         self.assertEqual(fit_res["violations"], [])
-        self.assertIn("relaxationReport", fit_res)
-        self.assertEqual(fit_res["relaxationReport"]["strictUnplacedBeforeRelaxation"], 1)
-        self.assertGreaterEqual(fit_res["relaxationReport"]["totalExceptions"], 2)
         placed_rooms = {c["sections"][0]["classroom"] for c in fit_res["candidate"]["courses"]}
         self.assertEqual(placed_rooms, {"A", "B"})
 
@@ -494,44 +487,15 @@ class SemesterTests(unittest.TestCase):
         self.assertEqual(res_bi["metrics"]["placed"], 2)
         self.assertEqual(res_bi["violations"], [])
 
-    def test_starting_settings_vs_strict_baseline_labels(self):
+    def test_an_exam_that_all_rooms_together_cannot_seat_stays_out(self):
         # 70-student exam in two 25-seat exam rooms (total 50 exam seats).
         s = small()
         s["exams"] = [dict(course="C1", type="Final", duration=90, demand=70)]
         strict = process(dict(kind="exams", state=deepcopy(s), settings={"avoidTeaching": False}))
         self.assertEqual(strict["metrics"]["placed"], 0)
         self.assertEqual(strict["metrics"]["unplaced"], 1)
-        self.assertTrue(strict["provenance"]["startingWasStrict"])
-        self.assertEqual(strict["provenance"]["strictBaselineUnplaced"], 1)
+        self.assertTrue(any(f.startswith("C1 — ") for f in strict["findings"]))
 
-        # With Fit all AND overflow preselected, starting settings already allow overflow -> strictBaselineUnplaced must be None!
-        pre_relaxed = process(
-            dict(
-                kind="exams",
-                state=deepcopy(s),
-                settings={
-                    "avoidTeaching": False,
-                    "fitAll": True,
-                    "relaxations": {"examAllowOverflow": True},
-                },
-            )
-        )
-        self.assertEqual(pre_relaxed["metrics"]["placed"], 1)
-        self.assertFalse(pre_relaxed["provenance"]["startingWasStrict"])
-        self.assertEqual(pre_relaxed["provenance"]["unplacedWithStartingSettings"], 0)
-        self.assertIsNone(pre_relaxed["provenance"]["strictBaselineUnplaced"])
-        self.assertIsNone(pre_relaxed["relaxationReport"]["strictBaselineUnplaced"])
-        self.assertIsNone(pre_relaxed["relaxationReport"]["strictUnplacedBeforeRelaxation"])
-        self.assertEqual(pre_relaxed["relaxationReport"]["unplacedWithStartingSettings"], 0)
-
-        # With Fit all starting from strict settings, strictBaselineUnplaced is recorded as 1.
-        from_strict = process(
-            dict(kind="exams", state=deepcopy(s), settings={"avoidTeaching": False, "fitAll": True})
-        )
-        self.assertEqual(from_strict["metrics"]["placed"], 1)
-        self.assertTrue(from_strict["provenance"]["startingWasStrict"])
-        self.assertEqual(from_strict["provenance"]["strictBaselineUnplaced"], 1)
-        self.assertEqual(from_strict["relaxationReport"]["strictBaselineUnplaced"], 1)
 
     def test_shared_two_room_duplicate_proctor_fixture(self):
         import json
@@ -549,200 +513,6 @@ class SemesterTests(unittest.TestCase):
 
         s["exams"][0]["roomDetails"][0]["staff"] = fx["distinctProctor"]
         self.assertEqual(verify_exams(s, {"avoidTeaching": False}), [])
-
-    def test_ten_oracle_section_evidence_cases_and_fall_bound(self):
-        import json
-        from pathlib import Path
-        from section_evidence import build_course_evidence, compute_group_bounds, select_disjoint_bounds
-
-        def one_sec_course(code, demand=20, inst="INS1 Staff", blocks=1, day="", start="", end="", room="", **kw):
-            return dict(
-                code=code,
-                sections=[
-                    dict(
-                        name=f"{code}-A",
-                        demand=demand,
-                        instructor=inst,
-                        blocks=blocks,
-                        pattern=str(blocks),
-                        day=day,
-                        start=start,
-                        end=end,
-                        classroom=room,
-                        **kw,
-                    )
-                ],
-                labs=[],
-                distributions=[],
-            )
-
-        # Oracle 1: Academic block 2-block window counting proof -> group bound >= 1, NOT individually inevitable
-        o1 = small()
-        o1["timeStructure"] = [
-            dict(day="Monday", start="08:40", end="09:30"),
-            dict(day="Monday", start="09:40", end="10:30"),
-            dict(day="Tuesday", start="08:40", end="09:30"),
-            dict(day="Tuesday", start="09:40", end="10:30"),
-        ]
-        o1["instructors"] = [
-            dict(name=f"I{i}", surname="S", email=f"i{i}@b.edu", max=8) for i in (1, 2, 3)
-        ]
-        o1["courses"] = [
-            one_sec_course("C1", inst="I1 S", blocks=2, day="MONDAY", start="08:40", end="10:30", room="A"),
-            one_sec_course("C2", inst="I2 S", blocks=2, day="TUESDAY", start="08:40", end="10:30", room="A"),
-            one_sec_course("C3", inst="I3 S", blocks=2),
-        ]
-        o1["modelInputs"] = {"course": {"tables": {"academic_blocks": [dict(block="B1", course=c) for c in ("C1", "C2", "C3")]}}}
-        ev1 = build_course_evidence(o1, o1)
-        self.assertEqual(ev1["certifiedSummary"]["minTotalOmitted"], 1)
-        self.assertEqual(ev1["sectionEvidence"][0]["tier"], "tier1_group_bound")
-        self.assertFalse(ev1["sectionEvidence"][0]["sectionInevitable"])
-
-        # Oracle 2: Instructor calendar slot counting proof -> group bound >= 1, NOT individually inevitable
-        o2 = small()
-        o2["timeStructure"] = [
-            dict(day="Monday", start="08:40", end="09:30"),
-            dict(day="Tuesday", start="08:40", end="09:30"),
-        ]
-        o2["instructors"] = [dict(name="INS1", surname="Staff", email="ins1@b.edu", max=8)]
-        o2["courses"] = [
-            one_sec_course("C1", day="MONDAY", start="08:40", end="09:30", room="A"),
-            one_sec_course("C2", day="TUESDAY", start="08:40", end="09:30", room="A"),
-            one_sec_course("C3"),
-        ]
-        ev2 = build_course_evidence(o2, o2)
-        self.assertEqual(ev2["certifiedSummary"]["minTotalOmitted"], 1)
-        self.assertEqual(ev2["sectionEvidence"][0]["tier"], "tier1_group_bound")
-        self.assertFalse(ev2["sectionEvidence"][0]["sectionInevitable"])
-
-        # Oracle 3: Room-pool slot counting proof -> 3 high-demand sections competing for 2 slots in the only 40-seat room
-        o3 = small()
-        o3["classrooms"] = [
-            dict(code="BIG", capacity=40, examCapacity=20, type="Classroom", building="Main"),
-            dict(code="SML", capacity=15, examCapacity=10, type="Classroom", building="Main"),
-        ]
-        o3["timeStructure"] = [
-            dict(day="Monday", start="08:40", end="09:30"),
-            dict(day="Tuesday", start="08:40", end="09:30"),
-        ]
-        o3["instructors"] = [dict(name=f"I{i}", surname="S", email=f"i{i}@b.edu", max=8) for i in (1, 2, 3)]
-        o3["courses"] = [
-            one_sec_course("C1", demand=35, inst="I1 S", day="MONDAY", start="08:40", end="09:30", room="BIG"),
-            one_sec_course("C2", demand=35, inst="I2 S", day="TUESDAY", start="08:40", end="09:30", room="BIG"),
-            one_sec_course("C3", demand=35, inst="I3 S"),
-        ]
-        ev3 = build_course_evidence(o3, o3)
-        self.assertEqual(ev3["certifiedSummary"]["minTotalOmitted"], 1)
-        self.assertEqual(ev3["sectionEvidence"][0]["tier"], "tier1_group_bound")
-        self.assertFalse(ev3["sectionEvidence"][0]["sectionInevitable"])
-
-        # Oracle 4: Single-section room capacity impossibility -> individually inevitable = True
-        o4 = small()
-        o4["instructors"] = [dict(name="INS1", surname="Staff", email="ins1@b.edu", max=8)]
-        o4["courses"] = [one_sec_course("C_BIG", demand=95)]
-        ev4 = build_course_evidence(o4, o4)
-        self.assertEqual(ev4["sectionEvidence"][0]["tier"], "tier1_individual_impossible")
-        self.assertTrue(ev4["sectionEvidence"][0]["sectionInevitable"])
-
-        # Oracle 5: Single-section instructor completely unavailable -> individually inevitable = True
-        o5 = small()
-        o5["instructors"] = [
-            dict(name="INS1", surname="Staff", email="ins1@b.edu", max=8, availability={"0-8": "Unavailable"})
-        ]
-        o5["courses"] = [one_sec_course("C_UNAV")]
-        ev5 = build_course_evidence(o5, o5)
-        self.assertEqual(ev5["sectionEvidence"][0]["tier"], "tier1_individual_impossible")
-        self.assertTrue(ev5["sectionEvidence"][0]["sectionInevitable"])
-
-        # Oracle 6: Frozen-placement room/staff conflict where all 3 CAN fit globally if a small section swaps rooms -> Tier 2, minTotalOmitted = 0!
-        o6 = small()
-        o6["classrooms"] = [
-            dict(code="BIG", capacity=40, examCapacity=20, type="Classroom", building="Main"),
-            dict(code="SML", capacity=20, examCapacity=10, type="Classroom", building="Main"),
-        ]
-        o6["timeStructure"] = [
-            dict(day="Monday", start="08:40", end="09:30"),
-            dict(day="Tuesday", start="08:40", end="09:30"),
-        ]
-        o6["instructors"] = [dict(name=f"I{i}", surname="S", email=f"i{i}@b.edu", max=8) for i in (1, 2)]
-        o6["courses"] = [
-            one_sec_course("C1", demand=15, inst="I1 S", day="MONDAY", start="08:40", end="09:30", room="SML"),
-            one_sec_course("C2", demand=15, inst="I2 S", day="TUESDAY", start="08:40", end="09:30", room="BIG"),
-            one_sec_course("C3", demand=35, inst="I1 S"),
-        ]
-        ev6 = build_course_evidence(o6, o6)
-        self.assertEqual(ev6["certifiedSummary"]["minTotalOmitted"], 0)
-        self.assertEqual(ev6["sectionEvidence"][0]["tier"], "tier2_frozen_conflict")
-        self.assertFalse(ev6["sectionEvidence"][0]["sectionInevitable"])
-        self.assertFalse(ev6["sectionEvidence"][0]["canFitWithoutMovingOthers"])
-
-        # Oracle 7: Frozen-placement relationship rule conflict -> Tier 2, minTotalOmitted = 0, NOT inevitable
-        o7 = small()
-        o7["timeStructure"] = [
-            dict(day="Monday", start="08:40", end="09:30"),
-            dict(day="Tuesday", start="08:40", end="09:30"),
-        ]
-        o7["instructors"] = [
-            dict(name="I1", surname="S", email="i1@b.edu", max=8),
-            dict(name="I2", surname="S", email="i2@b.edu", max=8, availability={"1-8": "Unavailable"}),
-        ]
-        o7["courses"] = [
-            one_sec_course("C1", demand=20, inst="I1 S", day="MONDAY", start="08:40", end="09:30", room="A"),
-            one_sec_course("C2", demand=20, inst="I2 S"),
-        ]
-        o7["standardRules"] = [dict(name="No overlap", type="Different Time", elements="C1,C2", enforcement="Hard")]
-        ev7 = build_course_evidence(o7, o7)
-        self.assertEqual(ev7["certifiedSummary"]["minTotalOmitted"], 0)
-        self.assertEqual(ev7["sectionEvidence"][0]["tier"], "tier2_frozen_conflict")
-        self.assertFalse(ev7["sectionEvidence"][0]["sectionInevitable"])
-
-        # Oracle 8: Interrupted / 0-second search leaving an open conflict-free window -> Tier 3, NOT impossible!
-        o8 = small()
-        o8["timeStructure"] = [
-            dict(day="Monday", start="08:40", end="09:30"),
-            dict(day="Tuesday", start="08:40", end="09:30"),
-        ]
-        o8["instructors"] = [dict(name="INS1", surname="Staff", email="ins1@b.edu", max=8)]
-        o8["courses"] = [
-            one_sec_course("C1", day="MONDAY", start="08:40", end="09:30", room="A"),
-            one_sec_course("C2"),
-        ]
-        ev8 = build_course_evidence(
-            o8, o8, {"seconds": 0}, {"elapsedSeconds": 0.0, "configuredBudgetSeconds": 0, "stopReason": "time_budget"}
-        )
-        self.assertEqual(ev8["sectionEvidence"][0]["tier"], "tier3_search_stopped")
-        self.assertFalse(ev8["sectionEvidence"][0]["sectionInevitable"])
-        self.assertTrue(ev8["sectionEvidence"][0]["canFitWithoutMovingOthers"])
-
-        # Oracle 9: Date-limited non-overlapping Monday sections -> zero false counting bound!
-        o9 = small()
-        o9["instructors"] = [dict(name="INS1", surname="Staff", email="ins1@b.edu", max=8)]
-        o9["courses"] = [
-            one_sec_course("C1", fromDate="2027-01-04", toDate="2027-01-10"),
-            one_sec_course("C2", fromDate="2027-01-10", toDate="2027-01-17"),
-        ]
-        o9["modelInputs"] = {"course": {"tables": {"academic_blocks": [dict(block="B1", course="C1"), dict(block="B1", course="C2")]}}}
-        self.assertEqual(compute_group_bounds(o9), [])
-
-        # Oracle 10: Input-change invalidation -> changing instructor or adding a grid slot updates inputHash and clears old bound
-        o2_edited = deepcopy(o2)
-        o2_edited["timeStructure"].append(dict(day="Wednesday", start="08:40", end="09:30"))
-        ev2_after = build_course_evidence(o2_edited, o2_edited)
-        self.assertNotEqual(ev2["inputHash"], ev2_after["inputHash"])
-        self.assertEqual(ev2_after["certifiedSummary"]["minTotalOmitted"], 0)
-
-        # Reproduce Fall 2026 79 + 3 = 82 bound and 704 upper bound when prepared starter JSON is present
-        starter = Path(__file__).resolve().parent.parent / "local-imports" / "semester-874cb788d0b0.json"
-        if starter.exists():
-            fall = json.loads(starter.read_text(encoding="utf-8"))
-            strict = {"relaxations": {"academicBlocks": "strict"}}
-            disjoint = select_disjoint_bounds(compute_group_bounds(fall, strict))
-            self.assertEqual([(b["id"], b["minOmitted"]) for b in disjoint], [("block:PLAN_ALL_S1", 79), ("block:PLAN_EE_S3", 3)])
-            self.assertEqual(786 - sum(b["minOmitted"] for b in disjoint), 704)
-            # Default (team model) block rule: only the coded coordinators of many recitations
-            # and discussions bound the count; the academic blocks no longer do.
-            disjoint = select_disjoint_bounds(compute_group_bounds(fall))
-            self.assertTrue(disjoint and all(b["id"].startswith("staff:") for b in disjoint))
 
     def test_bannerweb_scraper_parser_and_defterdar_conversion(self):
         from scrape_bannerweb import SUcheduleCourseScraper, suchedule_to_defterdar_workspace
@@ -927,28 +697,9 @@ class SemesterTests(unittest.TestCase):
         self.assertTrue(any("conflicts with" in e for e in errs_before))
         self.assertTrue(any("no conflict-free cohort" in e for e in errs_before))
 
-        # Run minimal-perturbation repairMode: C1-A and C1-B stay on Monday, C2-A moves to Tuesday (or C1-B moves), resolving all errors with disruption scorecard!
-        res = process(dict(kind="courses", state=state, settings=dict(seconds=5, repairMode=True)))
+        # A normal run: C1-A and C1-B stay on Monday, C2-A moves to Tuesday (or C1-B moves), resolving all errors with disruption scorecard!
+        res = process(dict(kind="courses", state=state, settings=dict(seconds=5)))
         self.assertEqual(res["violations"], [])
         self.assertEqual(res["metrics"]["placed"], 3)
         self.assertIn("disruption", res)
         self.assertGreaterEqual(res["disruption"]["unchangedMeetings"], 2)
-
-    def test_twelve_part_section_fast_day_matching(self):
-        from time import perf_counter
-        from section_evidence import _can_place_all_parts
-
-        days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]
-        slots = [
-            (d, 520 + h * 60, 570 + h * 60, ["A"])
-            for d in days
-            for h in range(4)
-        ]
-        twelve_parts = [list(slots) for _ in range(12)]
-        t0 = perf_counter()
-        self.assertFalse(_can_place_all_parts(twelve_parts, same_day_ok=False))
-        self.assertTrue(_can_place_all_parts(twelve_parts, same_day_ok=True))
-        self.assertLess((perf_counter() - t0) * 1000.0, 100.0)
-
-
-

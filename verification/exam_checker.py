@@ -69,8 +69,6 @@ class _Rules:
         self.most_load = _number(info.get("maxGradingLoad")) if own is None else own
         gap = _number((((state.get("modelInputs") or {}).get("university") or {}).get("rules") or {}).get("midterm_gap_days"))
         self.midterm_gap = 21 if gap is None else gap
-        if (settings.get("relaxations") or {}).get("examSoftConflicts"):
-            self.midterm_gap = 0
         self.classes = []
         emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}
         for course, kind, row in _active_sections(state):

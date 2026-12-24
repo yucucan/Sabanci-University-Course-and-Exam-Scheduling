@@ -50,6 +50,7 @@ function python(script: string, input: unknown, signal: AbortSignal): Promise<Re
       'HOME',
       'USERPROFILE',
       'TEAM_MODEL_ROOM_CLASSES',
+      'UNIVERSITY_CONFIG',
     ])
       if (process.env[k]) env[k] = process.env[k];
     const proc = spawn(interpreter(), [script], { signal, windowsHide: true, env });

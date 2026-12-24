@@ -558,7 +558,8 @@
         const first = isObj(u) && Array.isArray(u.days) ? DAYS.indexOf(u.days[0]) : 0;
         const place = isObj(u) && Array.isArray(u.days) ? u.days.map(day => (DAYS.includes(day) ? (DAYS.indexOf(day) - first + 7) % 7 : -1)) : [0];
         if (
-          !isObj(u) || !isObj(rules) ||
+          !isObj(u) || !isObj(rules) || !isObj(u.rules ?? {}) || u.rules === null ||
+          Object.keys(u).some(key => !['name', 'campus', 'days', 'rules'].includes(key)) ||
           ['name', 'campus'].some(key => u[key] !== undefined && (typeof u[key] !== 'string' || !u[key].trim())) ||
           (u.days !== undefined && !Array.isArray(u.days)) || !place.length || place.some((at, i) => at < 0 || (i && at <= place[i - 1])) ||
           Object.keys(rules).some(key => !['block_minutes', 'max_break_minutes', 'morning_until', 'short_break_minutes', 'exams_per_group_per_day', 'finals_days', 'midterm_gap_days'].includes(key)) ||

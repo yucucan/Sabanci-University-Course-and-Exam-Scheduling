@@ -345,7 +345,7 @@ def add_report(kind, result, original):
             + w["missed_class"] * metrics["shared students, midterm during a class"] / 100
             + w["grading"] * metrics["gradingDelayUnits"]
             + w["room"] * len(allocations)
-            + preference,
+            + w["wrong_type"] * preference,
             3,
         ),
     )
