@@ -1,6 +1,6 @@
 # How good the timetables are: audit of the scores
 
-Measured on December 23, 2026. The rules say what a timetable may not do; the **score** says which of the allowed ones is better. This page describes what the score counted, what was wrong with it, what each weight buys and costs, and which weights to use.
+Measured on December 23 and 24, 2026; every section says which. The rules say what a timetable may not do; the **score** says which of the allowed ones is better. This page describes what the score counted, what was wrong with it, what each weight buys and costs, and which weights to use.
 
 The numbers come from `verification/quality.py`, which reads the finished plan and shares no code with the planners. `verification/sweep.py` repeats the tables. In all runs below no rule was broken.
 
@@ -152,7 +152,41 @@ The other weights, one at a time at a fifth and at five times their value (rows 
 * **Half of the score is one thing.** Sections of one course at the same hour make up 47% of it, empty seats 23%, early labs 17%, labs before the lecture 11%, and requests of teachers 0.4%.
 * **`faculty_hour` counts nothing** in the terms at hand: no workbook lists faculty hours.
 
+### The same weights at five other universities
+
+Measured on December 24 with the final model: 90 course runs of 30 seconds and one thread at the five open invented universities, planned from nothing, one weight at a fifth or five times its value ([sweep-universities.json](../verification/results/sweep-universities.json)). No rule was broken and every class was placed. Sums over the five universities:
+
+| Setting | Early practice | Empty seats | Practice before lecture | Same code at once | Parallel lectures | Parallel practice |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| usual weights | 5 | 72,175 | 11 | 1,383 | 36 | 14 |
+| *noise: six runs that differ in nothing that counts* | 5 | 71,785 to 72,505 | 8 to 11 | 1,383 to 1,479 | 22 to 40 | 12 to 16 |
+| `morning_rec` ÷ 5 / × 5 | 13 / 4 | 72,041 / 72,455 | 14 / 16 | 1,404 / 1,501 | 35 / 22 | 10 / 16 |
+| `empty_seats` ÷ 5 / × 5 | 3 / 6 | 77,125 / 68,075 | 9 / 18 | 1,320 / 1,510 | 62 / 47 | 8 / 16 |
+| `order` ÷ 5 / × 5 | 6 / 5 | 72,045 / 72,525 | 20 / 7 | 1,447 / 1,335 | 42 / 53 | 10 / 10 |
+| **`samecode` ÷ 5** / × 5 | 3 / 7 | **67,835** / 75,821 | 11 / 19 | 1,384 / 1,327 | **5** / 67 | **3** / 7 |
+| `spread_lec` ÷ 5 / × 5 | 6 / 4 | 72,947 / 71,585 | 16 / 13 | 1,411 / 1,341 | 59 / 9 | 14 / 11 |
+| `spread_other` ÷ 5 / × 5 | 4 / 4 | 72,695 / 72,525 | 10 / 23 | 1,402 / 1,371 | 35 / 36 | 9 / 9 |
+
+* **No weight behaves badly:** each lowers its own aim when it goes up, and none left a class out.
+* **One cost rules the rest.** `samecode` is 64% of the cost there and empty seats 34%; all other aims together are 2%. Five times more of it lowers it by 4% and makes every other aim but one worse.
+* **`samecode` 0.2 instead of 1 is worth deciding on.** Repeated on ten more invented terms ([file](evidence/results/samecode-universities.json)) and on two real ones with 120 seconds each ([Fall 2025](evidence/results/samecode-202501.json), [Fall 2026](evidence/results/samecode-202601.json); one run each):
+
+| | 15 invented terms, `samecode` 1 | 0.2 | Fall 2025, 1 | 0.2 | Fall 2026, 1 | 0.2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Same code at once | 3,980 | 4,127 | 429 | 459 | 472 | 552 |
+| Empty seats | 211,337 | 200,153 | 31,026 | 31,009 | 28,926 | 29,052 |
+| Parallel lectures | 137 | 19 | 268 | 262 | 271 | 264 |
+| Practice before the lecture | 43 | 36 | 170 | 115 | 190 | 86 |
+| Classes moved from the published time | | | 78 | 57 | 63 | 47 |
+
+  The gain: fewer empty seats in all 15 invented terms, fewer parallel lectures in 14, fewer moved classes in both real ones. The price: 4% more same-code clashes in the invented terms, 7% and 17% more in the real ones. At the old prices both are about equal in total on the invented terms (6,236 and 6,192), so this is a choice, not a repair. **The default is not changed.** Courses that students really take together belong in a group or a clash weight, which this does not touch.
+* **`instructor_pref` could not be tested here:** the invented universities have no requests of teachers. The recommendation of 3 above rests on one invented and one real term.
+
+**Exams** at the same universities, 115 runs ([sweep-university-exams.json](../verification/results/sweep-university-exams.json)): all exams placed, no rule broken, and 12 of the 22 changed settings gave plans with exactly the same scores as the usual one. Only the choice between same day and next day, and between few rooms and few empty seats, reacts (`room` ÷ 5 or `empty_seats` × 5: 26% fewer empty seats for 10% more rooms). The recommended exam weights stay.
+
 ### What the time allows
+
+This part and the search settings below were measured before the last fixes of the model.
 
 The score of a large term is not proven to be the best. Where the published timetable is cheap to keep, the solver finishes (13 of 25 runs on the invented term, in 64 to 105 seconds). When the usual cost of moving is taken away, or the weights for order, same course or spreading change, it does not finish in 120 seconds and gives back the timetable it started from. On the real term only runs with `instructor_pref` of 1 or more finished. So **a weight whose row is missing above may still matter with more time**; the 120-second sweep cannot tell.
 
@@ -181,22 +215,24 @@ More time for the search gives timetables that are about 2% cheaper, but no run 
 | The slowest of all 389 exam plans | 296 exams | 49 s |
 | Measuring a finished plan | 296 exams, 4,700 students | under 1 s |
 
-How course runs with the team model grow (8 threads; the gap is how far the score may still be from the best possible):
+How course runs with the optimization model grow (December 24, final model, one thread; [benchmark.json](../verification/results/benchmark.json)). The gap is how far the score may still be from the best possible; near 100% it says nothing useful.
 
-| Sections | Time set | Score | Gap | Memory |
-| ---: | ---: | ---: | ---: | ---: |
-| 22 to 54, invented | 60 s | proven best in under 1 s | 0% | 0.2 GB |
-| 102 and 113, invented | 60 s | | 18% | 1.3 GB |
-| 192 and 206, invented | 60 s | | 73% | 1.1 GB |
-| 395 and 402, invented | 60 s | | 93 to 95% | 4.1 GB |
-| 788 and 809, invented, no timetable to start from | 60 s | no timetable found | | |
-| 975, BannerWeb Fall 2026 | 60 s | 3,762 | not known | 4.9 GB |
-| 975, BannerWeb Fall 2026 | 150 s | 1,407 | 2.4% | |
-| 975, BannerWeb Fall 2026 | 300 s | 1,392 | 1.7% | |
+| Classes | Time set | Score | Gap | Memory | Variables |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 22 and 30, invented | 60 s | 8 and 13 | 0%, after 1 and 3 s | 0.1 GB | 5,000 |
+| 51 and 54, invented | 60 s | 29 and 26 | 0%, after 10 and 45 s | 0.2 GB | 10,000 to 13,000 |
+| 102 and 113, invented | 60 s | 37 and 40 | 23% and 20% | 0.3 GB | 24,000 to 34,000 |
+| 192 and 206, invented | 60 s | 242 and 296 | 97% and 98% | 0.4 GB | 65,000 |
+| 395 and 402, invented | 60 s | 1,220 and 1,259 | not known | 0.4 GB | 130,000 |
+| 788 and 809, invented | 60 s | 5,586 and 6,391 | not known | 0.5 GB | 250,000 to 280,000 |
+| 975, Fall 2026 as published | 60 s | 2,222 | not known | 0.8 GB | 680,000 |
+| 975, Fall 2026 as published | 150 s | 1,695 | not known | 0.9 GB | 680,000 |
+| 975, Fall 2026 as published | 300 s | 1,439 | not known | 0.9 GB | 680,000 |
 
-* **Give a full term 150 seconds or more.** In 60 seconds the solver only hands back its starting timetable.
-* **A published timetable matters more than size.** 975 sections with one come within 2.4% in 150 seconds. 400 sections without one are far from settled after 60, and 800 find nothing.
-* **Memory is the limit on size:** about 5 GB for a full term.
+* **The bottleneck is the first stage's search**, not reading or writing: 86 to 99% of a run is spent in the solver.
+* **Give a full term five minutes.** The score still falls by 15% between 150 and 300 seconds, and nothing says that it stops there.
+* **Up to about 50 classes the best timetable is proven** within a minute. From 200 on the bound says nothing useful.
+* **Memory is no limit any more:** under 1 GB for a full term.
 
 Exam plans end by themselves when 200 attempts in a row find nothing better, well inside the two minutes a run may take. The new weights take longer than the old ones because there is more to improve. The course table comes from `verification/benchmark.py`; all 83 past terms are in [PAST_TERMS_CHECK.md](./PAST_TERMS_CHECK.md).
 

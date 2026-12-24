@@ -56,7 +56,7 @@ def varied(old, new):
 
 
 def past(old, new):
-    count = lambda d: (sum(t["placed"] for t in d["terms"]), sum(t["violations"] for t in d["terms"]))
+    count = lambda d: (sum(t["placed"] for t in d["terms"]), sum(t["violations"] + t.get("independentViolations", 0) for t in d["terms"]))
     (a, x), (b, y) = count(old), count(new)
     yield "classes placed (depends on the computer)", a, b, None
     yield "violations", x, y, not y

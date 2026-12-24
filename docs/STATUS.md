@@ -1,6 +1,6 @@
 # Status
 
-Work plan: baseline, independent checker, synthetic instances, HiGHS port, simplification, tests, website tests, quality, review, evidence. One stacked pull request per phase; nothing is merged.
+Work plan: baseline, independent checker, synthetic instances, HiGHS port, simplification, tests, website tests, quality, review, evidence. One stacked pull request per phase.
 
 | Phase | Branch | State |
 | --- | --- | --- |
@@ -15,9 +15,11 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 4 again | `claude/zen-clarke-4mppoj-r4` | done |
 | 5 again | `claude/zen-clarke-4mppoj-r5` | done |
 | 6 again | `claude/zen-clarke-4mppoj-r6` | done |
-| 7 Quality and performance | `claude/zen-clarke-4mppoj-r7` | scripts done, final runs open |
-| 8 Review | `claude/zen-clarke-4mppoj-r8` | findings fixed |
-| 9 Evidence | `claude/zen-clarke-4mppoj-r9` | next |
+| 7 Quality and performance | `claude/zen-clarke-4mppoj-r7` | done, measured again on r9 |
+| 8 Review | `claude/zen-clarke-4mppoj-r8` | three passes, nothing blocking left |
+| 9 Evidence | `claude/zen-clarke-4mppoj-r9` | results in; planted faults and coverage running |
+
+The pull requests 18 to 29 were merged into each other's branches, not into `main`, which has only #17 and still runs on Gurobi. Pull request 30 (`claude/zen-clarke-4mppoj-r9`) brings everything to `main`.
 
 ## Baseline (commit e3eef54)
 
@@ -28,7 +30,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 ## Known failures
 
 * None in the tests.
-* On medium terms (instances 101 to 112, 50 to 110 classes) HiGHS finds a worse timetable in 8 to 10 seconds than Gurobi did in 11 on another computer; on the larger ones (113 to 119) a better one. To be worked on in Phase 7.
+* On medium terms (instances 101 to 112, 50 to 110 classes) HiGHS finds a worse timetable in 8 to 10 seconds than Gurobi did in 11 on another computer; on the larger ones (113 to 119) a better one. More time helps; see [SCORING_REPORT.md](SCORING_REPORT.md).
 
 ## Independent checker
 
@@ -54,7 +56,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * The course model has 15% (Sabancı terms) to 92% (terms with many lectures of one subject) fewer variables, and the file is 111 lines shorter. Same meaning: of 400 random instances the same 219 have no timetable, and the other 181 have the same proven optimum and the same number of classes left out ([before](evidence/results/optimum-before.json), [after](evidence/results/optimum-after.json)). Sizes: [before](evidence/results/model-size-before.json), [after](evidence/results/model-size-after.json).
 * It is not a better planner for that: on 20 medium terms with 3 seeds each, 10 seconds, the score is 0.7% higher with a 95% interval from 4.0% lower to 5.6% higher ([ab-simplified.json](evidence/results/ab-simplified.json)), so no difference can be shown. The model is built 1.2 to 11 times faster.
 * The five open universities: [50 of 50 terms](evidence/results/universities-open.json) as they should be. The two held out, first run after the model was final and nothing tuned: [20 of 20](evidence/results/universities-held-out.json) at a third of the size, [6 of 6](evidence/results/universities-held-out-full.json) at full size. Courses and exams, judged by the independent checker.
-* All 83 past terms with HiGHS: no broken rule, 43,530 of 45,890 classes placed, four fewer than with Gurobi ([PAST_TERMS_CHECK.md](PAST_TERMS_CHECK.md)).
+* All 83 past terms with HiGHS: no broken rule, 43,532 of 45,890 classes placed, two fewer than with Gurobi ([PAST_TERMS_CHECK.md](PAST_TERMS_CHECK.md)).
 * Found on the way, each with a test: travel time between campuses was checked but not planned; a rule for labs was applied to discussions; a backup with impossible university numbers was accepted.
 
 ## Tests of the model and backend (first pass)
@@ -110,8 +112,10 @@ Three agents that had written none of the code tried to prove the solver, the ba
 
 A second review looked only at those fixes. It found two serious faults and eight smaller ones, all fixed with tests: a semester with classes of different dates was called impossible when no rooms fitted one timetable, and with `teamLectures` two half-term lectures at one hour allowed a person two real ones. Its generator is now `verification/varied_semesters.py`: every timetable of semesters with two meetings a class, travel, equipment, breaks and classes that must be left out.
 
-Known and left: merged cells of a workbook are reported only through the classes that then have no instructor; D23 and D29 wait for the owner; where one class follows another in the middle of a week, the model asks for lecture before lab although they may share no week.
+A third pass found nothing blocking. The last faults were found by wider random semesters and fixed with tests (commit `4c4adef`): too many classes left out where classes of different dates fit no common rooms, seats asked for groups of the Rules page (D30), a linked practice class that counted as a choice, and a clash weight that missed cross-listed lectures.
+
+Known and left: merged cells of a workbook are reported only through the classes that then have no instructor; D23, D29, D30 and D31 wait for the owner; where one class follows another in the middle of a week, the model asks for lecture before lab although they may share no week; a cost can be reported too low in one rare case ([evidence, Limitations](evidence/README.md)).
 
 ## Next step
 
-Measure everything again with the final model: planted faults, branch coverage, synthetic terms, universities, past terms, baselines and weights. Then `docs/evidence/README.md`.
+All results are in `docs/evidence/README.md` except three, which are being made: the planted faults of the course model, branch coverage, and the past terms once more with the independent checker as a second judge (until now the older checker judged them). Then all suites and the browser tests, and pull request 30 is ready to merge.

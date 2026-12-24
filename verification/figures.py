@@ -5,7 +5,6 @@ the tables beside the figures in docs/evidence/README.md show the same values.""
 
 import json
 import os
-from collections import defaultdict
 from html import escape
 from statistics import mean
 
@@ -75,41 +74,9 @@ def baselines(kind, name, title, planners):
     picture(name, 760, height, title, "Cost per " + ("class" if kind == "courses" else "exam") + ", lower is better. What was left out is not in the cost.", body)
 
 
-def trade_offs():
-    """What each weight buys: change of its own term against the change of all the others, at the usual prices."""
-    data = read("sweep-universities.json")
-    usual = defaultdict(dict)
-    for r in data["rows"]:
-        usual[r["name"]][r["source"]] = r
-    price, alias = data["usual"], {"room": "room_change", "fac": "faculty_hour", "morning": "morning_rec", "pref": "instructor_pref", "empty": "empty_seats"}
-    points = []
-    for name, by in usual.items():
-        if not name.endswith(" high"):
-            continue
-        weight = name.rsplit(" ", 1)[0]
-        own = next((k for k in by[next(iter(by))]["terms"] if alias.get(k, k) == weight), None)
-        less, more = [], []
-        for source, r in by.items():
-            base = usual["usual"][source]["terms"]
-            cost = lambda terms, keys: sum((terms[k] or 0) * price.get(alias.get(k, k), 0) for k in keys)
-            others = [k for k in base if k != own]
-            less.append(cost(base, [own]) - cost(r["terms"], [own]))
-            more.append(cost(r["terms"], others) - cost(base, others))
-        points.append((weight, mean(less), mean(more)))
-    lo_x, hi_x, lo_y, hi_y = min(0, *(p[1] for p in points)), max(p[1] for p in points) * 1.15, min(0, *(p[2] for p in points)), max(p[2] for p in points) * 1.1
-    X, Y = lambda v: 70 + 600 * (v - lo_x) / (hi_x - lo_x), lambda v: 380 - 290 * (v - lo_y) / (hi_y - lo_y)
-    body = [f'<line x1="{X(0):.1f}" x2="{X(0):.1f}" y1="90" y2="380" stroke="{GRID}"/>', f'<line x1="70" x2="670" y1="{Y(0):.1f}" y2="{Y(0):.1f}" stroke="{GRID}"/>',
-            f'<line x1="{X(max(lo_x, lo_y)):.1f}" y1="{Y(max(lo_x, lo_y)):.1f}" x2="{X(min(hi_x, hi_y)):.1f}" y2="{Y(min(hi_x, hi_y)):.1f}" stroke="{SOFT}" stroke-width="1.5" stroke-dasharray="6 4"/>',
-            text(670, 405, "saved on the aim itself", 12, SOFT, "end"), text(20, 80, "paid on all other aims")]
-    for weight, a, b in points:
-        body += [f'<circle cx="{X(a):.1f}" cy="{Y(b):.1f}" r="5" fill="{SERIES[0]}" stroke="#fff" stroke-width="2"/>', text(X(a) + 9, Y(b) + 4, weight, 11, INK)]
-    picture("weights.svg", 760, 420, "What a weight five times higher buys and costs", "Mean of five invented universities, both at the usual prices. Above the dashed line it costs more than it saves.", body)
-
-
 def main():
     baselines("courses", "baselines-courses.svg", "Course timetables planned from nothing", dict(greedy="Greedy", builtin="Built-in search", team="Optimization model"))
     baselines("exams", "baselines-exams.svg", "Exam plans", dict(greedy="Greedy", search="Exam planner"))
-    trade_offs()
 
 
 if __name__ == "__main__":

@@ -93,7 +93,7 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
     _order_rules(out, sem, placed)
     if old:
         _fixed_times(out, sem, old_class, st)
-        _untouched(out, "C25", before, after, ("sections", "labs"), {"day", "start", "end", "classroom"}, set())
+        _untouched(out, "C25", before, after, ("sections", "labs"), {"day", "start", "end", "classroom"}, set(), lambda row: _input_length(old, row, num_rules))
     if unplaced is not None:
         _reported(out, "C26", "class", [c.name for c in sem.classes], [c.name for c in sem.classes if not c.placed], unplaced)
     return out.in_order()
@@ -109,6 +109,12 @@ def _blocks(sem, m, r):
     if None in (m.start, m.end) or m.end <= m.start:
         return None
     return max(1, math.floor(Fraction(m.end - m.start + r["max_break_minutes"]) / Fraction(r["block_minutes"]) + Fraction(1, 2)))
+
+
+def _input_length(sem, row, r):
+    """The number of blocks that C2 derives from a meeting's row without `blocks`, else None."""
+    day, start, end = weekday(row.get("day")), minutes(row.get("start")), minutes(row.get("end"))
+    return _blocks(sem, SimpleNamespace(day=day, start=start, end=end, blocks=None, ok=None not in (day, start, end) and start < end), r)
 
 
 def _places(out, sem, old, placed, old_class, st, r):
@@ -547,8 +553,9 @@ def _plain(x):
     return x
 
 
-def _untouched(out, rule, before, after, placed_tables, class_fields, exam_fields):
-    """Report every changed, removed or added value apart from the placement fields."""
+def _untouched(out, rule, before, after, placed_tables, class_fields, exam_fields, length=None):
+    """Report every changed, removed or added value apart from the placement fields.
+    length: for the row of a meeting in the input, the number that may be filled in where `blocks` is blank (C25)."""
     def add(path, message):
         out.add(rule, f"{' / '.join(path)}: {message}", path)
 
@@ -575,6 +582,9 @@ def _untouched(out, rule, before, after, placed_tables, class_fields, exam_field
                     add(path, f"had {len(a) + 1} meeting(s), has {len(b) + 1}")
                 for i, (x, y) in enumerate(zip(a, b)):
                     value(x, y, path + (f"meeting {i + 2}",), k)
+            elif k == "blocks" and length and table in ("sections", "labs", "additionalMeetings") and text(old.get(k)) == "" \
+                    and num(new.get(k), None) is not None and num(new.get(k), None) == length(old):
+                continue
             elif k not in free(table):
                 value(old.get(k), new.get(k), path + (str(k),), k)
 

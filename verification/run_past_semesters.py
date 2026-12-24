@@ -1,4 +1,4 @@
-"""Re-plan every archived semester with the team model and judge it with the independent checker.
+"""Re-plan every archived semester with the team model and judge it with both checkers (feasibility_checker.py and independent/).
 
     .venv/Scripts/python verification/run_past_semesters.py [--jobs 2] [--seconds 150] [--only 2026]
 
@@ -22,13 +22,14 @@ ARCHIVE = os.path.join(HERE, "..", "local-imports", "past-semesters", "defterdar
 
 def one_term(path, seconds, threads, strict=False, site=False):
     """Runs in its own process: solve, check, print one JSON line."""
-    sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
+    sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model"), os.path.join(HERE, "..")]
     import contextlib
     import io
 
     import comet_sighted as M
     from collections import Counter
     from feasibility_checker import check_workspace
+    from independent.checker import check_courses
     from run_job import process
     from synthetic import SITE
 
@@ -40,17 +41,19 @@ def one_term(path, seconds, threads, strict=False, site=False):
         record["publishedClashes"] = len(check_workspace(before, before))
         t0 = time.monotonic()
         try:
-            result = process(dict(kind="courses", state=json.loads(json.dumps(before)), settings=dict(SITE if site else {}, engine="team", seconds=seconds, leaveOut=not strict)))
+            settings = dict(SITE if site else {}, engine="team", seconds=seconds, leaveOut=not strict)
+            result = process(dict(kind="courses", state=json.loads(json.dumps(before)), settings=dict(settings)))
         except Exception as exc:
             record.update(error=f"{type(exc).__name__}: {exc}"[:600], seconds=round(time.monotonic() - t0, 1))
             return record
         record["seconds"] = round(time.monotonic() - t0, 1)
         broken = check_workspace(before, result["candidate"], claimed=result["metrics"], site_settings=site)
+        independent = check_courses(before, result["candidate"], settings, engine="team")
     m, team = result["metrics"], result["teamModel"]
     record.update(
         solver=team["solver"], sections=m["sections"], placed=m["placed"], violations=len(broken),
         violationKinds=dict(Counter(v.code for v in broken)), examples=broken[:5],
-        websiteViolations=m["hardViolations"], objective=team["objective"], gap=team["gap"],
+        websiteViolations=m["hardViolations"], independentViolations=len(independent), independentExamples=[str(x)[:200] for x in independent[:5]], objective=team["objective"], gap=team["gap"],
         keptFromBuiltin=len(team["keptFromBuiltin"]), leftOut=[f"{x['section']}: {x['reason']}" for x in team["leftOut"]][:30],
         modelErrors=team["modelErrors"][:5],
     )
@@ -99,7 +102,7 @@ def main():
         with open(a.out, "w", encoding="utf-8") as f:
             json.dump(dict(made, leaveOut=not a.strict, siteSettings=a.site, seconds=a.seconds, threads=a.threads, jobs=a.jobs,
                            terms=[done[k] for k in sorted(done)]), f, ensure_ascii=False, indent=1)
-        print(term, r.get("error") or f"{r['placed']}/{r['sections']} violations {r['violations']} (site {r['websiteViolations']}) "
+        print(term, r.get("error") or f"{r['placed']}/{r['sections']} violations {r['violations']} (site {r['websiteViolations']}, independent {r['independentViolations']}) "
               f"obj {r['objective']} gap {r['gap']} {r['seconds']} s {r['solver']}", flush=True)
 
     with ThreadPoolExecutor(1) as one, ThreadPoolExecutor(max(1, a.jobs - 1)) as others:
@@ -107,7 +110,7 @@ def main():
             pass
     rows = list(done.values())
     good = [r for r in rows if "error" not in r]
-    print(f"\n{len(rows)} terms, {len(rows) - len(good)} failed runs, {sum(r['violations'] for r in good)} violations, "
+    print(f"\n{len(rows)} terms, {len(rows) - len(good)} failed runs, {sum(r['violations'] for r in good)} violations ({sum(r['independentViolations'] for r in good)} independent), "
           f"{sum(r['placed'] for r in good)}/{sum(r['sections'] for r in good)} sections placed")
 
 

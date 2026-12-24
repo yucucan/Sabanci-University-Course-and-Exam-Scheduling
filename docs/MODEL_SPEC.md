@@ -74,7 +74,7 @@ Sets: classes *s* ∈ S, meetings (s, k), allowed starts A(s,k) of (day d, slot 
 | C22 | For courses in `order_required` and not in `order_exceptions`: each practice class (a recitation, a lab, or a kind of the university's own) starts after every placed lecture of the course has finished one meeting that week (the same week as in C21). Not for two classes that cannot meet in any week, such as a lab of the first half of the term and a lecture of the second. Not for a discussion: a practice class with `activityType` or `sourceType` "Discussion" (an import stores "Recitation" and `sourceType` "discussion"). *Planned by the optimization model only.* | start(p) ≤ done(l) | C |
 | C23 | A meeting with `fixedTime` that had a day in the input keeps day, start and end if its class is placed; with `freezeTimes` every meeting that had a day does. | variable absent | U |
 | C24 | On each date of a dated class at least one of its weekly days must occur: a meeting's weekday must fall between `fromDate` and `toDate` (and in an anchored week). | variable absent | U |
-| C25 | The input is untouched apart from the placement: same courses, classes, staff, demands and rooms. | n/a | U |
+| C25 | The input is untouched apart from the placement: same courses, classes, staff, demands and rooms. One addition is allowed: a meeting whose `blocks` is blank in the input may get the length that C2 derives for it from the input; a wrong length, or another length where one was given, breaks the rule. | n/a | U |
 | C26 | Each class is either placed or reported as unplaced with a reason; counts agree. | n/a | U |
 
 ## 3. Exam plan: hard rules

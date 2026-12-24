@@ -690,6 +690,36 @@ class CourseRules(Case):
         self.one(after(lambda s, c: c[0]["additionalMeetings"].append(place("Tue 08:40-09:30 R1"))), "C25", ("P 1", "P 1-1"))
         self.one(after(lambda s, c: c[0].update(staffPolicy="Coordinator Only")), "C25", ("P 1", "P 1-1", "staffPolicy"))
 
+    def test_C25_blank_length(self):
+        """A blank `blocks` may get the length that C2 derives from the input, and no other."""
+        def filled(when, old, new, more=False, to=None, check=check_courses):
+            """One meeting (the second one with more=True) at `when` in the input and at `to` in the result."""
+            def make(at, n):
+                row = {**place(at), "blocks": n}
+                return semester(course("P 1", {**cls("P 1-1", "Fri 08:40-09:30 R1"), **({"additionalMeetings": [row]} if more else row)}))
+            return check(make(when, old), make(to or when, new))
+        two = "Mon 08:40-10:30 R1"
+        for more in (False, True):
+            where = ("P 1", "P 1-1") + (("meeting 2",) if more else ()) + ("blocks",)
+            for blank in ("", None):
+                self.none(filled(two, blank, 2, more))
+                self.none(filled(two, blank, blank, more))
+                self.none(filled(two, blank, 2, more, to="Tue 09:40-11:30 R2"))  # it also moved
+                for wrong in (1, 3, 0, "x"):
+                    self.one(filled(two, blank, wrong, more), "C25", where)
+            self.one(filled(two, 2, 3, more), "C25", where)  # another length than the one that was given
+            self.one(filled(two, 3, 2, more), "C25", where)  # also when the new one is what C2 finds
+            self.one(filled(two, 2, "", more), "C25", where)
+        # off the grid the length in hours counts: 08:00-09:50 is 110 minutes, 120 / 60 = 2
+        off = "Mon 08:00-09:50 R1"
+        self.none(filled(off, "", 2, to=two))
+        self.one(filled(off, "", 1, to=two), "C25")
+        # neither times nor a length: nothing can be derived, so nothing may be filled in
+        self.one(filled("", "", 2, to=two), "C25")
+        self.none(filled("", "", "", to=two))
+        # a run for exams adds no lengths
+        self.one(filled(two, "", 2, check=check_exams), "E13")
+
     def test_C25_allowed(self):
         before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
         after = copy.deepcopy(before)
