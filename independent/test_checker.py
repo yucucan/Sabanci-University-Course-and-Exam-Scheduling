@@ -449,6 +449,18 @@ class CourseRules(Case):
         late["courses"][1]["sections"][0].update(scheduleType="Biweekly", weekAnchor="2026-10-05")
         self.none(check_courses(None, late))
 
+    def test_C21_halves_of_a_term(self):
+        """P, which must come first, is held in the second half, Q in the first; they change in the week of Mon 16 November 2026."""
+        def halves(q_ends, p_begins):
+            s = self.order("Fri 08:40-09:30 R1", "Mon 08:40-09:30 R2")
+            s["courses"][0]["sections"][0].update(fromDate=p_begins, toDate="2027-01-08")
+            s["courses"][1]["sections"][0].update(fromDate="2026-09-28", toDate=q_ends)
+            return check_courses(None, s)
+        self.none(halves("2026-11-18", "2026-11-19"))  # Wednesday and Thursday: no day in common
+        self.one(halves("2026-11-19", "2026-11-19"), "C21", ("O", "P 1-1", "Q 1-1"))  # Thursday, though neither meets on it
+        self.none(halves("2026-11-13", "2026-11-16"))  # they change at a weekend
+        self.one(halves("", "2026-11-19"), "C21")  # Q has no end
+
     def lecture_first(self, when, kind="Recitation", **tables):
         """Two lectures end their first meetings on Mon 09:30 and Tue 09:30."""
         return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Thu 08:40-09:30 R1"), cls("P 1-2", "Tue 08:40-09:30 R1"),
@@ -914,7 +926,9 @@ class Export(Case):
             course("BİO 2", cls("BİO 2-1", "Mon 08:40-09:30 Ğ1", "Ann A"), cls("BİO 2-2", "", "Ann A", demand=12), labs=[cls("BİO 2-L", "Fri 08:40-09:30 R1", "")]),
             course("OFF 1", cls("OFF 1-1", "Mon 08:40-09:30 R1"), scheduleStatus="Off"),
             exams=[exam("MAT 1", f"{MON} 09:00-11:00 R1 Ğ1", demand=45), exam("BİO 2", f"{MON} 10:00-11:30 R2", duration=90), exam("BİO 2", f"{TUE} 09:00-11:00 R2"),
-                   exam("LAW 3"), exam("MAT 1", f"{MON} 09:00-11:00 R1", type="Midterm")])
+                   exam("LAW 3"), exam("MAT 1", f"{MON} 13:00-15:00 R1 Ğ1", type="Midterm", number=1, demand=40),
+                   exam("BİO 2", f"{TUE} 13:00-14:30 R2", type="Midterm", number=1, duration=90), exam("MAT 1", type="Midterm", number=2, demand=40)],
+            examWindows=[{"type": "Midterm", "date": d, "start": "08:40", "end": "21:00"} for d in (MON, TUE, "2027-01-25")])
         self.s["classrooms"].append({"code": "Ğ1", "capacity": 20, "examCapacity": 15})
         self.s["instructors"].append({"name": "Çağrı", "surname": "Öz", "email": "c@x.invalid"})
         self.c = {
@@ -932,7 +946,10 @@ class Export(Case):
             "exams": [("exam", "students", "hours", "teaching_assistants"), ("MAT 1", 45, 2, 0), ("BİO 2", 10, 1.5, 0), ("BİO 2 / 2", 10, 2, 0), ("LAW 3", 10, 2, 0)],
             "exam_slots": [("date", "weekday", "start"), (MON, "Mon", "09:00"), (MON, "Mon", "10:00"), (TUE, "Tue", "09:00")],
             "exam_rooms": [("room", "capacity"), ("R1", 30), ("R2", 30), ("R3", 30), ("Ğ1", 15)],
-            "model_schedule": [("exam", "date", "start", "rooms", "students"), ("MAT 1", MON, "09:00", "Ğ1, R1", 45), ("BİO 2", MON, "10:00", "R2", 10), ("BİO 2 / 2", TUE, "09:00", "R2", 10)]}
+            "model_schedule": [("exam", "date", "start", "rooms", "students"), ("MAT 1", MON, "09:00", "Ğ1, R1", 45), ("BİO 2", MON, "10:00", "R2", 10), ("BİO 2 / 2", TUE, "09:00", "R2", 10)],
+            "midterms": [("exam", "number", "students", "hours", "teaching_assistants"), ("MAT 1", 1, 40, 2, 0), ("BİO 2", 1, 10, 1.5, 0), ("MAT 1", 2, 40, 2, 0)],
+            "midterm_slots": [("date", "start", "end")] + [(d, "08:40", "21:00") for d in (MON, TUE, "2027-01-25")],
+            "midterm_schedule": [("exam", "number", "date", "start", "rooms", "students"), ("MAT 1", 1, MON, "13:00", "R1, Ğ1", 40), ("BİO 2", 1, TUE, "13:00", "R2", 10)]}
 
     def book(self, sheets):
         from openpyxl import Workbook
@@ -1096,6 +1113,7 @@ class Export(Case):
         self.one(self.check(), "X18", ("BİO 2 / 2",))
         for e in self.s["exams"]:  # no exam has a time: the imported rows stay
             e["date"] = ""
+        del self.e["midterm_schedule"][1:]  # this sheet has no old rows
         self.none(self.check())
 
     def test_X19_exam_place(self):
@@ -1129,6 +1147,158 @@ class Export(Case):
         self.put(self.e, "model_schedule", 1, students=46)
         self.one(self.check(), "X23", ("MAT 1",), MON, "09:00", "11:00", ("Ğ1", "R1"))
         self.one(self.check("examAllowOverflow"), "X23")
+
+    def midterm_at(self, n, date, start, *rooms):
+        """Give the n-th midterm (1: MAT 1, 2: BİO 2, 3: MAT 1 again) a place in the semester and in the file."""
+        e, minutes = self.s["exams"][3 + n], {1: 120, 2: 90, 3: 120}[n]
+        end = int(start[:2]) * 60 + int(start[3:]) + minutes
+        e.update(date=date, start=start, end=f"{end // 60:02d}:{end % 60:02d}", classroom=rooms[0], extraRooms=list(rooms[1:]))
+        line = (e["course"], e["number"], date, start, ", ".join(rooms), e["demand"])
+        self.e["midterm_schedule"][n:n + 1] = [line]
+
+    def test_X24_midterm_sheets(self):
+        for name in ("midterms", "midterm_slots", "midterm_schedule"):
+            lost = self.e.pop(name)
+            self.one(self.check(), "X24", (name,))
+            self.e[name] = lost
+        exams, windows = self.s["exams"], self.s["examWindows"]
+        self.s["exams"], self.s["examWindows"] = exams[:4], []
+        self.assertEqual([(v.rule, v.entities) for v in self.check()], [("X24", (n,)) for n in checker.MIDTERM_SHEETS])
+        for name in ("midterms", "midterm_schedule"):
+            del self.e[name][1:]
+        for name in checker.MIDTERM_SHEETS:  # also a sheet with nothing but its first row
+            alone = {k: v for k, v in self.e.items() if k not in checker.MIDTERM_SHEETS or k == name}
+            self.one(check_export(self.s, None, self.book(alone)), "X24", (name,))
+        self.none(check_export(self.s, None, self.book({k: v for k, v in self.e.items() if k not in checker.MIDTERM_SHEETS})))
+        self.s["examWindows"] = windows  # days for midterms, and none yet
+        self.none(self.check())
+        self.s["exams"], self.s["examWindows"] = exams[:4] + exams[6:], []  # one midterm, and no days yet
+        self.e["midterms"].append(("MAT 1", 2, 40, 2, 0))
+        del self.e["midterm_slots"][1:]
+        self.none(self.check())
+
+    def test_X1_midterm_column(self):
+        self.e["midterm_slots"] = [line[:2] for line in self.e["midterm_slots"]]
+        self.assertIn(("X1", ("midterm_slots", "end")), [(v.rule, v.entities) for v in self.check()])
+
+    def test_X25_midterms(self):
+        lost = self.e["midterms"].pop()
+        self.one(self.check(), "X25", ("MAT 1 midterm 2",))
+        self.e["midterms"] += [lost, lost]
+        self.one(self.check(), "X25", ("MAT 1 midterm 2 / 2",))
+        self.e["midterms"].pop()
+        self.put(self.e, "midterms", 3, number=3)
+        self.assertEqual([(v.rule, v.entities) for v in self.check()], [("X25", ("MAT 1 midterm 2",)), ("X25", ("MAT 1 midterm 3",))])
+
+    def test_X25_without_numbers(self):
+        for e in self.s["exams"][4:]:
+            del e["number"]  # the first and the second of MAT 1
+        self.none(self.check())
+
+    def test_X25_source_exam(self):
+        self.s["exams"][6]["sourceExam"] = "MAT 1 B"
+        self.put(self.e, "midterms", 3, exam="MAT 1 B")
+        self.none(self.check())
+
+    def test_X26_midterm_data(self):
+        self.put(self.e, "midterms", 3, students=41)
+        self.one(self.check(), "X26", ("MAT 1 midterm 2", "students"))
+        self.put(self.e, "midterms", 3, students=40, hours=1.5)
+        self.one(self.check(), "X26", ("MAT 1 midterm 2", "hours"))
+
+    def test_X27_midterm_days(self):
+        lost = self.e["midterm_slots"].pop()
+        self.one(self.check(), "X27", ("2027-01-25",))
+        self.e["midterm_slots"] += [lost, lost]
+        self.one(self.check(), "X27", ("2027-01-25",))
+        self.e["midterm_slots"][-1] = ("2027-01-26", "08:40", "21:00")
+        self.one(self.check(), "X27", ("2027-01-26",))
+        self.e["midterm_slots"].pop()
+        self.put(self.e, "midterm_slots", 3, end="20:00")
+        self.one(self.check(), "X27", ("2027-01-25",), "2027-01-25", "08:40", "20:00")
+
+    def two_periods(self):
+        """25 January: 08:40-12:00 and 14:00-20:00."""
+        self.s["examWindows"][2]["end"] = "12:00"
+        self.s["examWindows"].append({"type": "Midterm", "date": "2027-01-25", "start": "14:00", "end": "20:00"})
+        self.e["midterm_slots"][3:] = [("2027-01-25", "14:00", "20:00"), ("2027-01-25", "08:40", "12:00")]  # in any order
+
+    def test_X27_two_periods_on_one_date(self):
+        self.two_periods()
+        self.none(self.check())
+        self.put(self.e, "midterm_slots", 3, start="13:00")
+        self.one(self.check(), "X27", ("2027-01-25",), "2027-01-25", "13:00", "20:00")
+        self.e["midterm_slots"].pop(3)
+        self.one(self.check(), "X27", ("2027-01-25",), "2027-01-25", "14:00", "20:00")
+        self.e["midterm_slots"][3] = ("2027-01-25", "08:40", "20:00")  # one row from the first start to the last end
+        self.assertEqual([v.rule for v in self.check()], ["X27", "X27"])
+
+    def test_X30_two_periods_on_one_date(self):
+        self.two_periods()
+        for start in ("10:00", "14:00", "18:00"):
+            self.midterm_at(3, "2027-01-25", start, "R1", "R2")
+            self.none(self.check())
+        for start in ("11:00", "12:00", "13:00"):  # between the periods or partly in one
+            self.midterm_at(3, "2027-01-25", start, "R1", "R2")
+            self.one(self.check(), "X30", ("MAT 1 midterm 2",), "2027-01-25", start)
+
+    def test_X28_midterm_schedule(self):
+        lost = self.e["midterm_schedule"].pop()
+        self.one(self.check(), "X28", ("BİO 2 midterm 1",))
+        self.e["midterm_schedule"] += [lost, ("MAT 1", 2, "2027-01-25", "09:00", "R1, R2", 40)]  # it has no place in the semester
+        self.one(self.check(), "X28", ("MAT 1 midterm 2",))
+
+    def test_X29_midterm_place(self):
+        good = self.e["midterm_schedule"][2]
+        for change in ({"date": MON}, {"start": "14:00"}, {"rooms": "R3"}, {"rooms": "R2, R3"}, {"students": 9}):
+            self.put(self.e, "midterm_schedule", 2, **change)
+            self.assertEqual(self.one(self.check(), "X29").entities[0], "BİO 2 midterm 1")
+            self.e["midterm_schedule"][2] = good
+        self.put(self.e, "midterm_schedule", 1, rooms="Ğ1, R1")  # the order of the rooms is free
+        self.none(self.check())
+
+    def test_X30_midterm_hours(self):
+        self.midterm_at(2, TUE, "19:30", "R2")  # to 21:00 exactly
+        self.none(self.check())
+        self.midterm_at(2, TUE, "19:31", "R2")
+        self.one(self.check(), "X30", ("BİO 2 midterm 1",), TUE, "19:31", "21:01", ("R2",))
+        self.midterm_at(2, TUE, "08:39", "R3")  # R2 has a final
+        self.one(self.check(), "X30", ("BİO 2 midterm 1",))
+        self.midterm_at(2, "2027-01-06", "13:00", "R2")  # no day for midterms
+        self.one(self.check(), "X30", ("BİO 2 midterm 1",), "2027-01-06")
+
+    def test_X31_midterm_room_twice(self):
+        self.midterm_at(2, MON, "14:00", "R1")
+        self.one(self.check(), "X31", ("MAT 1 midterm 1", "BİO 2 midterm 1"), MON, "14:00", "15:00", ("R1",))
+        self.midterm_at(2, MON, "15:00", "R1")  # touching
+        self.none(self.check())
+        self.midterm_at(2, TUE, "10:00", "R2")  # with a final
+        self.one(self.check(), "X31", ("BİO 2 / 2", "BİO 2 midterm 1"), TUE, "10:00", "11:00", ("R2",))
+
+    def test_X32_midterm_seats(self):
+        self.midterm_at(1, MON, "13:00", "R1")  # 40 students, 30 seats
+        self.one(self.check(), "X32", ("MAT 1 midterm 1",), MON, "13:00", "15:00", ("R1",))
+        self.midterm_at(1, MON, "13:00", "R1", "R3", "R9")
+        self.one(self.check(), "X32", ("MAT 1 midterm 1", "R9"), rooms=("R9",))
+
+    def test_X33_midterm_gap(self):
+        self.midterm_at(3, "2027-01-25", "09:00", "R1", "R2")  # 21 days after the first
+        self.none(self.check())
+        self.s["modelInputs"] = {"university": {"rules": {"midterm_gap_days": 22}}}
+        self.one(self.check(), "X33", ("MAT 1 midterm 1", "MAT 1 midterm 2"), "2027-01-25", "09:00", "11:00", ("R1", "R2"))
+        self.s["modelInputs"] = {}
+        self.midterm_at(3, "2027-01-24", "09:00", "R1", "R2")  # 20 days
+        for table in (self.s["examWindows"], self.e["midterm_slots"]):
+            table[-1] = {**table[-1], "date": "2027-01-24"} if isinstance(table[-1], dict) else ("2027-01-24",) + table[-1][1:]
+        self.one(self.check(), "X33", ("MAT 1 midterm 1", "MAT 1 midterm 2"))
+        # another exam name of the same course: the semester says so
+        self.s["exams"][6]["sourceExam"] = "MAT 1 B"
+        self.put(self.e, "midterms", 3, exam="MAT 1 B"), self.put(self.e, "midterm_schedule", 3, exam="MAT 1 B")
+        self.one(self.check(), "X33", ("MAT 1 midterm 1", "MAT 1 B midterm 2"))
+
+    def test_every_export_rule_has_a_test(self):
+        for i in range(1, 34):
+            self.assertTrue(any(n.startswith(f"test_X{i}_") for n in dir(self)), i)
 
     def test_odd_cells_never_crash(self):
         for book in (self.c, self.e):

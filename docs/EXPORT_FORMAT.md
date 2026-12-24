@@ -28,5 +28,5 @@ A final is named by its `sourceExam`, else its course; a second one of the same 
 | `exam_rooms` | room | `room`, `capacity` (exam seats) |
 | `model_schedule` | exam with a time (when no exam has one, the imported rows stay) | `exam`, `date`, `start`, `rooms` ("R1, R2"), `students` |
 | `midterms` | midterm | `exam` (the name that `shared_students` uses), `number` (1, 2, …), `students`, `hours`, `teaching_assistants` |
-| `midterm_slots` | day on which midterms can be held | `date`, `start` (earliest), `end` (latest end). At an import these rows replace the days there are |
+| `midterm_slots` | period in which midterms can be held, usually one a day; a day may have several, and a midterm lies inside one of them | `date`, `start` (earliest), `end` (latest end). At an import these rows replace the days there are |
 | `midterm_schedule` | midterm with a time | `exam`, `number`, `date`, `start`, `rooms`, `students`. For reading; the import leaves it, like `model_schedule`, alone |

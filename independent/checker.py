@@ -1,5 +1,5 @@
 """Independent feasibility checker for course timetables (C1..C26), exam plans (E1..E15)
-and their Excel files (X1..X23, see check_export).
+and their Excel files (X1..X33, see check_export).
 
 Written from MODEL_SPEC.md and EXPORT_FORMAT.md alone; it shares nothing with the solver. Every broken rule instance is
 reported, not only the first. Readings of unclear sentences are listed in NOTES.md.
@@ -15,12 +15,12 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from fractions import Fraction
-from itertools import combinations
+from itertools import combinations, zip_longest
 from types import SimpleNamespace
 
 from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
                     course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week,
-                    key, minutes, num, number, overlap, read_exams, rows, shared_students, starts_too_early,
+                    key, minutes, num, number, overlap, read_exams, rows, share_dates, shared_students, starts_too_early,
                     text, weekday, words)
 
 
@@ -496,7 +496,7 @@ def _order_rules(out, sem, placed):
         first, then = (_named(placed, set(words(r.get(side)))) for side in ("before", "after"))
         for a, _ in first:
             for b, _ in then:
-                for m in a.usable if a is not b else ():
+                for m in a.usable if a is not b and share_dates(a, b) else ():
                     for n in b.usable:
                         if m.week_end() > n.week_start() and common_weeks(m.weeks, n.weeks):
                             out.add("C21", f"{a.name} (ends {DAYS[m.day]} {clock(m.end)}) must end before {b.name} starts ({DAYS[n.day]} {clock(n.start)})",
@@ -815,6 +815,8 @@ COURSE_SHEETS = {
     "common_hours": ("day", "slot"), "instructor_unavailability": ("instructor", "day", "slot")}
 EXAM_SHEETS = {"exams": ("exam", "students", "hours", "teaching_assistants"), "exam_slots": ("date", "weekday", "start"),
                "exam_rooms": ("room", "capacity"), "model_schedule": ("exam", "date", "start", "rooms", "students")}
+MIDTERM_SHEETS = {"midterms": ("exam", "number", "students", "hours", "teaching_assistants"), "midterm_slots": ("date", "start", "end"),
+                  "midterm_schedule": ("exam", "number", "date", "start", "rooms", "students")}
 
 
 def check_export(semester, courses=None, exams=None, settings=None, rules=None):
@@ -828,6 +830,10 @@ def check_export(semester, courses=None, exams=None, settings=None, rules=None):
     Exams, file = semester: X16 exams listed, X17 students and duration, X18 schedule listed, X19 its place and students,
       X20 rooms and seats
     Exams, file alone: X21 start of a period, X22 room twice, X23 seats
+    Midterms, file = semester: X24 the three sheets are there when they should be, and only then, X25 midterms listed,
+      X26 students and duration, X27 periods, X28 schedule listed, X29 its place and students
+    Midterms, file alone: X30 inside one period, X31 room twice (also with a final), X32 seats,
+      X33 two of one course closer than midterm_gap_days
     """
     import openpyxl  # the only use outside the standard library
     out, sem, st, r = Report(), Semester(semester), Settings(settings), get_rules(semester, rules)
@@ -840,6 +846,12 @@ def check_export(semester, courses=None, exams=None, settings=None, rules=None):
             out.add("X1", f"cannot read the workbook: {error}")
             continue
         sheets = {}
+        if check is _exam_file:
+            needed = any(key(x.get("type")) == "midterm" for t in ("exams", "examWindows") for x in rows(semester, t))
+            for name in MIDTERM_SHEETS:
+                if needed != (name in book.sheetnames):
+                    out.add("X24", f"sheet {name} is missing" if needed else f"sheet {name} is there, but the semester has no midterms and no days for them", (name,))
+            wanted = {**wanted, **{n: c for n, c in MIDTERM_SHEETS.items() if needed and n in book.sheetnames}}
         for name, columns in wanted.items():
             lines = list(book[name].iter_rows(values_only=True)) if name in book.sheetnames else []
             head = [text(c) for c in lines[0]] if lines else []
@@ -993,52 +1005,132 @@ def _room_list(out, rule, lines, wanted):
 
 
 def _exam_file(out, sem, sheets, st, r):
-    finals, seen = {}, Counter()
-    for e in read_exams(sem):
+    exams, finals, seen = read_exams(sem), {}, Counter()
+    for e in exams:
         if e.type == "final":
             seen[e.name] += 1
             finals[e.name if seen[e.name] == 1 else f"{e.name} / {seen[e.name]}"] = e
     info = {text(x.get("exam")): x for x in reversed(sheets["exams"])}
     _same_list(out, "X16", "exam", finals, [text(x.get("exam")) for x in sheets["exams"]])
-    for name, x in info.items():
-        e = finals.get(name)
-        if e and num(x.get("students")) != e.demand:
-            out.add("X17", f"{name} has {_plainly(x.get('students'))} students in the file, {e.demand} in the semester", (name, "students"))
-        if e and abs(number(x.get("hours")) * 60 - number(e.raw.get("duration"))) >= 1:  # hours may be rounded
-            out.add("X17", f"{name} lasts {_plainly(x.get('hours'))} hours in the file, {_plainly(e.raw.get('duration'))} minutes in the semester", (name, "hours"))
+    _exam_data(out, "X17", info, finals)
     seats = {text(x.get("room")): number(x.get("capacity")) for x in sheets["exam_rooms"]}
     _room_list(out, "X20", sheets["exam_rooms"], {k: exam_seats(v) for k, v in sem.rooms.items()})
-    placed = {n: e for n, e in finals.items() if e.placed}
-    if not placed:
-        return  # the schedule holds older, imported rows: nothing to compare or judge
-    schedule = sheets["model_schedule"]
-    _same_list(out, "X18", "scheduled exam", placed, [text(x.get("exam")) for x in schedule])
-    periods = {(day_number(x.get("date")), minutes(x.get("start"))) for x in sheets["exam_slots"]}
-    held = []
-    for name, x in reversed({text(x.get("exam")): x for x in reversed(schedule)}.items()):
+    placed, held = {n: e for n, e in finals.items() if e.placed}, []
+    if placed:  # else the schedule holds older, imported rows: nothing to compare or judge
+        schedule = sheets["model_schedule"]
+        _same_list(out, "X18", "scheduled exam", placed, [text(x.get("exam")) for x in schedule])
+        periods = {(day_number(x.get("date")), minutes(x.get("start"))) for x in sheets["exam_slots"]}
+        lines = dict(reversed({text(x.get("exam")): x for x in reversed(schedule)}.items()))
+        held = _schedule(out, lines, info, placed, seats, ("X19", "X23"))
+        for h in held:
+            if None in (h.date, h.start) or (h.date, h.start) not in periods:
+                out.add("X21", f"{h.name} does not start at the start of a period", (h.name,), rooms=h.rooms, **h.at)
+        _rooms_twice(out, "X22", combinations(held, 2))
+    _midterm_file(out, sem, sheets, [e for e in exams if e.type == "midterm"], held, seats, r)
+
+
+def _midterm_file(out, sem, sheets, exams, finals, seats, r):
+    """X25..X33. A sheet that is missing is X24 and is not looked at; so are all when none should be there."""
+    count, pairs = Counter(), []
+    for e in exams:
+        count[e.course] += 1
+        pairs.append((e.name, text(num(e.raw.get("number"), None)) or str(count[e.course])))
+    midterms, info, inside = dict(zip(_midterm_names(pairs), exams)), {}, None
+    if "midterms" in sheets:
+        info = _midterm_lines(sheets["midterms"])
+        _same_list(out, "X25", "midterm", midterms, info)
+        _exam_data(out, "X26", info, midterms)
+    if "midterm_slots" in sheets:
+        inside = _periods(sheets["midterm_slots"])
+        wanted = _periods(x for x in rows(sem.raw, "examWindows") if key(x.get("type")) == "midterm")
+        for d in dict.fromkeys([*wanted, *inside]):
+            lost, extra = (list((Counter(x) - Counter(y)).elements()) for x, y in ((wanted[d], inside[d]), (inside[d], wanted[d])))
+            for was, now in zip_longest(lost, extra):  # one that is lost and one that is new on a date: its hours were changed
+                a, b, day = now or was
+                hours = lambda w: f"{clock(w[0]) or '?'}-{clock(w[1]) or '?'}"
+                message = f"is {hours(now)} in the file, {hours(was)} in the semester" if now and was else f"{hours(was)} is missing" if was else f"{hours(now)} is not in the semester"
+                out.add("X27", f"the period for midterms on {day or 'a blank date'} {message}", (day,), day=day, start=a, end=b)
+    if "midterm_schedule" not in sheets:
+        return
+    lines, placed = _midterm_lines(sheets["midterm_schedule"]), {n: e for n, e in midterms.items() if e.placed}
+    _same_list(out, "X28", "scheduled midterm", placed, lines)
+    held = _schedule(out, lines, info, placed, seats, ("X29", "X32"))
+    for h in held if inside is not None else ():
+        if None in (h.date, h.start) or not any(None not in (a, b) and a <= h.start and h.end <= b for a, b, _ in inside.get(h.date, ())):
+            out.add("X30", f"{h.name} is not inside a period for midterms", (h.name,), rooms=h.rooms, **h.at)
+    _rooms_twice(out, "X31", [*combinations(held, 2), *((a, b) for a in finals for b in held)])
+    by_course = defaultdict(list)  # the file has no course: it comes from the semester, else the exam's name stands for it
+    for h in held:
+        if h.date is not None:
+            by_course[midterms[h.name].course if h.name in midterms else text(lines[h.name].get("exam"))].append(h)
+    for course, mine in by_course.items():
+        for a, b in combinations(sorted(mine, key=lambda h: h.date), 2):
+            if course and b.date - a.date < r["midterm_gap_days"]:
+                out.add("X33", f"{a.name} and {b.name} are midterms of {course} {b.date - a.date} days apart, at least {r['midterm_gap_days']}",
+                        (a.name, b.name), rooms=b.rooms, **b.at)
+
+
+def _periods(lines):
+    """{day number: [(start, end, date as written)]}, in order of time."""
+    found = defaultdict(list)
+    for x in lines:
+        found[day_number(x.get("date"))].append((minutes(x.get("start")), minutes(x.get("end")), text(x.get("date"))[:10]))
+    return defaultdict(list, {d: sorted(w, key=lambda p: (p[0] or 0, p[1] or 0)) for d, w in found.items()})
+
+
+def _midterm_names(pairs):
+    """(exam, number) -> 'CS 201 midterm 1'; a second one with the same name and number gets ' / 2'."""
+    seen, out = Counter(), []
+    for pair in pairs:
+        seen[pair] += 1
+        out.append(f"{pair[0]} midterm {pair[1] or '?'}" + (f" / {seen[pair]}" if seen[pair] > 1 else ""))
+    return out
+
+
+def _midterm_lines(lines):
+    return dict(zip(_midterm_names([(text(x.get("exam")), text(num(x.get("number"), None)) or text(x.get("number"))) for x in lines]), lines))
+
+
+def _exam_data(out, rule, info, exams):
+    """Students and duration of each listed exam."""
+    for name, x in info.items():
+        e = exams.get(name)
+        if e and num(x.get("students")) != e.demand:
+            out.add(rule, f"{name} has {_plainly(x.get('students'))} students in the file, {e.demand} in the semester", (name, "students"))
+        if e and abs(number(x.get("hours")) * 60 - number(e.raw.get("duration"))) >= 1:  # hours may be rounded
+            out.add(rule, f"{name} lasts {_plainly(x.get('hours'))} hours in the file, {_plainly(e.raw.get('duration'))} minutes in the semester", (name, "hours"))
+
+
+def _schedule(out, lines, info, placed, seats, rules):
+    """Place, students and seats of each scheduled exam: lines {name: row}, info {name: row with `hours`}. Returns the sittings."""
+    held, (place_rule, seat_rule) = [], rules
+    for name, x in lines.items():
         date, start, rooms = day_number(x.get("date")), minutes(x.get("start")), words(x.get("rooms"))
         end = None if start is None else start + round(number(info.get(name, {}).get("hours")) * 60)
         at = dict(day=text(x.get("date"))[:10], start=start, end=end)
         e = placed.get(name)
         if e and ((date, start) != (e.date, e.start) or sorted(rooms) != sorted(e.rooms)):
-            out.add("X19", f"{name} is on {at['day']} {clock(start)} in {_plainly(rooms)} in the file, on {e.date_text} {clock(e.start)} in {_plainly(e.rooms)} in the semester",
+            out.add(place_rule, f"{name} is on {at['day']} {clock(start)} in {_plainly(rooms)} in the file, on {e.date_text} {clock(e.start)} in {_plainly(e.rooms)} in the semester",
                     (name,), rooms=rooms, **at)
         if e and num(x.get("students")) != e.demand:
-            out.add("X19", f"{name} has {_plainly(x.get('students'))} students in the schedule, {e.demand} in the semester", (name, "students"), rooms=rooms, **at)
-        if None in (date, start) or (date, start) not in periods:
-            out.add("X21", f"{name} does not start at the start of a period", (name,), rooms=rooms, **at)
+            out.add(place_rule, f"{name} has {_plainly(x.get('students'))} students in the schedule, {e.demand} in the semester", (name, "students"), rooms=rooms, **at)
         for room in dict.fromkeys(rooms):
             if room not in seats:
-                out.add("X23", f"{name}: room {room} is not in the file", (name, room), rooms=(room,), **at)
+                out.add(seat_rule, f"{name}: room {room} is not in the file", (name, room), rooms=(room,), **at)
         total, need = sum(seats.get(x, 0) for x in set(rooms)), number(x.get("students"))
         if total < need:
-            out.add("X23", f"{name} needs {need} seats, its rooms have {total}", (name,), rooms=rooms, **at)
-        if None not in (date, start):
-            held.append((date, start, end, name, rooms, at["day"]))
-    for a, b in combinations(sorted(held), 2):
-        if a[0] == b[0] and a[1] < b[2] and b[1] < a[2]:
-            for room in sorted(set(a[4]) & set(b[4])):
-                out.add("X22", f"{a[3]} and {b[3]} are both in {room}", (a[3], b[3]), day=a[5], start=max(a[1], b[1]), end=min(a[2], b[2]), rooms=(room,))
+            out.add(seat_rule, f"{name} needs {need} seats, its rooms have {total}", (name,), rooms=rooms, **at)
+        held.append(SimpleNamespace(name=name, date=date, start=start, end=end, rooms=rooms, at=at))
+    return held
+
+
+def _rooms_twice(out, rule, pairs):
+    for a, b in pairs:
+        if None in (a.date, a.start, b.start) or a.date != b.date or not (a.start < b.end and b.start < a.end):
+            continue
+        a, b = sorted((a, b), key=lambda h: (h.start, h.end, h.name))
+        for room in sorted(set(a.rooms) & set(b.rooms)):
+            out.add(rule, f"{a.name} and {b.name} are both in {room}", (a.name, b.name), day=a.at["day"], start=max(a.start, b.start), end=min(a.end, b.end), rooms=(room,))
 
 
 def main(argv=None):
