@@ -149,3 +149,16 @@ C14 (travel) depends on rooms of two meetings and is not in Stage 1: classes tha
 * C18 and C22 are promised by the optimization model only. A checker must be told which engine made the timetable (`engine: "team"`); a run with `leaveOut` counts seats only over placed lectures.
 * The website's own check reads C17 per group for lectures; for a group with a policy "All-Pairs" the pair rule already implies it unless the second course has no other lecture.
 * Exams: `sameDayShared` in the report counts pairs of the same exam type only; the search's objective counts all types.
+
+## 7. Gurobi features in use at the baseline (commit e3eef54)
+
+| Feature | Where | In HiGHS |
+| --- | --- | --- |
+| Binary and continuous variables, linear constraints, linear objective | both stages, the block check | the same |
+| Start values (`Start`) | Stage 1 | `setSolution`, complete solutions only |
+| `TimeLimit`, `MIPGap`, `OutputFlag`, `Threads` | every solve | options of the same meaning |
+| Bound changes (`LB`, `UB`) | leaving classes out | the same |
+| `computeIIS` | why there is no timetable | no equal: has to be written (deletion filter) |
+| Licence handling (`Env`, WLS, size limit) | `gurobi_env`, `solver_status.py` | not needed |
+
+**Not used:** quadratic or general constraints, indicator constraints, SOS, callbacks, lazy constraints, solution pools, multiple objectives. The only big-M terms are the daily limit and the parallel-lecture limit of half-term classes; both take the smallest M the data allow.
