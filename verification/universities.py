@@ -14,6 +14,7 @@ HELD_OUT are not to be run before the model has its final, configurable form (Ph
 that they show what a university nobody tuned for would get.
 """
 
+import datetime as dt
 import json
 import os
 import random
@@ -40,7 +41,7 @@ SPECS = dict(
                   campuses=("North", "Harbor"), travel=30, types=("Seminar", "Lecture Hall", "Studio"), courses=45, rooms=12, people=40,
                   subjects=("ENGL", "BIOL", "HIST", "ART"), patterns={"1+1": 8, "2": 2}, practice={"discussion": 0.3},
                   names=("Ann", "Bill", "Cora", "Dee"), surnames=("Abel", "Brook", "Cole", "Dunn", "O'Hara"),
-                  rules=dict(block_minutes=90, max_break_minutes=15, morning_until="11:00"), halves=0.3,
+                  rules=dict(block_minutes=90, max_break_minutes=15, morning_until="11:00", midterm_gap_days=35), halves=0.3,
                   periods=("08:00", "12:00", "16:00"), exam=(180,), exam_days=5, plans=5),
     alnoor=dict(name="جامعة النور", days=(6, 0, 1, 2, 3), first="08:00", slots=8, length=60, pause=0,
                 campuses=("الرئيسي",), types=("قاعة", "مختبر"), courses=50, rooms=12, people=42,
@@ -58,7 +59,7 @@ SPECS = dict(
                 campuses=("Centro",), types=("Aula", "Taller"), courses=36, rooms=8, people=30,
                 subjects=("DER", "CON", "PSI"), patterns={"3+3": 5, "4": 3, "2+2": 2}, practice={"lab": 0.2},
                 names=("Íñigo", "Begoña", "José", "Lucía"), surnames=("Núñez", "Peña", "García"),
-                rules=dict(block_minutes=30, max_break_minutes=5, morning_until="17:00", short_break_minutes=90),
+                rules=dict(block_minutes=30, max_break_minutes=5, morning_until="17:00", short_break_minutes=90, midterm_gap_days=14),
                 periods=("17:00", "20:30"), exam=(100, 150), exam_days=9, plans=5),
     kiyose=dict(name="清瀬工科大学", days=(0, 1, 2, 3, 4), first="09:00", slots=5, length=100, pause=15, longer={2: 45},
                 campuses=("本部", "駅前"), travel=25, types=("教室", "実験室"), courses=55, rooms=14, people=44,
@@ -204,6 +205,8 @@ def planted(name, seed, scale=1.0, tight=False):
     for i, p in enumerate(state["instructors"]):
         p.update(faculty="Faculty", department=state["departments"][i % len(state["departments"])]["abbreviation"])
     state["exams"], state["examWindows"], shared = plan_exams(spec, r, courses, rooms)
+    for old, new in zip((state["exams"], state["examWindows"], shared), plan_midterms(spec, r, courses, rooms, state)):
+        old += new
     state["modelInputs"] = dict(
         university=dict(name=spec["name"], campus=campuses[0], days=[WEEK[d].title() for d in spec["days"]], rules=dict(spec["rules"])),
         course=dict(tables=dict(academic_blocks=blocks)), exam=dict(tables=dict(shared_students=shared)))
@@ -244,6 +247,48 @@ def plan_exams(spec, r, courses, rooms):
     for plan, members in by_plan.items():
         for i, (a, n) in enumerate(members):
             shared += [dict(exam_a=a, exam_b=b, shared_students=max(1, min(n, m) // 2), block=f"P{plan}", basis="synthetic") for b, m in members[i + 1:]]
+    return exams, windows, shared
+
+
+def plan_midterms(spec, r, courses, rooms, state):
+    """One or two midterms a course on teaching days of the term, beside the classes, at any hour up to three hours after the last class."""
+    rules, slots = spec["rules"], hours(spec)
+    gap, limit, step = rules.get("midterm_gap_days", 21), rules.get("exams_per_group_per_day", 2), rules.get("block_minutes", 60)
+    first, last = (dt.date.fromisoformat(d) for d in TERM)
+    days = [d for i in range(21, (last - first).days - 13) if (d := first + dt.timedelta(i)).weekday() in spec["days"]]
+    windows = [period(d.isoformat(), clock(slots[0][0]), clock(min(slots[-1][1] + 180, 1430)), "Midterm") for d in days]
+    classes = [(m["day"], at(m["start"]), at(m["end"]), m["classroom"], c["code"]) for c in state["courses"] for s in c["sections"] + c["labs"] for m in [s, *s["additionalMeetings"]]]
+    exams, sat, by_plan, length = [], defaultdict(list), defaultdict(list), min(spec["exam"])
+    for course, size, plan in courses:
+        mine = []
+        for number in range(1, r.choice((1, 1, 2)) + 1):
+            for _ in range(200):
+                w = r.choice(windows)
+                day, a = dt.date.fromisoformat(w["date"]), r.randrange(at(w["start"]), at(w["end"]) - length + 1, step)
+                b = a + length
+                busy = [(room_, code) for d, x, y, room_, code in classes if d == WEEK[day.weekday()] and a < y and x < b]
+                busy += [(room_, "") for e in exams if e["date"] == w["date"] and a < at(e["end"]) and at(e["start"]) < b for room_ in [e["classroom"], *e["extraRooms"]]]
+                if any(code == course for _, code in busy) or any(abs((day - d).days) < gap for d in mine):
+                    continue
+                if plan is not None and (sum(d == w["date"] for d, _, _ in sat[plan]) >= limit or any(d == w["date"] and a < y and x < b for d, x, y in sat[plan])):
+                    continue
+                free, chosen, seats = sorted((x for x in rooms if x["room"] not in {code for code, _ in busy}), key=lambda x: -x["capacity"]), [], 0
+                for x in free:
+                    if seats < size:
+                        chosen.append(x["room"])
+                        seats += x["capacity"]
+                if seats < size or len(chosen) > 4:
+                    continue
+                name = f"{course} midterm {number}"
+                exams.append(exam(course, size, "Midterm", length, sourceExam=name, number=number, date=w["date"], start=clock(a), end=clock(b), classroom=chosen[0], extraRooms=chosen[1:],
+                                  **(dict(confirmedGroups=f"P{plan}") if plan is not None else {})))
+                mine.append(day)
+                if plan is not None:
+                    sat[plan].append((w["date"], a, b))
+                    by_plan[plan].append((name, size))
+                break
+    shared = [dict(exam_a=a, exam_b=b, shared_students=max(1, min(n, m) // 2), block=f"P{plan}", basis="synthetic")
+              for plan, members in by_plan.items() for i, (a, n) in enumerate(members) for b, m in members[i + 1:]]
     return exams, windows, shared
 
 

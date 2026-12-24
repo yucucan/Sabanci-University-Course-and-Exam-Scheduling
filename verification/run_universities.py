@@ -40,6 +40,8 @@ def one(job):
     for part in ("courses", "exams"):
         settings = dict(seconds=seconds, engine="team", leaveOut=True) if part == "courses" else dict(seconds=seconds)
         t = time.monotonic()
+        if part == "exams" and "error" not in row["courses"]:
+            state = placed  # the midterms go beside the classes that were just placed
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 out = process(dict(kind=part, state=deepcopy(state), settings=settings))
@@ -47,6 +49,7 @@ def one(job):
             row[part] = dict(error=f"{type(exc).__name__}: {exc}"[:400])
             continue
         m, after = out["metrics"], out["candidate"]
+        placed = after
         found = independent.check_courses(state, after, settings, engine="team") if part == "courses" else independent.check_exams(state, after, settings)
         team = out.get("teamModel") or {}
         row[part] = dict(
