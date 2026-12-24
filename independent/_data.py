@@ -8,7 +8,8 @@ from datetime import date
 
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 RULES = {"block_minutes": 60, "max_break_minutes": 10, "morning_until": "12:40",
-         "short_break_minutes": 60, "exams_per_group_per_day": 2}
+         "short_break_minutes": 60, "exams_per_group_per_day": 2,
+         "finals_days": 10, "midterm_gap_days": 21}
 FOREVER = 10 ** 9
 
 
@@ -117,6 +118,11 @@ def first_weekday(semester):
     return next((d for d in found if d is not None), 0)
 
 
+def week_number(date_, week_begins):
+    """The university's week of a date: a number that grows by one on every weekday `week_begins`."""
+    return (date_ - 1 - week_begins) // 7
+
+
 class Settings:
     """Run settings with the relaxations folded in. `s.on("teamLectures")` is a yes/no question."""
 
@@ -128,6 +134,8 @@ class Settings:
         self.raw.update(relax if isinstance(relax, dict) else {})
         self.margin = number(self.raw.get("capacityMargin"))
         self.blocks = key(self.raw.get("academicBlocks")) or "lectures_single"
+        kind = key(self.raw.get("examType"))
+        self.exam_type = kind if kind in ("final", "midterm") else None  # None: both kinds
 
     def on(self, name, default=False):
         value = self.raw.get(name)
@@ -360,6 +368,12 @@ def overlap(a, b):
 
 def classes_overlap(a, b):
     return next(((m, n) for m in a.usable for n in b.usable if overlap(m, n)), None)
+
+
+def held_on(classes, date_):
+    """The meetings of these classes that take place on a date (their dates and weeks)."""
+    day, week = (date_ - 1) % 7, (date_ - 1) // 7
+    return [m for c in classes for m in c.usable if m.day == day and in_week(m.weeks, week)]
 
 
 def first_meeting(c):

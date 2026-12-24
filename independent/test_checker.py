@@ -601,6 +601,16 @@ def plan(*exams, courses=(), **tables):
     return semester(*courses, exams=list(exams), **{"examWindows": windows, **tables})
 
 
+def term(*exams, courses=(), **tables):
+    """Midterms may be held on every day of January 2027, 08:40 to 21:00."""
+    windows = [{"type": "Midterm", "date": f"2027-01-{d:02d}", "start": "08:40", "end": "21:00"} for d in range(1, 32)]
+    return plan(*({**e, "type": "Midterm"} for e in exams), courses=courses, **{"examWindows": windows, **tables})
+
+
+def midterm(name, when="", of="C", **fields):
+    return exam(of, when, sourceExam=name, type="Midterm", **fields)
+
+
 class ExamRules(Case):
     def test_E1_rooms(self):
         self.one(check_exams(None, plan(exam("X", f"{MON} 09:00-11:00"))), "E1", ("X",), MON, "09:00", "11:00", ())
@@ -715,6 +725,30 @@ class ExamRules(Case):
         self.none(check_exams(None, self.teaching(room="R1", scheduleType="Biweekly", weekAnchor="2026-12-28")))
         self.none(check_exams(None, self.teaching(proctor="bob@x.invalid")))
 
+    def test_E9_midterm(self):
+        """The setting is about finals only."""
+        def held(when="09:00-11:00", settings=None, room="R2", code="D", proctor="", type="Midterm", **fields):
+            one = midterm("X", f"{MON} {when} R1", invigilator=proctor)
+            windows = [{"type": type, "date": MON, "start": "08:00", "end": "21:00"}]
+            s = plan({**one, "type": type}, courses=[course(code, cls(f"{code}-1", f"Mon 08:40-09:30 {room}", **fields))], examWindows=windows)
+            return check_exams(None, s, {"avoidTeaching": False} if settings is None else settings)
+        for settings in ({"avoidTeaching": False}, {"avoidTeaching": True}, {}):
+            self.one(held(settings=settings, code="C"), "E9", ("X", "C-1"), MON, "09:00", "09:30")
+        self.one(held(room="R1"), "E9", ("X", "D-1"), rooms=("R1",))
+        self.one(held(proctor="ann@x.invalid"), "E9", ("X", "D-1", "Ann A"))
+        self.none(held(code="C", type="Final"))
+        self.none(held())  # a class of another course, elsewhere: a cost, no rule
+        self.none(held("09:30-11:30", code="C"))  # touching
+        self.none(held(code="C", scheduleType="Biweekly", weekAnchor="2026-12-28"))  # not in this week
+        self.one(held(code="C", scheduleType="Biweekly", weekAnchor="2026-12-21"), "E9")
+
+    def test_E9_both_kinds_on_one_date(self):
+        windows = [{"type": t, "date": MON, "start": "08:00", "end": "21:00"} for t in ("Final", "Midterm")]
+        s = plan(exam("P", f"{MON} 09:00-11:00 R1"), midterm("X", f"{MON} 09:00-11:00 R2"), examWindows=windows,
+                 courses=[course(c, cls(f"{c}-1", "Mon 08:40-09:30 R3")) for c in ("P", "C")])
+        self.one(check_exams(None, s, {"avoidTeaching": False}), "E9", ("X", "C-1"))
+        self.assertEqual([v.entities for v in check_exams(None, s)], [("P", "P-1"), ("X", "C-1")])
+
     def test_E10_room_details(self):
         def details(*rows, **fields):
             return check_exams(None, plan(exam("X", f"{MON} 09:00-11:00 R1 R2", roomDetails=[{"room": r, "staff": s} for r, s in rows], **fields)))
@@ -776,6 +810,71 @@ class ExamRules(Case):
     def test_E13_allowed(self):
         before = plan(exam("X"), exam("Y"))
         self.none(check_exams(before, plan(exam("X", f"{MON} 09:00-11:00 R1", invigilator="ann@x.invalid"), exam("Y")), unplaced=["Y"]))
+
+    def test_E13_number(self):
+        before, after = term(midterm("X", number=1)), term(midterm("X", number=2))
+        self.one(check_exams(before, after), "E13", ("X Midterm", "number"))
+
+    def test_E14_gap(self):
+        # 4 to 24 January: 20 days, one less than 21
+        s = term(midterm("C 2nd", "2027-01-24 09:00-11:00 R1"), midterm("C 1st", f"{MON} 09:00-11:00 R1"))
+        self.one(check_exams(None, s), "E14", ("C 1st", "C 2nd"), "2027-01-24", "09:00", "11:00", ("R1",))
+        s = term(*(midterm(f"C{i}", f"2027-01-{d:02d} 09:00-11:00 R1") for i, d in enumerate((1, 11, 21))))
+        self.assertEqual([v.rule for v in check_exams(None, s)], ["E14"] * 3)  # every pair: 10, 10 and 20 days
+        # on one day, also without different names
+        s = term(exam("C", f"{MON} 09:00-11:00 R1"), exam("C", f"{MON} 12:00-14:00 R1"))
+        self.one(check_exams(None, s), "E14", ("C", "C"), MON)
+        # configured: 8 days wanted, 7 are there
+        s = term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", "2027-01-11 09:00-11:00 R1"))
+        self.one(check_exams(None, s, rules={"midterm_gap_days": 8}), "E14")
+        s["modelInputs"] = {"university": {"rules": {"midterm_gap_days": 8}}}
+        self.one(check_exams(None, s), "E14")
+
+    def test_E14_allowed(self):
+        self.none(check_exams(None, term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", "2027-01-25 09:00-11:00 R1"))))  # 21 days
+        close = term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", "2027-01-11 09:00-11:00 R1"))
+        self.one(check_exams(None, close), "E14")
+        self.none(check_exams(None, close, {"relaxations": {"examSoftConflicts": True}}))
+        close["modelInputs"] = {"university": {"rules": {"midterm_gap_days": 7}}}
+        self.none(check_exams(None, close))
+        self.none(check_exams(None, term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B", f"{TUE} 09:00-11:00 R1", of="D"))))  # two courses
+        both = [{"type": t, "date": d, "start": "08:00", "end": "20:00"} for t in ("Final", "Midterm") for d in (MON, TUE)]
+        self.none(check_exams(None, plan(midterm("A", f"{MON} 09:00-11:00 R1"), exam("C", f"{TUE} 09:00-11:00 R1"), examWindows=both)))  # a midterm and a final
+        self.none(check_exams(None, term(midterm("A", f"{MON} 09:00-11:00 R1"), midterm("B"))))  # one has no place
+
+    def kinds(self, final="", mid=""):
+        windows = [{"type": t, "date": d, "start": "08:00", "end": "20:00"} for t in ("Final", "Midterm") for d in (MON, TUE)]
+        return plan(exam("F", final), midterm("M", mid), examWindows=windows)
+
+    def test_E15_other_type(self):
+        free = {"examType": "Final", "reschedule": True}
+        old = self.kinds(mid=f"{MON} 09:00-11:00 R1 R2")
+        for now in ("", f"{TUE} 09:00-11:00 R1 R2", f"{MON} 10:00-12:00 R1 R2", f"{MON} 09:00-11:00 R1 R3", f"{MON} 09:00-11:00 R1"):
+            self.one(check_exams(old, self.kinds(mid=now), free), "E15", ("M",))
+        self.one(check_exams(self.kinds(), self.kinds(mid=f"{MON} 09:00-11:00 R1"), free), "E15", ("M",), MON, "09:00", "11:00", ("R1",))
+        self.one(check_exams(self.kinds(), self.kinds(final=f"{MON} 09:00-11:00 R1"), {"examType": "Midterm"}), "E15", ("F",))
+        # without `reschedule` the exam had to stay for two reasons
+        self.assertEqual([v.rule for v in check_exams(old, self.kinds(), {"examType": "Final"})], ["E12", "E15"])
+        # the end alone: the exam is also too short now
+        now = self.kinds(mid=f"{MON} 09:00-10:00 R1 R2")
+        self.assertEqual([v.rule for v in check_exams(old, now, free)], ["E2", "E15"])
+
+    def test_E15_allowed(self):
+        old, free = self.kinds(f"{MON} 09:00-11:00 R3", f"{MON} 09:00-11:00 R1 R2"), {"reschedule": True}
+        self.none(check_exams(old, self.kinds(f"{TUE} 09:00-11:00 R3", f"{MON} 09:00-11:00 R1 R2"), {**free, "examType": "Final"}))
+        for kind in ({}, {"examType": ""}, {"examType": None}):  # both kinds
+            self.none(check_exams(old, self.kinds(f"{TUE} 09:00-11:00 R3", f"{TUE} 09:00-11:00 R1"), {**free, **kind}))
+
+    def test_E15_report(self):
+        """An exam of the other type without a place may be reported or not."""
+        s = self.kinds()
+        for reported in (["F"], ["F", "M"]):
+            self.none(check_exams(s, s, {"examType": "Final"}, unplaced=reported))
+        self.one(check_exams(s, s, {"examType": "Final"}, unplaced=["M"]), "E13", ("F",))
+        self.one(check_exams(s, s, {"examType": "Final"}, unplaced=["F", "M", "M"]), "E13", ("M",))
+        self.one(check_exams(s, s, unplaced=["F"]), "E13", ("M",))
+        placed = self.kinds(mid=f"{MON} 09:00-11:00 R1")
+        self.one(check_exams(placed, placed, {"examType": "Final"}, unplaced=["F", "M"]), "E13", ("M",))
 
 
 class Export(Case):
@@ -1018,7 +1117,7 @@ class Export(Case):
 class Robustness(Case):
     def test_every_rule_has_both_cases(self):
         names = [n for n in dir(CourseRules) + dir(ExamRules) if n.startswith("test_")]
-        for rule in [f"C{i}" for i in range(1, 27)] + [f"E{i}" for i in range(1, 14)]:
+        for rule in [f"C{i}" for i in range(1, 27)] + [f"E{i}" for i in range(1, 16)]:
             mine = [n for n in names if n.split("_")[1] == rule]
             self.assertGreaterEqual(len(mine), 2, rule)
             self.assertIn(f"test_{rule}_allowed", mine)

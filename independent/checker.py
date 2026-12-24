@@ -1,4 +1,4 @@
-"""Independent feasibility checker for course timetables (C1..C26), exam plans (E1..E13)
+"""Independent feasibility checker for course timetables (C1..C26), exam plans (E1..E15)
 and their Excel files (X1..X23, see check_export).
 
 Written from MODEL_SPEC.md and EXPORT_FORMAT.md alone; it shares nothing with the solver. Every broken rule instance is
@@ -19,7 +19,7 @@ from itertools import combinations
 from types import SimpleNamespace
 
 from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
-                    course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, in_week,
+                    course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week,
                     key, minutes, num, number, overlap, read_exams, rows, shared_students, starts_too_early,
                     text, weekday, words)
 
@@ -537,7 +537,7 @@ SPEC_FIELDS = {
     "courses": ("scheduleStatus", "department", "patterns", "classRequirements", "roomRequest", "fromDate", "toDate", "sections", "labs"),
     "classrooms": ("capacity", "examCapacity", "type", "building", "campus", "equipment", "gap", "availability"),
     "instructors": ("name", "surname", "max", "availability", "accessRoomType"),
-    "exams": ("course", "sourceExam", "type", "duration", "demand", "confirmedGroups", "taCount", "assistantCount",
+    "exams": ("course", "sourceExam", "type", "number", "duration", "demand", "confirmedGroups", "taCount", "assistantCount",
               "minGradingDays", "gradingLoad", "preferredClassroomType")}
 
 
@@ -612,25 +612,27 @@ def _short(x, size=60):
     return s if len(s) <= size else s[:size - 1] + "…"
 
 
-def _reported(out, rule, word, all_names, missing, reported):
-    """Everything without a place is reported exactly once (C26, E13). A mapping name -> reason also needs reasons."""
+def _reported(out, rule, word, all_names, missing, reported, optional=()):
+    """Everything without a place is reported exactly once (C26, E13). A mapping name -> reason also needs reasons.
+    optional: without a place too, but may be left out of the report (E15)."""
     if isinstance(reported, dict):
         for name, reason in reported.items():
             if not text(str(reason or "")):
                 out.add(rule, f"{word} {text(name)} is reported unplaced without a reason", (text(name),))
     missing, reported, known = Counter(missing), Counter(text(n) for n in reported), set(all_names)
+    most = missing + Counter(optional)
     for name in dict.fromkeys([*missing, *reported]):
         if name not in known:
             out.add(rule, f"{word} {name} is reported unplaced but does not exist", (name,))
         elif missing[name] > reported[name]:
             out.add(rule, f"{word} {name} has no place and is not reported", (name,))
-        elif missing[name] < reported[name]:
-            out.add(rule, f"{word} {name} is reported unplaced {reported[name]} time(s), {missing[name]} are unplaced", (name,))
+        elif most[name] < reported[name]:
+            out.add(rule, f"{word} {name} is reported unplaced {reported[name]} time(s), {most[name]} are unplaced", (name,))
 
 
 # ==== exams =======================================================================================
 def check_exams(before, after, settings=None, unplaced=None, rules=None):
-    """All violations of E1..E13. before=None skips E12 and the comparison in E13; unplaced=None skips its reporting part."""
+    """All violations of E1..E15. before=None skips E12, E15 and the comparison in E13; unplaced=None skips its reporting part."""
     st, r, out = Settings(settings), get_rules(before or after, rules), Report()
     sem = Semester(after)
     exams = read_exams(sem)
@@ -649,8 +651,7 @@ def check_exams(before, after, settings=None, unplaced=None, rules=None):
         for a, b in combinations(mine, 2):
             if exams_overlap(a, b):
                 _exam_pair(out, a, b, shared, st)
-        if st.on("avoidTeaching", True):
-            _teaching(out, sem, mine)
+        _teaching(out, sem, [e for e in mine if e.type == "midterm" or st.on("avoidTeaching", True)])
     if not st.on("examSoftConflicts"):
         days = defaultdict(list)
         for e in placed:
@@ -661,17 +662,22 @@ def check_exams(before, after, settings=None, unplaced=None, rules=None):
                 out.add("E7", f"group {g} has {len(mine)} exams on one date, at most {r['exams_per_group_per_day']}",
                         [g] + [e.name for e in mine], day=mine[0].date_text, start=min((e.start for e in mine if e.ok), default=None),
                         end=max((e.end for e in mine if e.ok), default=None), rooms=[x for e in mine for x in e.rooms])
+        _midterm_gap(out, placed, r["midterm_gap_days"])
     if before is not None:
+        now, was = {e.uid: e for e in exams}, read_exams(Semester(before))
+        if st.exam_type:
+            _other_type(out, was, now, st.exam_type)
         if not st.on("reschedule"):
-            now = {e.uid: e for e in exams}
-            for old in read_exams(Semester(before)):
+            for old in was:
                 e = now.get(old.uid)
                 if old.placed and e is not None and \
                         (old.date_text, old.start, old.main, set(old.rooms)) != (e.date_text, e.start, e.main, set(e.rooms)):
                     out.add("E12", f"{old.name} had to stay on {old.date_text} at {clock(old.start)} in {', '.join(old.rooms)}", (old.name,), e)
         _untouched(out, "E13", before, after, (), set(), {"date", "start", "end", "classroom", "extraRooms", "invigilator", "roomDetails"})
     if unplaced is not None:
-        _reported(out, "E13", "exam", [e.name for e in exams], [e.name for e in exams if not e.placed], unplaced)
+        missing = [e for e in exams if not e.placed]
+        asked = [e.name for e in missing if st.exam_type in (None, e.type)]
+        _reported(out, "E13", "exam", [e.name for e in exams], asked, unplaced, [e.name for e in missing if st.exam_type not in (None, e.type)])
     return out.in_order()
 
 
@@ -751,10 +757,36 @@ def _exam_pair(out, a, b, shared, st):
             out.add("E6", f"group {g} has {a.name} and {b.name} at once", names + (g,), a, b)
 
 
+def _midterm_gap(out, placed, gap):
+    """E14, for every pair of midterms of one course."""
+    by_course = defaultdict(list)
+    for e in placed:
+        if e.type == "midterm" and e.course and e.date is not None:
+            by_course[e.course].append(e)
+    for course, mine in by_course.items():
+        for a, b in combinations(sorted(mine, key=lambda e: e.date), 2):
+            if b.date - a.date < gap:
+                out.add("E14", f"{a.name} ({a.date_text}) and {b.name} ({b.date_text}) are midterms of {course} "
+                        f"{b.date - a.date} days apart, at least {gap}", (a.name, b.name), b)
+
+
+def _other_type(out, old_exams, now, wanted):
+    """E15: a run for one type leaves the exams of the other type as they were, placed or not."""
+    for old in old_exams:
+        e = now.get(old.uid)
+        if old.type == wanted or e is None:
+            continue
+        if not old.placed:
+            if e.placed:
+                out.add("E15", f"{old.name} is no {wanted} and had to stay without a place", (old.name,), e)
+        elif (old.date_text, old.start, old.end, old.main, set(old.rooms)) != (e.date_text, e.start, e.end, e.main, set(e.rooms)):
+            out.add("E15", f"{old.name} is no {wanted} and had to stay on {old.date_text} at {clock(old.start)}-{clock(old.end)} "
+                    f"in {', '.join(old.rooms)}", (old.name,), e)
+
+
 def _teaching(out, sem, exams):
-    """E9 for the exams of one date."""
-    day, week = (exams[0].date - 1) % 7, (exams[0].date - 1) // 7
-    held = [m for c in sem.classes for m in c.usable if m.day == day and in_week(m.weeks, week)]
+    """E9 for exams of one date."""
+    held = held_on(sem.classes, exams[0].date) if exams else ()
     for e in exams:
         for m in held:
             if not (m.start < e.end and e.start < m.end):

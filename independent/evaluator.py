@@ -3,16 +3,17 @@
 Nothing here says whether a plan is allowed: that is checker.py, from which nothing is imported.
 """
 from collections import Counter, defaultdict
+from datetime import date
 from itertools import combinations
 
 from ._data import (Semester, Settings, common_weeks, course_table, exam_seats, exams_overlap,
-                    get_rules, key, mapping, minutes, number, day_number, peak, read_exams, rows, shared_students,
-                    starts_too_early, text, weekday, DAYS)
+                    first_weekday, get_rules, held_on, key, mapping, minutes, number, day_number, peak, read_exams, rows, shared_students,
+                    starts_too_early, text, week_number, weekday, DAYS)
 
 COURSE_WEIGHTS = {"moved": 10, "room": 5, "fac": 3, "morning": 2, "pref": 0.1, "empty": 0.01, "order": 1,
                   "samecode": 1, "spread_lec": 0.5, "spread_other": 0.2, "soft_block": 1}
-EXAM_WEIGHTS = {"unplaced": 1000, "same_day": 5, "next_day": 1, "back_to_back": 3, "grading": 0.25, "room": 1,
-                "empty_seats": 0.01, "crowding": 1, "wrong_type": 1}
+EXAM_WEIGHTS = {"unplaced": 1000, "same_day": 5, "next_day": 1, "back_to_back": 3, "grading": 0.25, "same_week": 0.5,
+                "week_load": 2, "missed_class": 10, "room": 1, "empty_seats": 0.01, "crowding": 1, "wrong_type": 1}
 ALIASES = {"room_change": "room", "faculty_hour": "fac", "morning_rec": "morning", "instructor_pref": "pref", "empty_seats": "empty"}
 
 
@@ -66,6 +67,11 @@ def evaluate_exams(semester, enrolment=None, rules=None, proctor_pool=None, same
         units = {u: [e for n in dict.fromkeys(names) for e in by_name.get(text(n), ())] for u, names in enrolment.items()}
         shared = Counter(frozenset((a.uid, b.uid)) for mine in units.values() for a, b in combinations(mine, 2))
         weight = lambda a, b: shared.get(frozenset((a.uid, b.uid)), 0)
+        takers = defaultdict(set)
+        for u, names in enrolment.items():
+            for n in names:
+                takers[text(n)].add(u)
+        both = lambda x, y: len(takers.get(x, set()) & takers.get(y, set())) if x != y else 0
     else:
         basis, unit_kind = "shared_students rows and confirmed groups", "group"
         units = defaultdict(list)
@@ -73,7 +79,8 @@ def evaluate_exams(semester, enrolment=None, rules=None, proctor_pool=None, same
             for g in e.groups:
                 units[g].append(e)
         table = shared_students(sem.raw)
-        weight = lambda a, b: table.get(frozenset((a.name, b.name)), 0)
+        both = lambda x, y: table.get(frozenset((x, y)), 0)
+        weight = lambda a, b: both(a.name, b.name)
 
     pairs = dict.fromkeys(("overlapping", "same_day", "same_day_same_type", "back_to_back", "consecutive_days"), 0)
     count = dict.fromkeys(pairs, 0)
@@ -109,14 +116,19 @@ def evaluate_exams(semester, enrolment=None, rules=None, proctor_pool=None, same
     booked = [x for e in good for x in dict.fromkeys(e.rooms)]
     crowding = sum(len(set(a.rooms)) * len(set(b.rooms)) for a, b in combinations(good, 2) if exams_overlap(a, b))
 
-    # grading: days after the first day of the exam type (first window, else first placed exam)
-    first = {}
-    for kind, day in [(key(w.get("type")), day_number(w.get("date"))) for w in rows(sem.raw, "examWindows")]:
-        if day is not None:
-            first[kind] = min(day, first.get(kind, day))
-    for e in good:
-        if e.type not in first:
-            first[e.type] = min(x.date for x in good if x.type == e.type)
+    # grading, finals only: days after the first day of the finals (first window, else first placed final)
+    finals = [e for e in good if e.type == "final"]
+    opened = [day_number(w.get("date")) for w in rows(sem.raw, "examWindows") if key(w.get("type")) == "final"]
+    first = min((d for d in opened if d is not None), default=min((e.date for e in finals), default=None))
+
+    # midterms: how they are spread over the weeks, and the classes that students miss
+    midterms, begins = [e for e in good if e.type == "midterm"], first_weekday(sem.raw)
+    per_week = defaultdict(list)
+    for e in midterms:
+        per_week[week_number(e.date, begins)].append(e)
+    week_pairs = [p for mine in per_week.values() for p in combinations(mine, 2)]
+    same_week = sum(weight(a, b) for a, b in week_pairs)
+    missed = _missed_class(sem, midterms, exams, both)
 
     # proctors
     duties = defaultdict(list)
@@ -145,17 +157,39 @@ def evaluate_exams(semester, enrolment=None, rules=None, proctor_pool=None, same
         "proctors": {"count": len(pool), "duties": {p.label: n for p, n in zip(pool, load)}, "minutes": {p.label: n for p, n in zip(pool, time)},
                      "max_minus_min": max(load) - min(load) if load else None, "jain": _jain(load),
                      "back_to_back": sum(_back_to_back(a, b, short) for mine in duties.values() for a, b in combinations(mine, 2))},
+        "finals": {"placed": len(finals), "proposed_days": r["finals_days"],
+                   "days": max(e.date for e in finals) - min(e.date for e in finals) + 1 if finals else 0},
+        # per_week: by the first date of the week; the last two are students, summed over exam pairs and over missed classes
+        "midterms": {"placed": len(midterms), "per_week": {date.fromordinal(max(1, w * 7 + 1 + begins)).isoformat(): len(mine) for w, mine in sorted(per_week.items())},
+                     "pairs_in_one_week": len(week_pairs), "same_week": same_week, "missed_class": missed},
         "objective_terms": {
             "unplaced": sum(not e.placed for e in exams),
             "same_day": pairs["same_day_same_type" if same_type_only else "same_day"] / 100,
             "next_day": pairs["consecutive_days"] / 100,
             "back_to_back": pairs["back_to_back"] / 100,
-            "grading": sum(number(e.raw.get("gradingLoad")) * max(0, e.date - first[e.type]) for e in good) / 40,
+            "grading": sum(number(e.raw.get("gradingLoad")) * max(0, e.date - first) for e in finals) / 40,
+            "same_week": same_week / 100, "week_load": len(week_pairs) / 100, "missed_class": missed / 100,
             "room": len(booked), "empty_seats": empty, "crowding": crowding / 100,
             "wrong_type": sum(kinds.get(x, "") != key(e.raw.get("preferredClassroomType")) for e in good
                               if text(e.raw.get("preferredClassroomType")) for x in dict.fromkeys(e.rooms))},
         "workbook_weights": {text(w.get("name")): w.get("weight") for w in rows(sem.raw, "modelInputs", "exam", "tables", "weights")},
     }
+
+
+def _missed_class(sem, midterms, exams, both):
+    """Students who have a class during a midterm. Only a course with one placed lecture class is counted, once for
+    each midterm: there all of its students are in that class. both(x, y): students of two exam names."""
+    only, names = [], defaultdict(set)
+    for mine in sem.by_course.values():
+        placed = [c for c in mine if c.lecture and c.placed]
+        only += placed if len(placed) == 1 else []
+    for x in exams:
+        names[x.course].add(x.name)
+    total = 0
+    for e in midterms:
+        during = {m.cls.code for m in held_on(only, e.date) if m.start < e.end and e.start < m.end}
+        total += sum(max((both(e.name, n) for n in names.get(code, ())), default=0) for code in during - {e.course})
+    return total
 
 
 def _back_to_back(a, b, short):
