@@ -102,6 +102,12 @@ class Rules(unittest.TestCase):
         self.rule("lectures given together", 1, [R1, R2, R3], lectures, dict(site=dict(at_once={("A 1", "TA"): 3}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b})),
                   site=dict(at_once={("A 1", "TA"): 2}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b}))
 
+        # Two that never meet do not count together; beside a third of the whole term they do (on the safe side, as below).
+        half = dict(at_once={("A 1", "TA"): 1}, pooled={pair(a, b) for a in lectures for b in lectures if a is not b})
+        self.rule("lectures given together, half terms", 1, [R1, R2, R3], lectures, dict(site=dict(half, at_once={("A 1", "TA"): 3}, never={pair(*lectures[:2])})),
+                  site=dict(half, at_once={("A 1", "TA"): 2}, never={pair(*lectures[:2])}))
+        self.assertIsNotNone(solve(1, [R1, R2], lectures[:2], site=dict(half, never={pair(*lectures[:2])})))
+
     def test_travel(self):
         far = [dict(R1), dict(R2)]
         sites, same = dict(R1=0, R2=1), dict(B, instructor="TA")
@@ -133,7 +139,9 @@ class Rules(unittest.TestCase):
     def test_courses_and_groups(self):
         lab, lab2 = (sec(f"A 1-L{i}", "A 1", "lab", staff=f"L{i}") for i in (1, 2))
         self.rule("a lab beside its lecture", 1, [R1, R2], [A, lab], dict(slots=2))
-        self.rule("labs beside lectures, several of each", 1, [R1, R2, room("R4", 20), room("R5", 20), R3], [*two("A"), lab, lab2, C], dict(slots=2))
+        many = [*two("A"), *(sec(f"A 1-L{i}", "A 1", "lab", staff=f"L{i}") for i in range(3))]
+        self.rule("labs beside lectures, several of each", 1, [room(f"R{i}", 20) for i in range(5)], many, dict(slots=2))
+        self.assertIsNone(solve(1, [R1, R2], many, site=dict(never={pair(many[0], x) for x in many[2:]})))
         self.rule("a lab of the other half may", 1, [R1, R2], [A, lab], dict(site=dict(never={pair(A, lab)})))
         self.rule("lecture first", 2, [R1], [A, lab], dict(order_required=[]), order_required=[dict(course="A 1")], fixed_times=[dict(section="A 1-L1", meeting=1, day="Mon", slot=0)])
         self.rule("lectures of a group", 1, [R1, R2], [A, B], dict(slots=2), academic_blocks=blocks("A 1", "B 1"))
@@ -149,6 +157,56 @@ class Rules(unittest.TestCase):
         times[4]["slot"] = 3
         self.rule("a lab goes with its own lecture", 4, [R1, R2, R3], [A, *two("B"), *labs], dict(site=dict(choices=[("G", ["A 1", "B 1"])], linked={"B 1-L1": "B 1-1", "B 1-L2": "B 1-0"})),
                   fixed_times=times, site=dict(choices=[("G", ["A 1", "B 1"])], linked={"B 1-L1": "B 1-0", "B 1-L2": "B 1-0"}))
+
+
+class LeavingOut(unittest.TestCase):
+    """The run that may leave classes out: how few, and that the others keep every rule that is left."""
+
+    def left(self, slots, rooms, sections, days=("Mon",), site=None, **sheets):
+        with model(days, {}, LEAVE_OUT=True):
+            try:
+                M.solve_stage1(data(book(slots, rooms, sections, **sheets), site))
+            except M.LeftOut as best:
+                self.assertTrue(best.proven)
+                return best.sections, {k[0]: v[:2] for k, v in best.where.items()}
+        self.fail("Stage 1 returned instead of saying what is left out")
+
+    def at(self, **hours):
+        return [dict(section=s.replace("_", " 1-"), meeting=1, day="Mon", slot=h) for s, h in hours.items()]
+
+    def test_as_few_as_possible(self):
+        self.assertEqual(self.left(2, [R1], [A, B])[0], [])
+        self.assertEqual(len(self.left(1, [R1], [A, B])[0]), 1)
+        self.assertEqual(self.left(1, [R1], [A, B], fixed_times=self.at(B_0=0))[0], ["A 1-0"])  # a locked class is worth more
+        self.assertEqual(self.left(1, [R1], [A, B], site=dict(stay={"A 1-0"}))[0], ["B 1-0"])
+        self.assertEqual(self.left(2, [R1], [dict(A, distribution="1+1"), B])[0], ["A 1-0"])  # never half a class
+
+    def test_a_class_that_is_out_asks_nothing_of_the_others(self):
+        big = dict(A, enrollment=99)
+        lab = sec("A 1-L", "A 1", "lab", staff="L")
+        alone = [("the lecture first", [big, lab], dict(order_required=[dict(course="A 1")])),
+                 ("same time", [big, B], dict(site=dict(relations=[("same time", "B 1-0", "A 1-0")]))),
+                 ("same day", [big, B], dict(site=dict(relations=[("same day", "B 1-0", "A 1-0")]))),
+                 ("a choice", [big, B], dict(site=dict(choices=[("G", ["A 1", "B 1"])]))),
+                 ("seats", [big, *two("B")], dict(academic_blocks=blocks("A 1", "B 1")))]
+        for why, sections, more in alone:
+            with self.subTest(why):
+                self.assertEqual(self.left(1, [R1, R2], sections, **more)[0], ["A 1-0"])
+
+    def test_a_class_that_is_out_cannot_be_the_one_students_choose(self):
+        b0, b1 = two("B")
+        # B 1-1 is free for A but does not fit anywhere; B 1-0 is at A's hour. One more class has to go.
+        case = dict(slots=2, rooms=[R1, R2], sections=[A, b0, dict(b1, enrollment=99)], fixed_times=self.at(A_0=0, B_0=0))
+        self.assertEqual(self.left(**case)[0], ["B 1-1"])
+        self.assertEqual(len(self.left(**case, site=dict(choices=[("G", ["A 1", "B 1"])]))[0]), 2)
+        self.assertEqual(len(self.left(**case, academic_blocks=blocks("A 1", "B 1"))[0]), 2)
+
+    def test_a_choice_goes_on_with_the_lectures_that_are_left(self):
+        case = dict(slots=2, rooms=[R1, R2], sections=[A, *two("B")], site=dict(choices=[("G", ["A 1", "B 1"])]))
+        self.assertEqual(self.left(**case)[0], [])
+        out, where = self.left(**dict(case, sections=[A, dict(two("B")[0], enrollment=99), two("B")[1]]))
+        self.assertEqual(out, ["B 1-0"])
+        self.assertNotEqual(where["A 1-0"], where["B 1-1"])
 
 
 class Costs(unittest.TestCase):
