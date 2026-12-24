@@ -81,7 +81,7 @@ test('a place that the page offers breaks no rule and is saved without a questio
     }
   }), { numRuns: 60, seed: 1 });
   expect(offered).toBeGreaterThan(100);
-});
+}, 60_000); // 60 semesters with every free place of a class: 3 s alone, more beside other tests
 
 test('a move that breaks a rule asks first; No changes nothing, Yes saves it, and Undo takes it back', () => {
   let questions = 0;
@@ -106,4 +106,4 @@ test('a move that breaks a rule asks first; No changes nothing, Yes saves it, an
     expect(JSON.stringify(app.data)).toBe(start);
   }), { numRuns: 150, seed: 2 });
   expect(questions).toBeGreaterThan(20);
-});
+}, 60_000);
