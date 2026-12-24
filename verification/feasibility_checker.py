@@ -478,6 +478,10 @@ def _section_rules(sections, meetings, policies, found):
             for b in group:
                 if a.lecture and not b.lecture and any(_overlap(x, y) for x in a.meetings for y in b.meetings):
                     found("own-lecture", f"{b.name} overlaps the lecture {a.name}")
+    for s in sections:
+        for other in sections if not s.lecture and s.row.get("linkedSection") else ():
+            if other.name == s.row["linkedSection"] and other.course != s.course and any(_overlap(x, y) for x in other.meetings for y in s.meetings):
+                found("own-lecture", f"{s.name} overlaps its linked section {other.name}")
     reported = set()
     for block, group in by_block.items():
         policy = policies.get(block)
@@ -571,12 +575,15 @@ def _named_rules(state, sections, found):
                         }.get(kind)
                         if bad:
                             found("rule", f"{kind}: {a.sec.name} and {b.sec.name}")
+    week = ((state.get("modelInputs") or {}).get("university") or {}).get("days") or ["Monday"]
+    begins = WEEK.index(str(week[0]).upper())  # the day that begins the university's week
+    since = lambda e, minute: ((e.day - begins) % 7, minute)
     for rule in state.get("orderRules") or []:
         if rule.get("enforcement", "Hard") != "Hard":
             continue
         for a in (e for group in picked(rule["before"]).values() for e in group):
             for b in (e for group in picked(rule["after"]).values() for e in group):
-                if a is not b and (a.day, a.hi) > (b.day, b.lo) and _share_week(a, b):
+                if a is not b and since(a, a.hi) > since(b, b.lo) and _share_week(a, b):
                     found("rule", f"Order: {a.sec.name} should end before {b.sec.name}")
 
 

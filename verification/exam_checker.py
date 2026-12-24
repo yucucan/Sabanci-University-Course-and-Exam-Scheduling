@@ -67,8 +67,9 @@ class _Rules:
         self.deadline = settings.get("gradingDeadline") or info.get("gradingDeadline")
         own = _number(settings.get("maxGradingLoad"))  # 0: no limit in this run
         self.most_load = _number(info.get("maxGradingLoad")) if own is None else own
-        gap = _number((((state.get("modelInputs") or {}).get("university") or {}).get("rules") or {}).get("midterm_gap_days"))
-        self.midterm_gap = 21 if gap is None else gap
+        rules = ((state.get("modelInputs") or {}).get("university") or {}).get("rules") or {}
+        gap, most = _number(rules.get("midterm_gap_days")), _number(rules.get("exams_per_group_per_day"))
+        self.midterm_gap, self.most_a_day = 21 if gap is None else gap, 2 if most is None else most
         self.classes = []
         emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}
         for course, kind, row in _active_sections(state):
@@ -123,14 +124,15 @@ class _Rules:
             out.append(("exam-rooms", f"{name} is in an unknown room"))
         if sum(self.seats(r) for r in known) < e["demand"]:
             out.append(("exam-seats", f"{name}: {e['demand']} students in {known}"))
-        if any(not self.closed_rooms[r][day].isdisjoint(range(lo, hi)) for r in known):
+        closed_counts = not self.settings.get("ignoreUnavailability")
+        if closed_counts and any(not self.closed_rooms[r][day].isdisjoint(range(lo, hi)) for r in known):
             out.append(("exam-room-closed", f"{name}: a room is unavailable"))
         people = _watching(e)
         if len(set(people)) != len(people):
             out.append(("exam-proctor", f"{name}: one proctor in two rooms"))
         if {d.get("room") for d in e.get("roomDetails") or []} - set(booked):
             out.append(("exam-proctor", f"{name}: a proctor for a room that is not used"))
-        if any(not self.closed_people.get(p, defaultdict(set))[day].isdisjoint(range(lo, hi)) for p in people):
+        if closed_counts and any(not self.closed_people.get(p, defaultdict(set))[day].isdisjoint(range(lo, hi)) for p in people):
             out.append(("exam-proctor", f"{name}: a proctor is unavailable"))
         late = self.grading(e)
         if late:
@@ -174,7 +176,7 @@ class _Rules:
         for e in exams:
             for g in self.groups[_name(e)]:
                 count[g, e["date"]] += 1
-        return [("exam-daily", f"{g} has {n} exams on {d}") for (g, d), n in count.items() if n > 2]
+        return [("exam-daily", f"{g} has {n} exams on {d}") for (g, d), n in count.items() if n > self.most_a_day]
 
 
 def check_exams(before, after, settings=None, claimed=None):

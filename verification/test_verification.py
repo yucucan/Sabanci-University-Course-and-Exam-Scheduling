@@ -620,6 +620,49 @@ class Review2026(unittest.TestCase):
         self.assertEqual(check_exams(state, again, dict(reschedule=True)), [])
 
 
+class OlderChecker(unittest.TestCase):
+    """What the independent checker judged and feasibility_checker.py or exam_checker.py did not."""
+
+    def test_the_most_exams_of_a_group_on_a_day_is_the_universitys_number(self):
+        from exam_checker import check_exams
+        from synthetic import exam, exam_term, period
+
+        for limit, allowed in ((1, False), (2, True)):
+            before = exam_term([room("R1", 40)], [exam("A 1", confirmedGroups="G"), exam("B 1", confirmedGroups="G")], [period("2027-01-05", "09:00", "15:00")])
+            before["modelInputs"]["university"] = dict(rules=dict(exams_per_group_per_day=limit))
+            after = deepcopy(before)
+            for e, (a, b) in zip(after["exams"], (("09:00", "11:00"), ("12:00", "14:00"))):
+                e.update(date="2027-01-05", start=a, end=b, classroom="R1")
+            self.assertEqual([v.code for v in check_exams(before, after, {})], [] if allowed else ["exam-daily"])
+
+    def test_a_run_that_ignores_closed_hours_may_use_them(self):
+        from exam_checker import check_exams
+        from synthetic import exam, exam_term, period
+
+        before = exam_term([room("R1", 40)], [exam("A 1")], [period("2027-01-05")])
+        before["classrooms"][0]["availability"] = {"1-9": "Unavailable"}
+        after = deepcopy(before)
+        after["exams"][0].update(date="2027-01-05", start="09:00", end="11:00", classroom="R1")
+        self.assertEqual([v.code for v in check_exams(before, after, {})], ["exam-room-closed"])
+        self.assertEqual(check_exams(before, after, dict(ignoreUnavailability=True)), [])
+
+    def test_a_lab_keeps_clear_of_its_linked_lecture_in_another_course(self):
+        at = lambda hour, code: dict(day="MONDAY", start=f"{hour:02d}:40", end=f"{hour + 1}:30", classroom=code)
+        for hour, codes in ((9, ["own-lecture"]), (10, [])):
+            state = workspace(4, [room("R1", 40), room("R2", 40)], [web(sec("A 1.1", "A 1", "lecture", "I1", 10), **at(9, "R1")),
+                                                                  web(sec("B 1.L", "B 1", "lab", "I2", 10), linkedSection="A 1.1", **at(hour, "R2"))])
+            self.assertEqual([v.code for v in check_workspace(state, state)], codes)
+
+    def test_before_and_after_count_from_the_first_day_of_the_universitys_week(self):
+        at = lambda day: dict(day=day, start="09:40", end="10:30", classroom="R1")
+        state = workspace(1, [room("R1", 40)], [web(sec("A 1.1", "A 1", "lecture", "I1", 10), **at("SUNDAY")), web(sec("B 1.1", "B 1", "lecture", "I2", 10), **at("MONDAY"))])
+        state["timeStructure"] = [dict(day=d, start="09:40", end="10:30") for d in ("Sunday", "Monday")]
+        state["orderRules"] = [dict(name="first A", before="A 1", after="B 1", enforcement="Hard")]
+        self.assertEqual([v.code for v in check_workspace(state, state)], ["rule"])
+        state.setdefault("modelInputs", {})["university"] = dict(days=["Sunday", "Monday"])
+        self.assertEqual(check_workspace(state, state), [])
+
+
 class MergedResults(unittest.TestCase):
     """check_merge.py: a clash that reads like one the semester already had is still a new one."""
 
