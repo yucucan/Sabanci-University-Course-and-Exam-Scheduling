@@ -1,0 +1,14 @@
+# Branch coverage of the planner, over both test folders; see verification/README.md.
+[run]
+branch = True
+parallel = True
+data_file = ${COVERAGE_DATA-.coverage}
+include =
+    */model/*.py
+    */prototype/*.py
+omit =
+    */test_*.py
+    */prototype/scrape_bannerweb.py
+    */prototype/rebuild_past_semesters.py
+    */prototype/enrich_classroom_capacities.py
+    */prototype/benchmark_past_semesters.py

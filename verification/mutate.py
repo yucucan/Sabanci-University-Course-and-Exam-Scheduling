@@ -26,7 +26,7 @@ ROOT = os.path.dirname(HERE)
 MODEL, TEAM = "model/comet_sighted.py", "prototype/team_model.py"
 PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "clash_var"),
           TEAM: ("build_tables", "travel_sites", "grid")}
-SUITES = ("test_formulations", "test_configuration", "test_metamorphic", "test_highs", "test_verification")
+SUITES = ("test_model_input", "test_formulations", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
 SWAP = {ast.LtE: ast.GtE, ast.GtE: ast.LtE, ast.Lt: ast.LtE, ast.Gt: ast.GtE, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In}
 SIGNS = {ast.LtE: "<=", ast.GtE: ">=", ast.Lt: "<", ast.Gt: ">", ast.Eq: "==", ast.NotEq: "!=", ast.In: "in", ast.NotIn: "not in"}
 
@@ -104,9 +104,9 @@ def main():
     with tempfile.TemporaryDirectory() as base:
         for i in range(a.jobs):
             folder = os.path.join(base, str(i))
-            for part in ("model", "prototype", "verification", "independent", "config", "frontend/src/i18n", "frontend/src/test", "scripts", "docs/evidence"):
+            for part in ("model", "prototype", "verification", "independent", "config", "frontend", "scripts", "docs/evidence"):
                 if os.path.isdir(os.path.join(ROOT, part)):
-                    shutil.copytree(os.path.join(ROOT, part), os.path.join(folder, part), ignore=shutil.ignore_patterns("__pycache__", ".hypothesis"))
+                    shutil.copytree(os.path.join(ROOT, part), os.path.join(folder, part), ignore=shutil.ignore_patterns("__pycache__", ".hypothesis", "node_modules", "dist"))
             folders.put(folder)
 
         def work(job):
