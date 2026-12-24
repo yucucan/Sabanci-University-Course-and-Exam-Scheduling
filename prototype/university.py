@@ -26,6 +26,12 @@ RULES = dict(  # name -> (usual value, lowest, highest); None: a clock time
 )
 
 
+WEIGHTS = dict(  # the names that a planner reads (EXAM_WEIGHTS and COURSE_WEIGHTS in semester.py, WEIGHT_MAP in team_model.py)
+    courses="unplaced moved room_change morning_rec instructor_pref empty_seats faculty_hour preferred_calendar room_request accessibility soft_rule".split(),
+    exams="unplaced same_day next_day back_to_back grading room empty_seats crowding same_week week_load missed_class".split(),
+)
+
+
 def _minutes(text):
     if not isinstance(text, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", text):
         raise ValueError("is not a time such as 08:40")
@@ -80,6 +86,8 @@ def problems(config):
         step = rules.get("block_minutes", 60) if isinstance(rules, dict) else 60
         if ok and first is not None and _whole(step, 5, 480):
             need(slots["minutes"] <= step, "slots.minutes must not be more than rules.block_minutes")
+            pause, most = step - slots["minutes"], rules.get("max_break_minutes", RULES["max_break_minutes"][0]) if isinstance(rules, dict) else 10
+            need(not _whole(most, 0, 240) or slots["count"] == 1 or pause <= most, f"{pause} minutes between two hours is more than rules.max_break_minutes, so no class could be longer than one hour")
             need(first + (slots["count"] - 1) * step + slots["minutes"] <= 1440, "slots go past midnight")
     protected = config.get("protected", [])
     if need(isinstance(protected, list) and all(isinstance(p, dict) for p in protected), "protected must be a list of day, start and end"):
@@ -92,6 +100,7 @@ def problems(config):
     if need(isinstance(weights, dict) and set(weights) <= {"courses", "exams"} and all(isinstance(w, dict) for w in weights.values()), "weights may have courses and exams"):
         for part, table in weights.items():
             for k, v in table.items():
+                need(k in WEIGHTS[part], f"weights.{part}.{k}: unknown weight")
                 need(isinstance(v, (int, float)) and not isinstance(v, bool) and isfinite(v) and v >= 0, f"weights.{part}.{k} must be a number of at least 0")
     faculties = config.get("faculties", {})
     if need(isinstance(faculties, dict) and all(isinstance(v, list) and all(isinstance(s, str) and s for s in v) for v in faculties.values()), "faculties must list subject codes for each faculty"):

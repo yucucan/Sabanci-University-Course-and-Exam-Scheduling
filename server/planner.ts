@@ -377,8 +377,8 @@ export function plannerHandler(
             [b.term],
           );
           if (active!.n >= 5) throw new Problem(429, 'Five runs are already queued.');
-          await client.query(
-            'INSERT INTO defterdar.jobs(id,term,revision,actor,kind,settings,upload) VALUES($1,$2,$3,$4,$5,$6,$7)',
+          const made = await client.query(
+            'INSERT INTO defterdar.jobs(id,term,revision,actor,kind,settings,upload) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING RETURNING id',
             [
               b.operation,
               ...param,
@@ -388,6 +388,8 @@ export function plannerHandler(
               b.kind === 'import' ? b.upload : null,
             ],
           );
+          // The same ID sent for another semester at the same moment: the check above did not see it yet.
+          if (!made.rows.length) throw new Problem(409, 'This run ID is already in use. Start the run again.');
           return { id: b.operation };
         }
         if (b.action === 'cancel') {

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { migrate } from '../scripts/migrations';
 import { site } from '../scripts/site';
-import { runNext } from '../scripts/worker';
+import { calculate, runNext } from '../scripts/worker';
 import { checked, emptyWorkspace } from '../server/workspace-state';
 
 type Row = Record<string, any>;
@@ -135,7 +135,27 @@ async function started(file: string) {
   throw Error('the stand-in solver did not start');
 }
 
-test('cancelling a run stops the solver, and its late answer is thrown away', posix, async () => {
+test('the solver gets the configuration of the university', posix, async () => {
+  await solver(`echo "{\\"file\\":\\"$UNIVERSITY_CONFIG\\"}"`);
+  process.env.UNIVERSITY_CONFIG = '/elsewhere.json';
+  try { assert.deepEqual(await calculate({}, new AbortController().signal), { file: '/elsewhere.json' }); }
+  finally { delete process.env.UNIVERSITY_CONFIG; }
+});
+
+test('an answer that comes after the run was cancelled is thrown away', posix, async () => {
+  const term = await semester(), pidFile = path.join(folder, 'late.pid'), answer = path.join(folder, 'late.json'), go = path.join(folder, 'late.go');
+  await writeFile(answer, JSON.stringify({ candidate: rooms(2), metrics: {} }));
+  await solver(`cat > /dev/null; echo $$ > ${pidFile}; while [ ! -f ${go} ]; do sleep 0.02; done; cat ${answer}`);
+  const id = await enqueue(term), run = runNext(db as never);
+  await started(pidFile);
+  assert.equal((await call('cancel', { term, job: id })).code, 200);
+  await writeFile(go, '');
+  await run; // it answers before the next heartbeat could have stopped it
+  const row = await job(id);
+  assert.deepEqual([row.status, row.result], ['cancelled', null]);
+});
+
+test('cancelling a run stops the solver', posix, async () => {
   const term = await semester(), pidFile = path.join(folder, 'cancel.pid');
   await solver(`echo $$ > ${pidFile}; exec sleep 60`);
   const id = await enqueue(term), run = runNext(db as never);

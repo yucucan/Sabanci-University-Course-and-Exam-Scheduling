@@ -527,7 +527,7 @@ def weights_of_site(state, settings):
 
 
 def model_weights(state, settings):
-    w = {}
+    w = {WEIGHT_MAP[name]: float(value) for name, value in university(state).weights.get("courses", {}).items() if name in WEIGHT_MAP}
     for row in tables(state, "course").get("weights", []):
         name = WEIGHT_MAP.get(row.get("name"), row.get("name"))
         if name in TEAM_WEIGHTS and isinstance(row.get("weight"), (int, float)):
