@@ -140,7 +140,7 @@ The same `moved`, `room_change`, `morning_rec`, `instructor_pref` (of the lead, 
 | `back_to_back` | 3 | 100 shared students with a break under `short_break_minutes` | C |
 | `grading` | 0.25 | Finals only: 40 of `gradingLoad` for each day after the first date of the windows for Finals. Midterms are to be spread over the term, not pulled to its beginning | C |
 | `same_week` | 0.5 | Midterms only: 100 shared students with two midterms in one week (also when they are on one day). A week begins on the first of the university's `days` (Monday without them) | C |
-| `week_load` | 2 | Midterms only: 100 pairs of midterms in one week | C |
+| `week_load` | 2 | Midterms only: 100 pairs of midterms in one week. A pair on one date counts twice, so that the days of a week are filled evenly too | C |
 | `missed_class` | 10 | Midterms only: 100 shared students who have a class during the exam. Counted for each other course with exactly one placed lecture class, when a meeting of that class is held on that date (its dates and weeks) and overlaps the exam; the students are the most that any exam of that course shares with this one, by exam name | C |
 | `room` | 1 | a room used | C |
 | `empty_seats` | 0.01 | an empty seat | C |

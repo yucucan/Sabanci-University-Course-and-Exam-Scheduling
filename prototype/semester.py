@@ -1412,7 +1412,7 @@ def exam_run(state, settings, deadline):
     def day_costs(e, days):
         """What each date alone costs, and the extra price of a third exam for a group."""
         met, term = defaultdict(int), e["type"] == "Midterm"
-        in_week, weekly = defaultdict(int), defaultdict(int)
+        in_week, weekly, daily = defaultdict(int), defaultdict(int), defaultdict(int)
         for key, (o, n) in partners[id(e)].items():
             if key in spot:
                 met[spot[key][0]] += n
@@ -1420,13 +1420,15 @@ def exam_run(state, settings, deadline):
                     in_week[uni.week(spot[key][0])] += n
         if term:
             for d, there in booked.items():
-                weekly[uni.week(date.fromisoformat(d).toordinal())] += sum(o["type"] == "Midterm" for o in there)
+                day = date.fromisoformat(d).toordinal()
+                daily[day] = sum(o["type"] == "Midterm" for o in there)
+                weekly[uni.week(day)] += daily[day]
         out = {}
         for d in days:
             day = date.fromisoformat(d).toordinal()
             out[d] = (
                 (
-                    (w["same_week"] * in_week[uni.week(day)] + w["week_load"] * weekly[uni.week(day)]) / 100
+                    (w["same_week"] * in_week[uni.week(day)] + w["week_load"] * (weekly[uni.week(day)] + daily[day])) / 100
                     if term
                     else w["grading"] * float(e.get("gradingLoad") or 0) / 40 * (day - first_day)
                 )

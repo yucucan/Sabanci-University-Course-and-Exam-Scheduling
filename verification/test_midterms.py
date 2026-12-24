@@ -52,6 +52,11 @@ class Spread(unittest.TestCase):
         weeks = Counter((date.fromisoformat(e["date"]) - FIRST).days // 7 for e in exams)
         self.assertEqual(weeks, {0: 3, 1: 3, 2: 3, 3: 3})
 
+    def test_the_days_of_a_week_are_filled_evenly(self):
+        """Counting weeks alone put every midterm of a term of Fall 2026 size on a Monday."""
+        _, exams = run(term([midterm(f"C {i}") for i in range(20)]))
+        self.assertEqual(max(Counter(e["date"] for e in exams).values()), 1)
+
     def test_students_do_not_get_two_in_one_week_when_another_week_is_free(self):
         names = [f"C {i}" for i in range(4)]
         shared = [(a, b, 100) for i, a in enumerate(names) for b in names[i + 1:]]

@@ -83,10 +83,10 @@ type Row = { exam: Exam; index: number };
 function Sitting({ title, rows, onOpen, times }: { title: string; rows: Row[]; onOpen: (i: number) => void; times?: boolean }) {
   const [all, setAll] = useState(false), shown = all ? rows : rows.slice(0, 14), half = Math.ceil(shown.length / 2);
   const column = (part: Row[]) => (
-    <table>
+    <div className="scroll"><table>
       <thead><tr><th>{T('Exam')}</th>{times && <th>{T('Time')}</th>}<th className="r">{T('Students')}</th><th>{T('Classrooms')}</th></tr></thead>
       <tbody>{part.map(({ exam, index }) => <tr className="go" key={index} onClick={() => onOpen(index)}><td className="name"><button type="button">{examName(exam)}</button></td>{times && <td className="nw">{exam.start} – {exam.end}</td>}<td className="r">{num(exam.demand)}</td><td>{listed(examRoomList(exam), 3)}</td></tr>)}</tbody>
-    </table>
+    </table></div>
   );
   return (
     <>

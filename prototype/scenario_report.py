@@ -207,7 +207,7 @@ def exam_metrics(state, subset=None):
             if a["date"] == b["date"] and a["start"] < b["end"] and b["start"] < a["end"]
         ),
         "midterms in the fullest week": max(weekly.values(), default=0),
-        "pairs of midterms in one week": sum(n * (n - 1) // 2 for n in weekly.values()),
+        "pairs of midterms in one week": sum(n * (n - 1) // 2 for load in (weekly, Counter(d for _, d in midterms)) for n in load.values()),  # on one day: twice
         "shared students, two midterms in one week": one_week,
         "shared students, midterm during a class": absent,
         "avg day of 30 heaviest-grading exams": round(
