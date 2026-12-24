@@ -11,10 +11,12 @@ import os
 import unittest
 from copy import deepcopy
 from itertools import combinations
+from unittest import mock
 
 from hypothesis import HealthCheck, assume, given, note, settings, strategies as st
 
 from test_verification import SITE, check_kept, check_workspace, process, verify_courses, workbook, workspace  # noqa: F401  (sets the import path)
+import comet_sighted as M
 from exam_checker import check_exams, plan_problems
 from fuzzing import WEEK, books, exam_books, exam_semesters, refusal, semesters
 from semester_check import verify_exams
@@ -85,6 +87,22 @@ class Fuzz(unittest.TestCase):
     @given(semesters(), st.sampled_from(({}, SITE)))
     def test_the_team_model_gives_a_valid_timetable(self, state, chosen):
         self.run_and_judge(state, engine="team", leaveOut=True, seconds=10, **chosen)
+
+    @examples(300, 0.2)
+    @given(semesters(), st.sampled_from(({}, SITE)))
+    def test_the_starting_plan_alone_is_valid(self, state, chosen):
+        """The solver finds nothing in its time. Then the plan it was to start from is the result, and no solver mends it."""
+        stage1, solve = M.solve_stage1, M.solve
+
+        def without_solver(D):
+            M.solve = lambda *a, **k: M.Solution("highs", M.GRB.TIME_LIMIT)
+            try:
+                return stage1(D)
+            finally:
+                M.solve = solve
+
+        with mock.patch.object(M, "solve_stage1", without_solver):
+            self.run_and_judge(state, engine="team", leaveOut=True, seconds=10, **chosen)
 
     @examples(100, 0.1)
     @given(semesters(), st.sampled_from(({}, SITE)))

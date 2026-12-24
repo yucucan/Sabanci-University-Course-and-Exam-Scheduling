@@ -275,6 +275,31 @@ class Costs(unittest.TestCase):
         self.costs("a new term does not count them", 0, 1, [R2], [A], dict(moved=10, room=5), published_meetings=was)
 
 
+class Published(unittest.TestCase):
+    def test_a_class_stays_in_its_room_among_equal_ones(self):
+        rows = [room(f"R{i}", 20) for i in range(4)]
+        for r in rows:
+            was = [dict(section="A 1-0", meeting=1, day="Mon", slot=0, room=r["room"])]
+            got = solve(1, rows, [A], weights=dict(moved=10, room=5), published_meetings=was, settings=dict(KEEP_PUBLISHED=True))
+            self.assertEqual(got, (0, {"A 1-0": [("Mon", 0, r["room"])]}))
+
+    def test_its_room_is_a_choice_even_when_few_kinds_are(self):
+        """MAX_ROOM_CLASSES keeps the smallest kinds; the published room has exactly the seats."""
+        lab = dict(room("L", 20), equipment="lab")
+        for rows in ([R1, lab], [dict(lab, equipment="gym"), R1]):
+            was = [dict(section="A 1-0", meeting=1, day="Mon", slot=0, room=rows[1]["room"])]
+            got = solve(1, rows, [A], weights=dict(moved=10, room=5), published_meetings=was, settings=dict(KEEP_PUBLISHED=True, MAX_ROOM_CLASSES=1))
+            self.assertEqual(got[0], 0)
+
+
+    def test_a_published_class_stays_when_one_must_go(self):
+        for a, b in ((A, B), (B, A)):
+            was = [dict(section=a["section"], meeting=1, day="Mon", slot=0, room="R1")]
+            with self.subTest(a["section"]), model(("Mon",), dict(moved=10, room=5), LEAVE_OUT=True, KEEP_PUBLISHED=True), self.assertRaises(M.LeftOut) as caught:
+                M.run_model(data(book(1, [R1], [A, B], published_meetings=was)))
+            self.assertEqual(list(caught.exception.sections), [b["section"]])
+
+
 class Start(unittest.TestCase):
     """The start that a run is given: what breaks a rule is dropped from it, everything else is used."""
 
@@ -383,6 +408,47 @@ class OutOfTime(unittest.TestCase):
         ready = {("A 1-0", 0): ("Mon", 1, "R1"), ("B 1-0", 0): ("Mon", 0, "R1")}
         start, asked = self.stage1([M.Solution("highs", M.GRB.TIME_LIMIT)], WARM_START=ready, START_PROVEN=True)
         self.assertEqual((start, asked), ({k: v[:2] for k, v in ready.items()}, 1))
+
+    def left_out(self, answer, start, sections=(A, B, C), slots=1, rooms=(R1, R2), **sheets):
+        """(classes left out, places of the others) when the search for the fewest left out gets this answer from the solver."""
+        with model(("Mon",), {}, LEAVE_OUT=True, WARM_START=start), mock.patch.object(M, "solve", answer), self.assertRaises(M.LeftOut) as caught:
+            M.solve_stage1(data(book(slots, list(rooms), list(sections), **sheets)))
+        return sorted(caught.exception.sections), dict(caught.exception.where)
+
+    def test_the_start_is_the_answer_when_the_solver_leaves_out_more(self):
+        a, b = {("A 1-0", 0): ("Mon", 0, "R1")}, {("B 1-0", 0): ("Mon", 0, "R2")}
+        nothing = lambda *_, **__: M.Solution("highs", M.GRB.TIME_LIMIT)
+        self.assertEqual(self.left_out(nothing, {**a, **b})[0], ["C 1-0"])
+        out, where = self.left_out(nothing, {**a, **b})
+        self.assertEqual({k: v[:2] for k, v in where.items()}, {("A 1-0", 0): ("Mon", 0), ("B 1-0", 0): ("Mon", 0)})
+
+        def only(*wanted):
+            """A solver that stops with these classes placed and the others out."""
+            def solve(m, *_, **__):
+                chosen, seen = set(), set()
+                for i, name in enumerate(m._names):
+                    if name[:1] == ("out",) and name[1] not in wanted:
+                        chosen.add(i)
+                    elif name[:1] == ("x",) and name[1][0] in wanted and name[1][0] not in seen:
+                        seen.add(name[1][0])
+                        chosen.add(i)
+                return M.Solution("highs", M.GRB.TIME_LIMIT, values=lambda v: float(v.index in chosen), obj=1.0)
+            return solve
+
+        # One class with a fixed hour counts more than one without.
+        fixed = dict(fixed_times=[dict(section="A 1-0", meeting=1, day="Mon", slot=0)])
+        self.assertEqual(self.left_out(only("B 1-0", "C 1-0"), {**a, **b}, **fixed)[0], ["C 1-0"])
+        self.assertEqual(self.left_out(only("A 1-0", "C 1-0"), {**a, **b}, **fixed)[0], ["B 1-0"])  # as good as the start: the solver's stays
+        # And one that had a published hour counts half more.
+        was = dict(published_meetings=[dict(section="C 1-0", meeting=1, day="Mon", slot=0, room="R1")])
+        self.assertEqual(self.left_out(only("A 1-0", "C 1-0"), {**a, **b}, **was)[0], ["B 1-0"])
+        self.assertEqual(self.left_out(only("C 1-0"), {**a, **b}, **was)[0], ["C 1-0"])
+
+    def test_the_start_keeps_the_kind_of_room_it_was_given(self):
+        ready = {("A 1-0", 0): ("Mon", 0, "R9")}
+        with model(("Mon",), {}, WARM_START=ready, START_PROVEN=True), mock.patch.object(M, "solve", lambda *_, **__: M.Solution("highs", M.GRB.TIME_LIMIT)):
+            D = data(book(1, [R1, room("R9", 90)], [A]))
+            self.assertEqual(M.solve_stage1(D)[1], {("A 1-0", 0): D["class_of"]["R9"]})
 
     def test_no_timetable_at_all(self):
         with model(("Mon",), {}), self.assertRaises(M.InfeasibleProgram):

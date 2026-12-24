@@ -92,6 +92,16 @@ class GradingDates(unittest.TestCase):
         self.assertIsNone(ask(final(), MON, TUE, "many"))
         self.assertIn("grading load 25.0 exceeds limit 24", ask(final(minGradingDays=2), MON, None, 24))
         self.assertIsNone(ask(final(taCount="", assistantCount=4), MON, TUE, 25))
+        # Exactly at a limit, and no rule without a number to compare with.
+        self.assertIsNone(ask(final(minGradingDays=1), MON, TUE, None))
+        self.assertIsNone(ask(final(minGradingDays=0), MON, MON, None))
+        self.assertIsNone(ask(final(taCount=0), MON, MON, 1))
+        self.assertIsNone(ask(final(demand=0), MON, MON, 1))
+        self.assertIsNone(ask(final(minGradingDays=0), MON, None, 1))
+
+    def test_a_class_is_held_on_its_first_and_last_day(self):
+        class_ = dict(fromDate=MON, toDate=TUE)
+        self.assertEqual([semester.active_on(class_, d) for d in ("2027-01-03", MON, TUE, "2027-01-06")], [False, True, True, False])
 
 
 class OutOfTime(unittest.TestCase):
@@ -104,6 +114,26 @@ class OutOfTime(unittest.TestCase):
         self.assertEqual([(e.get("date") or "", e.get("classroom") or "") for e in out["candidate"]["exams"]], [(MON, "R1"), (TUE, "R2"), ("", "")])
         self.assertEqual((out["metrics"]["placed"], out["changes"]), (2, []))
         self.assertTrue(any("keep their old places" in f for f in out["findings"]), out["findings"])
+
+
+class Summary(unittest.TestCase):
+    def test_the_numbers_of_an_exam_plan(self):
+        from semester import exam_run
+        placed = dict(classroom="R1", extraRooms=[], roomDetails=[])
+        exams = [exam("A 1", date=MON, start="09:00", end="11:00", **placed), exam("B 1", date=MON, start="15:00", end="17:00", **dict(placed, extraRooms=["R2"])),
+                 exam("C 1", date=TUE, start="09:00", end="11:00", **placed), exam("D 1", type="Midterm", date=TUE, start="15:00", end="17:00", **placed), exam("E 1", 900)]
+        shared = [("A 1", "B 1", 3), ("B 1", "C 1", 5), ("A 1", "C 1", 7), ("C 1", "D 1", 11)]  # the last: a final and a midterm
+        out = exam_run(exam_term(ROOMS, exams, [period(MON), period(TUE)], shared=shared), {}, 0)["metrics"]
+        self.assertEqual({k: out[k] for k in ("exams", "placed", "unplaced", "multiRoom", "sameDayShared", "consecutiveDayShared", "roomBookings")},
+                         dict(exams=5, placed=4, unplaced=1, multiRoom=1, sameDayShared=3, consecutiveDayShared=12, roomBookings=5))
+
+    def test_a_proctor_of_a_room_stays_with_the_room(self):
+        from semester import exam_run
+        exams = [exam("A 1", 70, roomDetails=[dict(room="R2", staff="s0@x.edu", students=20), dict(room="GONE", staff="s0@x.edu", students=20)])]
+        state = exam_term(ROOMS, exams, [period(MON)])
+        state["classrooms"][0]["capacity"], state["classrooms"][1]["capacity"] = 50, 30
+        e = exam_run(state, dict(weights=dict(empty_seats=0.01)), time.monotonic() + 5)["candidate"]["exams"][0]
+        self.assertEqual((e["classroom"], e["extraRooms"], e["roomDetails"]), ("R1", ["R2"], [dict(room="R2", staff="s0@x.edu", students=20)]))
 
 
 class Merge(unittest.TestCase):

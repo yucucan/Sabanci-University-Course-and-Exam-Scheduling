@@ -1,10 +1,10 @@
-"""Plants one fault at a time in the course model and looks whether the tests notice.
+"""Plants one fault at a time in the course model, the exam planner and the room model and looks whether the tests notice.
 
     python verification/mutate.py [--jobs 3] [--only text] [--out docs/evidence/results/mutations.json]
 
 A fault is made in the source of model/comet_sighted.py (Stage 1 and 2, the room classes, the start and
-the preparation of the data) or prototype/team_model.py (build_tables): a row of the model or a term of the
-objective is left out, a right-hand side, a comparison or a condition is changed. Each runs in a copy of the repository with
+the preparation of the data) prototype/team_model.py (build_tables), prototype/semester.py (the exam planner) or prototype/room_stage.py:
+a row of the model or a term of the objective is left out, a right-hand side, a comparison or a condition is changed. Each runs in a copy of the repository with
 the quick suites, which stop at the first failure. A fault that no test notices is listed as "survived".
 """
 
@@ -23,14 +23,54 @@ from queue import Queue
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-MODEL, TEAM = "model/comet_sighted.py", "prototype/team_model.py"
+MODEL, TEAM, EXAMS, ROOMS = "model/comet_sighted.py", "prototype/team_model.py", "prototype/semester.py", "prototype/room_stage.py"
 PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "clash_var"),
-          TEAM: ("build_tables", "travel_sites", "grid")}
-SUITES = ("test_rules", "test_model_input", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+          TEAM: ("build_tables", "travel_sites", "grid"),
+          EXAMS: ("exam_run", "exam_grading_violation", "beside_classes", "in_exam_run", "lone_lectures", "shared_by_course", "active_on", "confirmed_groups"),
+          ROOMS: ("refine", "exam_items", "course_items")}
+SUITES = ("test_rules", "test_model_input", "test_site_tables", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+EXAM_SUITES = ("test_backend_paths", "test_exam_limits", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
 # Faults that change nothing a timetable or its score could show; each was looked at by hand.
 SAME_MEANING = {
     "condition reversed: if len(counts) <= 2 * len(exempt)": "chooses between two ways to write the same count (test_formulations.py proves both)",
     "condition reversed: if len(here) > 2": "an extra variable that only makes the rows shorter",
+    **dict.fromkeys(('>= in sol[x[key]] > 0.5', '>= in sol[out[s]] > 0.5', '>= in sol[y[s, k, r]] > 0.5'), "a chosen variable is 1, any other 0"),
+    **dict.fromkeys(('>= in len(terms) > 1', '>= in len(secs) > 1', '>= in len(K[s]) > 1', '< in len(here) <= most', '>= in len(terms) > n_rooms', '>= in len(here) > 2', '>= in len(options) > 1'), "adds rows that every timetable meets"),
+    **dict.fromkeys(('<= in a < r', '<= in b < t'), "the two are never the same class"),
+    '>= in len(lecs) * len(others) > len(lecs) + len(others)': "chooses between two ways to write the same rule (test_formulations.py proves both)",
+    '<= in len(start_of) < len(A)': "looks for the places that are missing, and none is",
+    '> in len(xkeys) >= REPAIR_MAX_VARS': "a model of exactly this size may be mended or not",
+    '< in m.NumNZs <= DIRECT_FIRST': "a model of exactly this size may be solved in one piece or not",
+    '< in weight <= 0': "a term with weight 0",
+    '<= instead of ==: m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")': "a smaller number of finished lectures only costs more",
+    '<= instead of ==: m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])), name=f"done[{l},{T}]")': "a smaller number of finished lectures only costs more",
+    '>= in len(pattern) > 1': "the only length is read the same way before",
+    '>= in len(c) > 3': "a kind of rooms has two parts or at least five",
+    '<= in sol.obj * sol.gap < 0.5 - 0.4': "differs only when the bound is exactly the limit",
+    '>= instead of ==: m.addConstr(gp.quicksum(y[s, k, r] for r in D["class_rooms"][cls[(s, k)]]) == 1, name=f"room[{s},{k}]")': "a second room is never cheaper, and only one is used",
+    '!= in r == q': "a class has one meeting a day, and always meets itself",
+    # exams
+    '!= in win["type"] == "Final"': "the first day is the same for every date of an exam, so it changes no choice",
+    '>= in min_days > 0': "fewer days than none were refused a line above",
+    '>= in step > 0': "the step is 1 or -1",
+    '<= in sum(id(e) in spot for e in queue) < len(old_plan)': "as many exams have a place in the old plan as in the new one: either may stay",
+    '<= in label(e) < label(o)': "no two exams have one name",
+    '>= in v.X > 0.5': "a chosen room is 1, any other 0",
+    '>= in len(active) > 1': "a row for one room that is taken once",
+    '<= in seats[c] < item["demand"]': "a room with exactly the seats is on the list already",
+    'not in in code in item["initial"]': "only the plan that the solver starts from",
+    '>= instead of ==: model.addConstr(quicksum(x.values()) == 1)': "a second room is never cheaper, and only the first is used",
+    '<= in rank < best[0]': "the first of two equal places or the last",
+    '> in base + w["room"] >= best[0]': "looks at more places that cannot be cheaper",
+    '> in base + w["room"] + w["crowding"] * len(over) / 100 >= best[0]': "looks at more places that cannot be cheaper",
+    'weight taken as 0: w["room"] (column 63)': "looks at more places that cannot be cheaper",
+    'weight taken as 0: w["room"] (column 35)': "looks at more places that cannot be cheaper",
+    'weight taken as 0: w["crowding"] (column 47)': "looks at more places that cannot be cheaper",
+    '> in (left, now) >= (gone, cost - 1e-6)': "a plan that is exactly a millionth cheaper",
+    '> in after >= before - 1e-6': "a plan that is exactly a millionth cheaper",
+    **dict.fromkeys(('> in tries >= REPLAN_TRIES * (5 if homeless else 1)', '!= in tries % 2 == 0', '!= in win["type"] == first["type"]', 'not in in id(e) in partners[id(first)]', 'not in in id(e) in movable',
+                     '<= in e["start"] < win["end"]', '<= in win["start"] < e["end"]', '!= in e["date"] == first["date"]', '>= in len(queue) > 1'), "only which exams the search tries next; the planner still keeps the cheapest plan it sees"),
+    **dict.fromkeys(('> in time.monotonic() >= deadline', '<= in time.monotonic() < deadline', '< in model.Params.TimeLimit <= 0', '>= in load > max_load + 1e-9'), "the very instant of the deadline, or a billionth above the limit"),
     "condition reversed: if len(options) > 1": "one variable for a sum; that two meetings of one class do not overlap follows from the rule for its teacher",
 }
 OTHER = {ast.LtE: ("<=", "<"), ast.GtE: (">=", ">"), ast.Lt: ("<", "<="), ast.Gt: (">", ">="), ast.Eq: ("==", "!="), ast.NotEq: ("!=", "=="), ast.In: ("in", "not in"), ast.NotIn: ("not in", "in")}
@@ -78,6 +118,8 @@ def faults(file):
                 yield put(node.test, f"(not ({source(node.test)}))", f"condition reversed: if {' '.join(source(node.test).split())[:100]}")
             elif isinstance(node, ast.AugAssign) and getattr(node.target, "id", "") in ("extra_obj", "c"):
                 yield put(node, "pass", f"objective term left out: {short}")
+            elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and getattr(node.value, "id", "") in ("w", "weights") and file in (EXAMS, ROOMS):
+                yield put(node, "0", f"weight taken as 0: {short} (column {node.col_offset})")
             elif isinstance(node, ast.Return) and f.name in ("room_slots", "open_class", "meet", "pairs_together") and node.value is not None and not isinstance(node.value, ast.Constant):
                 yield put(node.value, f"(not ({source(node.value)}))" if f.name in ("open_class", "meet") else "[]" if f.name == "room_slots" else "0", f"{f.name} returns something else")
 
@@ -89,9 +131,10 @@ def try_one(folder, file, line, what, code):
     try:
         with open(path, "w", encoding="utf-8") as f:
             f.write(code)
-        for suite in SUITES:
+        for suite in SUITES if file in (MODEL, TEAM) else EXAM_SUITES:
             try:
-                run = subprocess.run([sys.executable, "-m", "unittest", "-f", suite], cwd=os.path.join(folder, "verification"), capture_output=True,
+                which = ["discover", "-f", "-s", "../prototype", "-p", os.path.basename(suite)] if "/" in suite else ["-f", suite]
+                run = subprocess.run([sys.executable, "-m", "unittest", *which], cwd=os.path.join(folder, "verification"), capture_output=True,
                                      text=True, timeout=180, env=dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1"))
             except subprocess.TimeoutExpired:
                 return dict(file=file, line=line, fault=what, noticedBy=suite, how="does not end", seconds=round(time.monotonic() - t0, 1))
@@ -111,6 +154,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--only", default="")
+    ap.add_argument("--files", default="", help="only these files, with commas between them")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--quick", action="store_true", help="only the four suites that take a few seconds together")
     ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed, and keep its other rows")
@@ -119,7 +163,7 @@ def main():
     global SUITES
     if a.quick:
         SUITES = SUITES[:4]
-    todo = [(file, *x) for file in (MODEL, TEAM) for x in faults(file) if a.only in x[1]]
+    todo = [(file, *x) for file in PLACES if not a.files or file in a.files.split(",") for x in faults(file) if a.only in x[1]]
     kept = []
     if a.again:
         with open(a.again, encoding="utf-8") as f:
@@ -164,7 +208,7 @@ def main():
                     r["sameMeaning"] = SAME_MEANING.get(r["fault"])
                     print(f"survived  {r['file']}:{r['line']} {r['fault']}" + (f" (same meaning: {r['sameMeaning']})" if r["sameMeaning"] else ""), flush=True)
                 with open(a.out, "w", encoding="utf-8") as f:
-                    json.dump(dict(made, suites=SUITES, faults=len(kept) + len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
+                    json.dump(dict(made, suites=dict(courses=SUITES, exams=EXAM_SUITES), faults=len(kept) + len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
     print(len(rows), "faults,", sum(bool(r["noticedBy"]) for r in rows), "noticed", dict(Counter(r["noticedBy"] for r in rows)))
 
 

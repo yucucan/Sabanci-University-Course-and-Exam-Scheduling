@@ -365,6 +365,11 @@ def overlap(a, b):
     return a.day == b.day and a.start < b.end and b.start < a.end and common_weeks(a.weeks, b.weeks)
 
 
+def share_dates(a, b):
+    """Do the dates of two classes (first to last day, open without one) have a day in common?"""
+    return max(c.first or 0 for c in (a, b)) <= min(c.last or FOREVER for c in (a, b))
+
+
 def classes_overlap(a, b):
     return next(((m, n) for m in a.usable for n in b.usable if overlap(m, n)), None)
 
