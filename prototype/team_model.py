@@ -545,9 +545,6 @@ def configure(settings, rel, sheets, seconds):
     M.KEEP_PUBLISHED = not sheets["published_meetings"].empty
     M.TIME_LIMIT = max(5, int(seconds))
     M.DEADLINE = time.monotonic() + seconds
-    for flag in ("COREQ", "INSTR_ALL_TYPES", "PREREQ", "ORDER", "SAME_CODE", "SPREAD_SECTIONS", "BLOCK_PRACTICE"):
-        setattr(M, flag, True)
-    M.MAX_GAP = None
     M.WARM_START, M.START_PROVEN, M.BUILD_SECONDS = None, False, 0.0
     M.MAX_ROOM_CLASSES = room_class_limit(sheets, 400_000)
     M.LEAVE_OUT, M.MAY_LEAVE_OUT, M.EXPLAIN = False, False, False
@@ -589,7 +586,7 @@ def drop_impossible(D, unplaced, hint=None):
     published = {s for (s, _k) in known}
     load = {}
     for s in D["S"]:
-        if s not in unplaced and M.instructor_rule_applies(D, s):
+        if s not in unplaced:
             for i in D["instrs"][s]:
                 load.setdefault(i, []).append(s)
     shared = {s for pair in D["never"] | D["pooled"] for s in pair}
