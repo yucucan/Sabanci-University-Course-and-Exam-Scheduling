@@ -7,6 +7,7 @@ independent evaluator, so a wrong condition or a forgotten cost in the search sh
 import os
 import random
 import sys
+import time
 import unittest
 from copy import deepcopy
 from itertools import combinations
@@ -37,7 +38,12 @@ def one_left(seed):
         for s in c["sections"]:
             if s["classroom"] and s["classroom"] not in {x["code"] for x in state["classrooms"]}:
                 s.update(day="", start="", end="", classroom="")
+    begun = time.monotonic()
     state = process(dict(kind="exams", state=state, settings=settings))["candidate"]
+    # The search stops when moves no longer help (usually within a second). A cost that is counted in one place
+    # and not in another lets it "improve" for ever.
+    if time.monotonic() - begun > settings["seconds"] * 0.8:
+        raise AssertionError(f"seed {seed}: the search used up its time")
     state["exams"] = [e for e in state["exams"] if e["date"]]
     if not state["exams"] or check_exams(state, state, settings):
         return None
@@ -65,7 +71,8 @@ def places(state, e):
 class OneExam(unittest.TestCase):
     def test_no_other_place_is_cheaper(self):
         looked = 0
-        for seed in (*range(int(os.environ.get("ONE_EXAM_SEEDS", 25))), 109):  # 109: a room of the wrong type was cheaper, but the search did not look at the weight
+        first, last = map(int, os.environ.get("ONE_EXAM_SEEDS", "0-25").split("-"))
+        for seed in (*range(first, last), 27, 33, 45, 109, 191):  # 109: a room of the wrong type was cheaper, but the search did not look at the weight; the others: planted faults that the first 25 do not show
             built = one_left(seed)
             if not built:
                 continue

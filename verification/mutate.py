@@ -28,12 +28,46 @@ PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_sta
           TEAM: ("build_tables", "travel_sites", "grid"),
           EXAMS: ("exam_run", "exam_grading_violation", "beside_classes", "in_exam_run", "lone_lectures", "shared_by_course", "active_on", "confirmed_groups"),
           ROOMS: ("refine", "exam_items", "course_items")}
-SUITES = ("test_rules", "test_model_input", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
-EXAM_SUITES = ("test_backend_paths", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
+SUITES = ("test_rules", "test_model_input", "test_site_tables", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+EXAM_SUITES = ("test_backend_paths", "test_exam_limits", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
 # Faults that change nothing a timetable or its score could show; each was looked at by hand.
 SAME_MEANING = {
     "condition reversed: if len(counts) <= 2 * len(exempt)": "chooses between two ways to write the same count (test_formulations.py proves both)",
     "condition reversed: if len(here) > 2": "an extra variable that only makes the rows shorter",
+    **dict.fromkeys(('>= in sol[x[key]] > 0.5', '>= in sol[out[s]] > 0.5', '>= in sol[y[s, k, r]] > 0.5'), "a chosen variable is 1, any other 0"),
+    **dict.fromkeys(('>= in len(terms) > 1', '>= in len(secs) > 1', '>= in len(K[s]) > 1', '< in len(here) <= most', '>= in len(terms) > n_rooms', '>= in len(here) > 2', '>= in len(options) > 1'), "adds rows that every timetable meets"),
+    **dict.fromkeys(('<= in a < r', '<= in b < t'), "the two are never the same class"),
+    '>= in len(lecs) * len(others) > len(lecs) + len(others)': "chooses between two ways to write the same rule (test_formulations.py proves both)",
+    '<= in len(start_of) < len(A)': "looks for the places that are missing, and none is",
+    '> in len(xkeys) >= REPAIR_MAX_VARS': "a model of exactly this size may be mended or not",
+    '< in m.NumNZs <= DIRECT_FIRST': "a model of exactly this size may be solved in one piece or not",
+    '< in weight <= 0': "a term with weight 0",
+    '<= instead of ==: m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")': "a smaller number of finished lectures only costs more",
+    '<= instead of ==: m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])), name=f"done[{l},{T}]")': "a smaller number of finished lectures only costs more",
+    '>= in len(pattern) > 1': "the only length is read the same way before",
+    '!= in r == q': "a class has one meeting a day, and always meets itself",
+    # exams
+    '!= in win["type"] == "Final"': "the first day is the same for every date of an exam, so it changes no choice",
+    '>= in min_days > 0': "fewer days than none were refused a line above",
+    '>= in step > 0': "the step is 1 or -1",
+    '<= in sum(id(e) in spot for e in queue) < len(old_plan)': "as many exams have a place in the old plan as in the new one: either may stay",
+    '<= in label(e) < label(o)': "no two exams have one name",
+    '>= in v.X > 0.5': "a chosen room is 1, any other 0",
+    '>= in len(active) > 1': "a row for one room that is taken once",
+    '<= in seats[c] < item["demand"]': "a room with exactly the seats is on the list already",
+    'not in in code in item["initial"]': "only the plan that the solver starts from",
+    '>= instead of ==: model.addConstr(quicksum(x.values()) == 1)': "a second room is never cheaper, and only the first is used",
+    '<= in rank < best[0]': "the first of two equal places or the last",
+    '> in base + w["room"] >= best[0]': "looks at more places that cannot be cheaper",
+    '> in base + w["room"] + w["crowding"] * len(over) / 100 >= best[0]': "looks at more places that cannot be cheaper",
+    'weight taken as 0: w["room"] (column 63)': "looks at more places that cannot be cheaper",
+    'weight taken as 0: w["room"] (column 35)': "looks at more places that cannot be cheaper",
+    'weight taken as 0: w["crowding"] (column 47)': "looks at more places that cannot be cheaper",
+    '> in (left, now) >= (gone, cost - 1e-6)': "a plan that is exactly a millionth cheaper",
+    '> in after >= before - 1e-6': "a plan that is exactly a millionth cheaper",
+    **dict.fromkeys(('> in tries >= REPLAN_TRIES * (5 if homeless else 1)', '!= in tries % 2 == 0', '!= in win["type"] == first["type"]', 'not in in id(e) in partners[id(first)]', 'not in in id(e) in movable',
+                     '<= in e["start"] < win["end"]', '<= in win["start"] < e["end"]', '!= in e["date"] == first["date"]', '>= in len(queue) > 1'), "only which exams the search tries next; the planner still keeps the cheapest plan it sees"),
+    **dict.fromkeys(('> in time.monotonic() >= deadline', '<= in time.monotonic() < deadline', '< in model.Params.TimeLimit <= 0', '>= in load > max_load + 1e-9'), "the very instant of the deadline, or a billionth above the limit"),
     "condition reversed: if len(options) > 1": "one variable for a sum; that two meetings of one class do not overlap follows from the rule for its teacher",
 }
 OTHER = {ast.LtE: ("<=", "<"), ast.GtE: (">=", ">"), ast.Lt: ("<", "<="), ast.Gt: (">", ">="), ast.Eq: ("==", "!="), ast.NotEq: ("!=", "=="), ast.In: ("in", "not in"), ast.NotIn: ("not in", "in")}
@@ -171,7 +205,7 @@ def main():
                     r["sameMeaning"] = SAME_MEANING.get(r["fault"])
                     print(f"survived  {r['file']}:{r['line']} {r['fault']}" + (f" (same meaning: {r['sameMeaning']})" if r["sameMeaning"] else ""), flush=True)
                 with open(a.out, "w", encoding="utf-8") as f:
-                    json.dump(dict(made, suites=SUITES, faults=len(kept) + len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
+                    json.dump(dict(made, suites=dict(courses=SUITES, exams=EXAM_SUITES), faults=len(kept) + len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
     print(len(rows), "faults,", sum(bool(r["noticedBy"]) for r in rows), "noticed", dict(Counter(r["noticedBy"] for r in rows)))
 
 
