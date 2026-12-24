@@ -121,8 +121,18 @@ function occupiedMinutes(sessions: Pick<Session, 'day' | 'start' | 'end'>[]): nu
 /** The classes of a day that count for a person's daily limit (rule C13): not those they lead while assistants teach. */
 const teachingOn=(person: Instructor, assigned: Session[], day: string): Session[] =>
   assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s)));
-/** The hours of the fullest such day, with classes that never meet in one week counted apart. */
-const mostHours=(daily: Session[]): number => Math.max(0,...daily.map(s=>occupiedMinutes(daily.filter(other=>calendarsMeet(s,other)))))/60;
+const WEEK=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+/** The hours of the fullest such day. What a person teaches grows only when a class begins, so the first two weeks of each
+ *  class are looked at, as on_one_date does in prototype/semester.py. All the classes are on one weekday. */
+const mostHours=(daily: Session[]): number => {
+  const anchor=(s: Session)=>s.scheduleType==='Biweekly'?s.weekAnchor:undefined;
+  const known=daily.flatMap(s=>[s.fromDate,s.toDate,anchor(s)]).filter((d): d is string=>Boolean(d));
+  if(!known.length)return occupiedMinutes(daily)/60;
+  const shift=(iso: string,n: number)=>new Date(Date.parse(iso+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+  const begins=new Set([...daily.map(s=>s.fromDate),shift([...known].sort()[0],-14)].filter((d): d is string=>Boolean(d)));
+  const dates=new Set([...begins].flatMap(d=>Array.from({length:14},(_,n)=>shift(d,n))).filter(d=>new Date(d+'T00:00:00Z').getUTCDay()===(WEEK.indexOf(daily[0].day||'')+1)%7));
+  return Math.max(0,...[...dates].map(on=>occupiedMinutes(daily.filter(s=>calendarsMeet(s,{day:s.day,fromDate:on,toDate:on})))))/60;
+};
 interface StaffState { sessions: Session[]; busy: boolean; blocked: boolean; free: boolean; collision: boolean }
 function staffWindow(person: Instructor, day: string, start: string, end: string, excludeKey = '', preloaded: Session[] | null = null): StaffState {
   if(!day){

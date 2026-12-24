@@ -493,6 +493,7 @@ def build_tables(state, settings):
         except (TypeError, ValueError):
             return usual
 
+    taught = {row["course"] for row in sec_rows}
     soft_blocks = [
         dict(block=blk, weight=weight_of(block_weights.get(blk, 50), 50))
         for blk in sorted(listed_blocks - disabled_blocks)
@@ -503,7 +504,7 @@ def build_tables(state, settings):
     clash_rows = []
     pairs = [
         r for r in course_inputs.get("clashWeights") or []
-        if isinstance(r, dict) and {r.get("courseA"), r.get("courseB")} <= lectured and r.get("courseA") != r.get("courseB")
+        if isinstance(r, dict) and {r.get("courseA"), r.get("courseB")} <= taught and r.get("courseA") != r.get("courseB")
     ]
     pairs = [r for r in (dict(r, weight=weight_of(r.get("weight"), 0)) for r in pairs) if r["weight"] > 0]
     # A pair written both ways round counts once, with its higher weight.

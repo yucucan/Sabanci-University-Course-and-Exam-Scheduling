@@ -1343,7 +1343,7 @@ def solve_stage1(D):
     for b, (courses, weight) in D["soft_blocks"].items():
         if weight <= 0:
             continue
-        single = block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)], b)
+        single = block_singles(D, courses, b)
         for d in DAYS:
             for h in range(n):
                 extra_obj += w["soft_block"] * weight / 100 * beyond_first(single, d, h, f"sb[{b},{d},{h}]")
@@ -1424,8 +1424,11 @@ def solve_stage1(D):
     # Her gün, her saat, c sınıfındaki ders sayısı o sınıftaki derslik sayısını geçmez.
     # Bir sınıftaki derslikler birbirinin yerine geçebildiği ve her toplantı bütün
     # süresince aynı sınıfta kaldığı için bu koşul Stage 2'nin başarısını GARANTİ eder.
-    # Tarihleri ayrı şubeler aynı dersliği paylaşabilir; o zaman Stage 2 nadiren çözümsüz kalır ve
-    # model bu paylaşım olmadan (whole_term) bir kez daha çözülür.
+    # Tarihleri ayrı şubeler aynı dersliği paylaşabilir; o zaman Stage 2 nadiren çözümsüz kalır. Derslik
+    # bulunamayan toplantılar (no_rooms) bir daha hep birlikte aynı yere konmaz ve model yeniden çözülür (run_model).
+    for i, together_ in enumerate(D.setdefault("no_rooms", [])):
+        if all(key in x for key in together_):
+            m.addConstr(gp.quicksum(x[key] for key in together_) <= len(together_) - 1, name=f"rooms[{i}]")
     for (c, d, h), by_section in cls_occ.items():
         n_rooms = len(D["class_rooms"][c])
         for group in [by_section] if D.get("whole_term") else together(D, by_section, d):
@@ -1514,6 +1517,38 @@ def solve_stage1(D):
 # ---------------------------------------------------------------------------
 # STAGE 2: DERSLİK (her gün ve her derslik sınıfı ayrı)
 # ---------------------------------------------------------------------------
+def without_rooms(D, d, M, cls):
+    """d gününün toplantılarından (şube, toplantı, slot) derslikleri birlikte yetmeyen küçük bir küme:
+    hepsi aynı derslik sınıfında ve hiçbiri fazla değil. Stage 1 anahtarları olarak döner."""
+    def fit(group, rooms):
+        """Her toplantıya, aynı tarihte aynı saatte dolu olmayan bir derslik (geriye dönerek)."""
+        near = {a: [b for b in group if b != a and meet(D, a[0], b[0], day=d)
+                    and set(room_slots(c, a[2], D["K"][a[0]][a[1]])) & set(room_slots(c, b[2], D["K"][b[0]][b[1]]))] for a in group}
+        m = gp.Model("rooms")
+        m.Params.OutputFlag = 0
+        y = m.addVars([(i, r) for i in range(len(group)) for r in range(rooms)], vtype=GRB.BINARY, name="y")
+        at = {a: i for i, a in enumerate(group)}
+        for a, i in at.items():
+            m.addConstr(gp.quicksum(y[i, r] for r in range(rooms)) == 1)
+            for b in near[a]:
+                if at[b] > i:
+                    for r in range(rooms):
+                        m.addConstr(y[i, r] + y[at[b], r] <= 1)
+        m.setObjective(0, GRB.MINIMIZE)
+        return solve(m).status != GRB.INFEASIBLE
+
+    for c in dict.fromkeys(cls[s, k] for s, k, _ in M):
+        group, rooms = [q for q in M if cls[q[:2]] == c], len(D["class_rooms"][c])
+        if fit(group, rooms):
+            continue
+        for q in list(group):
+            rest = [other for other in group if other != q]
+            if not fit(rest, rooms):
+                group = rest
+        return [(s, k, d, t, c) for s, k, t in group]
+    raise RuntimeError(f"Stage 2 ({d}) çözümsüz, ama her derslik sınıfı yetiyor.")
+
+
 def solve_stage2(D, start, cls):
     """Stage 1 her toplantıya bir derslik sınıfı verdi. Burada o sınıfın içinden
     somut derslik seçilir. (6') sayesinde her zaman çözüm vardır."""
@@ -1556,6 +1591,7 @@ def solve_stage2(D, start, cls):
                        GRB.MINIMIZE)
         sol = solve(m)
         if sol.status == GRB.INFEASIBLE and D["dated"] and not D.get("whole_term"):
+            D["no_rooms"].append(without_rooms(D, d, M, cls))
             return None, None
         if not sol.ok:      # (6') sayesinde olmaması gerekir; olursa kod hatasıdır
             explain_failure(m, f"Stage 2 ({d})", sol)
@@ -1848,7 +1884,7 @@ def soft_summary(D, df):
     spread_oth = sum(extra(v) for (_, t), v in alike.items() if t != LECTURE)
     soft_block = 0
     for b, (courses, weight) in D["soft_blocks"].items():
-        soft_block += extra(block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)], b))
+        soft_block += extra(block_singles(D, courses, b))
     print("\nSoft kurallar özeti:")
     print(f"  Hoca istek cezası (toplam puan):          {pref:g}")
     print(f"  12:40'tan önce başlayan recitation/lab:   {morning}")
@@ -1885,15 +1921,25 @@ def run_model(D):
     else:
         start, cls, obj1 = solve_stage1(D)
     room_of, obj2 = solve_stage2(D, start, cls)
-    if room_of is None:
-        print("NOT - tarihleri ayrı şubelere ortak derslik bulunamadı; her ders dersliğini bütün dönem tutuyor.")
-        D = dict(D, whole_term=True)
+    while room_of is None:
+        tries = len(D["no_rooms"])
+        print(f"NOT - tarihleri ayrı şubelere ortak derslik bulunamadı ({tries}); yeniden çözülüyor.")
+        if tries == 5:          # bu, başka bir düzende de sürebilir: bir kez de herkes dersliğini bütün dönem tutsun
+            try:
+                narrow = dict(D, whole_term=True)
+                start, cls, obj1 = solve_stage1(narrow)
+                D["stage1_gap"] = None      # alt sınır bu daha dar modelindir
+                room_of, obj2 = solve_stage2(narrow, start, cls)
+                break
+            except (InfeasibleProgram, UnstartedSections):
+                pass            # yalnızca bu daha dar model çözümsüz
         start, cls, obj1 = solve_stage1(D)
-        D["stage1_gap"] = None      # alt sınır bu daha dar modelindir
         room_of, obj2 = solve_stage2(D, start, cls)
 
     df = build_result(D, start, room_of)
     total = None if obj1 is None else obj1 + obj2
+    if total and D.get("stage1_gap") is not None:      # alt sınır Stage 1'indir; Stage 2'nin bedeli farkın içindedir
+        D["stage1_gap"] = max(0.0, 1 - obj1 * (1 - D["stage1_gap"]) / total)
     print(f"\nWEIGHTED OBJECTIVE = {'bilinmiyor' if total is None else f'{total:.2f}'}  (Stage 1 + Stage 2)")
     print(f"Bütün şubeler yerleşti: {df['section'].nunique()} / {len(D['S'])}")
     if VERBOSE:

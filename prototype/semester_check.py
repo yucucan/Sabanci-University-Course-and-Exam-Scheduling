@@ -259,7 +259,7 @@ def verify_courses(state, settings=None, original=None):
                         and gap < travel.get((event["room"], other["room"]), 0)
                     ):
                         conflict = True
-                for rule, r_left, r_right in rules:
+                for rule, r_left, r_right in rules if event["name"] != other["name"] else ():
                     ev_names = {event["name"], event["course"]}
                     others = {other["name"], other["course"]}
                     if rule == "Order":
@@ -302,7 +302,7 @@ def verify_courses(state, settings=None, original=None):
     if rel["academicBlocks"] != "soft":
         for r in state["standardRules"]:
             if (
-                r.get("enforcement", "Hard") == "Hard"
+                (r.get("enforcement") or "Hard") == "Hard"
                 and r["type"] == "Different Time"
                 and r.get("blockPolicy") == "Multi-Section Choice"
             ):
@@ -318,16 +318,16 @@ def verify_courses(state, settings=None, original=None):
             for member in event["activeTeam"]:
                 cap_t = (team_caps or {}).get((event["course"], member), 1)
                 for slot_m in range(event["start"], event["end"], uni.block):
-                    simul = sum(
-                        e["day"] == event["day"]
+                    held = [
+                        e for e in events
+                        if e["day"] == event["day"]
                         and e["kind"] == "sections"
                         and e["course"] == event["course"]
                         and member in e["activeTeam"]
                         and e["start"] <= slot_m < e["end"]
                         and dates_overlap(e, event)
-                        for e in events
-                    )
-                    if simul > cap_t:
+                    ]
+                    if max(map(len, on_one_date(held, event["day"]))) > cap_t:
                         errors.append(f"{event['name']} exceeds team-taught lecture multiplicity")
                         break
     if rel["academicBlocks"] == "lectures_single":

@@ -470,8 +470,11 @@ function blockPairConflict(policy: WorkbookBlockPolicy, a: Session, b: Session):
   if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
   return sessionIsSingle(a)&&sessionIsSingle(b);
 }
+/** The courses of a group that have a class in this list: a lecture cross-listed under a code of the group brings its course in. */
+const coursesInGroup=(group: Set<string>, sessions: Session[]): Set<string> => new Set(sessions.filter(s=>sessionCodes(s).some(code=>group.has(code))).map(s=>s.course));
 /** Rule C17: a course with several lecture sections keeps one placed section clear of each single-lecture course of its group. */
-function lecturesOutOfReach(courses: Set<string>, scheduled: Session[]): { multi: string; single: string; meeting: Session }[] {
+function lecturesOutOfReach(group: Set<string>, scheduled: Session[]): { multi: string; single: string; meeting: Session }[] {
+  const courses=coursesInGroup(group,scheduled.filter(s=>s.kind==='Section'));
   const lectures=new Map<string, Map<string, Session[]>>();
   for(const s of scheduled)if(s.kind==='Section'&&courses.has(s.course)){
     if(!lectures.has(s.course))lectures.set(s.course,new Map());
@@ -659,7 +662,7 @@ function workspaceIssues(): WorkspaceIssue[] {
     const aList=scheduled.filter(s=>afterTokens.includes(s.course)||afterTokens.includes(s.name));
     const dayIdx=dayInWeek;
     for(const b of bList)for(const a of aList){
-      if(!calendarsMeet(a,b))continue;
+      if(a.name===b.name||!calendarsMeet(a,b))continue;
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
         add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort',a);
       }
@@ -738,7 +741,7 @@ export {
   recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
   sessionLabel, teachingBlockCount, usesFortyBlocks, configuredTeachingStarts, unavailableHours, calendarHours, lessonHours, validateTeachingPlacement,
   meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
-  blockRows, workbookBlockPolicy, lecturesOutOfReach, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
+  blockRows, workbookBlockPolicy, lecturesOutOfReach, coursesInGroup, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
 };
 // For the modules that load earlier (late.ts).
 expose({ checkpoint, renameReferences, recordIdentity, deletionBlock, validateRecordFields, readForm, validateTeachingPlacement });
