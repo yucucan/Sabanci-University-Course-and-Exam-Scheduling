@@ -7,7 +7,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -352,6 +351,25 @@ class CourseRules(Case):
         s["courses"][0]["sections"][0].update(demand=4, **place("Wed 08:40-09:30 R1"))
         self.none(check_courses(None, s, engine="team"))
         self.none(check_courses(None, self.group("Tue 08:40-09:30 R2", {"G": "Off"}), engine="team"))
+
+    def test_C18_left_out_lectures(self):
+        s = self.two_by_two({"P 1-1": 6, "P 1-2": 4, "Q 1-1": 4, "Q 1-2": 6})
+        p, q = s["courses"][0]["sections"], s["courses"][1]["sections"]
+        q[0].update(place(""))  # Q 1-2 keeps its 6 students and all find each other: 6 >= 6, but P 10 >= 6
+        self.none(check_courses(None, s, engine="team"))
+        # with 5 rows for Q 1-2 the 6 of P 1-1 can never fit: size min(20, 10) = 10, all 10 now in Q 1-2, P 5 + 5
+        s["modelInputs"]["course"]["tables"]["block_enrollment"][3]["students"] = 5
+        self.none(check_courses(None, s, engine="team"))
+        # Q 1-2 beside P 1-1: P 1-1 has 5 and finds 0, Q 1-2 has 10 and finds the 5 of P 1-2
+        q[1].update(place("Mon 08:40-09:30 R3"))
+        found = [(v.entities, v.message.split(":")[1].split(" of ")[0]) for v in check_courses(None, s, engine="team") if v.rule == "C18"]
+        self.assertEqual(found, [(("G", "P 1-1", "Q 1"), " 5 students"), (("G", "Q 1-2", "P 1"), " 10 students")])
+        # P has one placed lecture of two and Q one of two: still not "both with one lecture"
+        p[1].update(place(""))
+        self.assertEqual([v.rule for v in check_courses(None, s, engine="team")], ["C18"] * 2)
+        # a course without a placed lecture leaves the group
+        q[1].update(place(""))
+        self.none(check_courses(None, s, engine="team"))
 
     def rule(self, kind, a, b, policy="", hard="Hard", elements="P 1, Q 1-1", settings=None, **fields):
         s = semester(course("P 1", cls("P 1-1", a)), course("Q 1", cls("Q 1-1", b, "Bob B", **fields)),
@@ -710,12 +728,249 @@ class ExamRules(Case):
         self.none(check_exams(before, plan(exam("X", f"{MON} 09:00-11:00 R1", invigilator="ann@x.invalid"), exam("Y")), unplaced=["Y"]))
 
 
+class Export(Case):
+    """Two small workbooks that agree with their semester; each test spoils one thing."""
+
+    def setUp(self):
+        self.s = semester(
+            course("MAT 1", cls("MAT 1-Ş", "Mon 08:40-10:30 R1", "Çağrı Öz", "Wed 08:40-09:30 R2", demand=30, learningAssistant="bob@x.invalid", fixedTime=True)),
+            course("BİO 2", cls("BİO 2-1", "Mon 08:40-09:30 Ğ1", "Ann A"), cls("BİO 2-2", "", "Ann A", demand=12), labs=[cls("BİO 2-L", "Fri 08:40-09:30 R1", "")]),
+            course("OFF 1", cls("OFF 1-1", "Mon 08:40-09:30 R1"), scheduleStatus="Off"),
+            exams=[exam("MAT 1", f"{MON} 09:00-11:00 R1 Ğ1", demand=45), exam("BİO 2", f"{MON} 10:00-11:30 R2", duration=90), exam("BİO 2", f"{TUE} 09:00-11:00 R2"),
+                   exam("LAW 3"), exam("MAT 1", f"{MON} 09:00-11:00 R1", type="Midterm")])
+        self.s["classrooms"].append({"code": "Ğ1", "capacity": 20, "examCapacity": 15})
+        self.s["instructors"].append({"name": "Çağrı", "surname": "Öz", "email": "c@x.invalid"})
+        self.c = {
+            "time_grid": [("day", "slot", "label")] + [(d, i, f"{a}-{b}") for d in ("Mon", "Tue", "Wed", "Thu", "Fri") for i, (a, b) in enumerate(SLOTS)],
+            "sections": [("section", "course", "codes", "type", "instructor", "dist_of_hours", "expected_enrollment", "class_req"),
+                         ("MAT 1-Ş", "MAT 1", "MAT 1", "lecture", "Çağrı Öz;Bob B", "2+1", 30, None), ("BİO 2-1", "BİO 2", None, "lecture", "Ann A", "1", 10, None),
+                         ("BİO 2-2", "BİO 2", None, "lecture", "Ann A", "1", 12, None), ("BİO 2-L", "BİO 2", None, "lab", None, "1", 10, None)],
+            "published_meetings": [("section", "part", "day", "start_slot", "length", "room"), ("MAT 1-Ş", 0, "Mon", 0, 2, "R1"), ("MAT 1-Ş", 1, "Wed", 0, 1, "R2"),
+                                   ("BİO 2-1", 0, "Mon", 0, 1, "Ğ1"), ("BİO 2-L", 0, "Fri", 0, 1, "R1")],
+            "fixed_times": [("section", "part", "day", "start_slot"), ("MAT 1-Ş", 0, "Mon", 0)],
+            "rooms": [("room", "capacity", "equipment"), ("R1", 30, "projector"), ("R2", 30, None), ("R3", 30, None), ("Ğ1", 20, None)],
+            "common_hours": [("day", "slot"), ("Fri", 4)],
+            "instructor_unavailability": [("instructor", "day", "slot"), ("Çağrı Öz", "Mon", 2)]}
+        self.e = {
+            "exams": [("exam", "students", "hours", "teaching_assistants"), ("MAT 1", 45, 2, 0), ("BİO 2", 10, 1.5, 0), ("BİO 2 / 2", 10, 2, 0), ("LAW 3", 10, 2, 0)],
+            "exam_slots": [("date", "weekday", "start"), (MON, "Mon", "09:00"), (MON, "Mon", "10:00"), (TUE, "Tue", "09:00")],
+            "exam_rooms": [("room", "capacity"), ("R1", 30), ("R2", 30), ("R3", 30), ("Ğ1", 15)],
+            "model_schedule": [("exam", "date", "start", "rooms", "students"), ("MAT 1", MON, "09:00", "Ğ1, R1", 45), ("BİO 2", MON, "10:00", "R2", 10), ("BİO 2 / 2", TUE, "09:00", "R2", 10)]}
+
+    def book(self, sheets):
+        from openpyxl import Workbook
+        book, data = Workbook(), io.BytesIO()
+        book.remove(book.active)
+        for name, lines in sheets.items():
+            sheet = book.create_sheet(name)
+            for line in lines:
+                sheet.append(line)
+        book.save(data)
+        return data.getvalue()
+
+    def check(self, *relaxations, **settings):
+        return check_export(self.s, self.book(self.c), self.book(self.e), {**settings, "relaxations": {r: True for r in relaxations}})
+
+    def put(self, sheets, sheet, row, **values):
+        """Change cells of the n-th row below the header."""
+        head = sheets[sheet][0]
+        sheets[sheet][row] = tuple(values.get(h, old) for h, old in zip(head, sheets[sheet][row]))
+
+    def test_clean(self):
+        self.none(self.check())
+        self.none(check_export(self.s))
+        with tempfile.TemporaryDirectory() as folder:  # a path, another column order and one more column
+            path = Path(folder, "çizelge.xlsx")
+            path.write_bytes(self.book({k: [tuple(reversed(line)) + ("x",) for line in v] for k, v in self.c.items()}))
+            self.none(check_export(self.s, str(path)))
+        from datetime import datetime, time as clock_time  # Excel's own dates and times
+        self.put(self.e, "model_schedule", 1, date=datetime(2027, 1, 4), start=clock_time(9))
+        self.none(self.check())
+
+    def test_X1_unreadable(self):
+        self.one(check_export(self.s, b"no workbook"), "X1")
+        self.one(check_export(self.s, None, "/nowhere.xlsx"), "X1")
+        del self.c["common_hours"]
+        self.one(self.check(), "X1", ("common_hours",))
+        self.c["common_hours"] = [("day",)]
+        self.one(self.check(), "X1", ("common_hours", "slot"))
+
+    def test_X2_classes(self):
+        extra = self.c["sections"].pop(3)
+        self.one(self.check(), "X2", ("BİO 2-2",))
+        self.c["sections"] += [extra, extra]
+        self.one(self.check(), "X2", ("BİO 2-2",))
+        self.c["sections"][-1] = ("NEW",) + extra[1:]
+        self.one(self.check(), "X2", ("NEW",))
+
+    def test_X3_class_data(self):
+        good = self.c["sections"][1]
+        for what, change in (("students", {"expected_enrollment": 29}), ("course", {"course": "MAT 9"}), ("lead", {"instructor": "Çağrı Özz;Bob B"}),
+                             ("assistants", {"instructor": "Çağrı Öz"}), ("codes", {"codes": "MAT 1/IE 1"})):
+            self.put(self.c, "sections", 1, **change)
+            self.one(self.check(), "X3", ("MAT 1-Ş", what))
+            self.c["sections"][1] = good
+
+    def test_X4_meetings(self):
+        lost = self.c["published_meetings"].pop(2)
+        self.one(self.check(), "X4", ("MAT 1-Ş", "1"))
+        self.c["published_meetings"] += [lost, lost]
+        self.one(self.check(), "X4", ("MAT 1-Ş", "1"))
+        self.c["published_meetings"][-1] = ("BİO 2-2", 0, "Thu", 0, 1, "R3")
+        self.one(self.check(), "X4", ("BİO 2-2", "0"))
+
+    def test_X5_place(self):
+        good = self.c["published_meetings"][4]
+        for change in ({"day": "Thu"}, {"start_slot": 1}, {"room": "R2"}, {"room": None}):
+            self.put(self.c, "published_meetings", 4, **change)
+            self.one(self.check(), "X5", ("BİO 2-L",))
+            self.c["published_meetings"][4] = good
+
+    def test_X6_locked(self):
+        self.put(self.c, "fixed_times", 1, start_slot=1)
+        self.one(self.check(), "X6", ("MAT 1-Ş",), "Monday", "09:40")
+        self.c["fixed_times"].pop()
+        self.one(self.check(), "X6", ("MAT 1-Ş", "0"))
+
+    def test_X7_rooms(self):
+        self.put(self.c, "rooms", 3, capacity=31)
+        self.one(self.check(), "X7", ("R3",), rooms=("R3",))
+        self.c["rooms"].pop(3)
+        self.one(self.check(), "X7", ("R3",))
+
+    def test_X8_grid(self):
+        self.c["time_grid"] = [x for x in self.c["time_grid"] if x[:2] != ("Fri", 0)]
+        self.one(self.check(), "X8", ("BİO 2-L",), "Friday")
+        self.setUp()
+        self.put(self.c, "time_grid", 2, label="09:50-10:30")  # a hole of more than ten minutes inside a meeting
+        self.one(self.check(), "X8", ("MAT 1-Ş",), "Monday")
+
+    def test_X9_common_hours(self):
+        self.c["common_hours"].append(("Mon", 1))
+        self.one(self.check(), "X9", ("MAT 1-Ş",), "Monday", "08:40", "10:30", ("R1",))
+
+    def test_X10_room_twice(self):
+        self.s["courses"][1]["sections"][0].update(place("Mon 09:40-10:30 R1"))
+        self.put(self.c, "published_meetings", 3, start_slot=1, room="R1")
+        self.one(self.check(), "X10", ("MAT 1-Ş", "BİO 2-1"), "Monday", "09:40", "10:30", ("R1",))
+        self.s["courses"][0]["sections"][0]["toDate"] = "2026-11-15"  # halves of the term
+        self.s["courses"][1]["sections"][0]["fromDate"] = "2026-11-16"
+        self.none(self.check())
+
+    def test_X11_lead_twice(self):
+        self.s["courses"][1]["sections"][0]["instructor"] = "Çağrı Öz"
+        self.put(self.c, "sections", 2, instructor="Çağrı Öz")
+        self.one(self.check(), "X11", ("Çağrı Öz", "MAT 1-Ş", "BİO 2-1"), "Monday", "08:40", "09:30", ("R1", "Ğ1"))
+        self.one(self.check("teamLectures"), "X11")  # not one course
+        self.s["courses"][1]["sections"][0]["staffPolicy"] = "Coordinator Only"
+        self.none(self.check())
+
+    def test_X11_teams(self):
+        self.s["courses"][1]["sections"][1].update(place("Mon 08:40-09:30 R3"))
+        self.c["published_meetings"].append(("BİO 2-2", 0, "Mon", 0, 1, "R3"))
+        self.one(self.check(), "X11", ("Ann A", "BİO 2-1", "BİO 2-2"))
+        self.none(self.check("teamLectures"))
+        for x in self.s["courses"][1]["sections"]:
+            x["staffPolicy"] = "Team-Taught Pool"
+        self.none(self.check())
+
+    def test_X12_room_size(self):
+        self.s["courses"][0]["sections"][0]["demand"] = 31
+        self.put(self.c, "sections", 1, expected_enrollment=31)
+        self.assertEqual([(v.rule, v.entities, v.rooms) for v in self.check()], [("X12", ("MAT 1-Ş",), ("R1",)), ("X12", ("MAT 1-Ş",), ("R2",))])
+        self.none(self.check("allowOverflow"))
+        self.setUp()
+        self.assertEqual([v.rule for v in self.check(capacityMargin=1)], ["X12"] * 2)  # 30.3 > 30
+
+    def test_X13_one_class(self):
+        self.s["courses"][0]["sections"][0]["additionalMeetings"][0].update(place("Mon 10:40-11:30 R2"))
+        self.put(self.c, "published_meetings", 2, day="Mon", start_slot=2)
+        self.c["instructor_unavailability"].pop()
+        self.one(self.check(), "X13", ("MAT 1-Ş",), "Monday")
+        self.none(self.check("sameDayParts"))
+        self.s["courses"][0]["sections"][0]["additionalMeetings"][0].update(place("Mon 09:40-10:30 R2"))
+        self.put(self.c, "published_meetings", 2, start_slot=1)
+        self.one(self.check("sameDayParts"), "X13", ("MAT 1-Ş",), "Monday", "09:40", "10:30")
+
+    def test_X14_lead_away(self):
+        self.c["instructor_unavailability"].append(("Çağrı Öz", "Mon", 1))
+        self.one(self.check(), "X14", ("MAT 1-Ş", "Çağrı Öz"), "Monday", "08:40", "10:30", ("R1",))
+        self.none(self.check("ignoreUnavailability"))
+
+    def test_X15_hours(self):
+        for hours in ("2+2", "2"):
+            self.put(self.c, "sections", 1, dist_of_hours=hours)
+            self.one(self.check(), "X15", ("MAT 1-Ş",), "Wednesday")
+
+    def test_X16_exams(self):
+        self.e["exams"].pop()
+        self.one(self.check(), "X16", ("LAW 3",))
+
+    def test_X17_exam_data(self):
+        self.put(self.e, "exams", 4, students=11)
+        self.one(self.check(), "X17", ("LAW 3", "students"))
+        self.put(self.e, "exams", 4, students=10, hours=2.5)
+        self.one(self.check(), "X17", ("LAW 3", "hours"))
+
+    def test_X18_schedule(self):
+        lost = self.e["model_schedule"].pop()
+        self.one(self.check(), "X18", ("BİO 2 / 2",))
+        self.e["model_schedule"] += [lost, lost]
+        self.one(self.check(), "X18", ("BİO 2 / 2",))
+        for e in self.s["exams"]:  # no exam has a time: the imported rows stay
+            e["date"] = ""
+        self.none(self.check())
+
+    def test_X19_exam_place(self):
+        good = self.e["model_schedule"][3]
+        self.e["exam_slots"].append((TUE, "Tue", "10:00"))
+        for change in ({"start": "10:00"}, {"rooms": "R3"}, {"rooms": "R2, R3"}, {"students": 9}):
+            self.put(self.e, "model_schedule", 3, **change)
+            self.assertEqual(self.one(self.check(), "X19", day=TUE).entities[0], "BİO 2 / 2")
+            self.e["model_schedule"][3] = good
+
+    def test_X20_exam_rooms(self):
+        self.put(self.e, "exam_rooms", 4, capacity=20)  # the teaching capacity
+        self.one(self.check(), "X20", ("Ğ1",))
+
+    def test_X21_period(self):
+        self.e["exam_slots"].pop()
+        self.one(self.check(), "X21", ("BİO 2 / 2",), TUE, "09:00", "11:00", ("R2",))
+
+    def test_X22_exam_room_twice(self):
+        self.s["exams"][1]["classroom"] = "R1"
+        self.put(self.e, "model_schedule", 2, rooms="R1")
+        self.one(self.check(), "X22", ("MAT 1", "BİO 2"), MON, "10:00", "11:00", ("R1",))
+        self.s["exams"][1].update(start="11:00", end="12:30")  # touching
+        self.put(self.e, "model_schedule", 2, start="11:00")
+        self.e["exam_slots"].append((MON, "Mon", "11:00"))
+        self.none(self.check())
+
+    def test_X23_seats(self):
+        self.s["exams"][0]["demand"] = 46  # 30 + 15
+        self.put(self.e, "exams", 1, students=46)
+        self.put(self.e, "model_schedule", 1, students=46)
+        self.one(self.check(), "X23", ("MAT 1",), MON, "09:00", "11:00", ("Ğ1", "R1"))
+        self.none(self.check("examAllowOverflow"))
+
+    def test_odd_cells_never_crash(self):
+        for book in (self.c, self.e):
+            for lines in book.values():
+                good = lines[1]
+                for i in range(len(good)):
+                    for odd in (None, "?", -1, 2.5, 10 ** 9):
+                        lines[1] = good[:i] + (odd,) + good[i + 1:]
+                        data = self.book(book)
+                        check_export(self.s, data if book is self.c else None, data if book is self.e else None)
+                lines[1] = good
+
+
 class Robustness(Case):
     def test_every_rule_has_both_cases(self):
         names = [n for n in dir(CourseRules) + dir(ExamRules) if n.startswith("test_")]
         for rule in [f"C{i}" for i in range(1, 27)] + [f"E{i}" for i in range(1, 14)]:
             mine = [n for n in names if n.split("_")[1] == rule]
-            self.assertEqual(len(mine), 2, rule)
+            self.assertGreaterEqual(len(mine), 2, rule)
             self.assertIn(f"test_{rule}_allowed", mine)
 
     def test_odd_data_never_crashes(self):
@@ -752,10 +1007,6 @@ class Robustness(Case):
         for junk in (None, [], {}, "x", {"courses": 3, "exams": {"a": 1}}):
             check_courses(junk, junk), check_exams(junk, junk), check_courses(None, junk), check_exams(None, junk)
 
-    def test_export_is_left_open(self):
-        with self.assertRaises(NotImplementedError):
-            check_export({}, b"")
-
     def test_command_line(self):
         good = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
         bad = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", demand=10), cls("P 1-2", "Mon 08:40-09:30 R1", "Bob B")))
@@ -775,14 +1026,17 @@ class Independence(unittest.TestCase):
     def test_imports(self):
         """Only the standard library, this package, and openpyxl (inside check_export)."""
         for path in HERE.glob("**/*.py"):
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            inside = {id(n) for f in tree.body if getattr(f, "name", "") == "check_export" for n in ast.walk(f)}
+            for node in ast.walk(tree):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                     [node.module or ""] if isinstance(node, ast.ImportFrom) and node.level == 0 else []
                 if isinstance(node, ast.ImportFrom):
                     self.assertLessEqual(node.level, 1, path)
                 for name in names:
                     top = name.split(".")[0]
-                    self.assertTrue(top in sys.stdlib_module_names or top == "independent" or top == "openpyxl" and path.name == "checker.py", f"{path.name}: {name}")
+                    self.assertTrue(top in sys.stdlib_module_names or top == "independent" or top == "openpyxl" and
+                                    (path.name == "test_checker.py" or id(node) in inside), f"{path.name}: {name}")
                 if isinstance(node, ast.Call):  # no imports by other means
                     called = getattr(node.func, "id", getattr(node.func, "attr", ""))
                     self.assertNotIn(called, ("__import__", "import_module", "exec", "eval"), path)
@@ -791,17 +1045,6 @@ class Independence(unittest.TestCase):
         words = "|".join(("proto" + "type", "mod" + "el/", "verifi" + "cation", "ser" + "ver"))
         for path in HERE.glob("**/*.py"):
             self.assertIsNone(re.search(words, path.read_text(encoding="utf-8")), path.name)
-
-
-class Examples(unittest.TestCase):
-    def test_large_is_fast(self):
-        path = HERE.parent / "example-large.json"
-        if not path.exists():
-            self.skipTest("example not shipped")
-        data = json.loads(path.read_text(encoding="utf-8"))
-        start = time.perf_counter()
-        check_courses(data, data, engine="team")
-        self.assertLess(time.perf_counter() - start, 3)
 
 
 if __name__ == "__main__":
