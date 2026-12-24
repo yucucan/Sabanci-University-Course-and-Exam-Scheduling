@@ -3,8 +3,8 @@
     python verification/mutate.py [--jobs 3] [--only text] [--out docs/evidence/results/mutations.json]
 
 A fault is made in the source of model/comet_sighted.py (Stage 1 and 2, the room classes, the start and
-the preparation of the data) or prototype/team_model.py (build_tables): a row of the model is left out, a
-sense, a right-hand side, a weight or a condition is changed. Each runs in a copy of the repository with
+the preparation of the data) or prototype/team_model.py (build_tables): a row of the model or a term of the
+objective is left out, a right-hand side, a comparison or a condition is changed. Each runs in a copy of the repository with
 the quick suites, which stop at the first failure. A fault that no test notices is listed as "survived".
 """
 
@@ -26,9 +26,14 @@ ROOT = os.path.dirname(HERE)
 MODEL, TEAM = "model/comet_sighted.py", "prototype/team_model.py"
 PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "clash_var"),
           TEAM: ("build_tables", "travel_sites", "grid")}
-SUITES = ("test_model_input", "test_formulations", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
-SWAP = {ast.LtE: ast.GtE, ast.GtE: ast.LtE, ast.Lt: ast.LtE, ast.Gt: ast.GtE, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In}
-SIGNS = {ast.LtE: "<=", ast.GtE: ">=", ast.Lt: "<", ast.Gt: ">", ast.Eq: "==", ast.NotEq: "!=", ast.In: "in", ast.NotIn: "not in"}
+SUITES = ("test_rules", "test_model_input", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+# Faults that change nothing a timetable or its score could show; each was looked at by hand.
+SAME_MEANING = {
+    "condition reversed: if len(counts) <= 2 * len(exempt)": "chooses between two ways to write the same count (test_formulations.py proves both)",
+    "condition reversed: if len(here) > 2": "an extra variable that only makes the rows shorter",
+    "condition reversed: if len(options) > 1": "one variable for a sum; that two meetings of one class do not overlap follows from the rule for its teacher",
+}
+OTHER = {ast.LtE: ("<=", "<"), ast.GtE: (">=", ">"), ast.Lt: ("<", "<="), ast.Gt: (">", ">="), ast.Eq: ("==", "!="), ast.NotEq: ("!=", "=="), ast.In: ("in", "not in"), ast.NotIn: ("not in", "in")}
 
 
 def faults(file):
@@ -43,9 +48,16 @@ def faults(file):
     def put(node, new, what):
         return node.lineno, what, (raw[:at(node)] + new.encode() + raw[at(node, True):]).decode()
 
+    def comparison(node, new):
+        a, b = at(node.left, True), at(node.comparators[0])
+        old = OTHER[type(node.ops[0])][0]
+        i = a + raw[a:b].index(old.encode())
+        return node.lineno, (raw[:i] + new.encode() + raw[i + len(old):]).decode()
+
     for f in ast.walk(ast.parse(text)):
         if not (isinstance(f, ast.FunctionDef) and f.name in PLACES[file]):
             continue
+        rows = {id(c) for n in ast.walk(f) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "addConstr" for c in n.args[:1]}
         for node in ast.walk(f):
             short = " ".join(source(node).split())[:110] if hasattr(node, "lineno") else ""
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and getattr(node.value.func, "attr", "") == "addConstr":
@@ -55,9 +67,16 @@ def faults(file):
                     right = row.comparators[0]
                     more = "+ 1" if isinstance(row.ops[0], ast.LtE) else "- 1"
                     yield put(right, f"({source(right)}) {more}", f"right-hand side one looser: {short}")
+                elif isinstance(row, ast.Compare) and isinstance(row.ops[0], ast.Eq):
+                    for sign in ("<=", ">="):
+                        line, new = comparison(row, sign)
+                        yield line, f"{sign} instead of ==: {short}", new
+            elif isinstance(node, ast.Compare) and id(node) not in rows and len(node.ops) == 1 and type(node.ops[0]) in OTHER:
+                line, new = comparison(node, OTHER[type(node.ops[0])][1])
+                yield line, f"{OTHER[type(node.ops[0])][1]} in {short}", new
             elif isinstance(node, ast.If):
                 yield put(node.test, f"(not ({source(node.test)}))", f"condition reversed: if {' '.join(source(node.test).split())[:100]}")
-            elif isinstance(node, ast.AugAssign) and getattr(node.target, "id", "") == "extra_obj":
+            elif isinstance(node, ast.AugAssign) and getattr(node.target, "id", "") in ("extra_obj", "c"):
                 yield put(node, "pass", f"objective term left out: {short}")
             elif isinstance(node, ast.Return) and f.name in ("room_slots", "open_class", "meet", "pairs_together") and node.value is not None and not isinstance(node.value, ast.Constant):
                 yield put(node.value, f"(not ({source(node.value)}))" if f.name in ("open_class", "meet") else "[]" if f.name == "room_slots" else "0", f"{f.name} returns something else")
@@ -93,9 +112,27 @@ def main():
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--only", default="")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--quick", action="store_true", help="only the four suites that take a few seconds together")
+    ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed, and keep its other rows")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "evidence", "results", "mutations.json"))
     a = ap.parse_args()
+    global SUITES
+    if a.quick:
+        SUITES = SUITES[:4]
     todo = [(file, *x) for file in (MODEL, TEAM) for x in faults(file) if a.only in x[1]]
+    kept = []
+    if a.again:
+        with open(a.again, encoding="utf-8") as f:
+            kept = [r for r in json.load(f)["rows"] if r["noticedBy"]]
+        done = Counter((r["file"], r["line"], r["fault"]) for r in kept)
+        missed, todo = todo, []
+        for x in missed:
+            if done[x[:3]] > 0:
+                done[x[:3]] -= 1
+            else:
+                todo.append(x)
+        if +done:
+            sys.exit(f"The file is about another version of the model: {list(+done)[:3]}")
     if a.list:
         for file, line, what, _ in todo:
             print(f"{file}:{line} {what}")
@@ -119,14 +156,15 @@ def main():
         clean = work((MODEL, 0, "none", open(os.path.join(ROOT, MODEL), encoding="utf-8").read()))
         if clean["noticedBy"]:
             sys.exit(f"The suites fail without a fault: {clean}")
-        rows = []
+        rows = list(kept)
         with ThreadPoolExecutor(a.jobs) as pool:
             for r in pool.map(work, todo):
                 rows.append(r)
                 if not r["noticedBy"]:
-                    print(f"survived  {r['file']}:{r['line']} {r['fault']}", flush=True)
+                    r["sameMeaning"] = SAME_MEANING.get(r["fault"])
+                    print(f"survived  {r['file']}:{r['line']} {r['fault']}" + (f" (same meaning: {r['sameMeaning']})" if r["sameMeaning"] else ""), flush=True)
                 with open(a.out, "w", encoding="utf-8") as f:
-                    json.dump(dict(made, suites=SUITES, faults=len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
+                    json.dump(dict(made, suites=SUITES, faults=len(kept) + len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
     print(len(rows), "faults,", sum(bool(r["noticedBy"]) for r in rows), "noticed", dict(Counter(r["noticedBy"] for r in rows)))
 
 
