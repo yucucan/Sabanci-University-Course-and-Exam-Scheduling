@@ -75,8 +75,6 @@ def compute_state_hash(state):
 
 
 def solver_versions():
-    import pulp
-
     highs_ver = "unknown"
     try:
         import highspy
@@ -87,7 +85,6 @@ def solver_versions():
         pass
     return {
         "python": platform.python_version(),
-        "pulp": getattr(pulp, "__version__", "unknown"),
         "highs": highs_ver,
     }
 

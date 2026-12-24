@@ -1,10 +1,18 @@
 """Optimize rooms jointly after times are selected. The constructive incumbent is always available."""
 
 from collections import defaultdict
-from math import ceil, isfinite
 from itertools import groupby
+from math import ceil, isfinite
+import sys
 import time
-import pulp
+from pathlib import Path
+
+import highspy
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "model"))
+
+from highs_mip import GRB, LinExpr, Model, quicksum  # noqa: E402
 from relaxations import normalize_relaxations
 from semester import (
     beside_classes,
@@ -24,6 +32,8 @@ from semester import (
     DAY,
 )
 from datetime import date
+
+STATUS = {GRB.OPTIMAL: "Optimal", GRB.INFEASIBLE: "Infeasible", GRB.TIME_LIMIT: "Time limit reached"}
 
 
 def course_items(state, original, settings, weights):
@@ -139,126 +149,80 @@ def exam_items(state, original, settings, weights):
 
 
 def refine(kind, state, original, settings, weights, deadline):
-    started = time.monotonic()
-    model = pulp.LpProblem("Fixed_times_room_assignment", pulp.LpMinimize)
-    bins = defaultdict(list)
-    choices = []
-    objective = []
-    before = 0
-    items = (
-        course_items(state, original, settings, weights)
-        if kind == "courses"
-        else exam_items(state, original, settings, weights)
-    )
+    started, before, bins, choices = time.monotonic(), 0, defaultdict(list), []
+    overflow = normalize_relaxations(settings)["examAllowOverflow"]
+    items = (course_items if kind == "courses" else exam_items)(state, original, settings, weights)
+    model, cost = Model("Rooms"), LinExpr()
+    model.Params.OutputFlag, model.Params.Threads = 0, 1
 
     def report(status):
         return dict(
             status=status,
             model="Binary room assignment with fixed times and shortlisted rooms",
-            variables=sum(len(x) for _, x in choices),
-            constraints=model.numConstraints(),
+            variables=model.NumVars,
+            constraints=model.NumConstrs,
             elapsedSeconds=round(time.monotonic() - started, 3),
         )
 
-    for i, item in enumerate(items):
+    for item in items:
         if time.monotonic() >= deadline:
             return report("Time limit during model construction")
-        initial = item["initial"]
-        costs = item["costs"]
+        initial, costs, seats = item["initial"], item["costs"], item.get("capacities")
         if any(code not in costs for code in initial):
             return report("Input room assignment needs review")
+        by_price = sorted(costs, key=lambda code: (costs[code], code))
         if kind == "courses":
-            shortlist = sorted(costs, key=lambda code: (costs[code], code))[:8]
+            shortlist = by_price[:8]
         else:
             # The smallest rooms that hold the exam alone, and the largest ones for a sitting in several rooms.
-            seats, by_price = item["capacities"], sorted(costs, key=lambda code: (costs[code], code))
-            alone = sorted((c for c in by_price if seats[c] >= item["demand"]), key=lambda c: (costs[c], seats[c]))
+            alone = sorted((c for c in by_price if seats[c] >= item["demand"]), key=lambda c: (costs[c], seats[c]))[:6]
             several = sorted((c for c in by_price if seats[c] < item["demand"]), key=lambda c: (round(costs[c]), -seats[c]))
-            shortlist = alone[:6] + several[: 12 - len(alone[:6])]
+            shortlist = alone + several[: 12 - len(alone)]
         allowed = initial if item.get("frozen") else sorted(set(shortlist) | set(initial))
-        x = {code: model.add_variable(f"x_{i}_{j}", cat="Binary") for j, code in enumerate(allowed)}
+        x = {code: model.addVar(lb=int(bool(item.get("frozen"))), vtype=GRB.BINARY) for code in allowed}
         choices.append((item, x))
         before += sum(costs[c] for c in initial)
         for code, v in x.items():
-            objective.append(costs[code] * v)
-            v.setInitialValue(int(code in initial))
-            if item.get("frozen"):
-                v.fixValue()
+            cost += costs[code] * v
             bins[item["day"], code].append((item, v))
         if kind == "courses":
-            model += pulp.lpSum(x.values()) == 1
+            model.addConstr(quicksum(x.values()) == 1)
         else:
-            rel_e = normalize_relaxations(settings)
-            total_allowed_cap = sum(item["capacities"][c] for c in allowed)
-            req_demand = min(item["demand"], total_allowed_cap) if rel_e["examAllowOverflow"] else item["demand"]
-            model += pulp.lpSum(item["capacities"][c] * v for c, v in x.items()) >= req_demand
-            model += pulp.lpSum(x.values()) >= 1  # every sitting keeps at least one room
+            most = sum(seats[c] for c in allowed)
+            model.addConstr(quicksum(seats[c] * v for c, v in x.items()) >= (min(item["demand"], most) if overflow else item["demand"]))
+            model.addConstr(quicksum(x.values()) >= 1)  # every sitting keeps at least one room
     if not choices:
         return report("No assigned sittings or meetings")
-    model += pulp.lpSum(objective)
+    model.setObjective(cost)
     for (_, code), events in bins.items():
         if time.monotonic() >= deadline:
             return report("Time limit during model construction")
-        active = []
-        ordered = sorted(events, key=lambda pair: pair[0]["start"])
-        if all(
-            not any(item["scope"].get(key) for key in ("fromDate", "toDate", "weekAnchor"))
-            for item, _ in events
-        ):
-            # Simultaneously active intervals form one exclusivity constraint per room.
-            for start, group in groupby(ordered, key=lambda pair: pair[0]["start"]):
-                active = [
-                    (item, var) for item, var in active if item["end"] + item["gap"].get(code, 0) > start
-                ]
-                active.extend(group)
-                if len(active) > 1:
-                    model += pulp.lpSum(v for _, v in active) <= 1
-            continue
-        for item, var in ordered:
-            active = [
-                (other, v) for other, v in active if other["end"] + item["gap"].get(code, 0) > item["start"]
-            ]
-            for other, v in active:
-                if dates_overlap(other["scope"], item["scope"], item["day"]):
-                    model += v + var <= 1
-            active.append((item, var))
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
+        active, dated = [], any(item["scope"].get(k) for item, _ in events for k in ("fromDate", "toDate", "weekAnchor"))
+        for start, group in groupby(sorted(events, key=lambda pair: pair[0]["start"]), key=lambda pair: pair[0]["start"]):
+            active = [(o, w) for o, w in active if o["end"] + o["gap"].get(code, 0) > start]
+            for item, v in group:
+                for o, w in active if dated else ():
+                    if dates_overlap(o["scope"], item["scope"], item["day"]):
+                        model.addConstr(v + w <= 1)
+                active.append((item, v))
+            if not dated and len(active) > 1:  # all of these hold the room at this time
+                model.addConstr(quicksum(w for _, w in active) <= 1)
+    model.Params.TimeLimit = deadline - time.monotonic()
+    if model.Params.TimeLimit <= 0:
         return report("Time limit before optimization")
-    import highspy
-
-    # HiGHS keeps one set of threads per process and refuses a solve that asks for another number,
-    # for example after the team model has run; so it starts afresh here and for whoever comes next.
-    highspy.Highs.resetGlobalScheduler(True)
-    solve_res = model.solve(pulp.HiGHS(msg=False, timeLimit=remaining, threads=1))
-    highspy.Highs.resetGlobalScheduler(True)
-    solver = model.solverModel
-    details = report(solver.modelStatusToString(solver.getModelStatus()))
-    details["solver"] = "HiGHS " + solver.version()
-    info = solver.getInfo()
-    if isfinite(info.mip_dual_bound):
-        details["roomCostLowerBound"] = round(info.mip_dual_bound, 4)
-    if isfinite(info.mip_gap):
-        details["relativeMipGap"] = round(info.mip_gap, 6)
+    known = [float(code in item["initial"]) for item, x in choices for code in x]
+    model.known = np.array(known)
+    model.optimize()
+    details = report(STATUS.get(model.Status, "Stopped"))
+    details["solver"] = "HiGHS " + highspy.Highs().version()
+    if model.ObjBound is not None and isfinite(model.ObjBound):
+        details["roomCostLowerBound"] = round(model.ObjBound, 4)
+        details["relativeMipGap"] = round(model.MIPGap, 6)
     details["inputRoomCost"] = round(before, 4)
-    if hasattr(solve_res, "has_solution"):
-        has_feasible_solution = bool(solve_res.has_solution)
-    elif hasattr(model, "sol_status"):
-        has_feasible_solution = model.sol_status in (
-            getattr(pulp, "LpSolutionOptimal", pulp.LpStatusOptimal),
-            getattr(pulp, "LpSolutionIntegerFeasible", pulp.LpStatusOptimal),
-        )
-    else:
-        status_code = model.status if hasattr(model, "status") else solve_res
-        has_feasible_solution = status_code == pulp.LpStatusOptimal
-    if not has_feasible_solution:
+    if model.solution is None:
         return details
-    selected = [
-        [c for c, v in x.items() if v.varValue is not None and v.varValue > 0.5] for _, x in choices
-    ]
-    if any(not row for row in selected):
-        return details
-    after = sum(sum(item["costs"][c] for c in row) for (item, _), row in zip(choices, selected))
+    selected = [[c for c, v in x.items() if v.X > 0.5] for _, x in choices]
+    after = sum(item["costs"][c] for (item, _), row in zip(choices, selected) for c in row)
     details["proposedRoomCost"] = round(after, 4)
     if after >= before - 1e-6:
         return details

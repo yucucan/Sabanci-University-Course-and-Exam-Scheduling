@@ -1317,11 +1317,7 @@ def exam_run(state, settings, deadline):
     rel = normalize_relaxations(settings)
     rooms = {r["code"]: r for r in state["classrooms"]}
     if tables(state, "exam").get("exam_rooms"):
-        rooms = {
-            k: r
-            for k, r in rooms.items()
-            if isinstance(r.get("examCapacity"), int) and r["examCapacity"] > 0
-        }
+        rooms = {k: r for k, r in rooms.items() if isinstance(r.get("examCapacity"), int) and r["examCapacity"] > 0}
     people = {p["email"]: p for p in state["instructors"]}
     w = weights(state, "exam", settings, EXAM_WEIGHTS)
     # Two exams on one day are worse than on two days in a row, whatever the weights say: a planner who
@@ -1358,10 +1354,11 @@ def exam_run(state, settings, deadline):
 
     queue = []
     for e in state["exams"]:
-        if e.get("date") and e.get("classroom") and not (settings.get("reschedule") and in_exam_run(e, settings)):
-            reserve(e)
-        elif in_exam_run(e, settings):
+        placed, wanted = e.get("date") and e.get("classroom"), in_exam_run(e, settings)
+        if wanted and (settings.get("reschedule") or not placed):
             queue.append(e)
+        elif placed:
+            reserve(e)
     queue.sort(key=lambda e: (-len(pairs[label(e)]), -(e.get("gradingLoad") or 0), -e["demand"], label(e)))
     windows = sorted(state["examWindows"], key=lambda r: (r["date"], r["start"]))
     # The papers of a final wait from the first day of the finals. Midterms are spread over the term instead.
@@ -1373,16 +1370,7 @@ def exam_run(state, settings, deadline):
             info = section_info(c, k, r, ctx)
             for p in parts(r):
                 if p.get("day"):
-                    teaching[p["day"]].append(
-                        (
-                            minutes(p["start"]),
-                            minutes(p["end"]),
-                            p.get("classroom"),
-                            info["team"],
-                            c["code"],
-                            info,
-                        )
-                    )
+                    teaching[p["day"]].append((minutes(p["start"]), minutes(p["end"]), p.get("classroom"), info["team"], c["code"], info))
     missed = defaultdict(list)  # (midterm, day) -> [(start, end, course, students, class)]: who would miss a class
     if any(e["type"] == "Midterm" for e in queue):
         lone = lone_lectures(state)
@@ -1394,12 +1382,9 @@ def exam_run(state, settings, deadline):
     standard = cells_at_40(state)
     exam_inputs = state.get("modelInputs", {}).get("exam") or {}
     grading_deadline = settings.get("gradingDeadline") or exam_inputs.get("gradingDeadline")
-    max_grading_load = (
-        settings.get("maxGradingLoad")
-        if settings.get("maxGradingLoad") not in (None, "")
-        else exam_inputs.get("maxGradingLoad")
-    )
-    before = {id(e): " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip() for e in queue}
+    max_grading_load = exam_inputs.get("maxGradingLoad") if settings.get("maxGradingLoad") in (None, "") else settings["maxGradingLoad"]
+    place = lambda e: " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip()
+    before = {id(e): place(e) for e in queue}
     named = {}
     for e in queue:  # one person can be in one room only: the first of two keeps the name
         there, rows_ = {e.get("invigilator")}, []
@@ -1489,16 +1474,18 @@ def exam_run(state, settings, deadline):
                 inv = e.get("invigilator")
                 if best and base + guide_pen + w["room"] + w["crowding"] * len(over) / 100 >= best[0]:
                     continue
-                if any(o["course"] == e["course"] or (inv and inv in proctors(o)) for o in over):
+                if any(o["course"] == e["course"] for o in over):
                     continue
                 if not rel["examSoftConflicts"] and any(
                     id(o) in partners[id(e)] or members[id(e)] & members[id(o)] for o in over
                 ):
                     continue
-                if inv and unavailable(people.get(inv, {}), day, start, end, standard) and not rel["ignoreUnavailability"]:
-                    continue
                 classes = [x for x in teaching[day] if x[0] < end and start < x[1] and active_on(x[5], d)] if beside_classes(e, settings) else []
-                if any(e["course"] == x[4] or inv and inv in x[3] for x in classes):
+                if any(e["course"] == x[4] for x in classes):
+                    continue
+                busy = set().union(*map(proctors, over), *(x[3] for x in classes))
+                absent = lambda t: t in busy or not rel["ignoreUnavailability"] and unavailable(people.get(t, {}), day, start, end, standard)
+                if inv and absent(inv):
                     continue
                 taken = {room for o in over for room in exam_rooms(o)} | {x[2] for x in classes}
                 if (day, start, end) not in open_rooms:
@@ -1525,21 +1512,15 @@ def exam_run(state, settings, deadline):
                 if need > 0 and not (rel["examAllowOverflow"] and selected):
                     continue
                 secondary = {r["code"] for r in selected[1:]}
-                assigned_staff = {
-                    entry["staff"] for entry in named[id(e)] if entry.get("staff") and entry["room"] in secondary
-                }
-                if any(
-                    (not rel["ignoreUnavailability"] and unavailable(people.get(t, {}), day, start, end, standard))
-                    or any(t in proctors(o) for o in over)
-                    or any(t in x[3] for x in classes)
-                    for t in assigned_staff
-                ):
+                if any(row.get("staff") and row["room"] in secondary and absent(row["staff"]) for row in named[id(e)]):
                     continue
                 if selected:
                     rank = base + guide_pen + sum(sitting_cost(e, d, start, end, selected))
                     if best is None or rank < best[0]:
                         best = (rank, d, start, end, selected)
         return best
+
+    NOWHERE = dict(date="", start="", end="", classroom="", extraRooms=[], roomDetails=[])
 
     def put(e, best):
         _, d, start, end, selected = best
@@ -1559,7 +1540,7 @@ def exam_run(state, settings, deadline):
         reserve(e)
 
     for e in queue:
-        e.update(date="", start="", end="", classroom="", extraRooms=[], roomDetails=[])
+        e.update(NOWHERE)
     timed_out = set()
     for e in queue if w["unplaced"] > 0 else ():  # a weight of 0: nothing is lost by leaving an exam out
         best = choose(e)
@@ -1575,7 +1556,7 @@ def exam_run(state, settings, deadline):
 
     def replan(some):
         """Takes these exams out and places them again; keeps the result only when it is better."""
-        old = [(e, {k: e[k] for k in ("date", "start", "end", "classroom", "extraRooms", "roomDetails")}) for e in some]
+        old = [(e, {k: e[k] for k in NOWHERE}) for e in some]
         gone, cost = 0, 0.0
         for e in some:
             if e["date"]:
@@ -1591,7 +1572,7 @@ def exam_run(state, settings, deadline):
                 put(e, best)
                 now += best[0]
             else:
-                e.update(date="", start="", end="", classroom="", extraRooms=[], roomDetails=[])
+                e.update(NOWHERE)
                 left += 1
             if (left, now) >= (gone, cost - 1e-6):
                 break
@@ -1634,35 +1615,18 @@ def exam_run(state, settings, deadline):
         tries = 0 if replan([first, *rest]) else tries + 1
     findings, changes = [], []
     for e in queue:
-        after = " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip()
+        after = place(e)
         if not after:
-            findings.append(
-                label(e)
-                + " — "
-                + (
-                    "search time limit"
-                    if id(e) in timed_out
-                    else "no eligible sitting within the selected constraints and weights"
-                )
-            )
+            why = "search time limit" if id(e) in timed_out else "no eligible sitting within the selected constraints and weights"
+            findings.append(f"{label(e)} — {why}")
         if after != before[id(e)]:
             changes.append({"name": label(e), "before": before[id(e)] or "Unplaced", "after": after or "Unplaced"})
     # A course can have several exams (Midterm, Final): compare sittings of the same exam type.
-    assigned = defaultdict(dict)
-    for es in booked.values():
-        for e in es:
-            assigned[e.get("type", "")][label(e)] = e
-    same = following = 0
-    for sittings in assigned.values():
-        for a, neighbors in pairs.items():
-            for b, n in neighbors.items():
-                if a >= b or a not in sittings or b not in sittings:
-                    continue
-                diff = abs(
-                    (date.fromisoformat(sittings[a]["date"]) - date.fromisoformat(sittings[b]["date"])).days
-                )
-                same += n * (diff == 0)
-                following += n * (diff == 1)
+    apart = Counter()  # days between two exams -> students that both have, each pair once
+    for e in state["exams"]:
+        for other, (o, n) in partners[id(e)].items():
+            if label(e) < label(o) and e["type"] == o["type"] and id(e) in spot and other in spot:
+                apart[abs(spot[id(e)][0] - spot[other][0])] += n
     mine = [e for e in state["exams"] if in_exam_run(e, settings)]
     count = sum(id(e) in spot for e in mine)
     return {
@@ -1672,8 +1636,8 @@ def exam_run(state, settings, deadline):
             "placed": count,
             "unplaced": len(mine) - count,
             "multiRoom": sum(len(exam_rooms(e)) > 1 for es in booked.values() for e in es),
-            "sameDayShared": same,
-            "consecutiveDayShared": following,
+            "sameDayShared": apart[0],
+            "consecutiveDayShared": apart[1],
             "roomBookings": sum(len(exam_rooms(e)) for es in booked.values() for e in es),
         },
         "changes": changes,
