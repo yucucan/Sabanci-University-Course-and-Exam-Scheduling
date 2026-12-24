@@ -22,6 +22,16 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def university(name):
+    """The tables of "alnoor:1:1:tight": an invented university, its seed, its scale and the kind of term."""
+    sys.path.insert(1, os.path.join(HERE, "..", "prototype"))
+    from team_model import build_tables
+    from universities import term
+
+    who, seed, scale, kind = name.split(":")
+    return build_tables(term(who, int(seed), float(scale), kind)[0], dict(engine="team"))[0]
+
+
 def child(root, settings, name, seed, seconds):
     """One run in a process of its own: a version is imported once and memory is its own."""
     sys.path[:0] = [os.path.join(root, "model"), HERE]
@@ -30,10 +40,9 @@ def child(root, settings, name, seed, seconds):
     from feasibility_checker import check_tables
     from synthetic import instances
 
-    inst = next(i for i in instances() if i["id"] == name)
-    tables = inst["tables"]
+    tables = university(name) if ":" in name else next(i for i in instances() if i["id"] == name)["tables"]
     M.VERBOSE, M.EXPLAIN, M.TIME_LIMIT, M.THREADS, M.SEED = False, False, seconds, 1, seed
-    M.KEEP_PUBLISHED = bool(tables.get("published_meetings"))
+    M.KEEP_PUBLISHED = ":" not in name and bool(tables.get("published_meetings"))
     for item in filter(None, settings.split(",")):
         key, value = item.split("=")
         if not hasattr(M, key):
@@ -43,7 +52,7 @@ def child(root, settings, name, seed, seconds):
     t = time.monotonic()
     with contextlib.redirect_stdout(io.StringIO()):
         try:
-            D = M.prepare_data({k: pd.DataFrame(v) for k, v in tables.items() if v})
+            D = M.prepare_data(dict(tables) if ":" in name else {k: pd.DataFrame(v) for k, v in tables.items() if v})
             start, _, value = M.solve_stage1(D)
             out.update(objective=round(value, 6), gap=D["stage1_gap"])
             if out["gap"] is not None and math.isinf(out["gap"]):
@@ -60,7 +69,7 @@ def main():
 
     ap = argparse.ArgumentParser()
     ap.add_argument("versions", nargs="+", metavar="label=folder[:SETTING=value,...]")
-    ap.add_argument("--only", default="10,11", help="starts of instance names")
+    ap.add_argument("--only", default="10,11", help="starts of instance names, or invented universities as name:seed:scale:kind")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--seconds", type=float, default=10)
     ap.add_argument("--jobs", type=int, default=3)
@@ -71,7 +80,7 @@ def main():
         label, rest = v.split("=", 1)
         root, _, settings = rest.partition(":")
         versions.append((label, os.path.abspath(root), settings))
-    names = [i["id"] for i in instances() if i.get("tables") and i["id"].startswith(tuple(a.only.split(",")))]
+    names = a.only.split(",") if ":" in a.only else [i["id"] for i in instances() if i.get("tables") and i["id"].startswith(tuple(a.only.split(",")))]
     made = about()
 
     def group(job):
