@@ -1,0 +1,270 @@
+{
+ "commit": "451c259874e0237d796df25249dee07f05324dbf",
+ "command": "verification/model_size.py --semesters 202401,202601 --root /tmp/claude-0/s/318714944556/scratchpad/before --out docs/evidence/results/model-size-before.json",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "measuredCommit": "91e94050a4b81e2fecfa1b6a48c45c2aa085947a",
+ "leaveOut": false,
+ "models": {
+  "planted 80": {
+   "sections": 192,
+   "seconds": 0.5,
+   "variables": 109285,
+   "constraints": 75829,
+   "nonzeros": 331090,
+   "variablesBy": {
+    "q": 47079,
+    "x": 44402,
+    "z": 8739,
+    "occ": 4573,
+    "done": 2484,
+    "e": 1899,
+    "g": 109
+   },
+   "constraintsBy": {
+    "(no name)": 48978,
+    "start": 8739,
+    "selfoverlap": 4573,
+    "order": 3750,
+    "coreq": 3270,
+    "done": 2484,
+    "instr": 2340,
+    "block": 546,
+    "diffday": 440,
+    "class": 405,
+    "place": 304
+   }
+  },
+  "planted 320": {
+   "sections": 788,
+   "seconds": 5.73,
+   "variables": 1048380,
+   "constraints": 922282,
+   "nonzeros": 3171433,
+   "variablesBy": {
+    "q": 807046,
+    "x": 168206,
+    "z": 35288,
+    "occ": 19139,
+    "done": 10626,
+    "e": 7616,
+    "g": 459
+   },
+   "constraintsBy": {
+    "(no name)": 814662,
+    "start": 35288,
+    "selfoverlap": 19139,
+    "order": 14721,
+    "coreq": 13193,
+    "done": 10626,
+    "instr": 9036,
+    "block": 2107,
+    "diffday": 1835,
+    "place": 1270,
+    "class": 405
+   }
+  },
+  "university anadolu, tight": {
+   "sections": 319,
+   "seconds": 4.39,
+   "variables": 860833,
+   "constraints": 776641,
+   "nonzeros": 2538583,
+   "variablesBy": {
+    "q": 743690,
+    "x": 94467,
+    "z": 15195,
+    "occ": 4005,
+    "e": 1872,
+    "done": 1518,
+    "g": 86
+   },
+   "constraintsBy": {
+    "(no name)": 745562,
+    "start": 15195,
+    "selfoverlap": 4005,
+    "coreq": 3643,
+    "order": 3440,
+    "instr": 2076,
+    "done": 1518,
+    "place": 372,
+    "class": 308,
+    "diffday": 265,
+    "block": 257
+   }
+  },
+  "university lakeside, tight": {
+   "sections": 195,
+   "seconds": 1.09,
+   "variables": 229929,
+   "constraints": 182749,
+   "nonzeros": 794660,
+   "variablesBy": {
+    "q": 160815,
+    "x": 59116,
+    "z": 7236,
+    "occ": 2017,
+    "e": 745
+   },
+   "constraintsBy": {
+    "(no name)": 161560,
+    "start": 7236,
+    "travel": 6792,
+    "instr": 2659,
+    "selfoverlap": 2017,
+    "coreq": 1332,
+    "block": 346,
+    "diffday": 285,
+    "class": 270,
+    "place": 252
+   }
+  },
+  "university alnoor, tight": {
+   "sections": 205,
+   "seconds": 1.7,
+   "variables": 378977,
+   "constraints": 319726,
+   "nonzeros": 1085026,
+   "variablesBy": {
+    "q": 302823,
+    "x": 62672,
+    "z": 10442,
+    "occ": 2186,
+    "e": 550,
+    "done": 288,
+    "g": 16
+   },
+   "constraintsBy": {
+    "(no name)": 303373,
+    "start": 10442,
+    "selfoverlap": 2186,
+    "instr": 1376,
+    "coreq": 545,
+    "order": 511,
+    "place": 310,
+    "diffday": 310,
+    "done": 288,
+    "class": 245,
+    "block": 140
+   }
+  },
+  "university nordhavn, tight": {
+   "sections": 279,
+   "seconds": 9.78,
+   "variables": 1741787,
+   "constraints": 1592798,
+   "nonzeros": 5886813,
+   "variablesBy": {
+    "q": 1546788,
+    "x": 170751,
+    "z": 19306,
+    "occ": 2776,
+    "e": 1263,
+    "done": 876,
+    "g": 27
+   },
+   "constraintsBy": {
+    "(no name)": 1548051,
+    "start": 19306,
+    "travel": 13974,
+    "selfoverlap": 2776,
+    "instr": 2559,
+    "order": 1904,
+    "coreq": 1866,
+    "done": 876,
+    "class": 648,
+    "place": 318,
+    "block": 286,
+    "diffday": 234
+   }
+  },
+  "university delsol, tight": {
+   "sections": 247,
+   "seconds": 7.26,
+   "variables": 1319085,
+   "constraints": 1238975,
+   "nonzeros": 3932939,
+   "variablesBy": {
+    "q": 1210951,
+    "x": 85974,
+    "z": 17214,
+    "occ": 3179,
+    "e": 1107,
+    "done": 639,
+    "g": 21
+   },
+   "constraintsBy": {
+    "(no name)": 1212058,
+    "start": 17214,
+    "selfoverlap": 3179,
+    "instr": 2074,
+    "coreq": 1464,
+    "order": 1454,
+    "done": 639,
+    "class": 350,
+    "place": 273,
+    "block": 140,
+    "diffday": 130
+   }
+  },
+  "Sabancı 202401, without left-out classes": {
+   "sections": 966,
+   "seconds": 4.53,
+   "variables": 800798,
+   "constraints": 497377,
+   "nonzeros": 2685890,
+   "variablesBy": {
+    "x": 468395,
+    "q": 214280,
+    "z": 62065,
+    "occ": 35610,
+    "done": 14000,
+    "e": 5005,
+    "g": 1443
+   },
+   "constraintsBy": {
+    "(no name)": 219285,
+    "coreq": 79365,
+    "order": 71665,
+    "start": 62065,
+    "selfoverlap": 35610,
+    "done": 14000,
+    "instr": 10945,
+    "class": 1980,
+    "diffday": 1245,
+    "place": 1217
+   }
+  },
+  "Sabancı 202601, without left-out classes": {
+   "sections": 975,
+   "seconds": 9.44,
+   "variables": 795122,
+   "constraints": 525001,
+   "nonzeros": 2670224,
+   "variablesBy": {
+    "x": 433733,
+    "q": 247828,
+    "z": 57844,
+    "occ": 31938,
+    "done": 16576,
+    "e": 4717,
+    "g": 1511,
+    "out": 975
+   },
+   "constraintsBy": {
+    "(no name)": 252545,
+    "coreq": 80083,
+    "order": 70723,
+    "start": 57844,
+    "selfoverlap": 31938,
+    "done": 16576,
+    "instr": 11183,
+    "class": 1802,
+    "place": 1197,
+    "diffday": 1110
+   }
+  }
+ }
+}
