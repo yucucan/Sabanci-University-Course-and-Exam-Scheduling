@@ -11,6 +11,8 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 4 Simplify and generalize | `claude/zen-clarke-4mppoj-p4` | done |
 | 5 Tests of model and backend | `claude/zen-clarke-4mppoj-p5` | first pass done |
 | 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | first pass done |
+| Exam planner: finals and midterms | `claude/zen-clarke-4mppoj-exams` | done |
+| 4 to 9 again, with the new exam planner | `claude/zen-clarke-4mppoj-r4` and on | next |
 
 ## Baseline (commit e3eef54)
 
@@ -61,6 +63,12 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * New: the whole workflow at Fall 2026 size, judged by the independent checker (`tests/workflow.browser.ts`), failed runs and lost connections (`tests/recovery.browser.ts`), moves by hand with random semesters (`edits.test.ts`). `tests/speed.browser.ts` measures the pages with 1,000+ meetings and 320 exams.
 * An independent review of the website found 16 faults, and one of the backend 12. They are not fixed on this branch.
 
+## Exam planner
+
+* Asked for by the owner: Sabancı has a finals period of about 10 days and no midterm week; midterms are held through the term. Before, each exam period was added for both kinds, and the cost of late grading pulled every midterm to the first days.
+* Finals and midterms are planned by separate runs. Midterms are spread over the weeks, at least 21 days apart within a course, outside the classes of their own course, rooms and proctors ([MODEL_SPEC.md](MODEL_SPEC.md), section "The two kinds of exam"; decisions D16 to D18 wait for the owner).
+* The checkers were extended by an agent that read the specification and not the planner.
+
 ## Next step
 
-The owner asked to start again from Phase 4 once the exam planner is finished: see the branch `claude/zen-clarke-4mppoj-exams`. The fault and coverage runs are repeated there.
+Start again from Phase 4 (the owner's request), on `claude/zen-clarke-4mppoj-r4`, with the exam planner included: simplify, all numbers in the configuration, the held-out universities; then Phases 5 to 9. The 16 website faults and 12 backend faults found by the reviews are fixed there.
