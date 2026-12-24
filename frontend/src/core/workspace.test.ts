@@ -59,7 +59,7 @@ describe('the starting workspace', () => {
 
   test('starts with no findings, and keeps Friday prayer time free', () => {
     expect(scheduleIssues()).toHaveLength(0);
-    expect(review.configuredBlocks(110).some((s) => s.day === 'FRIDAY' && s.start < '14:30' && s.end > '12:40')).toBe(false);
+    expect(review.configuredBlocks({ hours: 2 }).some((s) => s.day === 'FRIDAY' && s.start < '14:30' && s.end > '12:40')).toBe(false);
     expect(onCopy(() => {
       const s = workspace.allSessions().find(workspace.isScheduled)!;
       Object.assign(workspace.sessionRecord(core.data, s), { day: 'FRIDAY', start: '11:40', end: '13:30' });
@@ -69,11 +69,11 @@ describe('the starting workspace', () => {
 
   test('teaching blocks: three blocks run 08:40–11:30, and a four-hour lab of the Excel file can move too', () => {
     expect(workspace.teachingBlockCount('08:40', '11:30')).toBe(3);
-    expect(review.configuredBlocks(170).some((s) => s.start === '08:40' && s.end === '11:30')).toBe(true);
-    expect(workspace.teachingBlockCount('08:40', '12:30')).toBe(0); // not offered for new classes
-    expect(review.unplacedMeetingDuration({ kind: 'Lab', pattern: '4', courseIndex: 0, blocks: 4 } as never)).toBe(230);
-    expect(review.unplacedMeetingDuration({ kind: 'Lab', pattern: '4', courseIndex: 0 } as never)).toBe(230);
-    expect(review.configuredBlocks(230).some((s) => s.start === '08:40' && s.end === '12:30')).toBe(true);
+    expect(review.configuredBlocks({ hours: 3 }).some((s) => s.start === '08:40' && s.end === '11:30')).toBe(true);
+    expect(workspace.teachingBlockCount('08:40', '12:30')).toBe(4); // offered to every class that is as long, so accepted too
+    expect(review.meetingLength({ kind: 'Lab', pattern: '4', courseIndex: 0, blocks: 4 } as never)).toEqual({ hours: 4 });
+    expect(review.meetingLength({ kind: 'Lab', pattern: '4', courseIndex: 0 } as never)).toEqual({ hours: 4 });
+    expect(review.configuredBlocks({ hours: 4 }).some((s) => s.start === '08:40' && s.end === '12:30')).toBe(true);
   });
 });
 
@@ -122,7 +122,7 @@ describe('schedule checks', () => {
 
   test('an unplaced 2+1 pattern splits into its meetings', () => {
     const parts = review.unplacedPatternParts({ kind: 'Section', courseIndex: core.data.courses.findIndex((c) => c.code === 'CS201'), pattern: '2+1' } as Parameters<typeof review.unplacedPatternParts>[0]);
-    expect(parts).toEqual([110, 50]);
+    expect(parts).toEqual([2, 1]); // hours, as long as the university's are
   });
 });
 

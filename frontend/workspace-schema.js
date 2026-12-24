@@ -264,12 +264,6 @@
   const isScheduled = s => Boolean(s && DAY_UPPER.includes(s.day) && /^\d\d:\d\d$/.test(s.start || '') && /^\d\d:\d\d$/.test(s.end || '') && s.start < s.end);
   const staffRoleOf = p => p.role || 'Instructor';
 
-  function teachingBlockCount(start, end) {
-    if (!/^(?:[01]\d|2[0-3]):40$/.test(start || '') || !/^(?:[01]\d|2[0-3]):30$/.test(end || '')) return 0;
-    const elapsed = toMinutes(end) - toMinutes(start);
-    return [50, 110, 170].includes(elapsed) ? (elapsed + 10) / 60 : 0;
-  }
-
   function normalizeWorkspace(workspace, {exampleCourses = []} = {}) {
     if (Array.isArray(workspace.instructors)) {
       workspace.instructors.forEach(person => {
@@ -352,7 +346,7 @@
     return record.code || record.name;
   }
 
-  function meetingValidation(ws, record, enforceBlocks) {
+  function meetingValidation(ws, record) {
     if (record.additionalMeetings !== undefined && !Array.isArray(record.additionalMeetings)) return 'Additional meetings must be a list.';
     const meetings = record.additionalMeetings || [];
     if ([record, ...meetings].some(m => m && m.blocks !== undefined && m.blocks !== null && !(Number.isInteger(m.blocks) && m.blocks >= 0))) return 'The number of teaching blocks must be a whole number.';
@@ -361,15 +355,6 @@
       if (!meeting || !isScheduled(meeting) || !windowValid(meeting.start, meeting.end)) return 'Each additional meeting needs a valid day, start time, and end time.';
       if (!(record.sourceType && !meeting.classroom) && !ws.classrooms.some(room => room.code === meeting.classroom)) return 'Choose an existing classroom for each additional meeting.';
       if (meeting.fixedTime !== undefined && typeof meeting.fixedTime !== 'boolean') return 'A meeting time lock must be true or false.';
-    }
-    if (enforceBlocks && [record, ...meetings].some(meeting => isScheduled(meeting) && !teachingBlockCount(meeting.start, meeting.end) && !(record.sourceType && meeting.blocks === 4 && meeting.start.endsWith(':40') && toMinutes(meeting.end) - toMinutes(meeting.start) === 230))) {
-      return 'Meetings must follow the configured teaching blocks.';
-    }
-    if (enforceBlocks) {
-      const scheduled = [record, ...meetings].filter(isScheduled);
-      if (scheduled.some((meeting, index) => scheduled.slice(index + 1).some(other => meeting.day === other.day && meeting.start < other.end && other.start < meeting.end))) {
-        return 'Meetings of the same section or lab must have separate times.';
-      }
     }
     return '';
   }
@@ -495,7 +480,7 @@
           throw new Error('Fixed time must be true or false.');
         }
         if (['sections', 'labs'].includes(key)) {
-          const meetingProblem = meetingValidation(candidate, r, false);
+          const meetingProblem = meetingValidation(candidate, r);
           if (meetingProblem) throw new Error(`${TITLES[key]}: ${meetingProblem}`);
         }
         for (const spec of SCHEMAS[key]) {

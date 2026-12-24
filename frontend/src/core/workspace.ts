@@ -7,7 +7,7 @@ import { english, getLang, t, type MessageKey } from '../i18n.ts';
 
 // A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
 const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
-import { breakMinutes } from './university.ts';
+import { blockMinutes, breakMinutes, dayInWeek } from './university.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -245,7 +245,7 @@ function validateRecordFields(record: FormRecord, key: RecordKey, index?: number
 // Imported meetings carry a block count that the solver trusts; recount it after a time edit.
 function freshBlocks(meeting: FormRecord, previous: number | undefined){
   if(!isScheduled(meeting))return previous;
-  return teachingBlockCount(meeting.start,meeting.end)||(previous===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230?4:previous);
+  return teachingBlockCount(meeting.start,meeting.end)||previous;
 }
 // Reads the dialog's fields (readFormFields, app.ts), then the parts the record dialog draws itself.
 function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
@@ -299,15 +299,16 @@ function sessionLabel(session: Pick<Session, 'name' | 'meetingIndex'>){return se
 function teachingBlockCount(start: string | undefined, end: string | undefined): number {
   if(!usesFortyBlocks())return configuredRun(start,end);
   if(!/^(?:[01]\d|2[0-3]):40$/.test(start||'')||!/^(?:[01]\d|2[0-3]):30$/.test(end||''))return 0;
-  const elapsed=minutes(end!)-minutes(start!);
-  return [50,110,170].includes(elapsed)?(elapsed+10)/60:0;
+  return Math.max(0,(minutes(end!)-minutes(start!)+10)/60);
 }
 /** Hours of 08:40-09:30 and so on. The site knows their shape, so that a class in a closed one still counts. */
-function usesFortyBlocks(){return data.timeStructure.some(slot=>/^(?:[01]\d|2[0-3]):40$/.test(slot.start)&&minutes(slot.end)-minutes(slot.start)===50);}
+function usesFortyBlocks(){return blockMinutes()===60&&data.timeStructure.some(slot=>/^(?:[01]\d|2[0-3]):40$/.test(slot.start)&&minutes(slot.end)-minutes(slot.start)===50);}
+/** Whether an hour of availability is 08:40-09:30 and not 08:00-09:00: when some lesson begins at :40 (cells_at_40 in Python). */
+const cellsAt40=()=>data.timeStructure.some(slot=>slot.start.endsWith(':40'));
 /** In any other week: how many configured hours in a row make up this time; 0 when none do. */
-function configuredRun(start: string | undefined, end: string | undefined): number {
+function configuredRun(start: string | undefined, end: string | undefined, day?: string): number {
   for(const first of data.timeStructure){
-    if(first.start!==start)continue;
+    if(first.start!==start||day&&first.day.toUpperCase()!==day)continue;
     const later=data.timeStructure.filter(slot=>slot.day===first.day&&slot.start>=first.start).sort((a,b)=>a.start.localeCompare(b.start));
     for(let i=0;i<later.length&&!(i&&minutes(later[i].start)-minutes(later[i-1].end)>breakMinutes());i++)if(later[i].end===end)return i+1;
   }
@@ -322,7 +323,7 @@ function configuredTeachingStarts(){
 }
 function unavailableHours(entity: { availability?: Record<string, string> } | null | undefined, dayIndex: number, start: string, end: string): number[] {
   if(!entity?.availability)return [];
-  const from=minutes(start),to=minutes(end),offset=usesFortyBlocks()?40:0;
+  const from=minutes(start),to=minutes(end),offset=cellsAt40()?40:0;
   const result: number[]=[];
   for(let hour=Math.floor((from-offset)/60);hour<Math.ceil((to-offset)/60);hour++){
     const blockStart=hour*60+offset;
@@ -345,7 +346,7 @@ function meetingValidation(record: FormRecord, enforceBlocks: boolean): string {
     if(!(record.sourceType&&!meeting.classroom)&&!data.classrooms.some(room=>room.code===meeting.classroom))return t('notice.additionalMeetingRoom');
     if(meeting.fixedTime!==undefined&&typeof meeting.fixedTime!=='boolean')return t('notice.meetingLockBoolean');
   }
-  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)&&!(record.sourceType&&meeting.blocks===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230)))return t('notice.meetingsFollowBlocks');
+  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)))return t('notice.meetingsFollowBlocks');
   if(enforceBlocks){
     const scheduled=[record,...meetings].filter(isScheduled);
     if(scheduled.some((meeting,index)=>scheduled.slice(index+1).some(other=>
@@ -448,6 +449,26 @@ function blockPairConflict(policy: WorkbookBlockPolicy, a: Session, b: Session):
   if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
   return sessionIsSingle(a)&&sessionIsSingle(b);
 }
+/** Rule C17: a course with several lecture sections keeps one placed section clear of each single-lecture course of its group. */
+function lecturesOutOfReach(courses: Set<string>, scheduled: Session[]): { multi: string; single: string; meeting: Session }[] {
+  const lectures=new Map<string, Map<string, Session[]>>();
+  for(const s of scheduled)if(s.kind==='Section'&&courses.has(s.course)){
+    if(!lectures.has(s.course))lectures.set(s.course,new Map());
+    const bySection=lectures.get(s.course)!;
+    if(!bySection.has(s.name))bySection.set(s.name,[]);
+    bySection.get(s.name)!.push(s);
+  }
+  const count=(code: string)=>data.courses.find(c=>c.code===code&&courseIsEnabled(c))?.sections.length||0;
+  const found=[];
+  for(const [single,singleSections] of lectures)if(count(single)===1){
+    const singleMeetings=[...singleSections.values()][0];
+    for(const [multi,multiSections] of lectures)if(count(multi)>1){
+      const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end&&calendarsMeet(o,m))));
+      if(!clear)found.push({multi,single,meeting:singleMeetings[0]});
+    }
+  }
+  return found;
+}
 function workspaceIssues(): WorkspaceIssue[] {
   const sessions=allSessions(),issues: WorkspaceIssue[]=[],use40=usesFortyBlocks();
   const teachingSlots=configuredTeachingStarts();
@@ -472,7 +493,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       add(known?'error':'warning','Technical room requirement mismatch','checks.descTechMismatch',{session:s.name,requirement:String(roomType),room:room.code,type:room.type},s,'capacity');
     }
     if(!isScheduled(s)){add('warning','Unplaced session (awaiting time block)','checks.descUnplaced',{session:s.name,demand:s.demand},s,'waste');continue;}
-    const blocks=teachingBlockCount(s.start,s.end)||(s.sourceType&&s.blocks===4&&s.start.endsWith(':40')&&minutes(s.end)-minutes(s.start)===230?4:0);
+    const blocks=teachingBlockCount(s.start,s.end);
     if(use40&&!blocks)add('warning','Meeting outside teaching block format','checks.descOutsideBlocks',{session:sessionLabel(s)},s,'capacity');
     if(use40&&blocks){
       for(let t=minutes(s.start);t<minutes(s.end);t+=60){
@@ -481,7 +502,7 @@ function workspaceIssues(): WorkspaceIssue[] {
         break;
       }
     }
-    if(!use40&&data.modelInputs?.university&&!configuredBlocksOn(s))add('error','Meeting outside configured teaching hours','checks.descClosedBlock',{session:sessionLabel(s),day:s.day,time:s.start},s,'capacity');
+    if(!use40&&data.modelInputs?.university&&!(configuredBlocksOn(s)&&configuredRun(s.start,s.end,s.day)))add('error','Meeting outside configured teaching hours','checks.descClosedBlock',{session:sessionLabel(s),day:s.day,time:s.start},s,'capacity');
     const dayIndex=dayNamesUpper.indexOf(s.day);
     const skipLead=!later.leadConflictsChecked(s);
     const entities: [{ availability?: Record<string, string> } | null | undefined, string][]=[[room,'Classroom'],...(skipLead?[]:[[instructor,'Instructor'] as [typeof instructor, string]])];
@@ -489,8 +510,8 @@ function workspaceIssues(): WorkspaceIssue[] {
       if(!entity)continue;
       const [hour]=unavailableHours(entity,dayIndex,s.start,s.end);
       if(hour!==undefined){
-        const slotLabel=use40?`${String(hour).padStart(2,'0')}:40–${String(hour+1).padStart(2,'0')}:30`:`${String(hour).padStart(2,'0')}:00`;
-        add('error',`${label} unavailable`,'checks.descUnavailableWindow',{session:sessionLabel(s),slot:slotLabel},s,'capacity');
+        const slotLabel=cellsAt40()?`${String(hour).padStart(2,'0')}:40–${String(hour+1).padStart(2,'0')}:30`:`${String(hour).padStart(2,'0')}:00`;
+        add('error',`${label} unavailable`,'checks.descUnavailableWindow',{session:sessionLabel(s),slot:slotLabel,day:s.day},s,'capacity');
       }
     }
   }
@@ -606,22 +627,8 @@ function workspaceIssues(): WorkspaceIssue[] {
         }
       }
       if(bPolicy===BLOCK_TEAM_RULE||bPolicy==='Multi-Section Choice'){
-        // Team rule: a course with several lecture sections keeps one placed section clear of each single-lecture course.
-        const lectures=new Map<string, Map<string, typeof scheduled>>();
-        for(const s of scheduled)if(s.kind==='Section'&&courseSet.has(s.course)){
-          if(!lectures.has(s.course))lectures.set(s.course,new Map());
-          const bySection=lectures.get(s.course)!;
-          if(!bySection.has(s.name))bySection.set(s.name,[]);
-          bySection.get(s.name)!.push(s);
-        }
-        const count=(code: string)=>data.courses.find(c=>c.code===code&&courseIsEnabled(c))?.sections.length||0;
-        for(const [single,singleSections] of lectures)if(count(single)===1){
-          const singleMeetings=[...singleSections.values()][0];
-          for(const [multi,multiSections] of lectures)if(count(multi)>1){
-            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end&&calendarsMeet(o,m))));
-            if(!clear)add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},singleMeetings[0],'cohort');
-          }
-        }
+        for(const {multi,single,meeting} of lecturesOutOfReach(courseSet,scheduled))
+          add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},meeting,'cohort');
       }
     }
   }
@@ -629,7 +636,7 @@ function workspaceIssues(): WorkspaceIssue[] {
     const beforeTokens=rule.before.split(',').map(v=>v.trim()),afterTokens=rule.after.split(',').map(v=>v.trim());
     const bList=scheduled.filter(s=>beforeTokens.includes(s.course)||beforeTokens.includes(s.name));
     const aList=scheduled.filter(s=>afterTokens.includes(s.course)||afterTokens.includes(s.name));
-    const dayIdx=(d: string)=>days.map(x=>x.toUpperCase()).indexOf(d);
+    const dayIdx=dayInWeek;
     for(const b of bList)for(const a of aList){
       if(!calendarsMeet(a,b))continue;
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
@@ -710,7 +717,7 @@ export {
   recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
   sessionLabel, teachingBlockCount, usesFortyBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
   meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
-  blockRows, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
+  blockRows, workbookBlockPolicy, lecturesOutOfReach, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
 };
 // For the modules that load earlier (late.ts).
 expose({ checkpoint, renameReferences, recordIdentity, deletionBlock, validateRecordFields, readForm, validateTeachingPlacement });

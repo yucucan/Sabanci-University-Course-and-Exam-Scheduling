@@ -32,11 +32,13 @@ const semester = fc.record({
   rooms: fc.array(shut, { minLength: 3, maxLength: 3 }),
   people: fc.array(shut, { minLength: 3, maxLength: 3 }),
   block: fc.boolean(),
-  rule: fc.constantFrom('', 'Different Time', 'Different Day', 'Same Day'),
+  rule: fc.constantFrom('', 'Different Time', 'Different Day', 'Same Day', 'Choice', 'Order'),
+  most: fc.constantFrom(1, 2, 10), // hours a day
 });
 const PEOPLE = ['Ada L', 'Bob M', 'Cem K'];
 
 function open(s: typeof semester extends fc.Arbitrary<infer T> ? T : never) {
+  one<HTMLDialogElement>('#confirm-dialog').open = false; // a failure may have left its question
   const empty = Object.fromEntries(window.WorkspaceSchema!.WORKSPACE_TABLE_KEYS!.map((key: string) => [key, []]));
   const codes = s.courses.map((_, i) => `CS ${i + 1}`);
   const row = (code: string, m: (typeof s.courses)[0][0], i: number) => ({
@@ -48,19 +50,22 @@ function open(s: typeof semester extends fc.Arbitrary<infer T> ? T : never) {
     campuses: [{ name: 'C' }], buildings: [{ name: 'B', campus: 'C' }], faculties: [{ name: 'F' }],
     departments: [{ name: 'CS', abbreviation: 'CS', faculty: 'F' }], classroomTypes: [{ name: 'Lecture' }],
     timeStructure: ['Monday', 'Tuesday', 'Wednesday'].flatMap((day) => HOURS.map((h) => ({ day, start: `${two(h)}:40`, end: `${two(h + 1)}:30` }))),
-    instructors: PEOPLE.map((p, i) => ({ name: p.split(' ')[0], surname: p.split(' ')[1], email: `${i}@x.edu`, role: 'Instructor', faculty: 'F', department: 'CS', min: 0, max: 10, availability: s.people[i] })),
+    instructors: PEOPLE.map((p, i) => ({ name: p.split(' ')[0], surname: p.split(' ')[1], email: `${i}@x.edu`, role: 'Instructor', faculty: 'F', department: 'CS', min: 0, max: s.most, availability: s.people[i] })),
     classrooms: s.rooms.map((availability, i) => ({ code: `R${i}`, name: `R${i}`, capacity: i ? 40 : 20, type: 'Lecture', campus: 'C', building: 'B', gap: 0, availability })),
     courses: s.courses.map((ms, i) => ({
       code: codes[i], name: codes[i], department: 'CS', patterns: '', scheduleStatus: 'On', distributions: [],
       sections: ms.flatMap((m, j) => (m.lab ? [] : [row(codes[i], m, j)])),
       labs: ms.flatMap((m, j) => (m.lab ? [{ ...row(codes[i], m, j), scheduleType: 'Weekly', linkedSection: '', pattern: '', activityType: 'Lab' }] : [])),
     })),
-    standardRules: s.rule && codes.length > 1 ? [{ name: 'r', type: s.rule, elements: codes.slice(0, 2).join(', '), enforcement: 'Hard', importance: 50 }] : [],
+    orderRules: s.rule === 'Order' && codes.length > 1 ? [{ name: 'o', before: codes[0], after: codes[1], enforcement: 'Hard', importance: 50 }] : [],
+    standardRules: s.rule && s.rule !== 'Order' && codes.length > 1 ? [{ name: 'r', type: s.rule === 'Choice' ? 'Different Time' : s.rule, ...(s.rule === 'Choice' ? { blockPolicy: 'Multi-Section Choice' } : {}), elements: codes.slice(0, 2).join(', '), enforcement: 'Hard', importance: 50 }] : [],
     modelInputs: s.block ? { course: { tables: { academic_blocks: codes.map((course) => ({ block: 'P', course })) } } } : {},
   }) as typeof app.data);
 }
-const errors = () => new Set(staff.scheduleIssues().filter((i) => i.severity === 'error').map(placement.issueIdentity));
-const fresh = (before: Set<string>) => [...errors()].filter((x) => !before.has(x));
+const errors = () => staff.scheduleIssues();
+const fresh = (before: ReturnType<typeof errors>) => placement.addedErrors(before, errors()).map((i) => i.title);
+/** Another seed looks at other semesters: EDITS_SEED=7 npx vitest run edits */
+const SEED = Number(process.env.EDITS_SEED || 0);
 const asked = () => one<HTMLDialogElement>('#confirm-dialog').open;
 
 test('a place that the page offers breaks no rule and is saved without a question', () => {
@@ -79,7 +84,7 @@ test('a place that the page offers breaks no rule and is saved without a questio
       offered++;
       expect({ to, session: session.name, saved, asked: asked(), fresh: fresh(before) }).toEqual({ to, session: session.name, saved: true, asked: false, fresh: [] });
     }
-  }), { numRuns: 60, seed: 1 });
+  }), { numRuns: 60, seed: SEED + 1 });
   expect(offered).toBeGreaterThan(100);
 }, 60_000); // 60 semesters with every free place of a class: 3 s alone, more beside other tests
 
@@ -104,6 +109,6 @@ test('a move that breaks a rule asks first; No changes nothing, Yes saves it, an
     expect([now.day, now.start, now.end, now.classroom]).toEqual([to.day, to.start, to.end, to.room]);
     ws.undoLocally();
     expect(JSON.stringify(app.data)).toBe(start);
-  }), { numRuns: 150, seed: 2 });
+  }), { numRuns: 150, seed: SEED + 2 });
   expect(questions).toBeGreaterThan(20);
 }, 60_000);

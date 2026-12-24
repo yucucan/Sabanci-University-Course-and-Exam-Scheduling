@@ -1,16 +1,18 @@
 import { data, days } from './app.ts';
-import { attendsLecture, blockPairConflict, blockRows, calendarsMeet, isScheduled, minTravelMinutes, minutes, sessionCodes, teachingBlockCount, usesFortyBlocks, workbookBlockPolicy } from './workspace.ts';
+import { attendsLecture, BLOCK_TEAM_RULE, blockPairConflict, blockRows, calendarsMeet, isScheduled, lecturesOutOfReach, minTravelMinutes, minutes, sessionCodes, sessionRecord, teachingBlockCount, usesFortyBlocks, workbookBlockPolicy } from './workspace.ts';
 import { sessionKey } from './occupancy.ts';
-import { givenTogether, leadConflictsChecked, leadPairConflictsChecked, sharedStaff } from './staff.ts';
+import { givenTogether, leadConflictsChecked, leadPairConflictsChecked, mostHours, sessionStaff, sharedStaff, teachingOn } from './staff.ts';
+import { checkBlockCohortFeasibility } from './planning.ts';
 import type { Classroom, Course } from '../../../shared/workspace';
 import { type Issue } from '../issues.ts';
-import { blockMinutes, breakMinutes } from './university.ts';
+import { breakMinutes, dayInWeek } from './university.ts';
 import { t, tDay, tOption } from '../i18n.ts';
 
 import type { Session } from './workspace.ts';
 
 
-function configuredBlocks(duration: number) {
+/** Every time of the week that a class can have: so many teaching hours in a row (as in rule C2), or as long as one that keeps to no hours. */
+function configuredBlocks(length: { hours: number } | { minutes: number }) {
   const blocks: {day: string, start: string, end: string}[] = [];
   const standard = usesFortyBlocks();
   for (const day of days) {
@@ -18,9 +20,9 @@ function configuredBlocks(duration: number) {
     for (let i = 0; i < slots.length; i++) {
       for (let j = i; j < slots.length; j++) {
         if (j > i && minutes(slots[j].start) - minutes(slots[j - 1].end) > breakMinutes()) break;
-        const span = minutes(slots[j].end) - minutes(slots[i].start);
-        if (span === duration) blocks.push({day:day.toUpperCase(), start:slots[i].start, end:slots[j].end});
-        if (span >= duration) break;
+        const more = 'hours' in length ? length.hours - (j - i + 1) : length.minutes - (minutes(slots[j].end) - minutes(slots[i].start));
+        if (more === 0) blocks.push({day:day.toUpperCase(), start:slots[i].start, end:slots[j].end});
+        if (more <= 0) break;
       }
     }
   }
@@ -29,27 +31,41 @@ function configuredBlocks(duration: number) {
 
 /** A session's fields that say how long its meetings are. */
 type PatternFields = Pick<Session, 'kind' | 'pattern' | 'courseIndex' | 'blocks'>;
+/** The hours of each meeting, from the pattern of the class or its course. */
 function unplacedPatternParts(session: PatternFields): number[] {
   const pattern=session.kind==='Lab'?session.pattern:(session.pattern||data.courses[session.courseIndex]?.patterns);
   for(const alternative of String(pattern||'').split(',')){
     const parts=alternative.trim().split('+');
     if(parts.every(part=>/^\d$/.test(part.trim()))){
       const nums=parts.map(Number).filter(Boolean);
-      if(nums.length)return nums.map(n=>n*blockMinutes()-breakMinutes());
+      if(nums.length)return nums;
     }
   }
-  return [2*blockMinutes()-breakMinutes()];
+  return [2];
 }
 
-function unplacedMeetingDuration(session: PatternFields): number {
-  if (session.blocks && Number.isInteger(session.blocks) && session.blocks >= 1) {
-    return session.blocks * blockMinutes() - breakMinutes();
+/** The length of a meeting, placed or not. */
+function meetingLength(session: PatternFields & { day?: string; start?: string; end?: string }): { hours: number } | { minutes: number } {
+  if (isScheduled(session)) {
+    const hours = teachingBlockCount(session.start, session.end);
+    return hours ? { hours } : { minutes: minutes(session.end!) - minutes(session.start!) };
   }
-  return unplacedPatternParts(session)[0] || 2 * blockMinutes() - breakMinutes();
+  return { hours: session.blocks && Number.isInteger(session.blocks) && session.blocks >= 1 ? session.blocks : unplacedPatternParts(session)[0] };
 }
 
-function issueIdentity(issue: Issue): string {
-  return JSON.stringify([issue.courseIndex, issue.title, issue.description]);
+// That a group has no combination left is one fault, whichever of its courses the text blames.
+const issueIdentity = (issue: Issue): string => JSON.stringify(issue.title.startsWith('Academic block cohort infeasibility') ? issue.title
+  : [issue.courseIndex, issue.title, issue.description, issue.text?.params.day]);
+/** The hard conflicts that were not there before. Two that read the same are two: one more of them is new. */
+export function addedErrors(before: Issue[], after: Issue[]): Issue[] {
+  const known = new Map<string, number>();
+  const hard = (list: Issue[]) => list.filter((i) => i.severity === 'error');
+  for (const i of hard(before)) known.set(issueIdentity(i), (known.get(issueIdentity(i)) || 0) + 1);
+  return hard(after).filter((i) => {
+    const left = known.get(issueIdentity(i)) || 0;
+    known.set(issueIdentity(i), left - 1);
+    return left <= 0;
+  });
 }
 
 /** A placed session with its minutes, cohorts and academic blocks worked out once. */
@@ -73,8 +89,9 @@ function buildFastPlacementIndex(sessions: Session[]) {
   const cohortsByCourse = data.courses.map(c =>
     (together && c.distributions || []).filter(d => d.percentage >= 50).map(d => `${d.department}:${d.term}`)
   );
-  const blocksByCourse = new Map<string, Set<string>>();
+  const blocksByCourse = new Map<string, Set<string>>(), coursesByBlock = new Map<string, Set<string>>();
   for (const { block, course } of together ? blockRows() : []) {
+    coursesByBlock.set(block, (coursesByBlock.get(block) || new Set()).add(course));
     if (!blocksByCourse.has(course)) blocksByCourse.set(course, new Set());
     blocksByCourse.get(course)!.add(block);
   }
@@ -99,8 +116,8 @@ function buildFastPlacementIndex(sessions: Session[]) {
       beforeTokens: r.before.split(',').map(v => v.trim()).filter(Boolean),
       afterTokens: r.after.split(',').map(v => v.trim()).filter(Boolean)
     }));
-  const dayOrder = new Map(days.map((d, idx) => [d.toUpperCase(), idx]));
-  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, hardStdRules, hardOrdRules, dayOrder};
+  const dayOrder = new Map(days.map((d) => [d.toUpperCase(), dayInWeek(d)]));
+  return {scheduled: scheduled as IndexedSession[], byDay, roomByCode, instructorByName, cohortsByCourse, blocksByCourse, coursesByBlock, hardStdRules, hardOrdRules, dayOrder};
 }
 
 type PlacementIndex = ReturnType<typeof buildFastPlacementIndex>;
@@ -180,6 +197,24 @@ function probeSessionSlotFast(s: Session, slot: {day: string, start: string, end
     }
   }
 
+  const others = idx.scheduled.filter(o => o.key !== selfKey);
+  if ((data.modelInputs?.rules as { unavailability?: boolean } | undefined)?.unavailability !== false) for (const person of sessionStaff(s)) {
+    const today = teachingOn(person, [...others.filter(o => sessionStaff(o).includes(person)), here], slot.day);
+    if (mostHours(today) > person.max) return {freeRooms: [], rule: 'Daily teaching limit exceeded', detail: ''};
+  }
+  // Rules about a choice of lectures: none may become impossible that is possible without this class.
+  if (s.kind === 'Section') for (const [block, courses] of idx.coursesByBlock) {
+    if (!courses.has(s.course) || ![BLOCK_TEAM_RULE, 'Multi-Section Choice'].includes(workbookBlockPolicy(block))) continue;
+    const pool = others.filter(o => courses.has(o.course)), known = lecturesOutOfReach(courses, pool).map(f => f.multi + '|' + f.single);
+    if (lecturesOutOfReach(courses, [...pool, here]).some(f => !known.includes(f.multi + '|' + f.single))) return {freeRooms: [], rule: `Academic block violation: ${block}`, detail: ''};
+  }
+  for (const rule of idx.hardStdRules) {
+    if (rule.type !== 'Different Time' || rule.blockPolicy !== 'Multi-Section Choice' || !rule.tokens.includes(s.course) && !rule.tokens.includes(s.name)) continue;
+    const small = {...data, courses: data.courses.map((c, i) => (i === s.courseIndex ? structuredClone(c) : c))};
+    Object.assign(sessionRecord(small, s), slot);
+    if (!checkBlockCohortFeasibility(small, rule.tokens).feasible && checkBlockCohortFeasibility(data, rule.tokens).feasible) return {freeRooms: [], rule: `Academic block cohort infeasibility: ${rule.name}`, detail: ''};
+  }
+
   const freeRooms: Classroom[] = [];
   let firstRoomRule = '', firstRoomDetail = '';
   for (const rm of availRooms) {
@@ -231,7 +266,7 @@ function sessionRoomRequirement(kind: Session['kind'], record: {classroom?: stri
 }
 
 export {
-  configuredBlocks, unplacedPatternParts, unplacedMeetingDuration, issueIdentity, buildFastPlacementIndex,
+  configuredBlocks, unplacedPatternParts, meetingLength, buildFastPlacementIndex,
   probeSessionSlotFast, sessionRoomRequirement,
 };
 

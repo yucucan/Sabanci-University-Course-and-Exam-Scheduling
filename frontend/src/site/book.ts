@@ -1,5 +1,5 @@
 import { courseIsEnabled, data, days, notify } from '../core/app.ts';
-import { blockMinutes, blocksIn, breakMinutes, teachingDays, usualSlots } from '../core/university.ts';
+import { blockMinutes, breakMinutes, teachingDays, usualSlots } from '../core/university.ts';
 import { clock, isScheduled, minutes } from '../core/workspace.ts';
 import { examAssistants, examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
 import { unplacedPatternParts } from '../core/placement.ts';
@@ -85,7 +85,7 @@ const blocksOf = (m: Meeting) => (isScheduled(m as { day: string; start: string;
 function hoursOf(s: Section, courseIndex: number, lab: boolean): string {
   const meetings = meetingsOf(s);
   if (meetings.length > 1 || s.blocks || s.day) return meetings.map(blocksOf).join('+');
-  return unplacedPatternParts({ ...s, kind: lab ? 'Lab' : 'Section', courseIndex }).map(blocksIn).join('+');
+  return unplacedPatternParts({ ...s, kind: lab ? 'Lab' : 'Section', courseIndex }).join('+');
 }
 /** Two courses that use one section name; the files name every section once. */
 function sharedName(): { name: string; a: string; b: string } | null {

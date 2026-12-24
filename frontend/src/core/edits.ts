@@ -1,7 +1,7 @@
 import { clone, data, notify, setData, validate } from './app.ts';
 import { checkpoint, validateTeachingPlacement, type Session } from './workspace.ts';
 import { knownIssues } from './staff.ts';
-import { issueIdentity } from './placement.ts';
+import { addedErrors } from './placement.ts';
 import type { Workspace } from '../../../shared/workspace';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import { num, t } from '../i18n.ts';
@@ -11,7 +11,7 @@ import { ask } from './confirm.ts';
 // otherwise refuse the shared save) and outside closed teaching hours; ask before adding other conflicts.
 export function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'sessionIndex'>, mutate: (workspace: Workspace) => void, done: () => void): boolean{
   const kind=session.kind==='Lab'?'labs':'sections';
-  const hardBefore=new Set(knownIssues().filter(i=>i.severity==='error').map(issueIdentity));
+  const before=knownIssues();
   const live=data;
   let problem='',added: Issue[]=[];
   setData(clone(live));
@@ -20,7 +20,7 @@ export function studioCommit(session: Pick<Session, 'kind' | 'courseIndex' | 'se
     const record=data.courses[session.courseIndex]?.[kind]?.[session.sessionIndex];
     problem=record?(validate(record,kind,session.sessionIndex,session.courseIndex)||validateTeachingPlacement(record,kind)):t('notice.sessionGone');
     if(!problem){
-      added=knownIssues().filter(i=>i.severity==='error'&&!hardBefore.has(issueIdentity(i)));
+      added=addedErrors(before,knownIssues());
       const closed=added.find(i=>i.title==='Meeting outside configured teaching hours');
       if(closed)problem=closed.description;
     }

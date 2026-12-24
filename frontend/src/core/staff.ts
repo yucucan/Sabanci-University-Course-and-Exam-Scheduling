@@ -118,6 +118,11 @@ function occupiedMinutes(sessions: Pick<Session, 'day' | 'start' | 'end'>[]): nu
     return sum + total;
   }, 0);
 }
+/** The classes of a day that count for a person's daily limit (rule C13): not those they lead while assistants teach. */
+const teachingOn=(person: Instructor, assigned: Session[], day: string): Session[] =>
+  assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s)));
+/** The hours of the fullest such day, with classes that never meet in one week counted apart. */
+const mostHours=(daily: Session[]): number => Math.max(0,...daily.map(s=>occupiedMinutes(daily.filter(other=>calendarsMeet(s,other)))))/60;
 interface StaffState { sessions: Session[]; busy: boolean; blocked: boolean; free: boolean; collision: boolean }
 function staffWindow(person: Instructor, day: string, start: string, end: string, excludeKey = '', preloaded: Session[] | null = null): StaffState {
   if(!day){
@@ -191,7 +196,7 @@ function checkSchedule(): Issue[] {
     if(!assigned.length)continue;
     assigned.forEach((a,i)=>{
       const roleA=staffAssignment(person,a);
-      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name}),courseIndex:a.courseIndex});
+      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name,day:a.day}),courseIndex:a.courseIndex});
       assigned.slice(i+1).forEach(b=>{
         if(a.day!==b.day)return;
         const roleB=staffAssignment(person,b);
@@ -200,20 +205,20 @@ function checkSchedule(): Issue[] {
       });
     });
     for(const day of dayList){
-      const daily=assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s))),hours=Math.max(0,...daily.map(s=>occupiedMinutes(daily.filter(other=>calendarsMeet(s,other)))))/60;
-      if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
+      const daily=teachingOn(person,assigned,day),hours=mostHours(daily);
+      if(hours>person.max)issues.push({severity:'error',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
     }
   }
   // Rules switched off on the Rules page (modelInputs.rules) leave nothing to report.
   const rules=(data.modelInputs?.rules||{}) as {unavailability?: boolean, capacity?: boolean, together?: boolean};
-  return issues.filter(i=>!(rules.unavailability===false&&/unavailable$/.test(i.title))&&!(rules.capacity===false&&i.title==='Room capacity overflow')
+  return issues.filter(i=>!(rules.unavailability===false&&(/unavailable$/.test(i.title)||i.title==='Daily teaching limit exceeded'))&&!(rules.capacity===false&&i.title==='Room capacity overflow')
     &&!(rules.together===false&&/^(Academic block|Student cohort)/.test(i.title)));
 }
 
 export {
   staffRoles, staffPolicies, assistantsTeach, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, givenTogether, sharedStaff, staffName, staffRole,
   assistantFields, normalizeStaffData, optionLabel, sessionStaff, sessionsForStaff, staffAssignment, occupiedMinutes,
-  staffWindow, validateStaffRecord, scheduleIssues, knownIssues, staffedBy,
+  staffWindow, teachingOn, mostHours, validateStaffRecord, scheduleIssues, knownIssues, staffedBy,
 };
 // For the modules that load earlier (late.ts).
 expose({ leadConflictsChecked, leadPairConflictsChecked, sharedStaff, staffRole, normalizeStaffData, validateStaffRecord });
