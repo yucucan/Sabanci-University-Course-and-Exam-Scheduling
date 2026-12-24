@@ -126,3 +126,71 @@ describe('the sample file', () => {
     }
   });
 });
+
+describe('numbers that can be counted by hand', () => {
+  // Three rooms; Monday 08:40 has two classes in R0 and R1, Monday 09:40 one of two hours, Tuesday a class without a room.
+  const semester = async () => { await small({ courses: [
+    { code: 'CS 1', sections: [{ name: 'A', ...at('MONDAY', '08:40', '10:30') }] },
+    { code: 'CS 2', sections: [{ name: 'B', instructor: 'Bob M', ...at('MONDAY', '08:40', '09:30', 'R1') }] },
+    { code: 'CS 3', sections: [{ name: 'C', instructor: 'Cem K', ...at('TUESDAY', '08:40', '09:30', 'R1') }] },
+    { code: 'CS 4', sections: [{ name: 'D', instructor: 'Cem K' }] }],
+  rooms: [{ capacity: 40 }, { capacity: 60 }, { capacity: 100, availability: { '0-8': 'Unavailable' } }] });  core.data.courses[2].sections[0].classroom = ''; };
+  const line = (text: string) => all('.li').find((e) => e.textContent!.includes(text))?.querySelector('b')?.textContent;
+  const heat = (label: string) => all('.heat [aria-label], .heat button').find((e) => (e.getAttribute('aria-label') || '').startsWith(label))!;
+  const pick = (label: string, value: string) => act(() => { fireEvent.change(one<HTMLSelectElement>(`select[aria-label="${label}"]`), { target: { value } }); });
+  const names = () => all('tbody .name').map((e) => e.textContent);
+  test('the overview', async () => {
+    await semester();
+    act(() => app.route('overview'));
+    expect([line('Classes with a time'), line('Classes without a classroom')]).toEqual(['3 / 4', '1']);
+    expect(one('h1').textContent).toContain('1 class still needs a time.');
+    const use = (await import('./Overview.tsx')).roomsInUse();
+    expect([use('MONDAY', '08:40'), use('MONDAY', '09:40'), use('MONDAY', '10:40'), use('TUESDAY', '08:40')]).toEqual([2, 1, 0, 0]);
+  });
+  test('how full the classrooms are, and which are free, taken or closed', async () => {
+    await semester();
+    act(() => app.route('classrooms/use'));
+    const says = () => one('.split p.muted').textContent;
+    expect([one('.split h2').textContent, says()]).toEqual(['Monday 08:40 – 09:30', '2 classrooms in use, 0 free, 1 closed']);
+    act(() => { fireEvent.click(heat('Monday 09:40')); });
+    expect(says()).toBe('1 classrooms in use, 2 free');
+    expect(all('.split .li button').map((e) => e.textContent)).toEqual(['R2', 'R1']); // the largest first
+  });
+  test('the list of classrooms by seats and by free hours', async () => {
+    await semester();
+    act(() => app.route('classrooms'));
+    expect(names()).toEqual(['R0', 'R1', 'R2']);
+    pick('Seats', '50');
+    expect(names()).toEqual(['R1', 'R2']);
+    pick('Seats', '');
+    pick('Any day', 'MONDAY');
+    pick('From', '09:40');
+    pick('To', '10:30');
+    expect(names()).toEqual(['R1', 'R2']);
+    pick('From', '08:40');
+    pick('To', '09:30');
+    expect(names()).toEqual([]);
+  });
+  test('an hour is closed and opened again in Settings', async () => {
+    await semester();
+    act(() => app.route('settings'));
+    const link = all('a').find((e) => /hours/i.test(e.textContent!) && e.getAttribute('href')!.startsWith('#settings'))!;
+    act(() => app.route(link.getAttribute('href')!.slice(1)));
+    const button = () => one<HTMLButtonElement>('.hours button[aria-label="Monday 08:40"]');
+    act(() => button().click());
+    expect(core.data.timeStructure.some((s) => s.day === 'Monday' && s.start === '08:40')).toBe(false);
+    expect(errors()).toContain('Meeting outside configured teaching hours');
+    act(() => button().click());
+    expect(core.data.timeStructure.find((s) => s.day === 'Monday' && s.start === '08:40')).toEqual({ day: 'Monday', start: '08:40', end: '09:30' });
+    act(() => one('.hours button[aria-label="Sunday 08:40"]').click());
+    expect(core.data.timeStructure.at(-1)).toEqual({ day: 'Sunday', start: '08:40', end: '09:30' });
+  });
+  test('a rule that is switched off on the Rules page is not checked', async () => {
+    await small({ courses: [{ code: 'CS 1', sections: [{ name: 'A', demand: 50, ...at('MONDAY', '08:40', '09:30') }] }], people: [{ availability: { '0-8': 'Unavailable' } }] });
+    expect(errors().sort()).toEqual(['Instructor unavailable', 'Room capacity overflow']);
+    act(() => app.route('rules'));
+    const off = (label: string) => act(() => { one<HTMLElement>(`[aria-label="${label}"]`).click(); });
+    off('No classes in unavailable hours');
+    expect(errors()).toEqual(['Room capacity overflow']);
+  });
+});
