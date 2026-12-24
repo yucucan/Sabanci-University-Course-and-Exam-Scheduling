@@ -71,6 +71,17 @@ test('alternate weeks, linked lectures and room types have columns when they are
   expect(Object.keys(sheet('rooms')[0])).not.toContain('room_type');
 });
 
+test('teaching dates, the staff policy and the end of an exam period are written', () => {
+  semester([course('A1', [section('A1.A', open, { fromDate: '2026-09-28', toDate: '2026-11-13', staffPolicy: 'Coordinator Only' }), section('A1.B', open)])], {
+    examWindows: [{ type: 'Final', date: '2027-01-04', start: '09:00', end: '10:30' }],
+  });
+  expect(sheet('sections')).toMatchObject([{ from_date: '2026-09-28', to_date: '2026-11-13', staff_policy: 'Coordinator Only' }, { from_date: null, to_date: null, staff_policy: null }]);
+  const [head, row] = book.examBook().find((s) => s.name === 'exam_slots')!.rows;
+  expect(row[head.indexOf('end')]).toBe('10:30');
+  semester([course('A1', [section('A1.A', open)])]);
+  expect(Object.keys(sheet('sections')[0])).not.toContain('from_date');
+});
+
 test('two courses with one section name cannot be written to a file that names sections once', async () => {
   semester([course('A1', [section('A', open)]), course('B1', [section('A', open)])]);
   await expect(book.exportSemester('Fall')).resolves.toBe(false);

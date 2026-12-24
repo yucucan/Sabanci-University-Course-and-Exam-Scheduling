@@ -326,32 +326,75 @@ test('moves of two meetings of one class are never combined either', () => {
   assert.equal(merge({ additionalMeetings: [{ ...second, fixedTime: true }] }, { day: 'MONDAY', start: '09:40', end: '10:30' }).additionalMeetings[0].fixedTime, true, 'a lock is not a move');
 });
 
-test('requests to the planner: one run ID in two semesters, and the rule an accepted exam plan was made with', async () => {
+/** The planner's requests on a database of its own. */
+async function withPlanner(work: (call: (action: string, fields: Record<string, unknown>) => Promise<{ code: number; value: Record<string, any> }>, db: PGlite) => Promise<void>) {
   const db = new PGlite();
   await migrate(db, (sql) => db.exec(sql));
   const handler = plannerHandler(() => db as never, undefined, undefined, false);
   const server = http.createServer((req, res) => void handler(req, res));
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as net.AddressInfo;
-  const call = async (action: string, fields: Record<string, unknown>) => {
-    const res = await fetch(`http://127.0.0.1:${port}/api/planner`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...fields }) });
-    return { code: res.status, value: (await res.json()) as Record<string, any> };
-  };
   try {
-    const create = async () => (await call('create', { name: 'T', operation: randomUUID(), state: emptyWorkspace() })).value.term;
-    const term = await create(), other = await create(), job = randomUUID();
-    const settings = { seconds: 5, avoidTeaching: true, weights: { back_to_back: 3, empty_seats: 0.01, crowding: 1 } };
-    assert.equal((await call('enqueue', { term, kind: 'exams', revision: 1, operation: job, settings })).code, 200);
-    assert.equal((await call('enqueue', { term: other, kind: 'exams', revision: 1, operation: job, settings })).code, 409);
-    const { state } = (await call('open', { term })).value;
-    // "Relax the rules step by step" let exams overlap classes, so the plan does not keep that rule.
-    const result = { candidate: state, metrics: {}, provenance: { effectiveSettings: { ...settings, avoidTeaching: false } } };
-    await db.query("UPDATE defterdar.jobs SET status='ready',result=$2 WHERE id=$1", [job, JSON.stringify(result)]);
-    const applied = await call('apply', { term, job, operation: randomUUID() });
-    assert.deepEqual([applied.code, applied.value.state.modelInputs?.rules], [200, undefined]);
+    await work(async (action, fields) => {
+      const res = await fetch(`http://127.0.0.1:${port}/api/planner`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, ...fields }) });
+      return { code: res.status, value: (await res.json()) as Record<string, any> };
+    }, db);
   } finally {
     server.closeAllConnections();
     await new Promise<void>((done) => server.close(() => done()));
     await db.close();
   }
+}
+
+test('a course that is called like one of the demonstration gets nothing from it', () => {
+  const course = { code: 'EE200', name: 'EE200', department: 'EE', patterns: '', sections: [], labs: [], distributions: [] };
+  const state = checked({ ...emptyWorkspace(), faculties: [{ name: 'F' }], departments: [{ name: 'EE', abbreviation: 'EE', faculty: 'F' }], courses: [course] });
+  const { _id, ...stored } = state.courses[0] as unknown as Record<string, unknown>;
+  assert.deepEqual(Object.entries(stored).filter(([key, value]) => value !== '' && !(key in course)), [['scheduleStatus', 'On']]);
 });
+
+test('requests to the planner: every semester that can be stored can be changed, and nothing else is stored', () => withPlanner(async (call) => {
+  const code = async (state: unknown) => (await call('create', { name: 'T', operation: randomUUID(), state })).code;
+  const padded = (mb: number) => { const state = checked(emptyWorkspace()); state.modelInputs = { note: 'x'.repeat(mb * 1e6) } as never; return state; };
+  const { value: { term } } = await call('create', { name: 'Large', operation: randomUUID(), state: padded(6) });
+  const { state } = (await call('open', { term })).value;
+  const save = async (revision: number, next: unknown) => (await call('save', { term, revision, operation: randomUUID(), state: next })).code;
+  assert.equal(await save(1, { ...state, campuses: [{ _id: randomUUID(), name: 'North' }] }), 200);
+  assert.equal(await save(2, padded(15.5)), 413);
+  assert.equal(await code(padded(15.5)), 413);
+  // Nested so deeply that reading it would run out of stack.
+  let deep: unknown = 1;
+  for (let i = 0; i < 3000; i++) deep = [deep];
+  assert.equal(await code({ ...emptyWorkspace(), modelInputs: deep }), 400);
+}));
+
+test('requests to the planner: two changes that do not go together, a run of an old revision, and an accepted run', () => withPlanner(async (call, db) => {
+  const course = (code: string) => ({ _id: randomUUID(), code, name: code, department: 'A', patterns: '', sections: [], labs: [], distributions: [] });
+  const { value: { term } } = await call('create', { name: 'T', operation: randomUUID(), state: checked({ ...emptyWorkspace(), faculties: [{ name: 'F' }], departments: [{ name: 'A', abbreviation: 'A', faculty: 'F' }] }) });
+  const { state } = (await call('open', { term })).value;
+  const save = () => call('save', { term, revision: 1, operation: randomUUID(), state: { ...state, courses: [course('A 9')] } });
+  assert.equal((await save()).code, 200);
+  const second = await save();
+  assert.deepEqual([second.code, /^Another planner changed/.test(second.value.error)], [409, true]);
+  const enqueue = (revision: number, operation = randomUUID()) => call('enqueue', { term, kind: 'courses', revision, operation, settings: { seconds: 5 } });
+  assert.equal((await enqueue(1)).code, 409);
+  const job = randomUUID();
+  assert.equal((await enqueue(2, job)).code, 200);
+  await db.query("UPDATE defterdar.jobs SET status='applied' WHERE id=$1", [job]);
+  assert.equal((await call('cancel', { term, job })).code, 200);
+  assert.equal((await call('run', { term, job })).value.status, 'applied', 'an accepted run cannot be cancelled');
+}));
+
+test('requests to the planner: one run ID in two semesters, and the rule an accepted exam plan was made with', () => withPlanner(async (call, db) => {
+  const create = async () => (await call('create', { name: 'T', operation: randomUUID(), state: emptyWorkspace() })).value.term;
+  const term = await create(), other = await create(), job = randomUUID();
+  const settings = { seconds: 5, avoidTeaching: true, weights: { back_to_back: 3, empty_seats: 0.01, crowding: 1 } };
+  assert.equal((await call('enqueue', { term, kind: 'exams', revision: 1, operation: job, settings })).code, 200);
+  assert.equal((await call('enqueue', { term: other, kind: 'exams', revision: 1, operation: job, settings })).code, 409);
+  const { state } = (await call('open', { term })).value;
+  // "Relax the rules step by step" let exams overlap classes, so the plan does not keep that rule.
+  const result = { candidate: state, metrics: {}, provenance: { effectiveSettings: { ...settings, avoidTeaching: false } } };
+  await db.query("UPDATE defterdar.jobs SET status='ready',result=$2 WHERE id=$1", [job, JSON.stringify(result)]);
+  const applied = await call('apply', { term, job, operation: randomUUID() });
+  assert.deepEqual([applied.code, applied.value.state.modelInputs?.rules], [200, undefined]);
+}));

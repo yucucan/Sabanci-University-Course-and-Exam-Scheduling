@@ -48,7 +48,7 @@
       {name:'Classroom turnaround gap', scope:'All teaching spaces · consecutive classes', requirement:'Preserve each classroom’s minimum turnaround gap between sequential sessions before the next class begins.'},
       {name:'Common academic event blocks', scope:'University-wide · protected hours', requirement:'Protect university-wide common academic event periods from regular course placements across all faculties.'},
       {name:'Confirmed fixed faculty time blocks', scope:'Courses with mandatory fixed slots', requirement:'Lock confirmed mandatory faculty time blocks (sabit zaman talepleri) in Schedule review. Record ordinary time requests as preferences.'},
-      {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals (08:40–19:30 slots configured in General).'},
+      {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals.'},
       {name:'Classroom capacity & technical attributes', scope:'Each section and lab · Class Reqs', requirement:'Ensure classroom seat capacity meets expected section demand and matches required physical/technical attributes (Lecture Hall, Computer Laboratory, Science Lab).'},
       {name:'Faculty-defined weekly patterns & section counts', scope:'Course intake · alternative patterns (e.g., 2+2, 3+1)', requirement:'Select exactly one approved weekly hour distribution pattern per section (e.g., 2+2 or 3+1) and preserve faculty-defined section counts.'},
       {name:'Registration & Add/Drop schedule freeze', scope:'Published timetable · protected periods', requirement:'Freeze meeting days and times during student course registration and Add/Drop windows; allow post-registration room re-allocation when enrollments shift.'}
@@ -264,7 +264,7 @@
   const isScheduled = s => Boolean(s && DAY_UPPER.includes(s.day) && /^\d\d:\d\d$/.test(s.start || '') && /^\d\d:\d\d$/.test(s.end || '') && s.start < s.end);
   const staffRoleOf = p => p.role || 'Instructor';
 
-  function normalizeWorkspace(workspace, {exampleCourses = []} = {}) {
+  function normalizeWorkspace(workspace) {
     if (Array.isArray(workspace.instructors)) {
       workspace.instructors.forEach(person => {
         if (person && typeof person === 'object' && person.role === undefined) person.role = 'Instructor';
@@ -313,14 +313,12 @@
         });
       }
     }
-    const exampleByCode = new Map((exampleCourses || []).map(c => [c.code, c]));
     if (Array.isArray(workspace.courses)) {
       workspace.courses.forEach(course => {
         if (!course || typeof course !== 'object') return;
         if (course.scheduleStatus === undefined) course.scheduleStatus = 'On';
-        const ref = exampleByCode.get(course.code);
         INTAKE_FIELD_KEYS.forEach(k => {
-          if (course[k] === undefined) course[k] = ref?.[k] ?? '';
+          if (course[k] === undefined) course[k] = '';
         });
       });
     }
@@ -462,11 +460,11 @@
     return '';
   }
 
-  function validateWorkspaceImport(input, options = {}) {
+  function validateWorkspaceImport(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       throw new Error('Expected a JSON workspace object.');
     }
-    const candidate = normalizeWorkspace(cloneObj(input), options);
+    const candidate = normalizeWorkspace(cloneObj(input));
     const expected = [...WORKSPACE_TABLE_KEYS];
     for (const key of expected) {
       if (!Array.isArray(candidate[key])) throw new Error(`Missing ${key} table.`);

@@ -289,6 +289,7 @@ export const en = {
   'notice.minNotAboveMax': 'Minimum working hours must not exceed maximum.',
   'notice.percentageRange': 'Percentage must be between 0 and 100.',
   'notice.buildingOfCampus': 'Choose a building belonging to the selected campus.',
+  'notice.recordGone': 'Another planner deleted this record. Close the form; your other changes are kept.',
   'notice.identifierExists': 'A record with this identifier already exists.',
   'notice.changesSaved': 'Changes saved',
   'notice.confirmDelete': 'Delete this record? You can undo this change.',

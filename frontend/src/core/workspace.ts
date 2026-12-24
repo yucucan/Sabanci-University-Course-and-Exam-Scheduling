@@ -278,8 +278,10 @@ function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
 function allSessions({includeDisabled=false}={}): Session[] {
   return data.courses.flatMap((course,courseIndex)=>{
     if(!includeDisabled&&!courseIsEnabled(course))return [];
+    const dates=course as { fromDate?: string; toDate?: string };
     const expand=(records: (Section | Lab)[],kind: Session['kind'])=>records.flatMap((record,sessionIndex)=>{
-      const session={...record,kind,course:course.code,courseIndex,sessionIndex} as Session;
+      // The teaching dates of the class, else those of its course.
+      const session={...record,fromDate:record.fromDate||dates.fromDate||'',toDate:record.toDate||dates.toDate||'',kind,course:course.code,courseIndex,sessionIndex} as Session;
       return [session,...(record.additionalMeetings||[]).map((meeting,index)=>
         ({...session,...meeting,fixedTime:meeting.fixedTime===true,meetingIndex:index+1}) as Session)];
     });
@@ -383,9 +385,14 @@ function calendarsMeet(a: Calendar, b: Calendar): boolean {
   const bounded=Boolean(a.fromDate||a.toDate||b.fromDate||b.toDate);
   if(!bounded&&!anchorA&&!anchorB)return true;
   const dayIndex=days.map(d=>d.toUpperCase()).indexOf(a.day||'');
-  if(dayIndex<0||a.day!==b.day)return true;
   const toDay=(iso: string)=>{const t=Date.parse(iso+'T00:00:00Z');return Number.isFinite(t)?Math.floor(t/86400000):NaN;};
   const weekday=(n: number)=>(new Date(n*86400000).getUTCDay()+6)%7; // Monday = 0
+  if(dayIndex<0||a.day!==b.day){
+    // On different days they still share a week, unless they are taught in alternate ones.
+    const weekOf=(iso?: string)=>{const n=toDay(iso||'');return (n-weekday(n))/7;};
+    const apart=weekOf(anchorA)-weekOf(anchorB);
+    return !Number.isFinite(apart)||apart%2===0;
+  }
   const loDay=toDay(lo),hiDay=toDay(hi);
   if(!Number.isFinite(loDay)||!Number.isFinite(hiDay))return true;
   const first=loDay+((dayIndex-weekday(loDay))%7+7)%7;
@@ -489,8 +496,8 @@ function workspaceIssues(): WorkspaceIssue[] {
   const dayNamesUpper=days.map(d=>d.toUpperCase());
   // A finding's description is written from its key and values: in English here, which later checks match on,
   // and in the current language by IssueCard.
-  const add=(severity: Issue['severity'],title: string,key: MessageKey,params: Record<string, string | number>,s: { courseIndex: number },category='capacity')=>
-    issues.push({severity,title,description:english(key,params),text:{key,params},courseIndex:s.courseIndex,category});
+  const add=(severity: Issue['severity'],title: string,key: MessageKey,params: Record<string, string | number>,s: Session | { courseIndex: number },category='capacity',other?: Session)=>
+    issues.push({severity,title,description:english(key,params),text:{key,params},courseIndex:s.courseIndex,on:'name' in s?[s,...(other?[other]:[])]:undefined,category});
   for(const s of sessions) {
     const room=s.classroom?roomByCode.get(s.classroom):null,instructor=s.instructor?instByName.get(s.instructor):null,course=data.courses[s.courseIndex];
     if(!room&&!(s.sourceType&&!s.classroom))add('error','Missing classroom',s.classroom?'checks.descRefersTo':'checks.descNeedsClassroom',{session:s.name,ref:s.classroom||''},s,'capacity');
@@ -542,19 +549,19 @@ function workspaceIssues(): WorkspaceIssue[] {
       if(!apart&&!(a.start<b.end&&b.start<a.end)&&!(a.courseIndex===b.courseIndex&&a.kind===b.kind&&a.sessionIndex===b.sessionIndex))continue;
       if(!calendarsMeet(a,b))continue; // e.g. biweekly labs in alternate weeks, or different parts of term
       if(a.courseIndex===b.courseIndex&&a.kind===b.kind&&a.sessionIndex===b.sessionIndex){
-        add('error','Two meetings of a class on one day','checks.descSameDayMeetings',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        add('error','Two meetings of a class on one day','checks.descSameDayMeetings',{a:a.name,b:b.name,day:a.day},a,'cohort',b);
         continue;
       }
       if(a.start<b.end&&b.start<a.end){
-        if(attendsLecture(a,b)||attendsLecture(b,a))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
-        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity');
-        if(a.instructor&&a.instructor===b.instructor&&later.leadPairConflictsChecked(a,b))add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity');
+        if(attendsLecture(a,b)||attendsLecture(b,a))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort',b);
+        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity',b);
+        if(a.instructor&&a.instructor===b.instructor&&later.leadPairConflictsChecked(a,b))add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity',b);
         const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
         if(ca&&cb&&ca!==cb){
           for(const da of ca.distributions||[])for(const db of cb.distributions||[]){
             if(da.department===db.department&&da.term===db.term&&da.percentage>=50&&db.percentage>=50){
               // The Rules page has no rule of this kind, so a run may plan it.
-              add('warning','Student cohort clash (same department & term)','checks.descCohortClash',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,department:da.department,term:da.term},a,'cohort');
+              add('warning','Student cohort clash (same department & term)','checks.descCohortClash',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,department:da.department,term:da.term},a,'cohort',b);
             }
           }
         }
@@ -563,13 +570,13 @@ function workspaceIssues(): WorkspaceIssue[] {
         const gapMin=minutes(second.start)-minutes(first.end);
         const roomA=first.classroom?roomByCode.get(first.classroom):null,roomB=second.classroom?roomByCode.get(second.classroom):null;
         if(first.classroom&&first.classroom===second.classroom&&roomA&&gapMin<roomA.gap){
-          add('error','Classroom turnaround gap violation','checks.descTurnaround',{room:roomA.code,gap:gapMin,a:first.name,end:first.end,b:second.name,start:second.start,required:roomA.gap},first,'travel');
+          add('error','Classroom turnaround gap violation','checks.descTurnaround',{room:roomA.code,gap:gapMin,a:first.name,end:first.end,b:second.name,start:second.start,required:roomA.gap},first,'travel',second);
         }
         const travel=roomA&&roomB?minTravelMinutes(roomA,roomB):0;
         if(roomA&&roomB&&travel>0&&gapMin<travel){
           const [person]=later.sharedStaff(first,second);
           if(person){
-            add('error','Unreachable consecutive buildings (travel time)','checks.descTravel',{person,gap:gapMin,a:first.name,roomA:roomA.code,buildingA:roomA.building,b:second.name,roomB:roomB.code,buildingB:roomB.building,travel},first,'travel');
+            add('error','Unreachable consecutive buildings (travel time)','checks.descTravel',{person,gap:gapMin,a:first.name,roomA:roomA.code,buildingA:roomA.building,b:second.name,roomB:roomB.code,buildingB:roomB.building,travel},first,'travel',second);
           }
         }
       }
@@ -598,16 +605,16 @@ function workspaceIssues(): WorkspaceIssue[] {
       if(!calendarsMeet(a,b))continue;
       if(rule.type==='Different Time'&&bPolicy==='Lectures Only'&&(a.kind!=='Section'||b.kind!=='Section'))continue;
       if(rule.type==='Same Time'&&(a.day!==b.day||a.start!==b.start)){
-        add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort',b);
       }
       if(rule.type==='Same Day'&&a.day!==b.day){
-        add(sev,`Rule violation: ${rule.name}`,'checks.descSameDay',{a:a.name,b:b.name},a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descSameDay',{a:a.name,b:b.name},a,'cohort',b);
       }
       if(rule.type==='Different Time'&&a.day===b.day&&a.start<b.end&&b.start<a.end){
-        add(sev,`Academic block violation: ${rule.name}`,'checks.descRuleOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,rule:rule.name},a,'cohort');
+        add(sev,`Academic block violation: ${rule.name}`,'checks.descRuleOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,rule:rule.name},a,'cohort',b);
       }
       if(rule.type==='Different Day'&&a.day===b.day){
-        add(sev,`Rule violation: ${rule.name}`,'checks.descDifferentDay',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descDifferentDay',{a:a.name,b:b.name,day:a.day},a,'cohort',b);
       }
     }
   }
@@ -635,7 +642,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
         if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
-          add('error',`Academic block violation: ${blockId}`,'checks.descBlockOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,block:blockId},a,'cohort');
+          add('error',`Academic block violation: ${blockId}`,'checks.descBlockOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,block:blockId},a,'cohort',b);
         }
       }
       if(bPolicy===BLOCK_TEAM_RULE||bPolicy==='Multi-Section Choice'){
@@ -652,7 +659,7 @@ function workspaceIssues(): WorkspaceIssue[] {
     for(const b of bList)for(const a of aList){
       if(!calendarsMeet(a,b))continue;
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
-        add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort');
+        add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort',a);
       }
     }
   }
@@ -668,7 +675,7 @@ function workspaceIssues(): WorkspaceIssue[] {
 // Checks a parsed JSON file and returns the workspace it holds; throws with the first problem.
 function validateImport(input: unknown): Workspace {
   if(window.WorkspaceSchema?.validateWorkspaceImport){
-    return window.WorkspaceSchema.validateWorkspaceImport(input,{exampleCourses:window.EXAMPLE_DATA?.courses||[]});
+    return window.WorkspaceSchema.validateWorkspaceImport(input);
   }
   if(!input||typeof input!=='object'||Array.isArray(input))throw new Error(t('notice.expectedWorkspaceObject'));
   // Checked row by row below; until then it is any object.

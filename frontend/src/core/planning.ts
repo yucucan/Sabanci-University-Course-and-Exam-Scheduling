@@ -16,7 +16,7 @@ const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: So
     {name:'Classroom turnaround gap', scope:'All teaching spaces · consecutive classes', requirement:'Preserve each classroom’s minimum turnaround gap between sequential sessions before the next class begins.'},
     {name:'Common academic event blocks', scope:'University-wide · protected hours', requirement:'Protect university-wide common academic event periods from regular course placements across all faculties.'},
     {name:'Confirmed fixed faculty time blocks', scope:'Courses with mandatory fixed slots', requirement:'Lock confirmed mandatory faculty time blocks (sabit zaman talepleri) in Schedule review. Record ordinary time requests as preferences.'},
-    {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals (08:40–19:30 slots configured in General).'},
+    {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals.'},
     {name:'Classroom capacity & technical attributes', scope:'Each section and lab · Class Reqs', requirement:'Ensure classroom seat capacity meets expected section demand and matches required physical/technical attributes (Lecture Hall, Computer Laboratory, Science Lab).'},
     {name:'Faculty-defined weekly patterns & section counts', scope:'Course intake · alternative patterns (e.g., 2+2, 3+1)', requirement:'Select exactly one approved weekly hour distribution pattern per section (e.g., 2+2 or 3+1) and preserve faculty-defined section counts.'},
     {name:'Registration & Add/Drop schedule freeze', scope:'Published timetable · protected periods', requirement:'Freeze meeting days and times during student course registration and Add/Drop windows; allow post-registration room re-allocation when enrollments shift.'}
@@ -165,13 +165,11 @@ function normalizePlanningData(workspace: Workspace): Workspace {
     if(rule.enforcement===undefined)rule.enforcement='Hard';
     if(rule.importance===undefined)rule.importance=50;
   });
-  const exampleByCode=new Map<string, FormRecord>((window.EXAMPLE_DATA?.courses||[]).map(c=>[c.code,c]));
   if(Array.isArray(workspace.courses))loose.courses.forEach((course: FormRecord)=>{
     if(!course||typeof course!=='object')return;
     if(course.scheduleStatus===undefined)course.scheduleStatus='On';
-    const ref=exampleByCode.get(course.code);
     intakeFields.forEach(spec=>{
-      if(course[spec.key]===undefined)course[spec.key]=ref?.[spec.key]??'';
+      if(course[spec.key]===undefined)course[spec.key]='';
     });
   });
   return workspace;

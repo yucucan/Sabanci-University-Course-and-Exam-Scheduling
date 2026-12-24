@@ -273,6 +273,7 @@ export const tr: Record<MessageKey, string> = {
   'notice.minNotAboveMax': 'En az çalışma saati en fazlayı geçmemeli.',
   'notice.percentageRange': 'Yüzde 0 ile 100 arasında olmalı.',
   'notice.buildingOfCampus': 'Seçilen kampüse ait bir bina seçin.',
+  'notice.recordGone': 'Başka bir planlamacı bu kaydı sildi. Formu kapatın; diğer değişiklikleriniz korunur.',
   'notice.identifierExists': 'Bu tanımlayıcıya sahip bir kayıt zaten var.',
   'notice.changesSaved': 'Değişiklikler kaydedildi',
   'notice.confirmDelete': 'Bu kayıt silinsin mi? Bu değişikliği geri alabilirsiniz.',

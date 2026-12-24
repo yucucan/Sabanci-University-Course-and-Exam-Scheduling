@@ -1,5 +1,5 @@
 import { blockMinutes, breakMinutes } from '../core/university.ts';
-import { courseIsEnabled, data, notify, persist, render } from '../core/app.ts';
+import { courseIsEnabled, data, followHooks, notify, persist, render } from '../core/app.ts';
 import { allSessions, clock, isScheduled, minutes, sessionRecord, teachingBlockCount, type Session } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
 import { staffedBy, staffName } from '../core/staff.ts';
@@ -57,6 +57,13 @@ export function current() {
   return state;
 }
 export const selectedSession = () => (state.selected ? allSessions().find((s) => sessionKey(s) === state.selected) || null : null);
+
+followHooks.push((now) => {
+  const [, course, kind, index, rest = ''] = /^(\d+):(Section|Lab):(\d+)(.*)$/.exec(state.selected) || [];
+  if (!course) return;
+  const [at, own] = [now('courses', Number(course)), now(kind === 'Section' ? 'sections' : 'labs', Number(index), Number(course))];
+  state.selected = at < 0 || own < 0 ? '' : `${at}:${kind}:${own}${rest}`;
+});
 
 function commit(session: Session, mutate: (workspace: Workspace) => void, message: string, after?: () => void) {
   return studioCommit(session, mutate, () => {

@@ -4,7 +4,7 @@ import { unavailableHours } from '../core/workspace.ts';
 import { sessionStaff, staffName } from '../core/staff.ts';
 import { semesters } from '../core/shared.ts';
 import type { ReviewedRun, RunMode } from '../core/semester-types.ts';
-import { useModel } from '../hooks.ts';
+import { useModel, useShownResult } from '../hooks.ts';
 import { current, choices, selectedSession, sessionsOf, timetable, type SessionEdit, type View } from '../timetable/model.ts';
 import {
   allSessions, classTitle, dayText, findings, fittingRooms, freeStarts, isScheduled, kindOf, kindTitle, minutes, num, personName, roomsAt, seatsText, sessionKey, studentsText, who, type Session,
@@ -39,8 +39,8 @@ const VIEWS: () => [View, string][] = () => [['room', T('Classroom')], ['person'
 export function Timetable() {
   const s = useSemesters();
   const [creating, setCreating] = useState(location.hash === '#timetable/create');
-  const [showResult, setShowResult] = useState(true);
   const result = s.results.courses;
+  const [showResult, setShowResult] = useShownResult(result?.id, creating || Boolean(selectedSession()));
   const running = s.jobs.find((j) => j.kind === 'courses' && ['queued', 'running'].includes(j.status));
   const m = useModel(() => {
     const at = { ...current() };
@@ -51,7 +51,6 @@ export function Timetable() {
     return { ...at, sessions, room, person, chosen: selectedSession(), unplacedList: f.unplaced, clashes: new Set(f.problems.flatMap((p) => p.sessions.map(sessionKey))) };
   }, []);
   const targets = useMemo(() => (m.chosen ? freeStarts(m.chosen, m.room) : new Map()), [m]);
-  useEffect(() => { if (result) setShowResult(true); }, [result?.id]);
 
   if (result && showResult && !creating) return <Result run={result} onLook={() => setShowResult(false)} onRetry={() => setCreating(true)} creating={creating} />;
   const text = blockText(m.view, m.room?.capacity);
@@ -84,7 +83,7 @@ export function Timetable() {
         onPick={(x) => timetable.select(m.selected === sessionKey(x) ? '' : sessionKey(x))}
         slots={m.chosen ? { free: (key) => targets.has(key), kind: 'free', label: T('Move here'), onPick: (day, start) => moveTo(m.chosen!, day, start, targets.get(day + '-' + minutes(start))?.end, m.room?.code) } : undefined} />
       <Key sessions={m.sessions} />
-      {m.chosen && <EditPanel key={m.selected + JSON.stringify([m.chosen.day, m.chosen.start, m.chosen.classroom, m.chosen.instructor, m.chosen.fixedTime])} session={m.chosen} free={targets.size > 0} here={Boolean(m.room)} />}
+      {m.chosen && <EditPanel key={JSON.stringify([m.chosen.course, m.chosen.kind, m.chosen.name, m.chosen.meetingIndex, m.chosen.day, m.chosen.start, m.chosen.classroom, m.chosen.instructor, m.chosen.fixedTime])} session={m.chosen} free={targets.size > 0} here={Boolean(m.room)} />}
       {m.unplaced && !m.chosen && <Unplaced list={m.unplacedList} />}
       {creating && <CreateDialog onClose={() => { setCreating(false); if (location.hash === '#timetable/create') history.replaceState(null, '', '#timetable'); }} />}
     </>

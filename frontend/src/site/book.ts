@@ -30,7 +30,7 @@ const COURSE_SHEETS: Record<string, string> = {
 };
 const EXAM_SHEETS: Record<string, string> = {
   exams: 'exam level lecture_sections students hours teaching_assistants grading_load',
-  exam_slots: 'date weekday start',
+  exam_slots: 'date weekday start end',
   shared_students: 'exam_a exam_b shared_students block basis',
   exam_rooms: 'room capacity capacity_source',
   real_2025_schedule: 'course',
@@ -50,6 +50,7 @@ function sheets(columns: Record<string, string>, source: Tables, now: Tables, ex
     return { name, rows: [head, ...rows.map((row) => head.map((key) => row[key]))] };
   });
 }
+type Extra = { fromDate?: string; toDate?: string; staffPolicy?: string };
 const same = (a: unknown, b: unknown) => String(a ?? '') === String(b ?? '');
 /** The file's own row with what changed on the site. */
 const updated = (row: WorkbookRow | undefined, now: WorkbookRow): WorkbookRow => {
@@ -98,11 +99,14 @@ function sharedName(): { name: string; a: string; b: string } | null {
   return null;
 }
 
+/** The classes of the last file with a time that is no teaching hour, which its sheets cannot name. */
+const unwritten: string[] = [];
 export function courseBook(): Sheet[] {
   const source = (data.modelInputs?.course?.tables || {}) as Tables;
   const grid = gridOf(source);
   const rowOf = new Map((source.sections || []).map((r) => [r.section, r]));
   const roomRow = new Map((source.rooms || []).map((r) => [r.room, r]));
+  unwritten.length = 0;
   const sections: WorkbookRow[] = [], meetings: WorkbookRow[] = [], fixed: WorkbookRow[] = [];
   const byEmail = new Map(data.instructors.map((p) => [p.email, p]));
   // What the file has no column for is added to it where a class uses it.
@@ -110,6 +114,8 @@ export function courseBook(): Sheet[] {
   // A column of the file stays in use, so that what was taken away here is gone from it as well.
   const has = (table: string, key: string) => Boolean(source[table]?.[0] && key in source[table][0]);
   const linked = has('sections', 'linked_section') || labs.some((l) => l.linkedSection), alternate = has('sections', 'alternate_weeks_from') || labs.some((l) => l.scheduleType === 'Biweekly' && l.weekAnchor);
+  const all = data.courses.filter(courseIsEnabled).flatMap((c) => [...c.sections, ...c.labs]) as Extra[];
+  const added = ([['from_date', 'fromDate'], ['to_date', 'toDate'], ['staff_policy', 'staffPolicy']] as const).filter(([column, key]) => has('sections', column) || all.some((s) => s[key]));
   const roomType = (r: Classroom) => (String(r.equipment || '').includes('lab') ? 'Laboratory' : 'Classroom');
   const typed = has('rooms', 'room_type') || data.classrooms.some((r) => r.type !== (roomRow.get(r.code)?.category || roomType(r)));
   for (const course of data.courses.filter(courseIsEnabled))
@@ -126,10 +132,11 @@ export function courseBook(): Sheet[] {
           dist_of_hours: hoursOf(s, data.courses.indexOf(course), lab), expected_enrollment: s.demand, class_req: s.equipment || null,
           ...(row ? {} : { enrollment_source: 'website' }),
           ...(linked ? { linked_section: s.linkedSection || null } : {}), ...(alternate ? { alternate_weeks_from: (s.scheduleType === 'Biweekly' && s.weekAnchor) || null } : {}),
+          ...Object.fromEntries(added.map(([column, key]) => [column, (s as Extra)[key] || null])),
         }));
         meetingsOf(s).forEach((m, part) => {
           const day = SHORT[days.findIndex((d) => d.toUpperCase() === m.day)], start_slot = grid.slot.get(day + m.start);
-          if (!m.day || start_slot === undefined) return;
+          if (!m.day || start_slot === undefined) return void (m.day && unwritten.push(s.name));
           meetings.push({ section: s.name, part, day, start_slot, length: blocksOf(m), room: m.classroom || null });
           if (m.fixedTime) fixed.push({ section: s.name, part, day, start_slot });
         });
@@ -155,7 +162,7 @@ export function courseBook(): Sheet[] {
     instructor_unavailability: away,
     common_hours: grid.rows.filter((r) => !open.has(r.day + String(r.label).split('-')[0])).map((r) => ({ day: r.day, slot: r.slot })),
     rooms: data.classrooms.map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: r.capacity, equipment: r.equipment || null, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }), ...(source.rooms?.[0] && 'building' in source.rooms[0] ? { building: r.building } : {}), ...(typed ? { room_type: r.type } : {}) })),
-  }, { sections: [...(linked ? ['linked_section'] : []), ...(alternate ? ['alternate_weeks_from'] : [])], rooms: typed ? ['room_type'] : [] });
+  }, { sections: [...(linked ? ['linked_section'] : []), ...(alternate ? ['alternate_weeks_from'] : []), ...added.map(([column]) => column)], rooms: typed ? ['room_type'] : [] });
 }
 
 const weekday = (date: string) => SHORT[(new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7];
@@ -190,7 +197,8 @@ export function examBook(): Sheet[] {
   const known = (r: WorkbookRow, ...keys: string[]) => keys.every((k) => taken.has(String(r[k])));
   return sheets(withMidterms || source.midterms ? EXAM_SHEETS : finalSheets, source, {
     exams: finals.map((e) => updated(rowOf.get(label(e)), { exam: label(e), students: e.demand, hours: Math.round((e.duration / 60) * 100) / 100, teaching_assistants: examAssistants(e), ...(withDays || rowOf.get(label(e))?.[daysTitle] ? { [daysTitle]: Number(e.minGradingDays) || null } : {}), ...(rowOf.has(label(e)) ? {} : { grading_load: 0 }) })),
-    exam_slots: data.examWindows.filter((w, i, all) => w.type === 'Final' && all.findIndex((o) => o.type === 'Final' && o.date === w.date && o.start === w.start) === i).map((w) => ({ date: w.date, weekday: weekday(w.date), start: w.start })),
+    // Of two that begin together, the longer one.
+    exam_slots: data.examWindows.filter((w, i, all) => w.type === 'Final' && !all.some((o, j) => o.type === 'Final' && o.date === w.date && o.start === w.start && (o.end > w.end || o.end === w.end && j < i))).map((w) => ({ date: w.date, weekday: weekday(w.date), start: w.start, end: w.end })),
     exam_rooms: data.classrooms.filter((r) => roomRow.has(r.code) || used.has(r.code) || !source.exam_rooms?.length).map((r) => updated(roomRow.get(r.code), { room: r.code, capacity: Number.isInteger(r.examCapacity) ? r.examCapacity : r.capacity, ...(roomRow.has(r.code) ? {} : { capacity_source: 'website' }) })),
     // The file's own rows about exams that were deleted here would make it unreadable.
     shared_students: (source.shared_students || []).filter((r) => known(r, 'exam_a', 'exam_b')),
@@ -200,7 +208,7 @@ export function examBook(): Sheet[] {
       midterm_slots: days.map((w) => ({ date: w.date, start: w.start, end: w.end })),
       midterm_schedule: midterms.filter(({ exam }) => examIsAssigned(exam)).map(({ exam, name, number }) => ({ exam: name, number, date: exam.date, start: exam.start, rooms: examRoomList(exam).join(', '), students: exam.demand })),
     } : {}),
-  }, withDays ? { exams: [daysTitle] } : {});
+  }, { exam_slots: ['end'], ...(withDays ? { exams: [daysTitle] } : {}) });
 }
 
 const fileName = (title: string, part: string) => `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim()} - ${part}.xlsx`;
@@ -211,11 +219,13 @@ export async function exportSemester(title: string): Promise<boolean> {
     notify(T('{a} and {b} both have a section called {name}. Give them different names, then download again.', twice));
     return false;
   }
-  download(fileName(title, T('Courses').toLocaleLowerCase(getLang())), await workbook(courseBook()));
+  const courses = courseBook(), left = [...new Set(unwritten)];
+  download(fileName(title, T('Courses').toLocaleLowerCase(getLang())), await workbook(courses));
   if (data.exams.length) {
     download(fileName(title, T('Exams').toLocaleLowerCase(getLang())), await workbook(examBook()));
     notify(T('Two files were downloaded: courses and exams.'));
   } else notify(T('The Excel file was downloaded.'));
+  if (left.length) notify(T('The file was downloaded, but it cannot hold a time that is not one of the teaching hours. These classes are in it without a time: {list}', { list: left.join(', ') }));
   return true;
 }
 export function examList(): Sheet {

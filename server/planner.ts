@@ -5,6 +5,16 @@ import { authenticate, getLocalPlanner, signIn, sessionKey, digest, token, Probl
 import { checked, mergeState, storable } from './workspace-state';
 import { transaction } from './transactions';
 
+// A semester of 3,600 sections has 5.4 MB.
+const LARGEST_SEMESTER = 15_000_000, LARGEST_REQUEST = 16_000_000;
+/** The website sends the whole semester with every change: one that is stored has to fit in a request. */
+function storedText(state: unknown): string {
+  const text = JSON.stringify(state);
+  if (Buffer.byteLength(text) > LARGEST_SEMESTER)
+    throw new Problem(413, `This semester is too large to be changed later (more than ${LARGEST_SEMESTER / 1e6} MB). Split it into two.`);
+  return text;
+}
+
 type Body = Record<string, any>;
 const uuid = (value: unknown) =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -35,7 +45,7 @@ async function body(req: IncomingMessage & { body?: unknown }): Promise<Body> {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 4000000) throw new Problem(413, 'Request exceeds 4 MB.');
+      if (size > LARGEST_REQUEST) throw new Problem(413, `Request exceeds ${LARGEST_REQUEST / 1e6} MB.`);
       chunks.push(chunk);
     }
     value = Buffer.concat(chunks).toString('utf8');
@@ -47,6 +57,12 @@ async function body(req: IncomingMessage & { body?: unknown }): Promise<Body> {
   }
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Problem(400, 'Expected an object.');
+  // A semester is about ten levels deep. Reading thousands of them would run out of stack.
+  let level: unknown[] = [value];
+  for (let depth = 0; level.length; depth++) {
+    if (depth > 60) throw new Problem(400, 'The request is nested too deeply.');
+    level = level.flatMap((v) => Object.values(v as object).filter((x) => x && typeof x === 'object'));
+  }
   return value;
 }
 type Client = { query: (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }> };
@@ -156,7 +172,7 @@ export function plannerHandler(
           await client.query("INSERT INTO defterdar.members VALUES($1,$2,'owner')", [id, user.id]);
           await client.query(
             "INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,1,$2,$3,'Created semester',$4)",
-            [id, b.operation, user.id, JSON.stringify(state)],
+            [id, b.operation, user.id, storedText(state)],
           );
           return { term: id };
         }
@@ -194,7 +210,6 @@ export function plannerHandler(
             _semester: {
               name: term.name,
               revision: b.revision,
-              timeZone: 'Europe/Istanbul',
               schemaVersion: 1,
             },
           };
@@ -406,7 +421,16 @@ export function plannerHandler(
           // Validate and normalize the draft before merging, so a malformed draft is rejected
           // instead of being merged (duplicate IDs, a missing state).
           const edited = checked(b.state);
-          state = b.revision === rev ? edited : checked(mergeState(base, edited, current));
+          state = edited;
+          if (b.revision !== rev) {
+            const merged = mergeState(base, edited, current);
+            try {
+              state = checked(merged);
+            } catch (e) {
+              // Both semesters are sound alone: the two changes do not go together (one class name added twice).
+              throw new Problem(409, 'Another planner changed something that does not go together with your changes. Your draft is available to export. ' + (e as Error).message);
+            }
+          }
           label = 'Edited workspace';
         } else if (b.action === 'undo') {
           if (!revisionNumber(b.target, 2) || b.target > rev)
@@ -467,7 +491,7 @@ export function plannerHandler(
         } else throw new Problem(400, 'Unknown workspace operation.');
         await client.query(
           'INSERT INTO defterdar.revisions(term,revision,operation,actor,label,state) VALUES($1,$2,$3,$4,$5,$6)',
-          [b.term, rev + 1, b.operation, user.id, label, JSON.stringify(state)],
+          [b.term, rev + 1, b.operation, user.id, label, storedText(state)],
         );
         await client.query('UPDATE defterdar.terms SET revision=$2 WHERE id=$1', [b.term, rev + 1]);
         return { revision: rev + 1, operationRevision: rev + 1, state };

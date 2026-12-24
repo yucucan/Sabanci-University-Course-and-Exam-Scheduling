@@ -2,7 +2,7 @@ import type { WeekDay } from '../../../shared/workspace.ts';
 import { data, days } from '../core/app.ts';
 import { allSessions, calendarsMeet, clock, configuredTeachingStarts, isScheduled, minutes, type Session, unavailableHours, usesFortyBlocks } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
-import { knownIssues, leadConflictsChecked, sessionStaff, staffName } from '../core/staff.ts';
+import { knownIssues, leadConflictsChecked, occupiedMinutes, sessionStaff, staffName } from '../core/staff.ts';
 import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, meetingLength } from '../core/placement.ts';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import type { Classroom, Instructor } from '../../../shared/workspace.ts';
@@ -67,9 +67,9 @@ export const seatsText = (n: number) => N(n, '{n} seat', '{n} seats');
 export const studentsText = (n: number) => N(n, '{n} student', '{n} students');
 export const hoursText = (n: number) => N(n, '{n} hour', '{n} hours');
 export const weekHours = (sessions: Session[]) => Math.round(sessions.filter(isScheduled).reduce((n, s) => n + (minutes(s.end) - minutes(s.start) + breakMinutes()) / 60, 0));
-/** Hours a person is busy: classes at the same time count once. */
+/** Teaching hours of a person, as those of a room; classes at the same time count once. */
 export const busyHours = (sessions: Session[]) =>
-  new Set(sessions.filter(isScheduled).flatMap((s) => Array.from({ length: Math.ceil((minutes(s.end) - minutes(s.start)) / 60) }, (_, i) => s.day + (minutes(s.start) + i * 60)))).size;
+  Math.round(occupiedMinutes(sessions.filter(isScheduled).map((s) => ({ day: s.day, start: s.start, end: clock(minutes(s.end) + breakMinutes()) }))) / 60);
 
 /** The rows of a week: the start of each teaching hour. */
 export function weekSlots(sessions: Session[] = []): number[] {
@@ -137,42 +137,19 @@ const groupStudents = (id: string) => {
   return program === T('All programs') ? T('First-year students of every program take both, in semester {term}.', { term }) : T('{program} students take both in semester {term}.', { program, term });
 };
 
-function describe(issue: Issue, byName: Map<string, Session[]>): Problem {
+/** Faults that a class has once for each room, or once at all, however many of its meetings are in it. */
+const PER_CLASS = ['Room capacity overflow', 'Room without the needed equipment', 'Technical room requirement mismatch', 'Missing instructor'];
+function describe(issue: Issue): Problem {
   const p = issue.text?.params || {};
-  // Two courses may use one section name: the first class named is in the course of the finding.
-  const own = (value: unknown) => {
-    const all = byName.get(String(value)) || [], here = all.filter((s) => s.courseIndex === issue.courseIndex);
-    return here.length ? here : all;
-  };
-  const named = (list: Session[], day?: unknown, start?: unknown) => {
-    return list.find((s) => s.day === day && (start === undefined || (s.start < String(p.end || '99') && s.end > String(start)))) || list[0];
-  };
-  let sessions: Session[];
-  if (p.session !== undefined) {
-    const [name, meeting] = String(p.session).split(' · Meeting ');
-    sessions = own(name).filter((s) => (meeting ? s.meetingIndex === Number(meeting) - 1 : true));
-    // The meeting the finding is about, when only one of several has the fault.
-    if (issue.title === 'Room capacity overflow') sessions = sessions.filter((s) => s.classroom === p.room);
-    sessions = sessions.slice(0, 1);
-  } else {
-    let a = named(own(p.a), p.day ?? p.dayA, p.start);
-    let b = named((byName.get(String(p.b)) || []).filter((s) => s !== a), p.day ?? p.dayB, p.start);
-    if (a && b && a.day === b.day && !(a.start < b.end && b.start < a.end)) {
-      const pair = own(p.a).flatMap((x) => (byName.get(String(p.b)) || []).filter((y) => y !== x).map((y) => [x, y])).find(([x, y]) => x.day === y.day && x.start < y.end && y.start < x.end);
-      if (pair && (!p.day || pair[0].day === p.day)) [a, b] = pair;
-    }
-    sessions = [a, b].filter(Boolean);
-    // Offer to move the smaller, unlocked class.
-    const weight = (s: Session) => (s.fixedTime ? 1e6 : 0) + (s.kind === 'Section' ? 1e4 : 0) + s.demand;
-    sessions.sort((x, y) => weight(x) - weight(y));
-  }
+  // Offer to move the smaller, unlocked class.
+  const weight = (s: Session) => (s.fixedTime ? 1e6 : 0) + (s.kind === 'Section' ? 1e4 : 0) + s.demand;
+  const sessions = [...(issue.on || [])].sort((x, y) => weight(x) - weight(y));
   const [a, b] = sessions;
   const titles = { a: a ? classTitle(a) : '', b: b ? classTitle(b) : '' };
   const at = a && isScheduled(a) ? `${dayText(a.day)} ${b && a.start < b.start ? b.start : a.start}` : '';
   const block = /^Academic block violation: (.*)$/.exec(issue.title)?.[1];
   let title = issueTitle(issue.title), text = issueDescription(issue);
   if (issue.text?.key === 'checks.descEveryLectureOverlaps') {
-    sessions = byName.get(sessions[0]?.name || '')?.slice(0, 1) || [];
     title = T('Every lecture of {multi} overlaps {single}', { multi: String(p.multi), single: String(p.single) });
     text = block ? groupStudents(block) : text;
   } else if (a && b && block) {
@@ -206,7 +183,8 @@ function describe(issue: Issue, byName: Map<string, Session[]>): Problem {
     title = T('{a} is outside the teaching hours', titles);
     text = timeText(a);
   }
-  return { key: [issue.title.split(':')[0], ...sessions.map(sessionKey), sessions.length ? '' : text].join('|'), title, text: text.replace(/ \(coded\)/g, ''), sessions, courseIndex: issue.courseIndex, kind: issue.title };
+  const keyOf = (s: Session) => (PER_CLASS.includes(issue.title) ? sessionKey({ ...s, meetingIndex: 0 }) + s.classroom : sessionKey(s));
+  return { key: [issue.title.split(':')[0], ...sessions.map(keyOf), sessions.length ? '' : text].join('|'), title, text: text.replace(/ \(coded\)/g, ''), sessions, courseIndex: issue.courseIndex, kind: issue.title };
 }
 
 let last: { key: string; findings: Findings } | null = null;
@@ -221,9 +199,9 @@ export function findings(): Findings {
   for (const issue of knownIssues(state)) {
     if (issue.title.startsWith('Unplaced session')) continue;
     // A class that waits for a place is listed as such; that it has no room or person yet is no conflict.
-    if (issue.severity === 'error' && issue.title.startsWith('Missing ') && !describe(issue, byName).sessions.some(isScheduled)) continue;
+    if (issue.severity === 'error' && issue.title.startsWith('Missing ') && !describe(issue).sessions.some(isScheduled)) continue;
     if (issue.severity === 'error') {
-      const problem = describe(issue, byName);
+      const problem = describe(issue);
       if (!problems.has(problem.key)) problems.set(problem.key, problem);
     } else if (issue.title.startsWith('Under-utilized')) {
       const p = issue.text!.params;
@@ -231,7 +209,7 @@ export function findings(): Findings {
         if (s.classroom === p.room && !advice.some((x) => x.key === sessionKey(s)))
           advice.push({ key: sessionKey(s), session: s, roomy: true, text: T('{students} in {room}, which has {seats}', { students: studentsText(s.demand), room: s.classroom!, seats: seatsText(Number(p.capacity)) }) });
     } else {
-      const problem = describe(issue, byName);
+      const problem = describe(issue);
       if (problem.sessions[0] && !advice.some((x) => x.key === problem.key)) advice.push({ key: problem.key, session: problem.sessions[0], text: problem.title });
     }
   }
