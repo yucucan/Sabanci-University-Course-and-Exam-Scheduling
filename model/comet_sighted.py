@@ -97,12 +97,19 @@ def _text(v):
     return str(v).strip()
 
 
-def _int(v, where):
+def _number(v, where):
     try:
         f = float(v)
     except (TypeError, ValueError):
+        f = math.nan
+    if not math.isfinite(f):
         raise ValueError(f"VERİ HATASI - {where}: sayı bekleniyordu, '{v}' bulundu.")
-    if math.isnan(f) or not f.is_integer():
+    return f
+
+
+def _int(v, where):
+    f = _number(v, where)
+    if not f.is_integer():
         raise ValueError(f"VERİ HATASI - {where}: tam sayı bekleniyordu, '{v}' bulundu.")
     return int(f)
 
@@ -212,7 +219,7 @@ def prepare_data(xl):
                                 ["instructor", "day", "slot", "penalty"]).itertuples(), 2):
         d, h = _text(r.day), _int(r.slot, f"instructor_preferences satır {i} slot")
         if day_ok(d, f"instructor_preferences satır {i}") and slot_ok(h, f"instructor_preferences satır {i}"):
-            D["P"][(_text(r.instructor), d, h)] = float(r.penalty)
+            D["P"][(_text(r.instructor), d, h)] = _number(r.penalty, f"instructor_preferences satır {i} penalty")
     # meeting Excel'de 1'den başlar, kodda 0'dan
     D["F"] = {}
     for i, r in enumerate(sheet("fixed_times", ["section", "meeting", "day", "slot"]).itertuples(), 2):
@@ -272,7 +279,7 @@ def prepare_data(xl):
         if name not in DEFAULT_WEIGHTS:
             print(f"UYARI - weights sayfasındaki '{name}' ağırlığı modelde kullanılmıyor.")
             continue
-        w[name] = float(val)
+        w[name] = _number(val, f"weights {name}")
     w.update(WEIGHT_OVERRIDES)
     if any(not math.isfinite(v) or v < 0 for v in w.values()):
         problems.append(f"ağırlıklar negatif olmayan sayılar olmalı: {w}")
