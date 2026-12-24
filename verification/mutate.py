@@ -113,12 +113,26 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--quick", action="store_true", help="only the four suites that take a few seconds together")
+    ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed, and keep its other rows")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "evidence", "results", "mutations.json"))
     a = ap.parse_args()
     global SUITES
     if a.quick:
         SUITES = SUITES[:4]
     todo = [(file, *x) for file in (MODEL, TEAM) for x in faults(file) if a.only in x[1]]
+    kept = []
+    if a.again:
+        with open(a.again, encoding="utf-8") as f:
+            kept = [r for r in json.load(f)["rows"] if r["noticedBy"]]
+        done = Counter((r["file"], r["line"], r["fault"]) for r in kept)
+        missed, todo = todo, []
+        for x in missed:
+            if done[x[:3]] > 0:
+                done[x[:3]] -= 1
+            else:
+                todo.append(x)
+        if +done:
+            sys.exit(f"The file is about another version of the model: {list(+done)[:3]}")
     if a.list:
         for file, line, what, _ in todo:
             print(f"{file}:{line} {what}")
@@ -142,7 +156,7 @@ def main():
         clean = work((MODEL, 0, "none", open(os.path.join(ROOT, MODEL), encoding="utf-8").read()))
         if clean["noticedBy"]:
             sys.exit(f"The suites fail without a fault: {clean}")
-        rows = []
+        rows = list(kept)
         with ThreadPoolExecutor(a.jobs) as pool:
             for r in pool.map(work, todo):
                 rows.append(r)
@@ -150,7 +164,7 @@ def main():
                     r["sameMeaning"] = SAME_MEANING.get(r["fault"])
                     print(f"survived  {r['file']}:{r['line']} {r['fault']}" + (f" (same meaning: {r['sameMeaning']})" if r["sameMeaning"] else ""), flush=True)
                 with open(a.out, "w", encoding="utf-8") as f:
-                    json.dump(dict(made, suites=SUITES, faults=len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
+                    json.dump(dict(made, suites=SUITES, faults=len(kept) + len(todo), noticed=sum(bool(x["noticedBy"]) for x in rows), sameMeaning=sum(bool(x.get("sameMeaning")) for x in rows), rows=rows), f, ensure_ascii=False, indent=1)
     print(len(rows), "faults,", sum(bool(r["noticedBy"]) for r in rows), "noticed", dict(Counter(r["noticedBy"] for r in rows)))
 
 
