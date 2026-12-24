@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import pandas as pd
 from openpyxl import Workbook
@@ -119,16 +120,7 @@ class TeamModelTests(unittest.TestCase):
         again = process(dict(kind="import", state=result["candidate"], settings={}, upload=rooms))
         self.assertEqual(again["metrics"]["changed"], 0)
 
-    def _require_gurobi_env(self):
-        import gurobipy as gp
-
-        try:
-            M.gurobi_env()
-        except gp.GurobiError as err:
-            self.skipTest(f"Gurobi environment unavailable on host: {err}")
-
     def test_team_engine_places_everything_and_passes_the_website_checker(self):
-        self._require_gurobi_env()
         state = imported(team_sheets())
         result = process(dict(kind="courses", state=state, settings={"engine": "team", "seconds": 60}))
         self.assertEqual(result["metrics"]["unplaced"], 0)
@@ -213,7 +205,6 @@ class TeamModelTests(unittest.TestCase):
         self.assertIn("coord is listed on 21 teaching hours", unplaced["C3-5"])
 
     def test_team_engine_keeps_builtin_weekend_placement_it_cannot_plan(self):
-        self._require_gurobi_env()
         # One person teaches six 3-hour sections; a 4-slot day holds one, so Monday to
         # Friday holds five. The built-in search may also use Saturday; the team model plans
         # weekdays only, and the sixth section keeps the built-in search's Saturday time.
@@ -249,24 +240,12 @@ class TeamModelTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "kapasite"):
                 real_rooms(path)
 
-    def test_unusable_gurobi_licence_stops_with_a_clear_error(self):
-        # Gurobi is the only solver: an expired or broken gurobi.lic stops the run and says so.
-        with tempfile.TemporaryDirectory() as tmp:
-            bad = os.path.join(tmp, "gurobi.lic")
-            with open(bad, "w") as f:
-                f.write("TYPE=EXPIRED\n")
-            before_env, before_file = M._ENV, os.environ.get("GRB_LICENSE_FILE")
-            os.environ["GRB_LICENSE_FILE"] = bad
-            M._ENV = None
-            try:
-                with self.assertRaisesRegex(RuntimeError, "Gurobi lisansı kullanılamadı"):
-                    M.gurobi_env()
-            finally:
-                M._ENV = before_env
-                if before_file is None:
-                    os.environ.pop("GRB_LICENSE_FILE", None)
-                else:
-                    os.environ["GRB_LICENSE_FILE"] = before_file
+    def test_solver_status_says_whether_the_solver_is_installed(self):
+        from solver_status import status
+
+        self.assertEqual(status(), {"ready": True, "reason": ""})
+        with mock.patch.dict(sys.modules, {"highspy": None}):  # as if it were not installed
+            self.assertEqual(status(), {"ready": False, "reason": "missing"})
 
     def test_build_tables_leaves_out_off_blocks_and_sends_soft_blocks_with_weights(self):
         from team_model import build_tables

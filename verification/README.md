@@ -44,7 +44,7 @@ The second command does the same for the server (`tests/api-fuzz.test.ts`, with 
 
 ## Results
 
-Results go to `verification/results/`. The runners need a full Gurobi licence, and use
+Results go to `verification/results/`. The runners use
 the `leaveOut` run setting unless `--strict` is given. Run the benchmark on an otherwise idle computer; a full term needs about 5 GB of memory.
 
 **Not covered:** the wording of findings and reports. The checker counts a clash weight only where the team model uses it: between courses with one lecture each.

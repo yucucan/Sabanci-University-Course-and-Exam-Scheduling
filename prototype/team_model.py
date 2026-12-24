@@ -1,7 +1,7 @@
-"""Run the team's Gurobi course model (model/comet_sighted.py) on a shared semester.
+"""Run the team's course model (model/comet_sighted.py) on a shared semester.
 
 The workspace is translated into the model's sheets (time_grid, rooms, sections, ...),
-the model's two stages are solved with Gurobi (a full licence is required), and the
+the model's two stages are solved with HiGHS, and the
 resulting meetings are written back into the workspace so that the website's independent
 checker, report and Apply/Undo flow work exactly as for the built-in scheduler.
 """
@@ -30,6 +30,7 @@ from semester import (
     context,
     course_run,
     dates_overlap,
+    group_courses,
     meets_within_term,
     parts,
     practice_type,
@@ -397,6 +398,8 @@ def build_tables(state, settings):
             for k, p in enumerate(parts(r)) if p.get("day") and p.get("classroom") in {x["code"] for x in usable}
         },
         relations=site_relations(state, infos, rel, native),
+        choices=[] if rel["hardRulesToSoft"] or relaxed else [(r["name"], group_courses(state, r)) for r in state["standardRules"] if group_courses(state, r)],
+        linked={r["name"]: r["linkedSection"] for _, kind, r in sections(state) if kind == "labs" and r.get("linkedSection")},
         daily_max={} if rel["hardRulesToSoft"] or rel["ignoreUnavailability"] else {
             t: people[t]["max"] * 60 for t in staff if t in people and people[t].get("max", 24) * 60 < lesson.get(len(starts), 0)
         },
@@ -962,7 +965,7 @@ def course_run_team(state, settings, deadline):
                 if line.startswith("  -") and line.strip(" -") not in str(exc)
             ]
             hint = (
-                " Give the run more search seconds (up to 900) or run it with a full Gurobi licence."
+                " Give the run more search seconds (up to 900)."
                 if "zaman sınırında" in str(exc)
                 else LEAVE_OUT_HINT
                 if isinstance(exc, M.InfeasibleProgram) and not settings.get("leaveOut")

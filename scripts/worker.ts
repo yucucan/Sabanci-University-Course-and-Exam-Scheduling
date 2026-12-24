@@ -22,8 +22,7 @@ export const newConflicts = async (input: unknown): Promise<string[]> =>
 type SolverStatus = Record<string, any>;
 let checking: Promise<SolverStatus> | null = null;
 let known: { status: SolverStatus; until: number } | null = null;
-/** Whether the timetable maker (Gurobi) can run here: { ready, reason }. The check starts a process that
- *  takes a licence, so callers share one check, and its answer is kept for a while. */
+/** Whether the timetable maker can run here: { ready, reason }. The check starts a process, so callers share one check, and its answer is kept for a while. */
 export function solverStatus(fresh = false): Promise<SolverStatus> {
   if (checking) return checking;
   if (!fresh && known && Date.now() < known.until) return Promise.resolve(known.status);
@@ -48,14 +47,8 @@ function python(script: string, input: unknown, signal: AbortSignal): Promise<Re
       'TMPDIR',
       'LANG',
       'LD_LIBRARY_PATH',
-      // Team model engine: Gurobi licence lookup (gurobi.lic is searched in the home folder) and options
       'HOME',
       'USERPROFILE',
-      'GUROBI_HOME',
-      'GRB_LICENSE_FILE',
-      'GRB_WLSACCESSID',
-      'GRB_WLSSECRET',
-      'GRB_LICENSEID',
       'TEAM_MODEL_ROOM_CLASSES',
     ])
       if (process.env[k]) env[k] = process.env[k];

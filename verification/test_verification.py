@@ -286,7 +286,7 @@ class RunsThatWentWrong(unittest.TestCase):
         def out_of_time(m, *args, **kwargs):
             if m.ModelName == "stage1_times" and not M.LEAVE_OUT:
                 asked.append(m)
-                return M.Solution("gurobi", M.GRB.TIME_LIMIT)
+                return M.Solution("highs", M.GRB.TIME_LIMIT)
             return solve(m, *args, **kwargs)
 
         M.solve = out_of_time
@@ -432,8 +432,8 @@ class RunsThatWentWrong(unittest.TestCase):
                 return solve(m, *args, **kwargs)
             if M.LEAVE_OUT:
                 M.BUILD_SECONDS = 1e6
-                return M.Solution("gurobi", M.GRB.TIME_LIMIT)
-            return M.Solution("gurobi", M.GRB.INFEASIBLE)
+                return M.Solution("highs", M.GRB.TIME_LIMIT)
+            return M.Solution("highs", M.GRB.INFEASIBLE)
 
         M.solve = out_of_time
         try:
@@ -458,6 +458,17 @@ class RunsThatWentWrong(unittest.TestCase):
             M.REPAIR_MAX_VARS, M.solve, M.gp.Model = limit, solve, model
         self.assertEqual(result["metrics"]["placed"], 2)
         self.assertEqual([x for x in built if x[0] == "stage1_times"], [("stage1_times", True), ("stage1_times", False)])
+
+    def test_one_choice_of_a_group_stays_free_although_other_places_cost_less(self):
+        # Two sections of each of three courses. In the first two hours any two of the courses can be taken
+        # together, but not all three; the third hour costs a little. The model did not plan this rule, and
+        # its sections were taken out afterwards.
+        classes = [sec(f"{c} 1-{i}", f"{c} 1", staff=f"T{c}{i}") for c in "ABC" for i in range(2)]
+        rule = dict(name="Year 1", type="Different Time", elements="A 1, B 1, C 1", enforcement="Hard", importance=50, blockPolicy="Multi-Section Choice")
+        dear = dict(course=dict(tables=dict(instructor_preferences=[dict(instructor=f"T{c}{i}", day="Mon", slot=2, penalty=5) for c in "ABC" for i in range(2)])))
+        state = workspace(3, [room(f"R{i}", 40) for i in range(6)], classes, days=("Mon",), standardRules=[rule], modelInputs=dear)
+        result = run(state)
+        self.assertEqual((result["metrics"]["placed"], result["teamModel"]["keptFromBuiltin"], check_workspace(state, result["candidate"])), (6, [], []))
 
     def test_clash_weights_the_team_model_cannot_use_are_named(self):
         weights = dict(course=dict(tables={}, clashWeights=[dict(courseA="A 1", courseB="B 1", weight=80), dict(courseA="A 1", courseB="C 1", weight=80)]))
@@ -501,7 +512,7 @@ class Review2026(unittest.TestCase):
     def without_time(self, state, small=False, **settings):
         """A run in which the model that may leave sections out gets no time at all."""
         solve, limit = M.solve, M.REPAIR_MAX_VARS
-        M.solve = lambda m, *a, **k: M.Solution("gurobi", M.GRB.TIME_LIMIT) if M.LEAVE_OUT and m.ModelName.startswith("stage1") else solve(m, *a, **k)
+        M.solve = lambda m, *a, **k: M.Solution("highs", M.GRB.TIME_LIMIT) if M.LEAVE_OUT and m.ModelName.startswith("stage1") else solve(m, *a, **k)
         if small:
             M.REPAIR_MAX_VARS = 0
         try:
@@ -559,7 +570,7 @@ class Review2026(unittest.TestCase):
         state = workspace(2, [room("R0", 40), room("R1", 40)], [sec(f"{c} 1-0", f"{c} 1", staff=f"T{c}") for c in "AB"], days=("Mon",),
                           modelInputs=dict(course=dict(tables=dict(academic_blocks=[dict(block="X", course=c) for c in ("A 1", "B 1")]))))
         solve = M.solve
-        M.solve = lambda m, *a, **k: M.Solution("gurobi", M.GRB.TIME_LIMIT) if m.ModelName.startswith("blockcheck") else solve(m, *a, **k)
+        M.solve = lambda m, *a, **k: M.Solution("highs", M.GRB.TIME_LIMIT) if m.ModelName.startswith("blockcheck") else solve(m, *a, **k)
         try:
             self.assertFalse([f for f in run(state, seconds=20)["findings"] if "block check" in f])
         finally:
@@ -643,12 +654,11 @@ class SecondReview2026(unittest.TestCase):
         solve, left = M.solve, []
 
         def hurried(m, *args, **kwargs):
-            m.update()
             if not m.ModelName.startswith("stage1"):
                 return solve(m, *args, **kwargs)
             if M.LEAVE_OUT:
-                return M.Solution("gurobi", M.GRB.TIME_LIMIT, values=lambda v: float(v.VarName.startswith("out")), obj=3.0, gap=1.0)
-            return M.Solution("gurobi", M.GRB.INFEASIBLE) if not left else solve(m, *args, **kwargs)
+                return M.Solution("highs", M.GRB.TIME_LIMIT, values=lambda v: float(v.VarName.startswith("out")), obj=3.0, gap=1.0)
+            return M.Solution("highs", M.GRB.INFEASIBLE) if not left else solve(m, *args, **kwargs)
 
         stage1 = M.solve_stage1
 

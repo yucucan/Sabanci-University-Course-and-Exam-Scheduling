@@ -1,7 +1,7 @@
 """
 Sabancı Üniversitesi - Ders Programı Modeli v1 (çekirdek sürüm)
 =================================================================
-Python + Gurobi. "Course Timetabling Model — v1" belgesindeki modelin
+Python + HiGHS (highspy; lisans gerekmez). "Course Timetabling Model — v1" belgesindeki modelin
 çekirdek kuralları:
 
   Stage 1 (gün + saat + derslik sınıfı): kısıtlar (1), (2), (2b), (3)/(3b), (4a), (4b-c),
@@ -22,33 +22,19 @@ Bir hoca hiçbir zaman aynı anda iki derste olamaz. Birden fazla kişinin verdi
 bir şubede hocalar "I11;I12" gibi noktalı virgülle yazılır; birleşik şubeler
 veride tek şube olarak girilir (çift kodlu derslerde olduğu gibi).
 
-Colab'da kullanım:
-  1) Defterin ilk hücresinde Gurobi lisansını açın (grb_env = gp.Env(params={...})).
-  2) Bu kodun tamamını altındaki bir hücreye yapıştırıp çalıştırın.
-  3) DATA_FILE = None iken kod küçük bir örnek Excel üretir ve onu kullanır.
-     Örnek dosyanın adında sürüm numarası vardır; kod güncellenince kendiliğinden
-     yenisi üretilir (eski dosyayı silmeye gerek yok).
-     Kendi verinizi kullanmak için aynı sayfa ve sütun adlarıyla bir Excel
-     yükleyip DATA_FILE'a o dosyanın adını yazın.
-
-Kurulum (Colab'da bir hücrede):  !pip install gurobipy pandas openpyxl
-Bilgisayarda:                    pip install gurobipy pandas openpyxl
-Lisans bilgisi koda YAZILMAZ. Sırasıyla şunlar denenir: defterde açılmış bir
-gp.Env, GUROBI_WLS / GUROBI_LICENSE_FILE ayarları, GRB_WLSACCESSID +
-GRB_WLSSECRET + GRB_LICENSEID ortam değişkenleri, sonra Gurobi'nin kendi
-gurobi.lic araması. Çözücü yalnızca Gurobi'dir: tam lisans bulunamazsa (pip ile
-gelen sınırlı lisans büyük modelleri çözmez) kod durur ve bunu açıkça söyler.
-
-Web sitesi (Defterdar) bu dosyayı prototype/team_model.py üzerinden çalıştırır.
+Kullanım: pip install highspy pandas openpyxl; DATA_FILE'ı yazıp dosyayı çalıştırın.
+DATA_FILE = None iken küçük bir örnek Excel üretilir ve o kullanılır.
 """
 
 import math
 import os
+import random
 import time
 
+import numpy as np
 import pandas as pd
-import gurobipy as gp
-from gurobipy import GRB
+import highs_mip as gp
+from highs_mip import GRB
 
 # ---------------------------------------------------------------------------
 # 0. AYARLAR  (Colab'da sadece bu bölümü değiştirmeniz yeterli)
@@ -71,12 +57,16 @@ BLOCK_PRACTICE = True    # kural (4a) genişletmesi [ÖNERİ]: bir dersin türü
 SPREAD_SECTIONS = True   # kural (5e): aynı dersin şubeleri farklı saatlerde olsun (ceza) [EKİP]
 TIME_LIMIT = 300         # saniye, her aşama için
 MIP_GAP = 0.001          # %0,1
+THREADS = 0              # çözücünün iş parçacığı sayısı; 0 = kendisi seçer
 WARM_START = None        # {(şube, toplantı_no_0dan): (gün, slot[, derslik])}: çözücüye başlangıç
                          #   önerisi (sert değil). None iken re-plan modunda yayınlanan program kullanılır
 MAY_LEAVE_OUT = False    # web sitesi: planlayıcı, sığmayan şubelerin dışarıda kalmasına izin verdi
 START_PROVEN = False     # WARM_START bir önceki çözümün programı mı (LeftOut.where)
 BUILD_SECONDS = 0.0      # son Stage 1 modelinin kurulum süresi (LEAVE_OUT)
 REPAIR_MAX_VARS = 400_000
+DIRECT_FIRST = 50_000    # sıfır olmayan katsayı: buna kadar olan modeller önce tek parça çözülür
+DIRECT_MAX = 400_000     # daha büyük modeller hiç tek parça çözülmez, yalnızca komşuluk aramasıyla iyileştirilir
+SEED = 1                 # komşuluk aramasının rastgele seçimleri
 LEAVE_OUT = False        # web sitesi: program yoksa en az şubeyi dışarıda bırakan çözüm aranır (LeftOut)
 EXPLAIN = True           # çözümsüzlükte IIS hesaplanıp yazdırılsın mı?
 MAX_ROOM_CLASSES = None  # örn. 8: her şube yalnızca kendisine uyan en küçük 8 derslik sınıfını
@@ -85,17 +75,6 @@ MAX_ROOM_CLASSES = None  # örn. 8: her şube yalnızca kendisine uyan en küç�
 DEADLINE = None          # time.monotonic() cinsinden son an; None = yalnızca TIME_LIMIT
 VERBOSE = True           # False: çözücü günlüğünü ve uzun tabloyu yazdırma
 WEIGHT_OVERRIDES = {}    # örnek: {"empty": 0.2, "morning": 0}
-
-# --- Gurobi lisansı (Colab) -------------------------------------------------
-# En kolayı: bu kodu defterde lisans hücresinin ALTINDAKİ bir hücreye yapıştırın.
-# Üstte açılmış lisans (örn. grb_env = gp.Env(params={...})) adı ne olursa
-# olsun otomatik bulunur ve kullanılır. Dosya yüklemeye gerek yoktur.
-# Defterde lisans açılmamışsa aşağıdaki iki yoldan biri kullanılır:
-#  (a) gurobi.lic dosyasını Colab'a yükleyip yolunu buraya yazın:
-GUROBI_LICENSE_FILE = None          # örnek: "/content/gurobi.lic"
-#  (b) ya da gurobi.lic içindeki üç değeri buraya yazın:
-GUROBI_WLS = {}                     # örnek: {"WLSACCESSID": "...", "WLSSECRET": "...",
-                                    #         "LICENSEID": 123456}
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"]
 LECTURE = "lecture"
@@ -419,6 +398,7 @@ def prepare_data(xl):
     #   never: hiçbir hafta karşılaşmayan şube çiftleri; pooled: aynı hocayı paylaşabilen çiftler
     #   at_once: (ders, hoca) -> bu hocanın dersin aynı saatte en çok kaç lecture'ını verebileceği
     #   stay: dışarıda bırakılamayan şubeler; hold: (şube, toplantı) -> değişmeyecek derslik
+    #   choices, linked: aşağıda
     #   relations: (kural, a, b): "apart", "different day", "same day", "same time", "order" (a, b'den önce)
     #   daily_max: hoca -> günlük en fazla dakika; lesson: toplantı uzunluğu (slot) -> dakika
     #   not_held: şubenin tarihleri arasında hiç olmayan (şube, gün)'ler
@@ -433,6 +413,10 @@ def prepare_data(xl):
     D["at_once"] = dict(site.get("at_once", {}))
     D["stay"], D["hold"] = set(site.get("stay", ())), dict(site.get("hold", {}))
     D["relations"] = [x for x in site.get("relations", ()) if x[1] in known and x[2] in known]
+    # choices: (ad, dersler) - öğrenciler her dersten birer şubeyi (lecture + varsa uygulama) çakışmadan
+    # alabilmeli; linked: uygulama -> birlikte alınması gereken lecture şubesi
+    D["choices"] = [(b, [c for c in cs if c in set(D["course"].values())]) for b, cs in site.get("choices", ())]
+    D["linked"] = dict(site.get("linked", {}))
     D["daily_max"], D["lesson"] = dict(site.get("daily_max", {})), dict(site.get("lesson", {}))
     D["gone"] = dict(site.get("gone", {}))
     # room_req "none" = her derslik; başka bir değer (lab, teal, auditorium, ...) = yalnızca
@@ -554,51 +538,8 @@ def warn_published_conflicts(D):
             print(f"  {i}: {d} slot {h} -> {pair[0]} + {pair[1]}")
 
 
-_ENV = None
-
-
-def _start_env(params):
-    env = gp.Env(empty=True)
-    if not VERBOSE:
-        env.setParam("OutputFlag", 0)
-    for k, v in params.items():
-        env.setParam(k, v)
-    env.start()
-    return env
-
-
-def gurobi_env():
-    """Lisansı ayarlardaki bilgiyle bir kez başlatır; bütün modeller bunu kullanır."""
-    global _ENV
-    if _ENV is None:
-        # Defterde (aynı hücrede ya da üstteki bir hücrede) açılmış bir Gurobi
-        # lisansı varsa, adı ne olursa olsun (env, grb_env, ...) onu kullan.
-        for name, val in list(globals().items()):
-            if isinstance(val, gp.Env):
-                _ENV = val
-                print(f"Gurobi: defterdeki '{name}' lisansı kullanılıyor.")
-                return _ENV
-        params = dict(GUROBI_WLS)
-        if not params and all(os.environ.get(k) for k in ("GRB_WLSACCESSID", "GRB_WLSSECRET",
-                                                          "GRB_LICENSEID")):
-            params = {"WLSACCESSID": os.environ["GRB_WLSACCESSID"],
-                      "WLSSECRET": os.environ["GRB_WLSSECRET"],
-                      "LICENSEID": int(os.environ["GRB_LICENSEID"])}
-        if GUROBI_LICENSE_FILE and not params:
-            if not os.path.exists(GUROBI_LICENSE_FILE):
-                raise FileNotFoundError(f"Lisans dosyası bulunamadı: {GUROBI_LICENSE_FILE}")
-            os.environ["GRB_LICENSE_FILE"] = GUROBI_LICENSE_FILE
-        try:
-            _ENV = _start_env(params)
-        except gp.GurobiError as err:
-            # Süresi dolmuş ya da bozuk bir lisans (ör. ev klasöründeki eski gurobi.lic)
-            raise RuntimeError(f"Gurobi lisansı kullanılamadı: {err}. Çözücü yalnızca "
-                               f"Gurobi'dir; geçerli bir lisans verin.") from None
-    return _ENV
-
-
 class Solution:
-    """Gurobi'nin sonucu: sol.ok, sol.obj, sol.gap, sol[değişken] (değeri)."""
+    """Çözücünün sonucu: sol.ok, sol.obj, sol.gap, sol[değişken] (değeri)."""
 
     def __init__(self, solver, status, values=None, obj=None, gap=None):
         self.solver, self.status = solver, status
@@ -631,33 +572,97 @@ class LeftOut(RuntimeError):
         self.sections, self.where, self.proven = sections, where, proven
 
 
-def _size_limited(err):
-    return getattr(err, "errno", None) == 10010 or "size-limited" in str(err)
-
-
-def solve(m, time_limit=None, start=None):
-    """Modeli Gurobi ile çözer.
-    start: 1 yapılması önerilen değişkenler (kısmi başlangıç çözümü; Gurobi tamamlar).
+def solve(m, time_limit=None, start=None, pick=None, target=None):
+    """Modeli HiGHS ile çözer.
+    start: 1 yapılması önerilen değişken listeleri; kurallara uyan ilki kullanılır. pick verilirse (Neighbours) ve model tek parça
+    çözülemeyecek kadar büyükse ya da kısa sürede çözülmezse, başlangıç programı küçük
+    alt modellerle iyileştirilir (highs_mip.Search); target'a ulaşınca durur.
     Dönen Solution nesnesi: sol.ok, sol.obj, sol.gap, sol[var] (değişkenin değeri)."""
     limit = TIME_LIMIT if time_limit is None else time_limit
     if DEADLINE is not None:     # web sitesi: toplam süre sınırı (model kurma süresi dahil)
         limit = max(2.0, min(limit, DEADLINE - time.monotonic()))
-    m.Params.TimeLimit = limit
-    for v in start or []:
-        v.Start = 1
-    m.Params.MIPGap = MIP_GAP
-    try:
+    end = time.monotonic() + limit
+    m.Params.MIPGap, m.Params.Threads = MIP_GAP, THREADS
+    if not VERBOSE:
+        m.Params.OutputFlag = 0
+    small, search = m.NumNZs <= DIRECT_MAX, m.neighbourhoods() if pick else None
+    tiny = m.NumNZs <= DIRECT_FIRST
+    # Eksik ya da kuralları bozan bir öneri kullanılmaz (None).
+    best = m.known = next((v for v in (search.complete(v.index for v in some) for some in start or []) if v is not None),
+                          None) if pick else None
+    if tiny or pick is None:
+        m.Params.TimeLimit = limit if pick is None else max(2.0, 0.25 * limit)
         m.optimize()
-    except gp.GurobiError as err:
-        if _size_limited(err):
-            raise RuntimeError("Gurobi: tam lisans bulunamadı. pip ile gelen sınırlı lisans bu "
-                               "büyüklükteki modeli çözemez; lisansı defterde (gp.Env), ayarlarda "
-                               "ya da GRB_WLS* ortam değişkenlerinde verin.") from None
-        raise
+        if pick is None or m.Status != GRB.TIME_LIMIT:
+            return _outcome(m)
+        best = m.solution if m.SolCount else best
+    if best is None:
+        return Solution("highs", GRB.TIME_LIMIT)
+    left = end - time.monotonic()
+    best = search.run(search.settle(np.array(best)), pick, 0.6 * left if small else left, target)
+    obj, gap = search.value(best), None
+    if small and end - time.monotonic() > 1 and (target is None or obj > target):      # kalan sürede bütün model: daha iyisi ya da kanıt
+        m.known, m.Params.TimeLimit = best, end - time.monotonic()
+        m.optimize()
+        if m.SolCount and m.ObjVal <= obj + 1e-9:
+            return _outcome(m)
+    return Solution("highs", GRB.TIME_LIMIT, values=lambda v: best[v.index], obj=obj, gap=gap)
+
+
+def _outcome(m):
     if m.SolCount == 0:
-        return Solution("gurobi", m.Status)
-    return Solution("gurobi", m.Status, values=lambda v: v.X, obj=m.ObjVal,
+        return Solution("highs", m.Status)
+    return Solution("highs", m.Status, values=lambda v: v.X, obj=m.ObjVal,
                     gap=_finite_gap(m.MIPGap) if m.IsMIP else 0.0)
+
+
+class Neighbours:
+    """Büyük modelde birlikte serbest bırakılacak şubeleri seçer: yeri olmayan şubeler ve
+    onların yolunda duranlar; aynı hoca, ders, bölüm ya da blok; aynı saatte benzer derslikler."""
+
+    def __init__(self, D, xkeys, x, out):
+        self.D, self.dice = D, random.Random(SEED)
+        self.xkeys, self.first = xkeys, x[xkeys[0]].index if xkeys else 0
+        self.out = out if LEAVE_OUT else {}
+        self.kin = {}      # hoca, ders, bölüm, blok -> şubeler
+        subject = {c: str(c).split()[0] if str(c).split() else "" for c in D["course"].values()}
+        for s in D["S"]:
+            c = D["course"][s]
+            for tag in [("i", i) for i in D["instrs"][s]] + [("c", c), ("p", subject[c])]:
+                self.kin.setdefault(tag, []).append(s)
+        for name, courses in [*D["blocks"].items(), *D["choices"], *((b, cs) for b, (cs, _) in D["soft_blocks"].items())]:
+            self.kin[("b", name)] = [s for s in D["S"] if D["course"][s] in set(courses)]
+        self.tags = {}
+        for tag, members in self.kin.items():
+            if len(members) > 1:
+                for s in members:
+                    self.tags.setdefault(s, []).append(tag)
+
+    def __call__(self, v, size):
+        D, dice = self.D, self.dice
+        size = min(size, len(D["S"]))
+        at = v[self.first:self.first + len(self.xkeys)]
+        places, by_day = {}, {}
+        for j in np.flatnonzero(at > 0.5).tolist():
+            s, k, d, t, c = self.xkeys[j]
+            places.setdefault(s, []).append((d, t, t + D["K"][s][k], c))
+            by_day.setdefault(d, []).append((s, t, t + D["K"][s][k], c))
+        gone = [s for s in self.out if v[self.out[s].index] > 0.5]
+        first = dice.choice(gone) if gone and dice.random() < 0.8 else dice.choice(D["S"])
+        free = {first}
+        if gone:      # öteki yersiz şubelerden birkaçı da denenir
+            free.update(dice.sample(gone, min(len(gone), size // 4)))
+        if dice.random() < 0.6 and self.tags.get(first):
+            pool = self.kin[dice.choice(self.tags[first])]
+            free.update(dice.sample(pool, min(len(pool), max(2, size // 2))))
+        rooms = set(D["compatible_classes"][first])
+        while len(free) < size:      # bir günün birkaç saatinde uygun derslikleri kullananlar
+            d, t = dice.choice(DAYS), dice.randrange(D["n_slots"])
+            near = [s for s, a, b, c in by_day.get(d, ()) if a < t + 2 and t < b and c in rooms]
+            if not near or dice.random() < 0.2:
+                near = [dice.choice(D["S"])]
+            free.update(dice.sample(near, min(len(near), size - len(free))))
+        return free
 
 
 def _finite_gap(gap):
@@ -715,48 +720,22 @@ def allowed_starts(D):
     return A
 
 
-def complete_start(D, m, x, A, start_of, guess=None):
-    """Eksik bir başlangıç önerisini tamamlar: önerilen toplantılar sabitlenir, eksik
-    toplantıların dersleri (gerekirse onlarla hoca, blok ya da derslik sınıfı paylaşan
-    şubeler de) serbest bırakılıp küçük bir model çözülür. Bulunamazsa None."""
-    guess = guess or {}
-    missing = {s for (s, k) in A if (s, k) not in start_of}
-    print(f"Başlangıç önerisinde yeri olmayan şubeler ({len(missing)}): {', '.join(sorted(missing)[:12])}"
-          + (" ..." if len(missing) > 12 else "") + f"; açgözlü tahmin: {len(guess)} toplantı")
-    free = {s for s in D["S"] if D["course"][s] in {D["course"][t] for t in missing}}
-    # Önce yalnızca eksik şubeler, sonra dersleri, sonra komşuları serbest bırakılır.
-    rounds = [set(missing), set(free)]
-    instrs = {i for s in free for i in D["instrs"][s]}
-    classes = {c for s in free for c in D["compatible_classes"][s]}
-    blocks = {b for b, cs in D["blocks"].items() if {D["course"][s] for s in free} & set(cs)}
-    # Önce yalnızca hoca ya da blok paylaşan şubeler, sonra derslik sınıfı paylaşanlar da
-    # serbest bırakılır (sınıf paylaşan şubeler çoğu zaman neredeyse bütün programdır).
-    near = {s for s in D["S"]
-            if set(D["instrs"][s]) & instrs or any(D["course"][s] in D["blocks"][b] for b in blocks)}
-    rounds.append(free | near)
-    wide = {s for s in D["S"] if set(D["compatible_classes"][s]) & classes}
-    if len(free | near | wide) < 0.6 * len(D["S"]):
-        rounds.append(free | near | wide)
-    for free in rounds:
-        t0 = time.monotonic()
-        fixed = [x[key] for (s, k), key in start_of.items() if s not in free]
-        for v in fixed:
-            v.LB = 1
-        try:
-            budget = 60 if DEADLINE is None else max(10.0, 0.3 * (DEADLINE - time.monotonic()))
-            sol = solve(m, time_limit=min(60, budget), start=fixed + [x[key] for key in guess.values()])
-            chosen = [v for v in x.values() if sol[v] > 0.5] if sol.ok else None
-        finally:
-            for v in fixed:
-                v.LB = 0
-        print(f"Başlangıç önerisi: {len(fixed)} toplantı sabit, {len(free)} şube serbest -> {sol.status}"
-              f" ({time.monotonic() - t0:.0f} sn)")
-        if chosen:
-            print(f"Başlangıç önerisi tamamlandı ({len(free)} şube serbest bırakıldı).")
-            return chosen
-        if MAY_LEAVE_OUT:
-            raise UnstartedSections("Başlangıç önerisi tamamlanamadı.")
-    print("Başlangıç önerisi tamamlanamadı; çözücü kendi başına arayacak.")
+def find_start(D):
+    """Bütün şubeleri yerleştiren bir program arar: en az şubeyi dışarıda bırakan model (LEAVE_OUT)
+    hiçbirini bırakmadan bitmelidir. Bulamazsa None; bulunamayacağı kanıtlanırsa InfeasibleProgram."""
+    global LEAVE_OUT
+    LEAVE_OUT = True
+    try:
+        solve_stage1(D)
+    except LeftOut as best:
+        if not best.sections:
+            return best.where
+        print(f"Başlangıç programı: {len(best.sections)} şube yerleşemedi"
+              + (" ve hepsinin yerleşemeyeceği kanıtlandı." if best.proven else "."))
+        if best.proven:
+            raise InfeasibleProgram(str(best)) from None
+    finally:
+        LEAVE_OUT = False
     return None
 
 
@@ -778,13 +757,56 @@ def block_singles(D, courses):
     return out
 
 
-def seated(D, whole, start_of):
-    """Koltuk kuralı (4b-c): bu programda blok öğrencileri öteki derste çakışmayan yeterli koltuk
-    bulamayan şubeleri çıkarır (her çıkan şube başkalarının koltuğunu azaltabilir)."""
+def choice_members(D, courses, some):
+    """Seçim grubundaki dersler: her biri için lecture şubeleri ve uygulama şubeleri (some içinden)."""
+    out = []
+    for c in dict.fromkeys(courses):
+        here = [s for s in D["S"] if s in some and D["course"][s] == c]
+        both = [s for s in here if D["type"][s] == LECTURE], [s for s in here if D["type"][s] != LECTURE]
+        if here:
+            out.append(both)
+    return out
+
+
+def combination(D, courses, some, hours, budget=20_000):
+    """Seçim grubunun her dersinden çakışmayan birer lecture ve uygulama şubesi; yoksa None."""
+    options = []
+    for lecs, labs in choice_members(D, courses, some):
+        options.append([[a, b] for a in lecs for b in labs if D["linked"].get(b, a) == a] if lecs and labs else [[s] for s in lecs or labs])
+    options.sort(key=len)
+    clash = lambda a, b: meet(D, a, b) and hours[a] & hours[b]
+    chosen, steps = [], 0
+
+    def go(i):
+        nonlocal steps
+        if i == len(options):
+            return True
+        for bundle in options[i]:
+            steps += 1
+            if steps > budget:
+                return False
+            if len(bundle) > 1 and clash(*bundle) or any(clash(a, b) for a in chosen for b in bundle):
+                continue
+            chosen.extend(bundle)
+            if go(i + 1):
+                return True
+            del chosen[-len(bundle):]
+        return False
+
+    return chosen if go(0) else None
+
+
+def hours_of(D, start_of):
     hours = {}
     for (s, k), (_, _, d, t, _) in start_of.items():
         hours.setdefault(s, set()).update((d, h) for h in range(t, t + D["K"][s][k]))
-    whole = set(whole)
+    return hours
+
+
+def seated(D, whole, start_of):
+    """Koltuk kuralı (4b-c): bu programda blok öğrencileri öteki derste çakışmayan yeterli koltuk
+    bulamayan şubeleri çıkarır (her çıkan şube başkalarının koltuğunu azaltabilir)."""
+    hours, whole = hours_of(D, start_of), set(whole)
     while True:
         bad = set()
         for b, courses in D["blocks"].items():
@@ -797,7 +819,14 @@ def seated(D, whole, start_of):
                     bad |= {a for a in lec[P] if sum(
                         D["nb"][(b, r)] for r in lec[Q] if not (hours[a] & hours[r] and meet(D, a, r))) < D["nb"][(b, a)]}
         if not bad:
-            return whole
+            for b, courses in D["choices"]:      # çakışmasız seçim kalmadıysa bir ders gruptan çıkar
+                if combination(D, courses, whole, hours) is None:
+                    bad = set(sum(min(choice_members(D, courses, whole), key=lambda both: len(both[0] + both[1])), []))
+                    whole -= bad
+                    break
+            else:
+                return whole
+            continue
         whole.discard(min(bad))
 
 
@@ -963,36 +992,60 @@ def solve_stage1(D):
         print(f"Başlangıç önerisi: {len(hint)} toplantıdan {len(start_of)} kullanıldı"
               + (" (kuralı bozdukları için atılanlar: "
                  + ", ".join(f"{k} {v}" for k, v in sorted(dropped.items())) + ")" if dropped else "") + ".")
-    if start_of and len(start_of) < len(A) and MAY_LEAVE_OUT and not LEAVE_OUT and not START_PROVEN and len(xkeys) >= REPAIR_MAX_VARS:
+    # Yeri olmayan şubeler için açgözlü bir tahmin (aynı kurallar, en az seçeneği olan önce, en ucuz
+    # yer): komşuluk aramasının başladığı programda daha az şube dışarıda kalır.
+    places = dict(start_of)
+    if len(start_of) < len(A):
+        for s in sorted(S, key=lambda s: min(len(by_sk.get((s, k), ())) for k in range(len(K[s])))):
+            for k in range(len(K[s])):
+                if (s, k) in places:
+                    continue
+                for key in sorted(by_sk.get((s, k), []), key=lambda key: cost(*key)):
+                    _, _, d, t, c = key
+                    hours = [(c, d, h) for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0))]
+                    if not taken(s, k, d, t) and all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
+                        for ch in hours:
+                            used[ch] = used.get(ch, 0) + 1
+                        take(s, k, d, t)
+                        places[(s, k)] = key
+                        break
+                else:
+                    break
+    if len(places) < len(A) and MAY_LEAVE_OUT and not LEAVE_OUT and not START_PROVEN and len(xkeys) >= REPAIR_MAX_VARS:
         # Tam dönemde onarım, süreyi bitirip sonuç vermiyor; doğrudan en az şube dışarıda bırakılır.
-        raise UnstartedSections("Başlangıç önerisi eksik.")
-    # Yeri olmayan toplantılar için açgözlü bir tahmin: aynı kurallara uyan en ucuz seçenek.
-    # Sabitlenmez; yalnızca onarım modeline başlangıç olarak verilir.
-    guess = {}
-    for (s, k) in [] if LEAVE_OUT else A:
-        if (s, k) in start_of:
-            continue
-        for key in sorted(by_sk.get((s, k), []), key=lambda key: cost(*key)):
-            _, _, d, t, c = key
-            hours = [(c, d, h) for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0))]
-            if not taken(s, k, d, t) and all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
-                for ch in hours:
-                    used[ch] = used.get(ch, 0) + 1
-                take(s, k, d, t)
-                guess[(s, k)] = key
-                break
+        raise UnstartedSections("Başlangıç programı eksik.")
     built_from = time.monotonic()
-    m = gp.Model("stage1_times", env=gurobi_env())
-    x = m.addVars(xkeys, vtype=GRB.BINARY, name="x")
+    m = gp.Model("stage1_times")
+    x = {key: m.addVar(vtype=GRB.BINARY, name=("x", key), group=key[0]) for key in xkeys}
 
     # Yardımcı indeksler (her kısıtta bütün x'leri taramamak için)
-    out = m.addVars(S, vtype=GRB.BINARY, name="out") if LEAVE_OUT else dict.fromkeys(S, 0)
+    out = ({s: m.addVar(vtype=GRB.BINARY, name=("out", s), group=s) for s in S} if LEAVE_OUT
+           else dict.fromkeys(S, 0))
     by_sd, occ, cls_occ = {}, {}, {}
+    # z[s,k,d,t]: toplantı orada başlıyor mu (hangi sınıfta olursa olsun). Derslik dışındaki bütün
+    # kurallar x'lerin toplamı yerine z'yi kullanır; matematiksel olarak aynı, ama çok daha küçük.
+    in_class = {}
+    for key in xkeys:
+        in_class.setdefault(key[:4], []).append(x[key])
+    z, by_st = {}, {}
+    for key, options in in_class.items():
+        z[key] = options[0]
+        if len(options) > 1:
+            z[key] = m.addVar(ub=1, name=("z", key), group=key[0])
+            m.addConstr(z[key] == gp.quicksum(options), name=f"start[{key}]")
+        s, k, d, t = key
+        by_st.setdefault((s, k), []).append(key)
+        by_sd.setdefault((s, d), []).append(z[key])
+        for h in range(t, t + K[s][k]):
+            occ.setdefault((s, d, h), []).append(z[key])
+    # occ[s,d,h]: şube s, d/h'de derste mi (tek değişken; bir şubenin toplantıları üst üste binmez)
+    for (s, d, h), options in occ.items():
+        if len(options) > 1:
+            here = m.addVar(ub=1, name=f"occ[{s},{d},{h}]", group=s)
+            m.addConstr(here == gp.quicksum(options), name=f"selfoverlap[{s},{d},{h}]")
+            occ[s, d, h] = [here]
     for key in xkeys:
         s, k, d, t, c = key
-        by_sd.setdefault((s, d), []).append(x[key])
-        for h in range(t, t + K[s][k]):
-            occ.setdefault((s, d, h), []).append(x[key])        # şube s, d/h'de derste mi
         # c sınıfında d/h'de kaç ders (ders arası boşluk isteyen dersliklerde boşluk dahil)
         for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0)):
             cls_occ.setdefault((c, d, h), []).append(x[key])
@@ -1015,13 +1068,8 @@ def solve_stage1(D):
 
     # (1) Her toplantı tam olarak bir kez yerleşir (R1) - SERT, istisnasız
     for (s, k) in A:
-        m.addConstr(gp.quicksum(x[key] for key in by_sk.get((s, k), [])) == 1 - out[s],
+        m.addConstr(gp.quicksum(z[key] for key in by_st.get((s, k), [])) == 1 - out[s],
                     name=f"place[{s},{k}]")
-
-    # Aynı şubenin toplantıları üst üste binmez (kısıt 2 kapalıyken de geçerli)
-    for (s, d, h), terms in occ.items():
-        if len(K[s]) > 1 and len(terms) > 1:
-            m.addConstr(gp.quicksum(terms) <= 1, name=f"selfoverlap[{s},{d},{h}]")
 
     # (2) Toplantılar farklı günlerde [TEAM]
     if DIFF_DAYS:
@@ -1035,7 +1083,7 @@ def solve_stage1(D):
         for s in S:
             if len(K[s]) < 2:
                 continue
-            dayexpr = {k: gp.quicksum(day_idx[key[2]] * x[key] for key in by_sk.get((s, k), []))
+            dayexpr = {k: gp.quicksum(day_idx[key[2]] * z[key] for key in by_st.get((s, k), []))
                        for k in range(len(K[s]))}
             for k in range(len(K[s])):
                 for k2 in range(k + 1, len(K[s])):
@@ -1051,8 +1099,8 @@ def solve_stage1(D):
                 lec_of.setdefault(i, []).append(s)
     by_skd = {}
     if D["daily_max"] or D["relations"]:
-        for key in xkeys:
-            by_skd.setdefault(key[:3], []).append(x[key])
+        for key in z:
+            by_skd.setdefault(key[:3], []).append(z[key])
     for i, secs in lec_of.items():
         if len(secs) < 2 and i not in D["daily_max"]:
             continue
@@ -1089,6 +1137,21 @@ def solve_stage1(D):
 
     # (4) Akademik bloklar (R2). Blok öğrencisi bloktaki her dersten bir lecture şubesi alır.
     wb = {}
+
+    def clash_var(a, r):
+        if not meet(D, a, r):
+            return 0
+        key = (a, r) if a < r else (r, a)
+        if key not in wb:
+            # Tamsayı olması gerekmez: x'ler tamsayıyken en küçük uygun değeri zaten 0 ya da 1'dir.
+            wb[key] = m.addVar(ub=1, name=f"w[{key[0]},{key[1]}]")
+            for d in DAYS:
+                for h in range(n):
+                    if (a, d, h) in occ and (r, d, h) in occ:
+                        m.addConstr(OCC(a, d, h) + OCC(r, d, h) - wb[key] <= 1,
+                                    name=f"clash[{key[0]},{key[1]},{d},{h}]")
+        return wb[key]
+
     for b, courses in D["blocks"].items():
         # lecture şubesi olmayan dersler blok kuralına girmez (load_data uyarı yazar)
         courses = [c for c in courses if D["lectures_of_course"].get(c)]
@@ -1103,19 +1166,6 @@ def solve_stage1(D):
         # En az biri çok şubeli olan her ders çifti (A, B) için: A'nın her şubesindeki blok
         # öğrencileri, B'nin kendileriyle ÇAKIŞMAYAN şubelerinde yeterli koltuk bulmalı.
         # w[a,r] = 1 ise a ile r bir saatte çakışıyor; nb = bloğun o şubedeki öğrenci sayısı.
-        def clash_var(a, r):
-            if not meet(D, a, r):
-                return 0
-            key = (a, r) if a < r else (r, a)
-            if key not in wb:
-                wb[key] = m.addVar(vtype=GRB.BINARY, name=f"w[{key[0]},{key[1]}]")
-                for d in DAYS:
-                    for h in range(n):
-                        if (a, d, h) in occ and (r, d, h) in occ:
-                            m.addConstr(OCC(a, d, h) + OCC(r, d, h) - wb[key] <= 1,
-                                        name=f"clash[{key[0]},{key[1]},{d},{h}]")
-            return wb[key]
-
         for x1 in range(len(courses)):
             for x2 in range(x1 + 1, len(courses)):
                 A_, B_ = courses[x1], courses[x2]
@@ -1123,23 +1173,48 @@ def solve_stage1(D):
                         len(lec[B_]) + D["gone"].get((B_, LECTURE), 0) <= 1:
                     continue                                   # (4a) zaten kapsıyor
                 for (P, Q) in [(A_, B_), (B_, A_)]:
-                    none = 0        # Q'nun bütün şubeleri dışarıdaysa ders bloktan çıkar
+                    held = 1        # Q'nun bütün şubeleri dışarıdaysa (0) ders bloktan çıkar
                     if LEAVE_OUT:
-                        none = m.addVar(lb=0, ub=1, name=f"none[{b},{P},{Q}]")
+                        held = m.addVar(lb=0, ub=1, name=f"held[{b},{P},{Q}]")
                         for r in lec[Q]:
-                            m.addConstr(none <= out[r], name=f"none[{b},{P},{Q},{r}]")
+                            m.addConstr(held >= 1 - out[r], name=f"held[{b},{P},{Q},{r}]")
                     for a in lec[P]:
                         free = {}
                         for r in lec[Q]:
                             free[r] = 1 - clash_var(a, r)
                             if LEAVE_OUT:      # dışarıda kalan şubenin koltuğu yoktur
-                                seat = m.addVar(lb=0, ub=1, name=f"seat[{b},{a},{r}]")
-                                m.addConstr(seat <= free[r], name=f"seatA[{b},{a},{r}]")
-                                m.addConstr(seat <= 1 - out[r], name=f"seatB[{b},{a},{r}]")
-                                free[r] = seat
+                                lost = m.addVar(lb=0, ub=1, name=f"lost[{b},{a},{r}]")
+                                m.addConstr(lost >= 1 - free[r], name=f"lostA[{b},{a},{r}]")
+                                m.addConstr(lost >= 0 + out[r], name=f"lostB[{b},{a},{r}]")
+                                free[r] = 1 - lost
                         m.addConstr(
                             gp.quicksum(D["nb"][(b, r)] * free[r] for r in lec[Q])
-                            >= D["nb"][(b, a)] * (1 - out[a] - none), name=f"seats[{b},{a},{Q}]")
+                            >= D["nb"][(b, a)] * (held - out[a]), name=f"seats[{b},{a},{Q}]")
+
+    # (4d) Seçim grupları (web sitesi): öğrenci her dersten bir lecture ve varsa bir uygulama şubesini
+    # çakışmadan alabilmeli. y[b,s] = 1: bu çakışmasız seçimdeki şube.
+    y = {}
+    for b, courses in D["choices"]:
+        members = choice_members(D, courses, set(S))
+        if len(members) < 2:
+            continue
+        for lecs, labs in members:
+            for kind in (lecs, labs):
+                for s in kind:
+                    y[b, s] = m.addVar(vtype=GRB.BINARY, name=("y", (b, s)), group=s)
+                for s in kind if LEAVE_OUT else kind[:1]:      # hepsi dışarıdaysa ders gruptan çıkar
+                    m.addConstr(gp.quicksum(y[b, q] for q in kind) >= 1 - out[s], name=f"choice[{b},{s}]")
+                for s in kind if LEAVE_OUT else ():
+                    m.addConstr(y[b, s] <= 1 - out[s], name=f"choice[{b},{s},out]")
+            for s in labs if lecs else ():
+                if s in D["linked"]:
+                    m.addConstr(y[b, s] <= y.get((b, D["linked"][s]), 0), name=f"choice[{b},{s},linked]")
+        for i, one in enumerate(members):
+            for two in members[i + 1:]:
+                for a in one[0] + one[1]:
+                    for r in two[0] + two[1]:
+                        if meet(D, a, r):
+                            m.addConstr(y[b, a] + y[b, r] + clash_var(a, r) <= 2, name=f"choice[{b},{a},{r}]")
 
     # (5) Recitation/lab/discussion kendi dersinin HİÇBİR lecture şubesiyle çakışmaz
     # [EKİP KARARI: çok lecture'lı dersler de dahil]. Böylece her lecture şubesinin
@@ -1176,8 +1251,8 @@ def solve_stage1(D):
             at = {}      # (şube, toplantı) -> başlangıç (gün, slot) -> değişkenler
             for s in (a, b):
                 for k in range(len(K[s])):
-                    for key in by_sk.get((s, k), []):
-                        at.setdefault((s, k), {}).setdefault(key[2:4], []).append(x[key])
+                    for key in by_st.get((s, k), []):
+                        at.setdefault((s, k), {}).setdefault(key[2:4], []).append(z[key])
             for (k, j) in pairs:
                 left, right = at.get((a, k), {}), at.get((b, j), {})
                 if rule == "same time":
@@ -1281,9 +1356,9 @@ def solve_stage1(D):
             if l not in done:
                 ends = {}
                 for k in range(len(K[l])):
-                    for key in by_sk.get((l, k), []):
-                        ends.setdefault(tau(key[2], key[3]) + K[l][k], []).append(x[key])
-                chain = m.addVars(horizon + 1, lb=0, name=f"done[{l}]")
+                    for key in by_st.get((l, k), []):
+                        ends.setdefault(tau(key[2], key[3]) + K[l][k], []).append(z[key])
+                chain = [m.addVar(name=f"done[{l}][{T}]", group=l) for T in range(horizon + 1)]
                 m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")
                 for T in range(1, horizon + 1):
                     m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])),
@@ -1300,8 +1375,8 @@ def solve_stage1(D):
                 # r'nin T anında başlayan toplantısı (en fazla bir tane: toplantılar üst üste binmez)
                 starts_at = {}
                 for k in range(len(K[r])):
-                    for key in by_sk.get((r, k), []):
-                        starts_at.setdefault(tau(key[2], key[3]), []).append(x[key])
+                    for key in by_st.get((r, k), []):
+                        starts_at.setdefault(tau(key[2], key[3]), []).append(z[key])
                 for l in lecs:
                     if not hard:
                         g[(r, l)] = m.addVar(lb=0, name=f"g[{r},{l}]")
@@ -1325,7 +1400,13 @@ def solve_stage1(D):
     # Amaç: her (başlangıç, sınıf) seçeneğinin maliyeti + soft kurallar (hepsi ceza)
     m.setObjective(gp.quicksum(cost(*key) * x[key] for key in xkeys)
                    + extra_obj, GRB.MINIMIZE)
-    start_vars = [x[key] for key in start_of.values()]
+    pick = Neighbours(D, xkeys, x, out)
+
+    def begin(some, where):
+        """Bu şubeler where'deki yerlerinde, ötekiler dışarıda: 1 olan değişkenler."""
+        hours = hours_of(D, where)
+        chosen = [y[b, s] for b, courses in D["choices"] for s in combination(D, courses, some, hours) or [] if (b, s) in y]
+        return [x[key] for key in where.values() if key[0] in some] + [out[s] for s in S if s not in some] + chosen
     if LEAVE_OUT:
         for s in D["stay"] & set(S):
             out[s].UB = 0
@@ -1340,9 +1421,11 @@ def solve_stage1(D):
         # Yarım önerilen şubeler dışarıda başlar: böylece başlangıç programı tamdır ve çözücü
         # süre yetmese de en azından onu geri verir. Asıl çözüme de süre kalmalı.
         whole = {s for s in S if all((s, k) in start_of for k in range(len(K[s])))}
-        start_vars = [x[key] for key in start_of.values() if key[0] in whole] + [out[s] for s in S if s not in whole]
+        more = seated(D, {s for s in S if all((s, k) in places for k in range(len(K[s])))}, places)
+        start_vars = [begin(more, places), begin(seated(D, whole, start_of), start_of)]      # ilki sert bir kuralı bozarsa ikincisi
         BUILD_SECONDS = time.monotonic() - built_from
-        sol = solve(m, start=start_vars, time_limit=None if DEADLINE is None else 0.4 * (DEADLINE - time.monotonic()))
+        sol = solve(m, start=start_vars, pick=pick, target=0.4,
+                    time_limit=0.5 * TIME_LIMIT if DEADLINE is None else 0.4 * (DEADLINE - time.monotonic()))
         if sol.status not in (GRB.OPTIMAL, GRB.INFEASIBLE, GRB.INF_OR_UNBD):
             # Çözücü başlangıcı okumaya bile vakit bulamadı ya da süre bitince elinde çok daha kötü bir
             # program kaldı; koltuk kuralını bozan şubeler çıkarılınca başlangıç kurallara uyan bir programdır.
@@ -1358,19 +1441,21 @@ def solve_stage1(D):
                       {key[:2]: (key[2], key[3], D["class_rooms"][key[4]][0]) for key in xkeys if sol[x[key]] > 0.5},
                       # alt sınır, bir şube eksiğinin (en az 0,5) mümkün olmadığını gösteriyorsa kanıtlıdır
                       proven=sol.gap is not None and sol.obj * sol.gap < 0.5 - 0.4)
-    proven = None        # çözücünün uygun bulduğu tam başlangıç programı
-    if START_PROVEN and len(start_of) == len(A):
-        proven = start_vars
-    elif start_vars and len(start_of) < len(A):
-        proven = complete_start(D, m, x, A, start_of, guess)
-        start_vars = proven or start_vars
-
-    sol = solve(m, start=start_vars)
-    if not sol.ok and proven and sol.status not in (GRB.INFEASIBLE, GRB.INF_OR_UNBD):
-        # Süre ana çözüme yetmedi; tamamlanmış (uygun) başlangıç programı kullanılır.
-        chosen = {v.index for v in proven}
-        print(f"UYARI: Stage 1 süresi doldu ({sol.status}); uygun başlangıç programı kullanılıyor.")
-        sol = Solution(sol.solver, sol.status, values=lambda v: 1.0 if v.index in chosen else 0.0)
+    sol = Solution("highs", GRB.TIME_LIMIT)
+    whole = len(places) == len(A)
+    if whole or m.NumNZs <= DIRECT_FIRST:
+        sol = solve(m, start=[begin(set(S), places)] if whole else None, pick=pick)
+    if not sol.ok and sol.status == GRB.TIME_LIMIT and START_PROVEN and len(start_of) == len(A):
+        # Süre, zaten kurallara uyan başlangıç programını iyileştirmeye yetmedi: o program geçerlidir.
+        given = {x[key].index for key in start_of.values()}
+        sol = Solution("highs", GRB.TIME_LIMIT, values=lambda v: float(v.index in given))
+    if not sol.ok and sol.status == GRB.TIME_LIMIT:
+        if MAY_LEAVE_OUT:
+            raise UnstartedSections("Başlangıç programı tamamlanamadı.")
+        found = find_start(D)
+        if found:
+            found = {sk: (*sk, *where[:2], D["class_of"][where[2]]) for sk, where in found.items()}
+            sol = solve(m, start=[begin(set(S), found)], pick=pick)
     if not sol.ok:
         explain_failure(m, "Stage 1", sol)
 
@@ -1403,7 +1488,7 @@ def solve_stage2(D, start, cls):
         M = [(s, k, t) for (s, k), (dd, t) in start.items() if dd == d]
         if not M:
             continue
-        m = gp.Model(f"stage2_{d}", env=gurobi_env())
+        m = gp.Model(f"stage2_{d}")
         m.Params.OutputFlag = 0
 
         # y sadece Stage 1'in seçtiği sınıftaki derslikler için kurulur
@@ -1509,23 +1594,22 @@ def precheck(D, A):
 
 
 def explain_failure(m, stage, sol):
-    """Çözüm yoksa sebebini raporlar: Gurobi'nin IIS'i (birbiriyle çelişen en küçük
-    kısıt kümesi) bulunur ve kısıtların adları yazdırılır."""
+    """Çözüm yoksa sebebini raporlar: birbiriyle çelişen küçük bir kısıt kümesi
+    (IIS) bulunur ve kısıtların adları yazdırılır."""
     out_of_time = DEADLINE is not None and time.monotonic() >= DEADLINE - 5
     impossible = sol.status in (GRB.INFEASIBLE, GRB.INF_OR_UNBD)
     if sol.status == GRB.TIME_LIMIT or out_of_time and not impossible:
         raise RuntimeError(f"{stage}: zaman sınırında ({TIME_LIMIT} sn) uygun bir program "
                            f"bulunamadı. TIME_LIMIT'i artırmayı deneyin.")
     if not impossible:
-        raise RuntimeError(f"{stage}: Gurobi çözüm bulamadı (durum: {sol.status}).")
+        raise RuntimeError(f"{stage}: HiGHS çözüm bulamadı (durum: {sol.status}).")
     print(f"\n{stage}: UYGUN PROGRAM YOK - bütün sert kurallar birlikte sağlanamıyor.")
     if not EXPLAIN or out_of_time:      # çözümsüzlük kanıtlandı; IIS için süre yok
         raise InfeasibleProgram(f"{stage} çözümsüz.")
     if DEADLINE is not None:     # web sitesi: IIS araması da süre sınırına uyar
         m.Params.TimeLimit = max(5.0, DEADLINE - time.monotonic())
     try:
-        m.computeIIS()
-        names = [c.ConstrName for c in m.getConstrs() if c.IISConstr]
+        names = m.computeIIS()
         print("Birbiriyle çelişen kurallar (IIS):")
         for nm in names:
             print("  -", nm)
@@ -1636,7 +1720,7 @@ def check(D, df):
 def block_check(D, df):
     """Kesin blok kontrolü (koltuk uyumu ikili bakar; bu kontrol bütün dersleri birlikte):
     bloktaki öğrenciler, her dersten bir lecture şubesi seçerek, çakışmadan ve şube
-    kapasitelerini (nb) aşmadan dağıtılabiliyor mu? Küçük bir Gurobi modeliyle sınanır."""
+    kapasitelerini (nb) aşmadan dağıtılabiliyor mu? Küçük bir modelle sınanır."""
     slots = {}
     for r in df.itertuples():
         slots.setdefault(r.section, set()).update(
@@ -1650,7 +1734,7 @@ def block_check(D, df):
         n_stu = min(totals) if totals else 0
         if n_stu == 0:
             continue
-        m = gp.Model(f"blockcheck_{b}", env=gurobi_env())
+        m = gp.Model(f"blockcheck_{b}")
         m.Params.OutputFlag = 0
         secs = [s for v in lec.values() for s in v]
         y = m.addVars(range(n_stu), secs, vtype=GRB.BINARY, name="y")
@@ -1778,14 +1862,11 @@ def run_model(D):
     soft = soft_summary(D, df)
     return {"timetable": df, "objective": total, "stage1": obj1, "stage2": obj2,
             "gap": D.get("stage1_gap"), "errors": errors, "blocks_ok": blocks_ok, "soft": soft,
-            "solver": "gurobi",
+            "solver": "highs",
             "seconds": round(time.monotonic() - t0, 2)}
 
 
-def main(env=None):
-    global _ENV
-    if env is not None:                          # M.main(env=env) ile dışarıdan lisans
-        _ENV = env
+def main():
     path = DATA_FILE
     if path is None:
         path = f"ornek_veri_v{EXAMPLE_VERSION}.xlsx"

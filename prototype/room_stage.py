@@ -222,7 +222,13 @@ def refine(kind, state, original, settings, weights, deadline):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return report("Time limit before optimization")
+    import highspy
+
+    # HiGHS keeps one set of threads per process and refuses a solve that asks for another number,
+    # for example after the team model has run; so it starts afresh here and for whoever comes next.
+    highspy.Highs.resetGlobalScheduler(True)
     solve_res = model.solve(pulp.HiGHS(msg=False, timeLimit=remaining, threads=1))
+    highspy.Highs.resetGlobalScheduler(True)
     solver = model.solverModel
     details = report(solver.modelStatusToString(solver.getModelStatus()))
     details["solver"] = "HiGHS " + solver.version()

@@ -36,7 +36,7 @@ def one_term(path, seconds, threads, strict=False, site=False):
         before = json.load(f)
     record = dict(term=re.search(r"\d{6}", os.path.basename(path)).group(), solver=None)
     with contextlib.redirect_stdout(io.StringIO()):
-        M.gurobi_env().setParam("Threads", threads)
+        M.THREADS = threads
         record["publishedClashes"] = len(check_workspace(before, before))
         t0 = time.monotonic()
         try:
@@ -72,6 +72,9 @@ def main():
     if a.term:
         print("\nRESULT " + json.dumps(one_term(a.term, a.seconds, a.threads, a.strict, a.site)), flush=True)
         return
+    from provenance import about
+
+    made = about()
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     done = {}
@@ -94,7 +97,7 @@ def main():
         r = json.loads(line[7:]) if line else dict(term=term, error=f"exit {p.returncode}: {p.stderr[-400:]}")
         done[term] = r
         with open(a.out, "w", encoding="utf-8") as f:
-            json.dump(dict(leaveOut=not a.strict, siteSettings=a.site, seconds=a.seconds, threads=a.threads, jobs=a.jobs,
+            json.dump(dict(made, leaveOut=not a.strict, siteSettings=a.site, seconds=a.seconds, threads=a.threads, jobs=a.jobs,
                            terms=[done[k] for k in sorted(done)]), f, ensure_ascii=False, indent=1)
         print(term, r.get("error") or f"{r['placed']}/{r['sections']} violations {r['violations']} (site {r['websiteViolations']}) "
               f"obj {r['objective']} gap {r['gap']} {r['seconds']} s {r['solver']}", flush=True)

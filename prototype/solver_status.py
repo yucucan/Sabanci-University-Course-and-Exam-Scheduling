@@ -5,23 +5,17 @@ import json
 
 def status():
     try:
-        import gurobipy as gp
-    except ImportError:
-        return {"ready": False, "reason": "missing"}
-    env = None
-    try:
-        env = gp.Env(params={"OutputFlag": 0})
-        # The licence that comes with gurobipy stops at 2000 variables; a whole semester needs far more.
-        with gp.Model(env=env) as model:
-            model.addVars(2100)
-            model.optimize()
-        return {"ready": True, "reason": ""}
-    except gp.GurobiError as error:
-        limited = error.errno == gp.GRB.Error.SIZE_LIMIT_EXCEEDED
-        return {"ready": False, "reason": "limited" if limited else "licence"}
-    finally:
-        if env is not None:
-            env.dispose()
+        import highspy
+
+        h = highspy.Highs()
+        h.setOptionValue("output_flag", False)
+        h.addVar(1.0, 2.0)
+        h.changeColCost(0, 1.0)
+        h.run()
+        works = h.getModelStatus() == highspy.HighsModelStatus.kOptimal and h.getInfo().objective_function_value == 1.0
+    except Exception:  # not installed, or a file of it that does not load on this computer
+        works = False
+    return {"ready": works, "reason": "" if works else "missing"}
 
 
 if __name__ == "__main__":
