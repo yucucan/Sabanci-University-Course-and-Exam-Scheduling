@@ -12,6 +12,7 @@ Checks the course scheduler's results with code that shares nothing with the sch
 | `run_past_semesters.py` | Re-plans the 83 archived semesters (about two hours at 120 seconds each). `--site` uses the settings the website sends; `--resume` continues an interrupted run. |
 | `quality.py` | How good a finished timetable or exam plan is, apart from the rules: exams back to back, exams a day, preferences of instructors, empty seats, fairness between proctors. Shares no code with the planner. |
 | `scale.py` | Invented terms as large as Fall 2026, with students who are known one by one. `python verification/scale.py` prints one as a semester. |
+| `universities.py` | Seven invented universities with other weeks, hours, campuses, terms and rules, each with a planted timetable; two are held out until the model is final. |
 | `sweep.py` | Plans the same terms with many weights and keeps the settings that nothing else beats. The findings are in [SCORING_REPORT.md](../docs/SCORING_REPORT.md). |
 | `benchmark.py` | Time, model size, gap and memory against the number of sections. |
 | `fuzzing.py` | Random semesters, exam plans and workbooks for [Hypothesis](https://hypothesis.works): rooms and people booked twice, overlapping meetings, few proctors, the first and last hour of the day, empty and single-record tables, names in many scripts. |
