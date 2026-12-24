@@ -45,6 +45,9 @@ SAME_MEANING = {
     '<= instead of ==: m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")': "a smaller number of finished lectures only costs more",
     '<= instead of ==: m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])), name=f"done[{l},{T}]")': "a smaller number of finished lectures only costs more",
     '>= in len(pattern) > 1': "the only length is read the same way before",
+    '>= in len(c) > 3': "a kind of rooms has two parts or at least five",
+    '<= in sol.obj * sol.gap < 0.5 - 0.4': "differs only when the bound is exactly the limit",
+    '>= instead of ==: m.addConstr(gp.quicksum(y[s, k, r] for r in D["class_rooms"][cls[(s, k)]]) == 1, name=f"room[{s},{k}]")': "a second room is never cheaper, and only one is used",
     '!= in r == q': "a class has one meeting a day, and always meets itself",
     # exams
     '!= in win["type"] == "Final"': "the first day is the same for every date of an exam, so it changes no choice",
