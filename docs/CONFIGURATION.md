@@ -38,4 +38,4 @@ An import writes `name`, `campus`, `days` and `rules` into the semester, and tho
 
 ## How it was tried
 
-Seven invented universities (`verification/universities.py`) differ in the days of the week, the length of an hour, breaks, campuses, room types, half terms and scripts. Five were used while the model was made configurable. Two, `kiyose` and `brannoch`, were first run after that.
+Seven invented universities (`verification/universities.py`) differ in the days of the week, the length of an hour, breaks, campuses, room types, half terms and scripts. Five were used while the model was made configurable. Two, `kiyose` and `brannoch`, were first run after that, with nothing tuned for them: all 26 terms came out as they should ([results](evidence/results/universities-held-out.json), [at full size](evidence/results/universities-held-out-full.json)). They are invented, so a real university can still need something that no one thought of here.

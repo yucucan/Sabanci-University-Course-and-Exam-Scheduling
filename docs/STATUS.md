@@ -8,7 +8,9 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 1 Independent checker | `claude/zen-clarke-4mppoj-p1` | done |
 | 2 Synthetic instances | `claude/zen-clarke-4mppoj-p2` | done |
 | 3 Gurobi to HiGHS | `claude/zen-clarke-4mppoj-p3` | done |
-| 4 Simplify and generalize | `claude/zen-clarke-4mppoj-p4` | next |
+| 4 Simplify and generalize | `claude/zen-clarke-4mppoj-p4` | done |
+| 5 Tests of model and backend | `claude/zen-clarke-4mppoj-p5` | started |
+| 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | started |
 
 ## Baseline (commit e3eef54)
 
@@ -39,6 +41,15 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * Against the results Gurobi left: 140 instances proved and equal, none proved worse, none with another outcome, 19 not proved by HiGHS in the time ([highs-vs-gurobi.json](evidence/results/highs-vs-gurobi.json), `verification/compare_solvers.py`).
 * Found on the way: HiGHS 1.16.0 can report a wrong objective after a start; HiGHS refuses a second thread count in one process; the search looped for ever when a step wanted more classes than there are; the "one combination stays free" rule was not in the model. Each has a test in `verification/test_highs.py` or `test_verification.py`.
 
+## Simplify and generalize
+
+* Every number of a university is in [`config/university.json`](CONFIGURATION.md), checked when it is read. A semester carries its own copy.
+* The course model has 15% (Sabancı terms) to 92% (terms with many lectures of one subject) fewer variables, and the file is 111 lines shorter. Same meaning: 400 random instances have the same proven optimum and the same number of classes left out ([before](evidence/results/optimum-before.json), [after](evidence/results/optimum-after.json)). Sizes: [before](evidence/results/model-size-before.json), [after](evidence/results/model-size-after.json).
+* It is not a better planner for that: on 20 medium terms with 3 seeds each, 10 seconds, the score is 1.9% higher with a 95% interval from 3.1% lower to 7.2% higher ([ab-simplified.json](evidence/results/ab-simplified.json)), so no difference can be shown. The model is built 1.2 to 11 times faster.
+* The five open universities: [50 of 50 terms](evidence/results/universities-open.json) as they should be. The two held out, first run after the model was final and nothing tuned: [20 of 20](evidence/results/universities-held-out.json) at a third of the size, [6 of 6](evidence/results/universities-held-out-full.json) at full size. Courses and exams, judged by the independent checker.
+* All 83 past terms with HiGHS: no broken rule, 43,530 of 45,890 classes placed, four fewer than with Gurobi ([PAST_TERMS_CHECK.md](PAST_TERMS_CHECK.md)).
+* Found on the way, each with a test: travel time between campuses was checked but not planned; a rule for labs was applied to discussions; a backup with impossible university numbers was accepted.
+
 ## Next step
 
-Phase 4: a university configuration file, then one simplification at a time.
+Phase 5: `verification/mutate.py` (219 planted faults), branch coverage, then the worker tests on `-p5` get their pull request. Phase 6 has its first tests on `-p6`.
