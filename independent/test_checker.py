@@ -449,6 +449,18 @@ class CourseRules(Case):
         late["courses"][1]["sections"][0].update(scheduleType="Biweekly", weekAnchor="2026-10-05")
         self.none(check_courses(None, late))
 
+    def test_C21_halves_of_a_term(self):
+        """P, which must come first, is held in the second half, Q in the first; they change in the week of Mon 16 November 2026."""
+        def halves(q_ends, p_begins):
+            s = self.order("Fri 08:40-09:30 R1", "Mon 08:40-09:30 R2")
+            s["courses"][0]["sections"][0].update(fromDate=p_begins, toDate="2027-01-08")
+            s["courses"][1]["sections"][0].update(fromDate="2026-09-28", toDate=q_ends)
+            return check_courses(None, s)
+        self.none(halves("2026-11-18", "2026-11-19"))  # Wednesday and Thursday: no day in common
+        self.one(halves("2026-11-19", "2026-11-19"), "C21", ("O", "P 1-1", "Q 1-1"))  # Thursday, though neither meets on it
+        self.none(halves("2026-11-13", "2026-11-16"))  # they change at a weekend
+        self.one(halves("", "2026-11-19"), "C21")  # Q has no end
+
     def lecture_first(self, when, kind="Recitation", **tables):
         """Two lectures end their first meetings on Mon 09:30 and Tue 09:30."""
         return semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", "Ann A", "Thu 08:40-09:30 R1"), cls("P 1-2", "Tue 08:40-09:30 R1"),

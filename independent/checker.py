@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
                     course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week,
-                    key, minutes, num, number, overlap, read_exams, rows, shared_students, starts_too_early,
+                    key, minutes, num, number, overlap, read_exams, rows, share_dates, shared_students, starts_too_early,
                     text, weekday, words)
 
 
@@ -496,7 +496,7 @@ def _order_rules(out, sem, placed):
         first, then = (_named(placed, set(words(r.get(side)))) for side in ("before", "after"))
         for a, _ in first:
             for b, _ in then:
-                for m in a.usable if a is not b else ():
+                for m in a.usable if a is not b and share_dates(a, b) else ():
                     for n in b.usable:
                         if m.week_end() > n.week_start() and common_weeks(m.weeks, n.weeks):
                             out.add("C21", f"{a.name} (ends {DAYS[m.day]} {clock(m.end)}) must end before {b.name} starts ({DAYS[n.day]} {clock(n.start)})",
