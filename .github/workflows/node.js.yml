@@ -6,8 +6,8 @@ name: Node.js CI
 on:
   push:
     branches: [ "main" ]
+  # Every pull request, also those stacked on another branch.
   pull_request:
-    branches: [ "main" ]
 
 jobs:
   build:
