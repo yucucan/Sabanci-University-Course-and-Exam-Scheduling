@@ -272,6 +272,23 @@ class SolverReview(unittest.TestCase):
         out = self.plan(state)
         self.assertAlmostEqual(out["teamModel"]["objective"], evaluator.course_objective((state, out["candidate"]))["total"], 6)
 
+    def test_the_only_practice_class_of_each_kind_is_kept_apart_in_a_group(self):
+        # The model has one name for several kinds of the website; each only one of its kind still counts (four hours for four classes).
+        for kinds in (("Recitation", "Seminar"), ("Studio", "Seminar"), ("Recitation", "Discussion")):
+            courses = [course("X 1", [cls("X0", "D")], [lab("X1", "A", kinds[0]), lab("X2", "B", kinds[1])]), course("Y 1", [cls("Y1", "C")])]
+            build = lambda n: semester(1, n, R[:4], "ABCD", courses, tables=group("X 1", "Y 1"))
+            self.assertEqual(len({row["start"] for c in self.plan(build(4))["candidate"]["courses"] for row in c["sections"] + c["labs"]}), 4, kinds)
+            with self.assertRaisesRegex(ValueError, "no solution|çözümsüz", msg=kinds):
+                self.plan(build(3))
+
+    def test_too_few_hours_in_the_only_fitting_room_are_named(self):
+        lab_room = room("L1", equipment="projector")
+        for extra in ({}, SECOND):  # classes of one half share the room with those of the other half only
+            these = [course(f"{c} 1", [cls(f"{c}1", c, equipment="projector", **more)]) for c, more in zip("ABCDEF", [{}] * 5 + [extra])]
+            out = self.plan(semester(5, 1, [lab_room, *R[:2]], "ABCDEF", these))
+            self.assertEqual(len(out["findings"]), 1)
+            self.assertIn("Not enough room hours in the week: the sections that fit only in L1 need more than 5 hours", out["findings"][0])
+
     def test_random_semesters_that_were_wrong(self):
         import varied_semesters
 
