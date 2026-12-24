@@ -322,14 +322,26 @@ function configuredTeachingStarts(){
     .map(slot=>slot.day.toUpperCase()+'-'+minutes(slot.start)));
 }
 function unavailableHours(entity: { availability?: Record<string, string> } | null | undefined, dayIndex: number, start: string, end: string): number[] {
-  if(!entity?.availability)return [];
+  return entity?.availability?calendarHours(start,end).map(([hour])=>hour).filter(hour=>entity.availability![`${dayIndex}-${hour}`]==='Unavailable'):[];
+}
+/** The hours of an availability calendar that a time touches, each with its minutes in it. */
+function calendarHours(start: string, end: string): [hour: number, shared: number][] {
   const from=minutes(start),to=minutes(end),offset=cellsAt40()?40:0;
-  const result: number[]=[];
+  const result: [number, number][]=[];
   for(let hour=Math.floor((from-offset)/60);hour<Math.ceil((to-offset)/60);hour++){
-    const blockStart=hour*60+offset;
-    if(from<blockStart+(offset?50:60)&&to>blockStart&&entity.availability[`${dayIndex}-${hour}`]==='Unavailable')result.push(hour);
+    const first=hour*60+offset,shared=Math.min(to,first+(offset?50:60))-Math.max(from,first);
+    if(shared>0)result.push([hour,shared]);
   }
   return result;
+}
+/** The calendar hours that stand for one lesson: those that touch no other lesson of the day, or else all
+ *  that it touches (slot_hours in prototype/workbooks.py). */
+function lessonHours(day: string, start: string): number[] {
+  const lessons=data.timeStructure.filter(s=>s.day.toUpperCase()===day.toUpperCase()),hoursOf=(s: { start: string; end: string })=>calendarHours(s.start,s.end).map(([hour])=>hour);
+  const lesson=lessons.find(s=>s.start===start);
+  if(!lesson)return [Math.floor(minutes(start)/60)];
+  const mine=hoursOf(lesson),others=new Set(lessons.filter(s=>s!==lesson).flatMap(hoursOf)),own=mine.filter(hour=>!others.has(hour));
+  return own.length?own:mine;
 }
 function validateTeachingPlacement(record: FormRecord, key: RecordKey): string {
   const standard=usesFortyBlocks();
@@ -715,7 +727,7 @@ render();
 export {
   undoHistory, undoLocally, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs,
   recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
-  sessionLabel, teachingBlockCount, usesFortyBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
+  sessionLabel, teachingBlockCount, usesFortyBlocks, configuredTeachingStarts, unavailableHours, calendarHours, lessonHours, validateTeachingPlacement,
   meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
   blockRows, workbookBlockPolicy, lecturesOutOfReach, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
 };

@@ -1,6 +1,6 @@
 import { courseIsEnabled, data, days, notify } from '../core/app.ts';
-import { blockMinutes, breakMinutes, teachingDays, usualSlots } from '../core/university.ts';
-import { clock, isScheduled, minutes } from '../core/workspace.ts';
+import { blockMinutes, breakMinutes, protectedHours, teachingDays, usualSlots } from '../core/university.ts';
+import { calendarHours, clock, isScheduled, lessonHours, minutes, unavailableHours } from '../core/workspace.ts';
 import { examAssistants, examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
 import { unplacedPatternParts } from '../core/placement.ts';
 import { staffName } from '../core/staff.ts';
@@ -134,10 +134,17 @@ export function courseBook(): Sheet[] {
           if (m.fixedTime) fixed.push({ section: s.name, part, day, start_slot });
         });
       }
-  const away = data.instructors.flatMap((p) => Object.entries(p.availability || {}).filter(([, v]) => v === 'Unavailable').flatMap(([key]) => {
-    const [day, hour] = key.split('-').map(Number);
-    const at = grid.rows.find((r) => r.day === SHORT[day] && Number(String(r.label).split(':')[0]) === hour);
-    return at ? [{ instructor: personName(p), day: SHORT[day], slot: at.slot }] : [];
+  // The lessons that an import closes with just these hours. An hour left over goes to the lesson that has most of it.
+  const away = data.instructors.flatMap((p) => days.flatMap((day, d) => {
+    const lessons = data.timeStructure.filter((s) => s.day === day).sort((a, b) => a.start.localeCompare(b.start));
+    const left = new Set(unavailableHours(p, d, '00:00', '23:59')), closed = new Set(lessons.filter((s) => lessonHours(day, s.start).every((hour) => left.has(hour))));
+    for (const s of closed) for (const [hour] of calendarHours(s.start, s.end)) left.delete(hour);
+    for (const hour of left) {
+      const part = (s: (typeof lessons)[0]) => calendarHours(s.start, s.end).find(([h]) => h === hour)?.[1] || 0;
+      const most = lessons.reduce((best, s) => (part(s) > part(best) ? s : best), lessons[0]);
+      if (most && part(most)) closed.add(most);
+    }
+    return lessons.filter((s) => closed.has(s)).map((s) => ({ instructor: personName(p), day: SHORT[d], slot: grid.slot.get(SHORT[d] + s.start) }));
   }));
   const open = new Set(data.timeStructure.map((s) => s.day.slice(0, 3) + s.start));
   // The other sheets go back as they came, with the numbers their hours have now.
@@ -232,22 +239,36 @@ export function sampleBook(): Sheet[] {
   const week = teachingDays().map((day) => day.slice(0, 3));
   const section = (name: string, course: string, type: string, person: string, hours: string, students: number, need = ''): Cell[] => [name, course, course, type, person, hours, students, need || null, null, null, 'sample'];
   const head = (key: string) => COURSE_SHEETS[key].split(' ');
+  const sections = [
+    section('MATH101.A', 'MATH 101', 'lecture', 'Ada Sample', '2+1', 90), section('MATH101.R1', 'MATH 101', 'recitation', 'Can Sample', '1', 45), section('MATH101.R2', 'MATH 101', 'recitation', 'Can Sample', '1', 45),
+    section('CS201.A', 'CS 201', 'lecture', 'Bora Sample', '2+1', 60), section('CS201.L1', 'CS 201', 'lab', 'Can Sample', '2', 30, 'lab'), section('CS201.L2', 'CS 201', 'lab', 'Deniz Sample', '2', 30, 'lab'),
+    section('ECON201.A', 'ECON 201', 'lecture', 'Ece Sample', '3', 70), section('PSY201.A', 'PSY 201', 'lecture', 'Fatma Sample', '2+1', 40)];
+  // Hours in which the university holds no classes, and two in which Ece Sample is away.
+  const usual = usualSlots(), last = week[week.length - 1];
+  const shut = protectedHours().flatMap((p) => p.slots.map((s): Cell[] => [p.day.slice(0, 3), usual.findIndex((u) => u.start === s.start)]));
+  const away = [starts.length - 2, starts.length - 1].map((slot): Cell[] => ['Ece Sample', last, slot]);
+  // Each meeting takes the first hours of a day in which its room, its teacher and the students of the plan are free.
+  const taken = new Set([...shut.map(([day, slot]) => `all ${day} ${slot}`), ...away.map((row) => row.join(' '))]);
+  const meetings = sections.flatMap(([name, , course, type, person, hours, students, need]) => String(hours).split('+').map((h, part): Cell[] => {
+    const room = need ? 'LAB 1' : Number(students) > 50 ? 'HALL A' : 'ROOM 1';
+    const who = ['all', room, String(person), ...(type === 'lecture' && ['MATH 101', 'CS 201'].includes(String(course)) ? ['plan'] : []), ...(type === 'lecture' ? [] : [`${course} lecture`])];
+    const cells = (day: string, slot: number) => Array.from({ length: Number(h) }, (_, i) => `${day} ${slot + i}`);
+    const place = week.flatMap((day) => starts.slice(Number(h) - 1).map((_, slot) => ({ day, slot })))
+      .find(({ day, slot }) => !taken.has(`${name} ${day}`) && cells(day, slot).every((cell) => who.every((x) => !taken.has(`${x} ${cell}`))))!;
+    taken.add(`${name} ${place.day}`);
+    for (const cell of cells(place.day, place.slot)) for (const x of [...who.slice(1), ...(type === 'lecture' ? [`${course} lecture`] : [])]) if (type === 'lecture' || !x.endsWith(' lecture')) taken.add(`${x} ${cell}`);
+    return [name, part, place.day, place.slot, Number(h), room];
+  }));
   return [
     { name: 'README', rows: [['sheet', 'what it holds'], ['sections', 'One row for each section, lab and recitation. dist_of_hours: 2+1 is a two-hour and a one-hour meeting.'], ['published_meetings', 'Day, first hour (start_slot) and classroom of each meeting. Leave out what has no time yet.'], ['time_grid', 'The teaching hours; slot 0 is the first hour of the day.'], ['common_hours', 'Hours without classes.'], ['academic_blocks', 'Courses that the same students take together.'], ['instructor_unavailability', 'Hours when someone cannot teach.'], ['fixed_times', 'Meetings that must stay at their time.'], ['weights', 'How much each preference counts. May stay empty.']] },
-    { name: 'sections', rows: [head('sections'),
-      section('MATH101.A', 'MATH 101', 'lecture', 'Ada Sample', '2+1', 90), section('MATH101.R1', 'MATH 101', 'recitation', 'Can Sample', '1', 45), section('MATH101.R2', 'MATH 101', 'recitation', 'Can Sample', '1', 45),
-      section('CS201.A', 'CS 201', 'lecture', 'Bora Sample', '2+1', 60), section('CS201.L1', 'CS 201', 'lab', 'Can Sample', '2', 30, 'lab'), section('CS201.L2', 'CS 201', 'lab', 'Deniz Sample', '2', 30, 'lab'),
-      section('ECON201.A', 'ECON 201', 'lecture', 'Ece Sample', '3', 70), section('PSY201.A', 'PSY 201', 'lecture', 'Fatma Sample', '2+1', 40)] },
-    { name: 'published_meetings', rows: [head('published_meetings'),
-      ['MATH101.A', 0, 'Mon', 1, 2, 'HALL A'], ['MATH101.A', 1, 'Wed', 1, 1, 'HALL A'], ['MATH101.R1', 0, 'Thu', 3, 1, 'ROOM 1'], ['MATH101.R2', 0, 'Thu', 4, 1, 'ROOM 1'],
-      ['CS201.A', 0, 'Tue', 2, 2, 'HALL A'], ['CS201.A', 1, 'Thu', 2, 1, 'HALL A'], ['CS201.L1', 0, 'Fri', 1, 2, 'LAB 1'], ['CS201.L2', 0, 'Fri', 6, 2, 'LAB 1'],
-      ['ECON201.A', 0, 'Mon', 5, 3, 'HALL A'], ['PSY201.A', 0, 'Tue', 6, 2, 'ROOM 1']  , ['PSY201.A', 1, 'Thu', 6, 1, 'ROOM 1']] },
+    { name: 'sections', rows: [head('sections'), ...sections] },
+    { name: 'published_meetings', rows: [head('published_meetings'), ...meetings] },
     { name: 'rooms', rows: [head('rooms'), ['HALL A', 120, 'projector', 'sample'], ['ROOM 1', 50, 'projector', 'sample'], ['LAB 1', 36, 'lab', 'sample']] },
     { name: 'academic_blocks', rows: [head('academic_blocks'), ['PLAN_CS_S1', 'MATH 101', 'sample'], ['PLAN_CS_S1', 'CS 201', 'sample']] },
-    { name: 'instructor_unavailability', rows: [head('instructor_unavailability'), ['Ece Sample', 'Fri', 6], ['Ece Sample', 'Fri', 7]] },
+    { name: 'instructor_unavailability', rows: [head('instructor_unavailability'), ...away] },
     { name: 'instructor_preferences', rows: [head('instructor_preferences')] },
     { name: 'fixed_times', rows: [head('fixed_times')] },
-    { name: 'common_hours', rows: [head('common_hours'), ['Fri', 4], ['Fri', 5]] },
+    { name: 'common_hours', rows: [head('common_hours'), ...shut] },
     { name: 'time_grid', rows: [head('time_grid'), ...week.flatMap((day) => starts.map((label, slot): Cell[] => [day, slot, label]))] },
     { name: 'weights', rows: [head('weights')] },
   ];

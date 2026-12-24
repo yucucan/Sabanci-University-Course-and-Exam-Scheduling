@@ -242,7 +242,7 @@
     "Room unavailability is not part of the team model; these rooms may still be used: {rooms}": "Ekip modeli derslik uygunluğunu dikkate almaz; şu derslikler yine de kullanılabilir: {rooms}",
     "No meeting pattern (distribution of hours)": "Toplantı düzeni (saat dağılımı) yok",
     "{name}: equipment requests other than lab are not modelled by the team model": "{name}: ekip modeli lab dışındaki donanım isteklerini dikkate almaz",
-    "{name}: fixed time is outside the weekday teaching grid and was not kept": "{name}: sabit saat hafta içi ders ızgarasının dışında olduğu için korunmadı",
+    "{name}: fixed time is outside the weekday teaching grid and was not kept": "{name}: sabit saat ders ızgarasının dışında olduğu için korunmadı",
     "The team model plans the teaching days of the university; blocks on other days were not used.": "Ekip modeli üniversitenin ders günlerini planlar; öteki günlerdeki bloklar kullanılmadı.",
     "No classroom with {seats} seats of type {type}": "En az {seats} koltuklu ve {type} türünde derslik yok",
     "No classroom with {seats} seats": "En az {seats} koltuklu derslik yok",
@@ -271,7 +271,7 @@
     "Invalid workbook tables: every {name} row needs {columns}.": "Geçersiz Excel dosyası tabloları: her {name} satırında şunlar olmalı: {columns}.",
     "Team model: {problem:text}": "Ekip modeli: {problem}",
     "Not returned by the model": "Model bu şubeyi döndürmedi",
-    "{n} section(s) the team model could not place keep the built-in search's time and room (it may use days that the team model does not plan): {names}": "Ekip modelinin yerleştiremediği {n} şube yerleşik aramanın saatini ve dersliğini koruyor (yerleşik arama, ekip modelinin planlamadığı hafta sonu bloklarını kullanabilir): {names}",
+    "{n} section(s) the team model could not place keep the built-in search's time and room (it may use days that the team model does not plan): {names}": "Ekip modelinin yerleştiremediği {n} şube yerleşik aramanın saatini ve dersliğini koruyor (yerleşik arama, ekip modelinin planlamadığı günleri kullanabilir): {names}",
     "Team model check: {problem}": "Ekip modeli kontrolü: {problem}",
     "Team model block check: at least one academic block has no clash-free choice for every student.": "Ekip modeli blok kontrolü: en az bir akademik blokta her öğrenci için çakışmasız bir seçim yok."
   },
