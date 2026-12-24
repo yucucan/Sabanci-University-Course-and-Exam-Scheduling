@@ -1,11 +1,14 @@
-"""Independent feasibility checker for course timetables (C1..C26) and exam plans (E1..E13).
+"""Independent feasibility checker for course timetables (C1..C26), exam plans (E1..E13)
+and their Excel files (X1..X23, see check_export).
 
-Written from MODEL_SPEC.md alone; it shares nothing with the solver. Every broken rule instance is
+Written from MODEL_SPEC.md and EXPORT_FORMAT.md alone; it shares nothing with the solver. Every broken rule instance is
 reported, not only the first. Readings of unclear sentences are listed in NOTES.md.
 
     python -m independent.checker before.json after.json [--settings s.json] [--engine team] [--json]
+        [--courses-xlsx c.xlsx] [--exams-xlsx e.xlsx]
 """
 import argparse
+import io
 import json
 import math
 import sys
@@ -13,6 +16,7 @@ from collections import Counter, defaultdict
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from itertools import combinations
+from types import SimpleNamespace
 
 from ._data import (DAYS, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
                     course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, in_week,
@@ -357,7 +361,10 @@ def _reachable_lecture(out, sem, groups, clash):
 
 
 def _seats(out, sem, groups, clash):
-    """C18: a group's students in one lecture find enough seats in lectures of the other course."""
+    """C18: a group's students in one lecture find enough seats in lectures of the other course.
+
+    Only placed lectures count, except for the question whether a course has one lecture.
+    """
     enrolled = defaultdict(dict)
     for r in course_table(sem.raw, "block_enrollment"):
         block, section = text(r.get("block")), text(r.get("section"))
@@ -365,23 +372,22 @@ def _seats(out, sem, groups, clash):
     for (origin, name), (policy, codes) in groups.items():
         if origin != "block" or policy not in ("", "multi-section choice"):
             continue
-        lectures = _lectures(sem, codes)
-        pairs = [(p, q) for p in lectures for q in lectures if p != q and max(len(lectures[p]), len(lectures[q])) > 1]
+        every = _lectures(sem, codes)
+        lectures = {p: here for p, mine in every.items() if (here := [c for c in mine if c.placed])}
+        pairs = [(p, q) for p in lectures for q in lectures if p != q and max(len(every[p]), len(every[q])) > 1]
         given = enrolled.get(name, {})
-        students = {c: given.get(c.name, 0) for p in lectures for c in lectures[p]}
+        students = {c: given.get(c.name, 0) for mine in lectures.values() for c in mine}
         # rows that fail even when nothing overlaps can never satisfy the rule
-        if not given or any(sum(students[b] for b in lectures[q]) < max(students[a] for a in lectures[p]) for p, q in pairs):
-            total = {p: sum(Fraction(str(c.demand)) for c in lectures[p]) for p in lectures}
+        if not any(c.name in given for c in students) or \
+                any(sum(students[b] for b in lectures[q]) < max(students[a] for a in lectures[p]) for p, q in pairs):
+            total = {p: sum(Fraction(str(c.demand)) for c in mine) for p, mine in lectures.items()}
             size = min(total.values(), default=0)
-            students = {c: math.ceil(size * Fraction(str(c.demand)) / total[p]) if total[p] else 0 for p in lectures for c in lectures[p]}
+            students = {c: math.ceil(size * Fraction(str(c.demand)) / total[p]) if total[p] else 0 for p, mine in lectures.items() for c in mine}
         for p, q in pairs:
-            options = [b for b in lectures[q] if b.placed]
             for a in lectures[p]:
-                if not a.placed or not options:
-                    continue
-                free = sum(students[b] for b in options if frozenset((a, b)) not in clash)
+                free = sum(students[b] for b in lectures[q] if frozenset((a, b)) not in clash)
                 if free < students[a]:
-                    hit = next((b for b in options if frozenset((a, b)) in clash), None)
+                    hit = next((b for b in lectures[q] if frozenset((a, b)) in clash), None)
                     where = clash[frozenset((a, hit))] if hit else (first_meeting(a),)
                     out.add("C18", f"group {name}: {students[a]} students of {a.name} find only {free} seats in lectures of {q} that do not overlap it",
                             (name, a.name, q), *where)
@@ -779,10 +785,238 @@ def _grading(out, sem, e, st):
         out.add("E11", f"{e.name}: {load} papers per assistant and day, at most {most}", (e.name,), e)
 
 
-# ==== exported workbook ===========================================================================
-def check_export(semester, xlsx_path_or_bytes):
-    """TO DO: the export format has not been given yet. Only this function may import openpyxl."""
-    raise NotImplementedError("the export format is not specified yet")
+# ==== exported workbooks (EXPORT_FORMAT.md) =========================================================
+COURSE_SHEETS = {
+    "time_grid": ("day", "slot", "label"), "published_meetings": ("section", "part", "day", "start_slot", "length", "room"),
+    "sections": ("section", "course", "codes", "type", "instructor", "dist_of_hours", "expected_enrollment", "class_req"),
+    "fixed_times": ("section", "part", "day", "start_slot"), "rooms": ("room", "capacity", "equipment"),
+    "common_hours": ("day", "slot"), "instructor_unavailability": ("instructor", "day", "slot")}
+EXAM_SHEETS = {"exams": ("exam", "students", "hours", "teaching_assistants"), "exam_slots": ("date", "weekday", "start"),
+               "exam_rooms": ("room", "capacity"), "model_schedule": ("exam", "date", "start", "rooms", "students")}
+
+
+def check_export(semester, courses=None, exams=None, settings=None, rules=None):
+    """Compare the two downloaded workbooks (path or bytes, either may be None) with the semester, and judge them alone.
+
+    X1 unreadable file, sheet, column or time label
+    Courses, file = semester: X2 classes listed, X3 course, codes, students and staff, X4 meetings listed, X5 their place,
+      X6 locked times, X7 rooms and capacities
+    Courses, file alone: X8 inside the grid, X9 common hours, X10 room twice, X11 lead twice, X12 room size,
+      X13 meetings of one class, X14 lead away, X15 length = part of dist_of_hours
+    Exams, file = semester: X16 exams listed, X17 students and duration, X18 schedule listed, X19 its place and students,
+      X20 rooms and seats
+    Exams, file alone: X21 start of a period, X22 room twice, X23 seats
+    """
+    import openpyxl  # the only use outside the standard library
+    out, sem, st, r = Report(), Semester(semester), Settings(settings), get_rules(semester, rules)
+    for source, wanted, check in ((courses, COURSE_SHEETS, _course_file), (exams, EXAM_SHEETS, _exam_file)):
+        if source is None:
+            continue
+        try:
+            book = openpyxl.load_workbook(io.BytesIO(source) if isinstance(source, (bytes, bytearray)) else source, data_only=True)
+        except Exception as error:  # any broken file is a finding, not a crash
+            out.add("X1", f"cannot read the workbook: {error}")
+            continue
+        sheets = {}
+        for name, columns in wanted.items():
+            lines = list(book[name].iter_rows(values_only=True)) if name in book.sheetnames else []
+            head = [text(c) for c in lines[0]] if lines else []
+            for column in columns if any(head) else ():
+                if column not in head:
+                    out.add("X1", f"sheet {name} has no column {column}", (name, column))
+            if not any(head):
+                out.add("X1", f"sheet {name} is missing or has no first row", (name,))
+            sheets[name] = [dict(zip(head, line)) for line in lines[1:] if any(text(c) for c in line)]
+        check(out, sem, sheets, st, r)
+    return out.in_order()
+
+
+def _same_list(out, rule, what, wanted, found):
+    """Every key of the semester is in the file exactly as often, and nothing else is."""
+    wanted, found = Counter(list(wanted)), Counter(list(found))
+    for k in dict.fromkeys([*wanted, *found]):
+        if wanted[k] != found[k]:
+            names = tuple(map(str, k)) if isinstance(k, tuple) else (k,)
+            word = "is missing" if not found[k] else "is not in the semester" if not wanted[k] else f"is listed {found[k]} time(s), not {wanted[k]}"
+            out.add(rule, f"{what} {' part '.join(names)} {word}", names)
+
+
+def _file_meeting(x, grid, r):
+    """A row of published_meetings or fixed_times; `ok` when its slots exist and follow each other."""
+    day, first, length = weekday(x.get("day")), num(x.get("start_slot"), None), num(x.get("length"), 1)
+    slots = [(day, first + i) for i in range(length)] if isinstance(first, int) and isinstance(length, int) and 0 < length <= 48 else []
+    times = [grid.get(s) for s in slots]
+    ok = bool(times) and None not in times and all(0 <= b[0] - a[1] <= r["max_break_minutes"] for a, b in zip(times, times[1:]))
+    return SimpleNamespace(name=text(x.get("section")), part=num(x.get("part"), None), day=day, day_text=text(x.get("day")), first=first,
+                           length=length, slots=slots, ok=ok, start=grid.get((day, first), (None,))[0], end=times[-1][1] if ok else None,
+                           room=text(x.get("room")))
+
+
+def _file_staff(x):
+    """'lead;assistant' -> ['lead', 'assistant']; the lead may be ''."""
+    return [text(p) for p in text(x.get("instructor")).split(";")]
+
+
+def _course_file(out, sem, sheets, st, r):
+    grid = {}  # (day, slot) -> (start, end)
+    for x in sheets["time_grid"]:
+        times = tuple(minutes(t) for t in text(x.get("label")).split("-"))
+        at = weekday(x.get("day")), num(x.get("slot"), None)
+        if len(times) == 2 and None not in times + at:
+            grid[at] = times
+        else:
+            out.add("X1", f"time_grid: cannot read {text(x.get('day'))} {text(x.get('slot'))} {text(x.get('label'))!r}", ("time_grid",))
+    classes = {c.name: c for c in reversed(sem.classes)}
+    info = {text(x.get("section")): x for x in reversed(sheets["sections"])}
+
+    # -- classes and rooms
+    _same_list(out, "X2", "class", [c.name for c in sem.classes], [text(x.get("section")) for x in sheets["sections"]])
+    for name, x in info.items():
+        c = classes.get(name)
+        if not c:
+            continue
+        lead, people = sem.lead(c), _file_staff(x)
+        for what, wanted, found in (
+                ("course", c.code, text(x.get("course"))), ("students", c.demand, num(x.get("expected_enrollment"))),
+                ("codes", set(c.codes), set(words(x.get("codes"), "/")) | {c.code}),
+                ("lead", key(lead.label) if lead else "", key(people[0])),
+                ("assistants", {key(p.label) for p in sem.assistants(c)}, set(map(key, people[1:])) - {""})):
+            if wanted != found:
+                out.add("X3", f"{name}: {what} is {_plainly(found)} in the file, {_plainly(wanted)} in the semester", (name, what))
+    _room_list(out, "X7", sheets["rooms"], {k: number(v.get("capacity")) for k, v in sem.rooms.items()})
+
+    # -- meetings
+    published = [_file_meeting(x, grid, r) for x in sheets["published_meetings"]]
+    timed = [(c.name, m) for c in sem.classes for m in c.meetings if m.day_text]
+    place = {(n, m.index): m for n, m in reversed(timed)}
+    _same_list(out, "X4", "meeting", [(n, m.index) for n, m in timed], [(m.name, m.part) for m in published])
+    once = {}
+    for m in published:
+        once.setdefault((m.name, m.part), m)  # a second row is X4
+    for k, m in once.items():
+        was = place.get(k)
+        if was and (m.ok and (m.day, m.start, m.end) != (was.day, was.start, was.end) or m.room != was.room):
+            out.add("X5", f"{m.name} part {m.part} is on {_spot(m)} in the file, on {_spot(was)} in the semester", (m.name,), m)
+    locked = [_file_meeting(x, grid, r) for x in sheets["fixed_times"]]
+    fixed = [(n, m.index) for n, m in timed if m.fixed]
+    _same_list(out, "X6", "locked meeting", fixed, [(m.name, m.part) for m in locked])
+    for m in locked:
+        was = place.get((m.name, m.part))
+        if was and was.fixed and (m.day, m.start) != (was.day, was.start):
+            out.add("X6", f"{m.name} part {m.part} is locked on {m.day_text} {clock(m.start) or 'outside the grid'}, in the semester on {was.day_text} {clock(was.start)}",
+                    (m.name,), day=DAYS[m.day] if m.day is not None else m.day_text, start=m.start)
+
+    # -- the file alone
+    capacity = {text(x.get("room")): number(x.get("capacity")) for x in sheets["rooms"]}
+    common = {(weekday(x.get("day")), num(x.get("slot"))) for x in sheets["common_hours"]}
+    away = {(key(x.get("instructor")), weekday(x.get("day")), num(x.get("slot"))) for x in sheets["instructor_unavailability"]}
+    by_day = defaultdict(list)
+    for m in once.values():
+        x, who = info.get(m.name, {}), f"{m.name} part {m.part}"
+        m.cls, m.lead, m.course = classes.get(m.name), _file_staff(x)[0], text(x.get("course"))
+        if m.ok:
+            by_day[m.day].append(m)
+        else:
+            out.add("X8", f"{who}: {m.length} hour(s) from slot {m.first} of {m.day_text} are not in the grid", (m.name,), m)
+        hit = [s for d, s in m.slots if (d, s) in common]
+        if hit:
+            out.add("X9", f"{who} is in a common hour, slot {hit[0]}", (m.name,), m)
+        hit = [s for d, s in m.slots if (key(m.lead), d, s) in away]
+        if hit and m.lead and not st.on("ignoreUnavailability") and _lead_teaches(m, st):
+            out.add("X14", f"{who} is in an hour when {m.lead} is away, slot {hit[0]}", (m.name, m.lead), m)
+        need = Fraction(str(number(x.get("expected_enrollment")))) * (100 + Fraction(str(st.margin))) / 100
+        if m.room and m.room not in capacity:
+            out.add("X12", f"{who}: room {m.room} is not in the file", (m.name,), m)
+        elif m.room and capacity[m.room] < need and not st.on("allowOverflow"):
+            out.add("X12", f"{who} needs {math.ceil(need)} seats, {m.room} has {capacity[m.room]}", (m.name,), m)
+        parts = text(x.get("dist_of_hours")).split("+")
+        if x and not (isinstance(m.part, int) and 0 <= m.part < len(parts) and num(parts[m.part], None) == m.length):
+            out.add("X15", f"{who} has {m.length} hour(s), dist_of_hours is {text(x.get('dist_of_hours')) or 'blank'}", (m.name,), m)
+    for mine in by_day.values():
+        for a, b in combinations(sorted(mine, key=lambda m: m.start), 2):
+            together = a.start < b.end and b.start < a.end
+            if a.name == b.name:
+                if together or not st.on("sameDayParts"):
+                    out.add("X13", f"{a.name}: parts {a.part} and {b.part} {'overlap' if together else 'are on one day'}", (a.name,), a, b)
+                continue
+            # what the file cannot say comes from the semester: calendars, teams, who really teaches
+            if not together or a.cls and b.cls and not common_weeks(a.cls.weeks_on(a.day), b.cls.weeks_on(b.day)):
+                continue
+            if a.room and a.room == b.room:
+                out.add("X10", f"{a.name} and {b.name} are both in {a.room}", (a.name, b.name), a, b)
+            team = a.cls and b.cls and a.course == b.course and \
+                (a.cls.policy == b.cls.policy == "team-taught pool" or st.on("teamLectures") and a.cls.lecture and b.cls.lecture)
+            if a.lead and key(a.lead) == key(b.lead) and not team and _lead_teaches(a, st) and _lead_teaches(b, st):
+                out.add("X11", f"{a.lead} leads {a.name} and {b.name} at once", (a.lead, a.name, b.name), a, b)
+
+
+def _lead_teaches(m, st):
+    return not m.cls or m.cls.policy != "coordinator only" and (m.cls.lecture or not st.on("nonLectureStaff"))
+
+
+def _plainly(x):
+    return (", ".join(sorted(map(str, x))) if isinstance(x, (set, list)) else text(x)) or "blank"
+
+
+def _spot(m):
+    return f"{m.day_text} {clock(m.start) or '?'}-{clock(m.end) or '?'} in {m.room or 'no room'}"
+
+
+def _room_list(out, rule, lines, wanted):
+    _same_list(out, rule, "room", wanted, [text(x.get("room")) for x in lines])
+    for x in lines:
+        code = text(x.get("room"))
+        if code in wanted and num(x.get("capacity")) != wanted[code]:
+            out.add(rule, f"room {code} has {_plainly(x.get('capacity'))} seats in the file, {wanted[code]} in the semester", (code,), rooms=(code,))
+
+
+def _exam_file(out, sem, sheets, st, r):
+    finals, seen = {}, Counter()
+    for e in read_exams(sem):
+        if e.type == "final":
+            seen[e.name] += 1
+            finals[e.name if seen[e.name] == 1 else f"{e.name} / {seen[e.name]}"] = e
+    info = {text(x.get("exam")): x for x in reversed(sheets["exams"])}
+    _same_list(out, "X16", "exam", finals, [text(x.get("exam")) for x in sheets["exams"]])
+    for name, x in info.items():
+        e = finals.get(name)
+        if e and num(x.get("students")) != e.demand:
+            out.add("X17", f"{name} has {_plainly(x.get('students'))} students in the file, {e.demand} in the semester", (name, "students"))
+        if e and abs(number(x.get("hours")) * 60 - number(e.raw.get("duration"))) >= 1:  # hours may be rounded
+            out.add("X17", f"{name} lasts {_plainly(x.get('hours'))} hours in the file, {_plainly(e.raw.get('duration'))} minutes in the semester", (name, "hours"))
+    seats = {text(x.get("room")): number(x.get("capacity")) for x in sheets["exam_rooms"]}
+    _room_list(out, "X20", sheets["exam_rooms"], {k: exam_seats(v) for k, v in sem.rooms.items()})
+    placed = {n: e for n, e in finals.items() if e.placed}
+    if not placed:
+        return  # the schedule holds older, imported rows: nothing to compare or judge
+    schedule = sheets["model_schedule"]
+    _same_list(out, "X18", "scheduled exam", placed, [text(x.get("exam")) for x in schedule])
+    periods = {(day_number(x.get("date")), minutes(x.get("start"))) for x in sheets["exam_slots"]}
+    held = []
+    for name, x in reversed({text(x.get("exam")): x for x in reversed(schedule)}.items()):
+        date, start, rooms = day_number(x.get("date")), minutes(x.get("start")), words(x.get("rooms"))
+        end = None if start is None else start + round(number(info.get(name, {}).get("hours")) * 60)
+        at = dict(day=text(x.get("date"))[:10], start=start, end=end)
+        e = placed.get(name)
+        if e and ((date, start) != (e.date, e.start) or sorted(rooms) != sorted(e.rooms)):
+            out.add("X19", f"{name} is on {at['day']} {clock(start)} in {_plainly(rooms)} in the file, on {e.date_text} {clock(e.start)} in {_plainly(e.rooms)} in the semester",
+                    (name,), rooms=rooms, **at)
+        if e and num(x.get("students")) != e.demand:
+            out.add("X19", f"{name} has {_plainly(x.get('students'))} students in the schedule, {e.demand} in the semester", (name, "students"), rooms=rooms, **at)
+        if None in (date, start) or (date, start) not in periods:
+            out.add("X21", f"{name} does not start at the start of a period", (name,), rooms=rooms, **at)
+        for room in dict.fromkeys(rooms):
+            if room not in seats:
+                out.add("X23", f"{name}: room {room} is not in the file", (name, room), rooms=(room,), **at)
+        total, need = sum(seats.get(x, 0) for x in set(rooms)), number(x.get("students"))
+        if total < need and not st.on("examAllowOverflow"):
+            out.add("X23", f"{name} needs {need} seats, its rooms have {total}", (name,), rooms=rooms, **at)
+        if None not in (date, start):
+            held.append((date, start, end, name, rooms, at["day"]))
+    for a, b in combinations(sorted(held), 2):
+        if a[0] == b[0] and a[1] < b[2] and b[1] < a[2]:
+            for room in sorted(set(a[4]) & set(b[4])):
+                out.add("X22", f"{a[3]} and {b[3]} are both in {room}", (a[3], b[3]), day=a[5], start=max(a[1], b[1]), end=min(a[2], b[2]), rooms=(room,))
 
 
 def main(argv=None):
@@ -792,6 +1026,8 @@ def main(argv=None):
     parser.add_argument("--settings")
     parser.add_argument("--engine", choices=("builtin", "team"), default="builtin")
     parser.add_argument("--only", choices=("courses", "exams"), help="which part was planned; default: both")
+    parser.add_argument("--courses-xlsx", help="also check this download against after.json")
+    parser.add_argument("--exams-xlsx")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
 
@@ -807,6 +1043,8 @@ def main(argv=None):
         found += check_courses(with_table("exams"), after, settings, args.engine)
     if args.only != "courses":
         found += check_exams(with_table("courses"), after, settings)
+    if args.courses_xlsx or args.exams_xlsx:
+        found += check_export(after, args.courses_xlsx, args.exams_xlsx, settings)
     if args.json:
         print(json.dumps([asdict(v) for v in found], indent=1, ensure_ascii=False))
     else:

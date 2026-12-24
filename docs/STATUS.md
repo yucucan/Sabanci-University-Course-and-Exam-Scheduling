@@ -5,7 +5,8 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | Phase | Branch | State |
 | --- | --- | --- |
 | 0 Baseline | `claude/zen-clarke-4mppoj` | done |
-| 1 Independent checker | `claude/zen-clarke-4mppoj-p1` | next |
+| 1 Independent checker | `claude/zen-clarke-4mppoj-p1` | done |
+| 2 Synthetic instances | `claude/zen-clarke-4mppoj-p2` | next |
 
 ## Baseline (commit e3eef54)
 
@@ -17,6 +18,11 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 
 * None in the tests. The 25 instances above need a full licence at the baseline.
 
+## Independent checker
+
+* `independent/` was written by an agent that saw `MODEL_SPEC.md`, `EXPORT_FORMAT.md` and three example files, never the planner or `verification/`. Its readings of unclear rules: [NOTES.md](../independent/NOTES.md).
+* It judges the 472 synthetic instances next to the older checker (`verification/run_synthetic.py`). They first disagreed on one rule, C18 after a class was left out: the specification did not say how to estimate then. It does now.
+
 ## Next step
 
-Phase 1: add `independent/` (checker and evaluator written from `MODEL_SPEC.md` only), its tests and the CI step.
+Phase 2: fictional universities with planted timetables.

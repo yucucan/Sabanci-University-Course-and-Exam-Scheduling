@@ -1,6 +1,6 @@
 # Notes on the independent checker and evaluator
 
-Written from `MODEL_SPEC.md` and the three example files only. Rule numbers are those of the spec.
+Written from `MODEL_SPEC.md`, `EXPORT_FORMAT.md` and the three example files only. Rule numbers are those of the spec.
 
 ## Ambiguities that can change a verdict
 
@@ -14,7 +14,7 @@ Written from `MODEL_SPEC.md` and the three example files only. Rule numbers are 
 | C13 | Real clock minutes per real week: breaks inside a block of slots count (08:40-10:30 = 110), breaks between classes do not, parallel time counts once, biweekly classes in opposite weeks are not added. So `max` = 5 permits six separate 50-minute classes. |
 | C14 | All pairs of a person's non-overlapping meetings on a day, not only neighbours; overlapping ones are C10/C11. `campusBuildingTravel` rows join one room's campus to the other room's building. |
 | C16-C18 | A course belongs to a group when its code, or a code in `codes` of a lecture, is in it. "Single" counts all classes, placed or not. Groups from rules disappear with `hardRulesToSoft`, like the rules. In C17 any placed lecture of the second course counts. C17 follows the text and is checked only with `lectures_single`. |
-| C18 | Both directions: students of each lecture of P against Q, and of Q against P. Rows "can never satisfy the rule" when they fail with nothing overlapping. Estimates are spread over *all* lectures of a course, seats are summed over the *placed* ones; a course with nothing placed is skipped. Not checked with `academicBlocks` "soft". |
+| C18 | Both directions: students of each lecture of P against Q, and of Q against P. As clarified in the spec, rows, the "can never satisfy" test (the rows fail with nothing overlapping) and the estimate use placed lectures only; a course with none leaves the group. Rows that name only left-out lectures count as no rows. Not checked with `academicBlocks` "soft". |
 | C19 | Classes with several meetings: "Same Day" / "Same Time" ask that every meeting of the class with fewer meetings has a partner in the other class (all pairs would be impossible). "Different Day" ignores classes that cannot meet. Unknown rule types are ignored. |
 | C20 | One practice class per course, not one per type. Section names in `elements` stand for that class. |
 | C21, C22 | "Before" allows touching ends. "Finished one meeting" is the lecture's first meeting of the week. A class is a discussion when `activityType` **or** `sourceType` says so (the large example has `activityType` "Recitation" with `sourceType` "discussion"). |
@@ -45,5 +45,17 @@ A `Violation` on two meetings gives their common time, or the break between them
 1. Exam `same_day`: section 4 counts "two exams of one kind", section 6 says the search counts all types. Default is section 4; `same_type_only=False` gives the other.
 2. C18 is symmetric. For P with one lecture p, a lecture of Q with any of the group's students may not overlap p at all, because those students have no second lecture of P. So C18 is far stricter than its summary ("enough seats") suggests, and C17 only follows from it when the group has students in p.
 3. C17 is "implied by C18", but C18 leaves out groups from rules and other policies, so C17 is checked for both engines.
-4. C26 and section 1 say an unplaced class breaks no rule, while section 4 calls placing every class a hard rule. The checker follows the former. Partly placed courses can still fail C18 for lack of placed seats.
+4. C26 and section 1 say an unplaced class breaks no rule, while section 4 calls placing every class a hard rule. The checker follows the former.
 5. C24's first sentence ("on each date ... at least one weekly day must occur") does not match the explanation after the colon, which is what is checked: every meeting occurs at least once.
+
+## Exported workbooks (`check_export`, X1..X23)
+
+* X2-X7 and X16-X20 compare file and semester; X8-X15 and X21-X23 judge the file alone. A fault can break both kinds.
+* Only the exceptions come from the semester: calendars, teams, and classes whose lead does not teach ("Coordinator Only", `nonLectureStaff`).
+* X13 also wants the parts of a class on different days unless `sameDayParts` (C3). X12 uses `capacityMargin`. X9 has no counterpart among C1..C26.
+* A blank room is allowed when the semester has none either.
+* When no final exam has a date, `model_schedule` holds imported rows and is not looked at.
+* Not compared, because the format does not say how they are written or the task did not ask: `type`, `class_req`, `equipment`, `teaching_assistants`,
+  `weekday`, and whether `time_grid`, `common_hours`, `instructor_unavailability` and `exam_slots` are complete. An hour missing from
+  `instructor_unavailability` therefore goes unnoticed here; C12 judges the semester itself.
+* Room codes with a comma cannot be told apart in `model_schedule.rooms`.
