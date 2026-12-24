@@ -1,5 +1,5 @@
 // What the second review of the website found: each of these showed something wrong before.
-import { fireEvent } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeAll, expect, test } from 'vitest';
 import { boot } from '../test/boot.ts';
 import { all, one } from '../test/dom.ts';
@@ -117,4 +117,16 @@ test('what is open goes along with its record when another planner removes one b
   expect(core.data.courses.map((c) => c.code)).toEqual(['C 1']);
   expect(location.hash).toBe('#courses');
   (document.querySelector('#editor') as HTMLDialogElement).close();
+});
+
+test('who asks for a new timetable sees it, although a class was open', async () => {
+  const { timetable, selectedSession } = await import('../timetable/model.ts');
+  const { Timetable } = await import('./Timetable.tsx');
+  await small({ courses: [{ code: 'A 1', sections: [{ name: 'A 1.1', ...at('TUESDAY', '08:40', '09:30') }] }] });
+  render(<Timetable />);
+  act(() => timetable.select('0:Section:0'));
+  expect(selectedSession()?.name).toBe('A 1.1');
+  fireEvent.click(screen.getByRole('button', { name: 'Create timetable' }));
+  expect(selectedSession()).toBeFalsy(); // it would keep the result back
+  cleanup();
 });

@@ -40,6 +40,8 @@ export function Timetable() {
   const s = useSemesters();
   const [creating, setCreating] = useState(location.hash === '#timetable/create');
   const result = s.results.courses;
+  // A class that is open keeps a result back; who asks for a new timetable is done with it.
+  const create = () => { timetable.select(''); setCreating(true); };
   const [showResult, setShowResult] = useShownResult(result?.id, creating || Boolean(selectedSession()));
   const running = s.jobs.find((j) => j.kind === 'courses' && ['queued', 'running'].includes(j.status));
   const m = useModel(() => {
@@ -71,7 +73,7 @@ export function Timetable() {
         <button type="button" className="spare" onClick={() => window.print()}>{T('Print')}</button>
         {result ? <button type="button" className="primary" onClick={() => setShowResult(true)}>{T('Show the result')}</button>
           : running ? <button type="button" onClick={() => void semesters.stopRun(running.id)}>{T('Stop creating')}</button>
-          : <button type="button" className="primary" onClick={() => setCreating(true)}>{T('Create timetable')}</button>}
+          : <button type="button" className="primary" onClick={create}>{T('Create timetable')}</button>}
       </div>
       <h2 className="sr">{m.view === 'person' ? who(m.value) : m.value}</h2>
       {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
