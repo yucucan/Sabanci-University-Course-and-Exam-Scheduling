@@ -3,6 +3,7 @@
     .venv/Scripts/python verification/sweep.py exams --jobs 6            # a few minutes
     .venv/Scripts/python verification/sweep.py courses --jobs 2          # about 2 GB per job
     .venv/Scripts/python verification/sweep.py universities --jobs 4 --threads 1 --seconds 30
+    .venv/Scripts/python verification/sweep.py university-exams --jobs 4 --seconds 60
 
 Every plan is made by the real planner, checked for broken rules, and measured by quality.py, which
 shares no code with the planner. Results go to verification/results/sweep-exams.json and
@@ -166,6 +167,34 @@ def one_university_plan(job):
                 violations=len(checker.check_courses(state, out["candidate"], settings, engine="team")), unplaced=q["unplaced"], terms=q["objective_terms"], seatUse=q["room_fit_percent"])
 
 
+def one_university_exam_plan(job):
+    """The finals and midterms of one invented university, judged and counted by independent/."""
+    from independent import checker, evaluator
+    from run_job import process
+    from universities import term
+
+    source, name, weights, seconds, _ = job
+    who, seed, scale, kind = source.split(":")
+    state, settings = term(who, int(seed), float(scale), kind)[0], dict(seconds=seconds, weights=weights)
+    t = time.monotonic()
+    with contextlib.redirect_stdout(io.StringIO()):
+        after = process(dict(kind="exams", state=deepcopy(state), settings=settings))["candidate"]
+    q = evaluator.evaluate_exams(after)
+    return dict(source=source, name=name, weights=weights, seconds=round(time.monotonic() - t, 1), violations=len(checker.check_exams(state, after, settings)),
+                unplaced=sum(not e.get("date") for e in after["exams"]), terms={k: round(v, 3) for k, v in q["objective_terms"].items() if v is not None})
+
+
+def exam_cases():
+    """The planner's own weights, then each alone at a fifth and at five times."""
+    from semester import EXAM_WEIGHTS
+
+    yield "usual", {}
+    for name, value in EXAM_WEIGHTS.items():
+        if name != "unplaced":
+            yield f"{name} low", {name: value / 5}
+            yield f"{name} high", {name: value * 5}
+
+
 def course_cases():
     """The usual weights, then each weight alone at a fifth and at five times (the Low and High of the Rules page)."""
     yield "usual", {}
@@ -196,7 +225,7 @@ def run(work, jobs, count, out, head):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=("exams", "courses", "universities"))
+    ap.add_argument("what", choices=("exams", "courses", "universities", "university-exams"))
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--seconds", type=int, default=240)
@@ -211,6 +240,9 @@ def main():
         work = [(one_university_plan, (s, n, w, a.seconds, a.threads)) for n, w in course_cases() if not n.startswith("moving") and not n.split()[0] in ("moved", "room_change")
                 and (not a.only or re.search(a.only, n)) for s in a.terms.split(",")]
         return run(work, a.jobs, len(work), out, dict(usual=COURSE_USUAL, seconds=a.seconds))
+    if a.what == "university-exams":
+        work = [(one_university_exam_plan, (s, n, w, a.seconds, 1)) for n, w in exam_cases() if not a.only or re.search(a.only, n) for s in a.terms.split(",")]
+        return run(work, a.jobs, len(work), out, dict(seconds=a.seconds))
     sources = [*filter(None, a.seeds.split(",")), *([os.path.abspath(a.semester)] if a.semester else [])]
     if a.what == "exams":
         grid = [dict(USUAL, **dict(zip(GRID, v))) for v in product(*GRID.values())]
