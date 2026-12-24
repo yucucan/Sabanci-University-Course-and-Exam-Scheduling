@@ -326,10 +326,11 @@ def prepare_data(xl):
     D["at_once"] = dict(site.get("at_once", {}))
     D["stay"], D["hold"] = set(site.get("stay", ())), dict(site.get("hold", {}))
     D["relations"] = [x for x in site.get("relations", ()) if x[1] in known and x[2] in known]
-    # choices: (ad, dersler) - öğrenciler her dersten birer şubeyi (lecture + varsa uygulama) çakışmadan
+    # choices: (ad, dersler ya da şubeler) - öğrenciler her dersten birer şubeyi (lecture + varsa uygulama) çakışmadan
     # alabilmeli; linked: uygulama -> birlikte alınması gereken lecture şubesi
-    D["choices"] = [(b, [c for c in cs if c in set(D["course"].values())]) for b, cs in site.get("choices", ())]
+    D["choices"] = [(b, [c for c in dict.fromkeys(cs) if c in {*D["course"], *D["course"].values()}]) for b, cs in site.get("choices", ())]
     D["linked"] = dict(site.get("linked", {}))
+    D["sort"] = {**D["type"], **site.get("sort", {})}   # üniversitenin kendi uygulama türleri (5e için)
     D["daily_max"], D["clock"] = dict(site.get("daily_max", {})), list(site.get("clock", ()))
     D["single"] = set(site.get("single", ()))
     D["guests"], D["any_size"] = set(site.get("guests", ())), bool(site.get("any_size"))
@@ -546,7 +547,7 @@ class Neighbours:
             for tag in [("i", i) for i in D["instrs"][s]] + [("c", c), ("p", subject[c])]:
                 self.kin.setdefault(tag, []).append(s)
         for name, courses in [*D["blocks"].items(), *D["choices"], *((b, cs) for b, (cs, _) in D["soft_blocks"].items())]:
-            self.kin[("b", name)] = [s for s in D["S"] if D["course"][s] in set(courses)]
+            self.kin[("b", name)] = [s for s in D["S"] if {s, D["course"][s]} & set(courses)]
         self.tags = {}
         for tag, members in self.kin.items():
             if len(members) > 1:
@@ -711,10 +712,11 @@ def block_singles(D, courses, block=None):
 
 
 def choice_members(D, courses, some):
-    """Seçim grubundaki dersler: her biri için lecture şubeleri ve uygulama şubeleri (some içinden)."""
+    """Seçim grubundaki dersler: her biri için lecture şubeleri ve uygulama şubeleri (some içinden).
+    Adı verilen bir şube yalnızca kendisidir."""
     out = []
     for c in dict.fromkeys(courses):
-        here = [s for s in D["S"] if s in some and D["course"][s] == c]
+        here = [s for s in D["S"] if s in some and c in (s, D["course"][s])]
         both = [s for s in here if D["type"][s] == LECTURE], [s for s in here if D["type"][s] != LECTURE]
         if here:
             out.append(both)
@@ -727,7 +729,7 @@ def combination(D, courses, some, hours, budget=20_000):
     for lecs, labs in choice_members(D, courses, some):
         options.append([[a, b] for a in lecs for b in labs if D["linked"].get(b, a) == a] if lecs and labs else [[s] for s in lecs or labs])
     options.sort(key=len)
-    clash = lambda a, b: at_once(D, a, b, hours[a], hours[b])
+    clash = lambda a, b: a != b and at_once(D, a, b, hours[a], hours[b])
     chosen, steps = [], 0
 
     def go(i):
@@ -1224,7 +1226,8 @@ def solve_stage1(D):
         for lecs, labs in members:
             for kind in (lecs, labs):
                 for s in kind:
-                    y[b, s] = m.addVar(vtype=GRB.BINARY, name=("y", (b, s)), group=s)
+                    if (b, s) not in y:
+                        y[b, s] = m.addVar(vtype=GRB.BINARY, name=("y", (b, s)), group=s)
                 for s in kind if LEAVE_OUT else kind[:1]:      # hepsi dışarıdaysa ders gruptan çıkar
                     m.addConstr(gp.quicksum(y[b, q] for q in kind) >= 1 - out[s], name=f"choice[{b},{s}]")
                 for s in kind if LEAVE_OUT else ():
@@ -1236,7 +1239,7 @@ def solve_stage1(D):
             for two in members[i + 1:]:
                 for a in one[0] + one[1]:
                     for r in two[0] + two[1]:
-                        if meet(D, a, r):
+                        if a != r and meet(D, a, r):
                             m.addConstr(y[b, a] + y[b, r] + clash_var(a, r) <= 2, name=f"choice[{b},{a},{r}]")
 
     # (5) Recitation/lab/discussion kendi dersinin HİÇBİR lecture şubesiyle çakışmaz
@@ -1351,7 +1354,7 @@ def solve_stage1(D):
     # e[grup,d,h] >= (o saatteki şube sayısı) - 1 : her FAZLA şube cezalı.
     groups = {}
     for s in S:
-        groups.setdefault((D["course"][s], D["type"][s]), []).append(s)
+        groups.setdefault((D["course"][s], D["sort"][s]), []).append(s)
     for (crs, typ), secs in groups.items():
         if len(secs) < 2:
             continue
@@ -1840,7 +1843,7 @@ def soft_summary(D, df):
 
     alike = {}
     for s_ in slots:
-        alike.setdefault((D["course"][s_], D["type"][s_]), []).append(s_)
+        alike.setdefault((D["course"][s_], D["sort"][s_]), []).append(s_)
     spread_lec = sum(extra(v) for (_, t), v in alike.items() if t == LECTURE)
     spread_oth = sum(extra(v) for (_, t), v in alike.items() if t != LECTURE)
     soft_block = 0

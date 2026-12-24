@@ -201,13 +201,19 @@ def grid_options(state):
     return options
 
 
+def choice_names(rule):
+    """The courses and single classes of a hard "keep one combination free" rule, or an empty list."""
+    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or rule.get("enforcement", "Hard") != "Hard":
+        return []
+    names = list(dict.fromkeys(v.strip() for v in rule["elements"].split(",") if v.strip()))
+    return names if len(names) > 1 else []
+
+
 def group_courses(state, rule):
     """The courses of a hard "keep one combination free" group, or an empty list. The Rules page adds
     groups of this kind; a rule that names single sections is not one."""
-    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or rule.get("enforcement", "Hard") != "Hard":
-        return []
-    names = [v.strip() for v in rule["elements"].split(",") if v.strip()]
-    return names if len(names) > 1 and set(names) <= {c["code"] for c in state["courses"]} else []
+    names = choice_names(rule)
+    return names if set(names) <= {c["code"] for c in state["courses"]} else []
 
 
 def block_rows(state):

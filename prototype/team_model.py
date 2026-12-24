@@ -31,7 +31,8 @@ from semester import (
     context,
     course_run,
     dates_overlap,
-    group_courses,
+    choice_names,
+    practice_type,
     meets_within_term,
     on_one_date,
     parts,
@@ -357,7 +358,7 @@ def build_tables(state, settings):
         if not fitting:
             unplaced[r["name"]] = "No classroom" + (f" of type {need_text[r['name']]}" if need_text[r["name"]] else "")
             continue
-        infos[r["name"]] = info
+        infos[r["name"]] = dict(info, sort=practice_type(r)) if kind == "labs" else info
         source_type = str(r.get("sourceType") or ("lecture" if kind == "sections" else r.get("activityType") or "lab")).lower()
         if source_type not in ("lecture", "recitation", "lab", "discussion"):
             source_type = "lecture" if kind == "sections" else "recitation"
@@ -475,7 +476,8 @@ def build_tables(state, settings):
             for k, p in enumerate(parts(r)) if p.get("day") and p.get("classroom") in {x["code"] for x in usable}
         },
         relations=site_relations(state, infos, rel, native) + linked_elsewhere(infos),
-        choices=[] if relaxed else [(r["name"], group_courses(state, r)) for r in state["standardRules"] if group_courses(state, r)],
+        choices=[] if relaxed else [(r["name"], choice_names(r)) for r in state["standardRules"] if choice_names(r)],
+        sort={info["name"]: info["sort"] for info in infos.values() if "sort" in info},
         linked={r["name"]: r["linkedSection"] for _, kind, r in sections(state) if kind == "labs" and r.get("linkedSection")},
         daily_max={} if rel["ignoreUnavailability"] else {
             t: people[t]["max"] * 60 for t in staff if t in people and people[t].get("max", 24) * 60 < (max(ends.values()) - starts[0] if starts else 0)
