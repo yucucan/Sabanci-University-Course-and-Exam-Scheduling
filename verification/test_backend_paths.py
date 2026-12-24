@@ -92,6 +92,16 @@ class GradingDates(unittest.TestCase):
         self.assertIsNone(ask(final(), MON, TUE, "many"))
         self.assertIn("grading load 25.0 exceeds limit 24", ask(final(minGradingDays=2), MON, None, 24))
         self.assertIsNone(ask(final(taCount="", assistantCount=4), MON, TUE, 25))
+        # Exactly at a limit, and no rule without a number to compare with.
+        self.assertIsNone(ask(final(minGradingDays=1), MON, TUE, None))
+        self.assertIsNone(ask(final(minGradingDays=0), MON, MON, None))
+        self.assertIsNone(ask(final(taCount=0), MON, MON, 1))
+        self.assertIsNone(ask(final(demand=0), MON, MON, 1))
+        self.assertIsNone(ask(final(minGradingDays=0), MON, None, 1))
+
+    def test_a_class_is_held_on_its_first_and_last_day(self):
+        class_ = dict(fromDate=MON, toDate=TUE)
+        self.assertEqual([semester.active_on(class_, d) for d in ("2027-01-03", MON, TUE, "2027-01-06")], [False, True, True, False])
 
 
 class OutOfTime(unittest.TestCase):

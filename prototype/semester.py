@@ -1449,15 +1449,12 @@ def exam_run(state, settings, deadline):
                 need = e["demand"]
                 selected = []
                 while need > 0 and free:
-                    room = min(
-                        free,
-                        key=lambda r: (
-                            bool(pref and r["type"] != pref),
-                            exam_seats(r) < need,
-                            exam_seats(r) if exam_seats(r) >= need else -exam_seats(r),
-                            r["code"],
-                        ),
-                    )
+                    wrong = lambda r: w["wrong_type"] * bool(pref and r["type"] != pref)
+                    alone = [r for r in free if exam_seats(r) >= need]  # one room for the rest, or the largest and go on
+                    if alone:
+                        room = min(alone, key=lambda r: (w["empty_seats"] * exam_seats(r) + wrong(r), exam_seats(r), r["code"]))
+                    else:
+                        room = min(free, key=lambda r: (wrong(r), -exam_seats(r), r["code"]))
                     selected.append(room)
                     free.remove(room)
                     need -= exam_seats(room)

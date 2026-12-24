@@ -79,7 +79,7 @@ Sets: classes *s* ∈ S, meetings (s, k), allowed starts A(s,k) of (day d, slot 
 
 ## 3. Exam plan: hard rules
 
-An exam's **name** is `sourceExam`, else `course`. An exam is placed when it has a `date`. Its rooms are `classroom` and `extraRooms`; its **proctors** are `invigilator` and every `roomDetails[].staff`. Seats of a room: `examCapacity` when it is an integer, else `capacity`. Two exams overlap on one date as meetings do.
+An exam's **name** is `sourceExam`, else `course`. An exam is placed when it has a `date`. Its rooms are `classroom` and `extraRooms`; its **proctors** are `invigilator` and every `roomDetails[].staff`. Seats of a room: `examCapacity` when it is an integer, else `capacity`. When the workbook has a list of exam rooms (`modelInputs.exam.tables.exam_rooms`), the planner chooses only rooms with an `examCapacity` above 0; a plan that already uses another room is not a violation. Two exams overlap on one date as meetings do.
 
 | Id | Rule | Mark |
 | --- | --- | --- |

@@ -1,10 +1,10 @@
-"""Plants one fault at a time in the course model and looks whether the tests notice.
+"""Plants one fault at a time in the course model, the exam planner and the room model and looks whether the tests notice.
 
     python verification/mutate.py [--jobs 3] [--only text] [--out docs/evidence/results/mutations.json]
 
 A fault is made in the source of model/comet_sighted.py (Stage 1 and 2, the room classes, the start and
-the preparation of the data) or prototype/team_model.py (build_tables): a row of the model or a term of the
-objective is left out, a right-hand side, a comparison or a condition is changed. Each runs in a copy of the repository with
+the preparation of the data) prototype/team_model.py (build_tables), prototype/semester.py (the exam planner) or prototype/room_stage.py:
+a row of the model or a term of the objective is left out, a right-hand side, a comparison or a condition is changed. Each runs in a copy of the repository with
 the quick suites, which stop at the first failure. A fault that no test notices is listed as "survived".
 """
 
@@ -23,10 +23,13 @@ from queue import Queue
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-MODEL, TEAM = "model/comet_sighted.py", "prototype/team_model.py"
+MODEL, TEAM, EXAMS, ROOMS = "model/comet_sighted.py", "prototype/team_model.py", "prototype/semester.py", "prototype/room_stage.py"
 PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "clash_var"),
-          TEAM: ("build_tables", "travel_sites", "grid")}
+          TEAM: ("build_tables", "travel_sites", "grid"),
+          EXAMS: ("exam_run", "exam_grading_violation", "beside_classes", "in_exam_run", "lone_lectures", "shared_by_course", "active_on", "confirmed_groups"),
+          ROOMS: ("refine", "exam_items", "course_items")}
 SUITES = ("test_rules", "test_model_input", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+EXAM_SUITES = ("test_backend_paths", "test_rooms", "prototype/test_semester.py", "test_midterms", "test_one_exam", "test_verification", "test_quality")
 # Faults that change nothing a timetable or its score could show; each was looked at by hand.
 SAME_MEANING = {
     "condition reversed: if len(counts) <= 2 * len(exempt)": "chooses between two ways to write the same count (test_formulations.py proves both)",
@@ -78,6 +81,8 @@ def faults(file):
                 yield put(node.test, f"(not ({source(node.test)}))", f"condition reversed: if {' '.join(source(node.test).split())[:100]}")
             elif isinstance(node, ast.AugAssign) and getattr(node.target, "id", "") in ("extra_obj", "c"):
                 yield put(node, "pass", f"objective term left out: {short}")
+            elif isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Load) and getattr(node.value, "id", "") in ("w", "weights") and file in (EXAMS, ROOMS):
+                yield put(node, "0", f"weight taken as 0: {short} (column {node.col_offset})")
             elif isinstance(node, ast.Return) and f.name in ("room_slots", "open_class", "meet", "pairs_together") and node.value is not None and not isinstance(node.value, ast.Constant):
                 yield put(node.value, f"(not ({source(node.value)}))" if f.name in ("open_class", "meet") else "[]" if f.name == "room_slots" else "0", f"{f.name} returns something else")
 
@@ -89,9 +94,10 @@ def try_one(folder, file, line, what, code):
     try:
         with open(path, "w", encoding="utf-8") as f:
             f.write(code)
-        for suite in SUITES:
+        for suite in SUITES if file in (MODEL, TEAM) else EXAM_SUITES:
             try:
-                run = subprocess.run([sys.executable, "-m", "unittest", "-f", suite], cwd=os.path.join(folder, "verification"), capture_output=True,
+                which = ["discover", "-f", "-s", "../prototype", "-p", os.path.basename(suite)] if "/" in suite else ["-f", suite]
+                run = subprocess.run([sys.executable, "-m", "unittest", *which], cwd=os.path.join(folder, "verification"), capture_output=True,
                                      text=True, timeout=180, env=dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1"))
             except subprocess.TimeoutExpired:
                 return dict(file=file, line=line, fault=what, noticedBy=suite, how="does not end", seconds=round(time.monotonic() - t0, 1))
@@ -111,6 +117,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--only", default="")
+    ap.add_argument("--files", default="", help="only these files, with commas between them")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--quick", action="store_true", help="only the four suites that take a few seconds together")
     ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed, and keep its other rows")
@@ -119,7 +126,7 @@ def main():
     global SUITES
     if a.quick:
         SUITES = SUITES[:4]
-    todo = [(file, *x) for file in (MODEL, TEAM) for x in faults(file) if a.only in x[1]]
+    todo = [(file, *x) for file in PLACES if not a.files or file in a.files.split(",") for x in faults(file) if a.only in x[1]]
     kept = []
     if a.again:
         with open(a.again, encoding="utf-8") as f:
