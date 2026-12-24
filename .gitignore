@@ -32,3 +32,4 @@ yarn-error.log*
 /.local-runtime/
 /*.lock.sqlite*
 /local-restored*/
+/verification/results/reproduced/

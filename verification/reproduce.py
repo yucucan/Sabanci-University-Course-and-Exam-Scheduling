@@ -1,6 +1,6 @@
 """Repeats the main results of docs/evidence/ on this computer and says where they differ from the saved ones.
 
-    python verification/reproduce.py            (the main results; about 15 minutes with 4 cores)
+    python verification/reproduce.py            (the main results; about 25 minutes with 4 cores)
     python verification/reproduce.py --long     (also the past terms, baselines, weights and scaling; several hours)
     python verification/reproduce.py --only synthetic,optimum
 
@@ -43,6 +43,12 @@ def optimum(old, new):
     yield "proven optima that differ", 0, len(different), not different
 
 
+def tiny(old, new):
+    count = lambda d: (d["possible"], d["impossible"])
+    yield "semesters with and without a timetable", count(old), count(new), count(old) == count(new)
+    yield "semesters where the planner is wrong", len(old["wrong"]), len(new["wrong"]), not new["wrong"]
+
+
 def past(old, new):
     count = lambda d: (sum(t["placed"] for t in d["terms"]), sum(t["violations"] for t in d["terms"]))
     (a, x), (b, y) = count(old), count(new)
@@ -62,11 +68,12 @@ STEPS = dict(
     universities=("run_universities.py --jobs {jobs}", (EVIDENCE, "universities-open.json"), universities, False),
     heldout=("run_universities.py --held-out --jobs {jobs}", (EVIDENCE, "universities-held-out.json"), universities, False),
     optimum=("same_optimum.py", (EVIDENCE, "optimum-after.json"), optimum, False),
+    small=("small_semesters.py 0 1500 --jobs {jobs}", (EVIDENCE, "small-semesters.json"), tiny, False),
     heldoutfull=("run_universities.py --held-out --seeds 1 --scale 1 --kinds feasible,tight,infeasible --seconds 60 --jobs 2", (EVIDENCE, "universities-held-out-full.json"), universities, True),
     past=("run_past_semesters.py --site --seconds 60 --jobs {jobs} --threads 1", (SAVED, "past-semesters.json"), past, True),
-    baselines=("baselines.py --jobs {jobs}", (SAVED, "baselines.json"), scores, True),
-    exams=("sweep.py university-exams --jobs {jobs} --seconds 60", (SAVED, "sweep-university-exams.json"), scores, True),
-    courses=("sweep.py universities --jobs {jobs} --threads 1 --seconds 30", (SAVED, "sweep-universities.json"), scores, True),
+    baselines=("baselines.py --seconds 60 --jobs {jobs}", (SAVED, "baselines.json"), scores, True),
+    exams=("sweep.py university-exams --jobs {jobs} --seconds 60 --seeds 1", (SAVED, "sweep-university-exams.json"), scores, True),
+    courses=("sweep.py universities --jobs {jobs} --threads 1 --seconds 30 --seeds 1", (SAVED, "sweep-universities.json"), scores, True),
 )
 
 
