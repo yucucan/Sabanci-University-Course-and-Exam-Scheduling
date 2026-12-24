@@ -78,7 +78,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * Ten faults that the review of the backend found are fixed, each with a test that failed before (`test_import.py`, `test_backend_paths.py`, `tests/concurrent.test.ts`).
 * The invented universities have midterms through the term now. The five open ones: [50 of 50 terms](evidence/results/universities-open.json) as they should be. The two held out, nothing tuned for them: [20 of 20](evidence/results/universities-held-out.json) at a third of the size, [6 of 6](evidence/results/universities-held-out-full.json) at full size with 60 seconds.
 * All synthetic instances again: 472 of 472 clean for both checkers ([synthetic.json](../verification/results/synthetic.json)).
-* 600 random exam semesters, before and after: as many exams without a place (433 of 3,882), total cost 438,184 before and 438,181 after; lower in 18 semesters, higher in 5 ([before](evidence/results/exams-before-simplification.json), [after](evidence/results/exams-after-simplification.json), `verification/same_exams.py`).
+* 600 random exam semesters, before and after: as many exams without a place (433 of 3,882), total cost 438,184 before and 438,181 after; lower in 18 semesters, higher in 5 (the two result files were deleted from the tree and stay in commit 476f061: [before](https://github.com/yucucan/Sabanci-University-Course-and-Exam-Scheduling/blob/476f061fb9934c09f15a5d53523ea2edac796a7a/docs/evidence/results/exams-before-simplification.json), [after](https://github.com/yucucan/Sabanci-University-Course-and-Exam-Scheduling/blob/476f061fb9934c09f15a5d53523ea2edac796a7a/docs/evidence/results/exams-after-simplification.json); `verification/same_exams.py`).
 
 ## Tests of the model and backend, second pass
 
