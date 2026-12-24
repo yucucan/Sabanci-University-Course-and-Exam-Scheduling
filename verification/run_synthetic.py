@@ -157,7 +157,7 @@ def judge(job):
             if truth in ("infeasible", "invalid"):
                 note("model-accepts-" + truth, "a timetable was returned")
             cost = objective(tables, got)
-            record["objective"] = cost
+            record["objective"], record["gap"] = cost, out["gap"]
             if out["objective"] is not None and abs(cost - out["objective"]) > 1e-4 + 1e-6 * cost:
                 note("model-objective", f"reported {out['objective']}, recomputed {cost}")
             if inst["family"] in ("optimum", "soft-block"):
