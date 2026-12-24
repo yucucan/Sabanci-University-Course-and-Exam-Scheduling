@@ -1,6 +1,7 @@
 """Size of the Stage 1 model, rule by rule, without solving it.
 
     python verification/model_size.py [--terms 80,320] [--semesters 202401] [--out file]
+    python verification/model_size.py --root /path/to/another/checkout --out before.json
 """
 
 import argparse
@@ -13,7 +14,8 @@ import time
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model"), os.path.join(HERE, "..")]
+ROOT = os.path.abspath(sys.argv[sys.argv.index("--root") + 1]) if "--root" in sys.argv else os.path.join(HERE, "..")
+sys.path[:0] = [HERE, os.path.join(ROOT, "prototype"), os.path.join(ROOT, "model"), ROOT]
 
 import comet_sighted as M  # noqa: E402
 import team_model  # noqa: E402
@@ -75,9 +77,14 @@ def main():
     ap.add_argument("--planted", default="80,320")
     ap.add_argument("--semesters", default="202401")
     ap.add_argument("--leave-out", action="store_true", help="the model that may leave classes out")
+    ap.add_argument("--root", help="the checkout whose model is measured; this one without it")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
     rows, made = {}, about()
+    if a.root:
+        import subprocess
+
+        made["measuredCommit"] = subprocess.run(["git", "-C", a.root, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     listed = lambda text: [v for v in text.split(",") if v]
     for name, what in cases([int(v) for v in listed(a.planted)], listed(a.semesters)):
         if a.leave_out:
