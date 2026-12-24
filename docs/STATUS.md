@@ -10,7 +10,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 3 Gurobi to HiGHS | `claude/zen-clarke-4mppoj-p3` | done |
 | 4 Simplify and generalize | `claude/zen-clarke-4mppoj-p4` | done |
 | 5 Tests of model and backend | `claude/zen-clarke-4mppoj-p5` | first pass done |
-| 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | started |
+| 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | first pass done |
 
 ## Baseline (commit e3eef54)
 
@@ -55,6 +55,11 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * New: `test_metamorphic.py`, `test_rules.py`, `test_model_input.py`, `test_backend_paths.py`, `tests/api-fuzz.test.ts`; how to run them: [verification/README.md](../verification/README.md).
 * Planted faults in the model and its input: 386 of 458 noticed ([mutations.json](evidence/results/mutations.json)). 72 are not. Some of those mean the same (an extra row that changes nothing); most were not looked at one by one yet. Tests added after that run (commit 35a0002) are not in the number.
 * Branch coverage: not measured again after the new tests.
+
+## Tests of the website (first pass)
+
+* New: the whole workflow at Fall 2026 size, judged by the independent checker (`tests/workflow.browser.ts`), failed runs and lost connections (`tests/recovery.browser.ts`), moves by hand with random semesters (`edits.test.ts`). `tests/speed.browser.ts` measures the pages with 1,000+ meetings and 320 exams.
+* An independent review of the website found 16 faults, and one of the backend 12. They are not fixed on this branch.
 
 ## Next step
 
