@@ -61,7 +61,7 @@ const seen = async (page: Page, selector: string) => { await page.locator(select
 const opens = (name: string | RegExp, selector = 'dialog[open]') => async (page: Page) => { await press(name)(page); await seen(page, selector); };
 
 export const SCENES: Scene[] = [
-  ...['overview', 'timetable', 'problems', 'exams', 'exams/list', 'exams/grading', 'courses', 'courses/0', 'classrooms', 'classrooms/use', 'classrooms/0', 'staff', 'staff/0', 'rules', 'rules/together',
+  ...['overview', 'timetable', 'problems', 'exams', 'exams/midterms', 'exams/list', 'exams/grading', 'courses', 'courses/0', 'classrooms', 'classrooms/use', 'classrooms/0', 'staff', 'staff/0', 'rules', 'rules/together',
     'rules/weights',
     ...['look', 'hours', 'buildings', 'departments', 'rooms', 'travel', 'solver', 'backup'].map((v) => 'settings/' + v), 'help', 'history', 'print/room', 'print/person', 'new'].map((route) => ({ name: '#' + route, route })),
   { name: 'semester menu', route: 'overview', open: async (p) => { await p.locator('.r1 button.sem').click(); await seen(p, '.pop'); } },
@@ -79,6 +79,9 @@ export const SCENES: Scene[] = [
   { name: 'new exam', route: 'exams', open: opens('Add exam', '.side') },
   { name: 'exam periods dialog', route: 'exams', open: opens('Exam periods') },
   { name: 'place exams dialog', route: 'exams', open: opens('Place exams') },
+  { name: 'midterm days dialog', route: 'exams/midterms', open: opens('Exam periods') },
+  { name: 'place midterms dialog', route: 'exams/midterms', open: opens('Place exams') },
+  { name: 'midterm panel', route: 'exams/midterms', open: async (p) => { await p.locator('#main tbody tr').first().click(); await seen(p, '.side'); } },
   { name: 'add group dialog', route: 'rules/together', open: opens('Add group') },
   { name: 'add pair dialog', route: 'rules/weights', open: opens('Add pair') },
   { name: 'add course dialog', route: 'courses', open: opens('Add course') },

@@ -19,7 +19,7 @@ from quality import course_quality, exam_quality, exam_score, fairness  # noqa: 
 from run_job import process  # noqa: E402
 from run_synthetic import run_model_alone  # noqa: E402
 from scale import fall_courses, fall_exams, fall_term  # noqa: E402
-from exam_checker import check_exams  # noqa: E402
+from exam_checker import all_exams_fit, check_exams, plan_problems  # noqa: E402
 from feasibility_checker import check_workspace  # noqa: E402
 from sweep import exam_term_of, front, name_proctors  # noqa: E402
 from synthetic import book, MON, TUE, WED, exam, exam_term, period, room, sec, web, workspace  # noqa: E402
@@ -105,6 +105,133 @@ class RoomsAndGrading(unittest.TestCase):
     def test_an_exam_without_a_place_counts_with_its_students(self):
         q = exam_quality(plan(exam("A 1", 33), sit("B 1", MON, "09:00", "R1")))
         self.assertEqual((q["exams"], q["placed"], q["unplaced"], q["unplacedStudents"]), (2, 1, 1, 33))
+
+
+def mid(name, date, start="09:00", *rooms, of=None, **more):
+    return dict(sit(name, date, start, *(rooms or ("R1",)), **more), type="Midterm", course=of or name)
+
+
+JANUARY = [period(f"2027-01-{d:02d}", "08:40", "21:00", kind="Midterm") for d in range(1, 32)]
+
+
+def term(*exams, university=None, **more):
+    state = exam_term(ROOMS, list(exams), JANUARY + PERIODS, **more)
+    state["modelInputs"]["university"] = university or {}
+    return state
+
+
+def lecture(name, course, day="MONDAY", start="08:40", end="09:30", place="R2", staff="T1", **more):
+    return web(sec(name, course, staff=staff), day=day, start=start, end=end, classroom=place, **more)
+
+
+class Midterms(unittest.TestCase):
+    def test_the_weeks_of_the_term_and_students_with_two_midterms_in_one(self):
+        # 4 January 2027 is a Monday, the 10th a Sunday. A and B are on one date: that pair counts twice in weekPairs
+        exams = [mid("A 1", MON), mid("B 1", MON, "14:00"), mid("C 1", "2027-01-10"), mid("D 1", "2027-01-11"), sit("F 1", TUE, "09:00", "R1")]
+        shared = [("A 1", "B 1", 5), ("A 1", "C 1", 7), ("C 1", "D 1", 11), ("A 1", "F 1", 100)]
+        known = dict(s1=["A 1", "B 1", "C 1"], s2=["C 1", "D 1"], s3=["A 1", "F 1"], s4=["A 1", "C 1"])
+        q = exam_quality(term(*exams, shared=shared), known)["midterms"]
+        self.assertEqual(q, dict(placed=4, weeks={MON: 3, "2027-01-11": 1}, most=3, weekPairs=4, sameWeek=12, missedClass=0, studentsWithTwoInAWeek=2))
+        q = exam_quality(term(*exams, shared=shared, university=dict(days=["Sunday", "Monday"])), known)["midterms"]
+        self.assertEqual(q, dict(placed=4, weeks={"2027-01-03": 2, "2027-01-10": 2}, most=2, weekPairs=3, sameWeek=16, missedClass=0, studentsWithTwoInAWeek=2))
+
+    def test_a_pair_on_one_date_counts_twice(self):
+        for dates, load in (((MON, TUE, WED), 3), ((MON, MON, WED), 4), ((MON, MON, MON), 6), ((MON, MON, "2027-01-11"), 2)):
+            q = exam_quality(term(*(mid(f"{c} 1", d, start) for c, d, start in zip("ABC", dates, ("09:00", "12:00", "15:00")))))
+            self.assertEqual(q["midterms"]["weekPairs"], load, dates)
+            self.assertAlmostEqual(exam_score(q) - exam_score(q, dict(week_load=0)), load / 50)
+
+    def missed(self, *sections, start="09:00", rows=(("M 1", "P 1", 40),)):
+        return exam_quality(term(mid("M 1", MON, start), exam("P 1"), sections=sections, shared=rows))["midterms"]["missedClass"]
+
+    def test_students_miss_the_only_lecture_of_another_course(self):
+        self.assertEqual(self.missed(lecture("P-1", "P 1")), 40)
+        self.assertEqual(self.missed(lecture("P-1", "P 1"), start="09:30"), 0)
+        self.assertEqual(self.missed(lecture("P-1", "P 1", day="TUESDAY")), 0)
+        self.assertEqual(self.missed(lecture("P-1", "P 1"), lecture("P-2", "P 1", day="TUESDAY")), 0)
+        self.assertEqual(self.missed(lecture("P-1", "P 1"), sec("P-2", "P 1")), 40)  # the second has no place
+        self.assertEqual(self.missed(web(sec("P-L", "P 1", "lab"), day="MONDAY", start="08:40", end="09:30", classroom="R2")), 0)
+        self.assertEqual(self.missed(lecture("P-1", "P 1"), rows=()), 0)
+
+    def test_a_class_is_only_missed_in_a_week_in_which_it_meets(self):
+        for more, students in ((dict(scheduleType="Biweekly", weekAnchor="2026-12-21"), 40), (dict(scheduleType="Biweekly", weekAnchor="2026-12-28"), 0),
+                               (dict(fromDate="2026-09-28", toDate="2027-01-03"), 0), (dict(fromDate="2026-09-28", toDate=MON), 40)):
+            self.assertEqual(self.missed(lecture("P-1", "P 1", **more)), students, more)
+
+    def test_grading_waits_only_for_finals(self):
+        state = term(mid("M 1", "2027-01-25", gradingLoad=400), sit("F 1", WED, "09:00", "R1", gradingLoad=80))
+        self.assertEqual(exam_quality(state)["gradingDelay"], 4)  # 80 / 40 for two days
+
+    def test_the_score_counts_the_costs_of_midterms(self):
+        state = term(mid("M 1", MON), mid("N 1", WED), exam("P 1"), sections=[lecture("P-1", "P 1")], shared=[("M 1", "P 1", 40), ("M 1", "N 1", 100)])
+        # 100 in one week 0.5, one pair 0.02, 40 miss a class 4, one unplaced 1000, two rooms 2, 60 empty seats 0.6
+        self.assertAlmostEqual(exam_score(exam_quality(state)), 1007.12)
+
+
+class MidtermRules(unittest.TestCase):
+    """exam_checker.py: E9, E14 and E15 of docs/MODEL_SPEC.md."""
+
+    def codes(self, after, before=None, **settings):
+        """What check_exams finds in a run, or without `before` what is wrong with the plan itself."""
+        return sorted([v.code for v in check_exams(before, after, settings)] if before else [c for c, _ in plan_problems(after, settings)])
+
+    def test_a_midterm_keeps_clear_of_classes_whatever_the_setting(self):
+        for avoid in (True, False):
+            clash = lambda e, *s: self.codes(term(e, sections=s, people=dict(T1={})), avoidTeaching=avoid)
+            own, other = lecture("M-1", "M 1"), lecture("P-1", "P 1")
+            self.assertEqual(clash(mid("M 1", MON), own), ["exam-teaching"])
+            self.assertEqual(clash(mid("M 1", MON, "09:30"), own), [])
+            self.assertEqual(clash(mid("M 1", MON), other), [])  # students of another course: a cost
+            self.assertEqual(clash(mid("M 1", MON, "09:00", "R2"), other), ["exam-teaching"])
+            self.assertEqual(clash(mid("M 1", MON, watch=["t1@x.invalid"]), other), ["exam-teaching"])
+            self.assertEqual(clash(mid("M 1", MON, watch=["t1@x.invalid"]), lecture("P-1", "P 1", staffPolicy="Coordinator Only")), ["exam-teaching"])
+            self.assertEqual(clash(mid("M 1", MON), lecture("M-1", "M 1", scheduleType="Biweekly", weekAnchor="2026-12-28")), [])
+            self.assertEqual(clash(sit("M 1", MON, "09:00", "R1"), own), ["exam-teaching"] if avoid else [])
+
+    def test_two_midterms_of_one_course_are_three_weeks_apart(self):
+        pair = lambda date, of="C 1", **more: term(mid("X", MON, of="C 1"), mid("Y", date, of=of), **more)
+        self.assertEqual(self.codes(pair("2027-01-24")), ["exam-midterm-gap"])  # 20 days
+        self.assertEqual(self.codes(pair("2027-01-25")), [])  # 21 days
+        self.assertEqual(self.codes(pair(TUE, of="D 1")), [])
+        self.assertEqual(self.codes(pair("2027-01-24"), relaxations=dict(examSoftConflicts=True)), [])
+        for gap, wrong in ((8, ["exam-midterm-gap"]), (7, [])):
+            self.assertEqual(self.codes(pair("2027-01-11", university=dict(rules=dict(midterm_gap_days=gap)))), wrong)
+        self.assertEqual(self.codes(term(mid("X", MON, of="C 1"), dict(sit("Y", WED, "09:00", "R1"), course="C 1"))), [])  # a midterm and a final
+        # they may overlap as well: that is said too
+        self.assertEqual(self.codes(term(mid("X", MON, of="C 1"), mid("Y", MON, "09:00", "R2", of="C 1"))), ["exam-midterm-gap", "exam-students"])
+        # exams that a run must leave where they are may keep the problem
+        old = pair("2027-01-24")
+        self.assertEqual(self.codes(old, old), [])
+        self.assertEqual(self.codes(old, old, reschedule=True), ["exam-midterm-gap"])
+        self.assertEqual(self.codes(old, old, reschedule=True, examType="Final"), [])
+
+    def test_a_run_for_one_type_leaves_the_other_alone(self):
+        blank = dict(exam("M 1"), type="Midterm", invigilator="")
+        final, moved = sit("F 1", MON, "11:20", "R1"), sit("F 1", TUE, "11:20", "R1")
+        free = dict(reschedule=True, examType="Final")
+        self.assertEqual(self.codes(term(moved, mid("M 1", MON)), term(final, mid("M 1", MON)), **free), [])
+        for now in (mid("M 1", TUE), mid("M 1", MON, "14:00"), mid("M 1", MON, "09:00", "R2"), mid("M 1", MON, "09:00", "R1", "R2"), blank):
+            self.assertEqual(self.codes(term(final, now), term(final, mid("M 1", MON)), **free), ["exam-other-type"])
+            self.assertEqual(self.codes(term(final, now), term(final, mid("M 1", MON)), reschedule=True), [])
+        self.assertEqual(self.codes(term(final, mid("M 1", MON)), term(final, blank), **free), ["exam-other-type"])
+        self.assertEqual(self.codes(term(moved, blank), term(final, blank), reschedule=True, examType="Midterm"), ["exam-other-type"])
+
+    def test_exams_of_the_other_type_need_not_be_reported(self):
+        state = term(exam("F 1"), dict(exam("M 1"), type="Midterm"))
+        wrong = lambda n, **settings: [v.code for v in check_exams(state, state, settings, dict(unplaced=n))]
+        self.assertEqual([wrong(n, examType="Final") for n in (0, 1, 2)], [["metrics"], [], []])
+        self.assertEqual([wrong(n) for n in (1, 2)], [["metrics"], []])
+
+    def test_the_exact_search_knows_the_rules_of_midterms(self):
+        two = term(dict(exam("X"), type="Midterm", course="C 1"), dict(exam("Y"), type="Midterm", course="C 1"))
+        for last, fits in (("2027-01-24", False), ("2027-01-25", True)):
+            two["examWindows"] = [period(d, kind="Midterm") for d in (MON, last)]
+            self.assertEqual(all_exams_fit(two), fits)
+        # no window for the final: a run for midterms does not mind
+        state = term(exam("F 1"), dict(exam("M 1"), type="Midterm"))
+        state["examWindows"] = [period(MON, kind="Midterm")]
+        self.assertFalse(all_exams_fit(state))
+        self.assertTrue(all_exams_fit(state, dict(examType="Midterm")))
 
 
 class Proctors(unittest.TestCase):

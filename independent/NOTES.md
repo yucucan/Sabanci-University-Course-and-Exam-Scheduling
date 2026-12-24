@@ -21,10 +21,13 @@ Written from `MODEL_SPEC.md`, `EXPORT_FORMAT.md` and the three example files onl
 | C23 | `unlockFixedTimes` also cancels `freezeTimes`. |
 | C25, E13 | Placement fields: `day`, `start`, `end`, `classroom`; for exams also `date`, `extraRooms`, `invigilator`, `roomDetails`. Missing, blank, empty and false are equal; 0 is not blank. Added keys are tolerated unless the spec names them. |
 | E2 | A period need only be matched by one of the windows that contain the exam. |
+| E9 | For a Midterm `avoidTeaching` is not looked at. Of a class only the course's own `code` counts as "the same course", not `codes`. |
 | E11 | `taCount` 0 or blank falls back to `assistantCount`. With 0 days left any positive demand is too much. |
 | E12 | Main room and set of extra rooms are compared; proctors may change. Losing the place counts as not keeping it. The setting `keep` is never explained and is ignored. |
+| E14 | Every pair of placed midterms with the same `course` (not `sourceExam`) counts, also a pair on one date and a pair that was already there before the run (E12, E15). Exactly `midterm_gap_days` is allowed. `number` is not looked at, but it may not change (E13). |
+| E15 | Any `examType` other than "Final" and "Midterm" (without regard to case) means both kinds. Rooms are compared as in E12; proctors may change. Without `reschedule` a moved exam of the other type breaks E12 and E15. "Need not be reported" means that both reporting it and leaving it out are fine. The other rules are still checked for exams of the other type. |
 
-`before=None` skips C23, C25, E12, E13; `unplaced=None` skips C26 and the reporting half of E13. The command line cannot
+`before=None` skips C23, C25, E12, E13, E15; `unplaced=None` skips C26 and the reporting half of E13. The command line cannot
 know the reported names, so it never checks those; without `--only` it checks both parts, each against its own placements.
 A `Violation` on two meetings gives their common time, or the break between them (C8, C14).
 
@@ -36,7 +39,15 @@ A `Violation` on two meetings gives their common time, or the break between them
 * `samecode` counts pairs of lectures per slot; `spread` and `soft_block` count classes beyond the first, in the fullest week.
 * `soft_block` follows the text: only "Soft (Weighted)" groups and clash weights, also when `academicBlocks` is "soft".
 * `empty` uses capacity - demand x (1 + margin), not rounded and never negative.
-* An overlap is not a "break under 60 minutes". The first day of an exam type is its first window. Workbook weights for
+* `same_week` and `week_load` use the university's own week, which may begin on a Sunday; whether a biweekly class meets on the
+  date of a midterm (`missed_class`, E9) still goes by weeks from Monday. Overlapping midterms are in one week too.
+* `week_load`: a pair of midterms on one date counts twice, whether or not they overlap; `pairs_in_one_week` is this number.
+* `missed_class` counts a course once for each midterm, also when two of its meetings are held during it. "Any exam of that course"
+  includes finals and exams without a place. A lecture is "placed" as in section 1. With `enrolment` the students are counted by name.
+* `next_day` and `back_to_back` count both kinds of exam, `same_day` pairs of one kind, so a pair of midterms on one day
+  or on two consecutive days of one week costs twice (with `same_week`).
+* `finals_days` is no rule and no cost; the result only shows it beside the real length of the finals.
+* An overlap is not a "break under 60 minutes". The first day of the finals is their first window, without one the first placed final. Workbook weights for
   exams are read from `modelInputs.exam.tables.weights`, since `room` and `empty_seats` mean something else for courses.
 * The large example has a table `common_hours` that the spec does not mention; it is ignored.
 

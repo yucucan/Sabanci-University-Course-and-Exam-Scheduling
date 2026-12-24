@@ -130,6 +130,7 @@ schemas.exams.push(
   { ...f('confirmedGroups', 'field.confirmedStudentOrCohortIds'), optional: true },
   { ...f('taCount', 'field.taCount', 'number'), min: 0, optional: true },
   { ...f('minGradingDays', 'field.minGradingDays', 'number'), min: 0, optional: true },
+  { ...f('number', 'field.midtermNumber', 'number'), min: 1, optional: true },
 );
 schemas.instructors.push({ ...f('accessRoomType', 'field.accessibilityRoomTypeRequest', 'select', 'classroomTypes'), optional: true, emptyLabel: 'field.noPreference' });
 for (const key of ['sections', 'labs'] as const)

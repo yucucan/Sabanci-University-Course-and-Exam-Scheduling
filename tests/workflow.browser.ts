@@ -54,8 +54,7 @@ test('a term of the size of Fall 2026, from its Excel files to the finished ones
     let now = await saved();
     assert.equal(sessions(now).length, sessions(state).length);
     assert.equal(sessions(now).flatMap(meetings).length, sessions(state).flatMap(meetings).length);
-    // The exam file has no place for midterms; the site says so as it writes it.
-    assert.equal(now.exams.length, state.exams.filter((e: Any) => e.type === 'Final').length);
+    for (const type of ['Final', 'Midterm']) assert.equal(now.exams.filter((e: Any) => e.type === type).length, state.exams.filter((e: Any) => e.type === type).length, type);
     step('imported');
 
     // The solver, and what it could not place.

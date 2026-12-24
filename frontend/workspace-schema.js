@@ -213,7 +213,8 @@
       {...f('classroom', 'Assigned classroom', 'select', 'classroomCodes'), optional: true},
       {...f('confirmedGroups', 'Confirmed student or cohort IDs (comma separated)'), optional: true},
       {...f('taCount', 'Teaching assistants (TAs)', 'number'), min: 0, optional: true},
-      {...f('minGradingDays', 'Min grading days', 'number'), min: 0, optional: true}
+      {...f('minGradingDays', 'Min grading days', 'number'), min: 0, optional: true},
+      {...f('number', 'Midterm number', 'number'), min: 1, optional: true}
     ],
     examWindows: [
       f('type', 'Exam type', 'select', ['Midterm', 'Final']),
@@ -560,8 +561,8 @@
           !isObj(u) || !isObj(rules) ||
           ['name', 'campus'].some(key => u[key] !== undefined && (typeof u[key] !== 'string' || !u[key].trim())) ||
           (u.days !== undefined && !Array.isArray(u.days)) || !place.length || place.some((at, i) => at < 0 || (i && at <= place[i - 1])) ||
-          Object.keys(rules).some(key => !['block_minutes', 'max_break_minutes', 'morning_until', 'short_break_minutes', 'exams_per_group_per_day'].includes(key)) ||
-          !whole('block_minutes', 5, 480) || !whole('max_break_minutes', 0, 240) || !whole('short_break_minutes', 0, 1440) || !whole('exams_per_group_per_day', 1, 20) ||
+          Object.keys(rules).some(key => !['block_minutes', 'max_break_minutes', 'morning_until', 'short_break_minutes', 'exams_per_group_per_day', 'finals_days', 'midterm_gap_days'].includes(key)) ||
+          !whole('block_minutes', 5, 480) || !whole('max_break_minutes', 0, 240) || !whole('short_break_minutes', 0, 1440) || !whole('exams_per_group_per_day', 1, 20) || !whole('finals_days', 1, 60) || !whole('midterm_gap_days', 1, 200) ||
           (rules.max_break_minutes ?? 10) >= (rules.block_minutes ?? 60) || (rules.morning_until !== undefined && !validClock(rules.morning_until))
         ) {
           throw new Error('Invalid university settings.');

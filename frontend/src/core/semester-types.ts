@@ -26,6 +26,8 @@ export interface RunSettings {
   /** Placed classes stay; only those without a place or in a conflict are looked at. */
   keep?: 'fill' | 'fix';
   avoidTeaching?: boolean;
+  /** Places only the finals or only the midterms. */
+  examType?: 'Final' | 'Midterm';
   reschedule?: boolean;
   weights?: Record<string, number>;
   relaxations?: Record<string, unknown>;

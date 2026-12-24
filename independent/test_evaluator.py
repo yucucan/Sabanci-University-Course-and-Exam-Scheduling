@@ -2,7 +2,7 @@
 import unittest
 
 from independent.evaluator import course_objective, evaluate_courses, evaluate_exams, exam_objective
-from independent.test_checker import MON, TUE, blocks, cls, course, exam, plan, semester
+from independent.test_checker import MON, SUN_TO_THU, TUE, blocks, cls, course, exam, midterm, plan, semester, term
 
 THU = "2027-01-07"
 
@@ -85,6 +85,97 @@ class Exams(unittest.TestCase):
         self.s["exams"][1]["type"] = "Midterm"  # B: only A-D (20) are now two exams of one kind on one day
         self.assertAlmostEqual(exam_objective(self.s)["terms"]["same_day"], 0.2)
         self.assertAlmostEqual(exam_objective(self.s, same_type_only=False)["terms"]["same_day"], 1.3)
+
+
+class Midterms(unittest.TestCase):
+    def shared(self, *rows, **university):
+        return {"exam": {"tables": {"shared_students": [{"exam_a": a, "exam_b": b, "shared_students": n} for a, b, n in rows]}}, "university": university}
+
+    def test_weeks(self):
+        # Sunday 3 January: S. Monday 4: A and B. Saturday 9: C. Sunday 10: D. F, a final, is no midterm.
+        held = [midterm(n, f"2027-01-{d} {h} R1", of=n) for n, d, h in (("S", "03", "09:00-11:00"), ("A", "04", "09:00-11:00"), ("B", "04", "15:00-17:00"),
+                                                                       ("C", "09", "09:00-11:00"), ("D", "10", "09:00-11:00"))]
+        pairs = [("S", "A", 7), ("A", "B", 20), ("A", "C", 30), ("C", "D", 50), ("A", "D", 100), ("A", "F", 1000)]
+        s = term(*held, modelInputs=self.shared(*pairs))
+        s["exams"].append(exam("F", "2027-01-06 09:00-11:00 R1"))
+        r = evaluate_exams(s)["midterms"]
+        # from Monday: S | A B C D | -> D is the Sunday that ends the week
+        self.assertEqual((r["placed"], r["per_week"], r["pairs_in_one_week"]), (5, {"2026-12-28": 1, "2027-01-04": 4}, 7))  # 6 pairs, A-B on one date twice
+        self.assertEqual(r["same_week"], 20 + 30 + 50 + 100)  # A-B also, though on one day
+        got = exam_objective(s)
+        self.assertAlmostEqual(got["costs"]["same_week"], 1)  # 200 / 100 x 0.5
+        self.assertAlmostEqual(got["costs"]["week_load"], 0.14)  # 7 / 100 x 2
+        self.assertAlmostEqual(got["terms"]["same_day"], 0.2)
+        # from Sunday: S A B C | D
+        s["modelInputs"]["university"]["days"] = SUN_TO_THU
+        r = evaluate_exams(s)["midterms"]
+        self.assertEqual((r["per_week"], r["pairs_in_one_week"], r["same_week"]), ({"2027-01-03": 4, "2027-01-10": 1}, 7, 7 + 20 + 30))
+        # known students: s1 has A, B and C (3 pairs), s2 A and D, s3 A and F
+        r = evaluate_exams(s, {"s1": ["A", "B", "C"], "s2": ["A", "D"], "s3": ["A", "F"]})["midterms"]
+        self.assertEqual(r["same_week"], 3)
+
+    def test_week_load_tells_one_date_from_two(self):
+        # three midterms in one week: 3 pairs on three dates; two of them on one date: 1 + 1 + 2; all on one date: 3 x 2
+        for days, load in (((4, 5, 6), 3), ((4, 4, 6), 4), ((4, 4, 4), 6), ((4, 4, 11), 2), ((4, 11, 18), 0)):
+            s = term(*(midterm(f"M{i}", f"2027-01-{d:02d} {9 + 3 * i:02d}:00-{11 + 3 * i}:00 R1", of=f"M{i}") for i, d in enumerate(days)))
+            self.assertEqual(evaluate_exams(s)["midterms"]["pairs_in_one_week"], load, days)
+            self.assertAlmostEqual(exam_objective(s)["costs"]["week_load"], load / 50, msg=str(days))
+
+    def test_grading_is_for_finals(self):
+        s = term(midterm("M", "2027-01-20 09:00-11:00 R1", gradingLoad=400))
+        s["exams"].append(exam("F", "2027-01-20 12:00-14:00 R1", gradingLoad=80))
+        s["examWindows"].append({"type": "Final", "date": "2027-01-18", "start": "08:00", "end": "20:00"})
+        self.assertAlmostEqual(exam_objective(s)["costs"]["grading"], 1)  # 80 x 2 days / 40 x 0.25; nothing for M
+        self.assertEqual(evaluate_exams(s)["finals"], {"placed": 1, "proposed_days": 10, "days": 1})
+        s["modelInputs"] = {"university": {"rules": {"finals_days": 12}}}
+        self.assertEqual(evaluate_exams(s)["finals"]["proposed_days"], 12)
+
+    def missed(self, *courses, when=f"{MON} 09:00-11:00 R1", rows=(("M", "P 1", 40),), others=()):
+        s = term(midterm("M", when, of="C"), *others, courses=courses, modelInputs=self.shared(*rows))
+        s["exams"] += [exam("P 1")]
+        return evaluate_exams(s)["objective_terms"]["missed_class"] * 100
+
+    def test_missed_class(self):
+        one = cls("P 1-1", "Mon 08:40-09:30 R2")
+        self.assertAlmostEqual(self.missed(course("P 1", one)), 40)
+        s = term(midterm("M", f"{MON} 09:00-11:00 R1"), courses=[course("P 1", one)], modelInputs=self.shared(("M", "P 1", 40)))
+        s["exams"].append(exam("P 1"))
+        self.assertAlmostEqual(exam_objective(s)["costs"]["missed_class"], 4)  # 40 / 100 x 10
+        # touching, another day, a practice class only, the exam's own course, nobody shared
+        self.assertEqual(self.missed(course("P 1", one), when=f"{MON} 09:30-11:30 R1"), 0)
+        self.assertEqual(self.missed(course("P 1", one), when=f"{TUE} 09:00-11:00 R1"), 0)
+        self.assertEqual(self.missed(course("P 1", labs=[one])), 0)
+        self.assertEqual(self.missed(course("C", cls("C-1", "Mon 08:40-09:30 R2")), rows=[("M", "C final", 9)], others=[midterm("C final")]), 0)
+        self.assertEqual(self.missed(course("P 1", one), rows=[]), 0)
+        # two lectures: the students can be in the other one; but one without a place is none
+        self.assertEqual(self.missed(course("P 1", one, cls("P 1-2", "Tue 08:40-09:30 R2"))), 0)
+        self.assertAlmostEqual(self.missed(course("P 1", one, cls("P 1-2", ""))), 40)
+
+    def test_missed_class_dates_and_weeks(self):
+        for fields, wanted in ((dict(scheduleType="Biweekly", weekAnchor="2026-12-21"), 40), (dict(scheduleType="Biweekly", weekAnchor="2026-12-28"), 0),
+                               (dict(toDate="2027-01-03"), 0), (dict(toDate=MON), 40), (dict(fromDate=TUE), 0)):
+            self.assertAlmostEqual(self.missed(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R2", **fields))), wanted, msg=str(fields))
+
+    def test_missed_class_counts_a_course_once(self):
+        # two meetings of one lecture during the exam; the most that an exam of P shares: 40, 25 -> 40. Q adds 5
+        p, q = course("P 1", cls("P 1-1", "Mon 08:40-09:30 R2", "Ann A", "Mon 10:40-11:30 R2")), course("Q", cls("Q-1", "Mon 09:40-10:30 R3"))
+        rows = [("M", "P 1", 40), ("P 1 mid", "M", 25), ("M", "Q", 5)]
+        others = [midterm("P 1 mid", of="P 1"), midterm("Q", of="Q")]
+        self.assertAlmostEqual(self.missed(p, q, rows=rows, others=others), 45)
+        # a final during a class costs nothing here
+        s = plan(exam("M", f"{MON} 09:00-11:00 R1"), exam("P 1"), courses=[p], modelInputs=self.shared(*rows))
+        self.assertEqual(evaluate_exams(s)["midterms"], {"placed": 0, "per_week": {}, "pairs_in_one_week": 0, "same_week": 0, "missed_class": 0})
+        # known students: two of the three that take P 1 also have M
+        s = term(midterm("M", f"{MON} 09:00-11:00 R1"), midterm("P 1", of="P 1"), courses=[p])
+        self.assertEqual(evaluate_exams(s, {"s1": ["M", "P 1"], "s2": ["P 1", "M"], "s3": ["P 1"]})["midterms"]["missed_class"], 2)
+
+    def test_weights(self):
+        s = term(midterm("A", f"{MON} 09:00-11:00 R1", of="A"), midterm("B", f"{TUE} 09:00-11:00 R1", of="B"), modelInputs=self.shared(("A", "B", 100)))
+        got = exam_objective(s, {"same_week": 4, "week_load": 100})
+        self.assertAlmostEqual(got["costs"]["same_week"], 4)
+        self.assertAlmostEqual(got["costs"]["week_load"], 1)
+        # next day 1 + same week 0.5 + week load 0.02 + 2 rooms + 40 empty seats 0.4
+        self.assertAlmostEqual(exam_objective(s)["total"], 3.92)
 
 
 class Courses(unittest.TestCase):

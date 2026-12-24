@@ -21,6 +21,8 @@ RULES = dict(  # name -> (usual value, lowest, highest); None: a clock time
     morning_until=("12:40", None, None),  # a recitation or lab that starts earlier costs `morning_rec`
     short_break_minutes=(60, 0, 1440),  # two exams of a student with a shorter break are "back to back"
     exams_per_group_per_day=(2, 1, 20),
+    finals_days=(10, 1, 60),  # length of the finals period that the site proposes
+    midterm_gap_days=(21, 1, 200),  # fewest days between two midterms of one course
 )
 
 
@@ -141,11 +143,13 @@ def university(state=None):
         morning=_minutes(rules["morning_until"]),
         short_break=rules["short_break_minutes"],
         exams_per_day=rules["exams_per_group_per_day"],
+        midterm_gap=rules["midterm_gap_days"],
         weights=usual.get("weights", {}),
     )
     first = DAYS.index(days[0])
     order = {d.upper(): (i - first) % 7 for i, d in enumerate(DAYS)}
     u.order = order.__getitem__  # place of a day in this university's week
+    u.week = lambda ordinal: (ordinal - 1 - first) // 7  # number of the week of a date (date.toordinal)
     u.length = lambda minutes: max(1, round((minutes + u.pause) / u.block))  # teaching blocks in so many minutes
     return u
 

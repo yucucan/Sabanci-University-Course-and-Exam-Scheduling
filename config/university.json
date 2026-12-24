@@ -15,7 +15,9 @@
     "max_break_minutes": 10,
     "morning_until": "12:40",
     "short_break_minutes": 60,
-    "exams_per_group_per_day": 2
+    "exams_per_group_per_day": 2,
+    "finals_days": 10,
+    "midterm_gap_days": 21
   },
   "weights": {
     "courses": {},

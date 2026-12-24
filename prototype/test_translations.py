@@ -58,6 +58,7 @@ NOT_MESSAGES = {
     # Read in the team model's own (Turkish) error, and the names of a section's internal flag.
     "zaman sınırında",
     "single section",
+    "date start end",
     # Units of a certified bound, which the page does not show.
     "disjoint two-block windows",
     "weekly teaching slots",
