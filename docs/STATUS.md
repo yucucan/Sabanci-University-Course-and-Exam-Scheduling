@@ -9,8 +9,8 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 2 Synthetic instances | `claude/zen-clarke-4mppoj-p2` | done |
 | 3 Gurobi to HiGHS | `claude/zen-clarke-4mppoj-p3` | done |
 | 4 Simplify and generalize | `claude/zen-clarke-4mppoj-p4` | done |
-| 5 Tests of model and backend | `claude/zen-clarke-4mppoj-p5` | started |
-| 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | started |
+| 5 Tests of model and backend | `claude/zen-clarke-4mppoj-p5` | first pass done |
+| 6 Tests of the website | `claude/zen-clarke-4mppoj-p6` | first pass done |
 
 ## Baseline (commit e3eef54)
 
@@ -50,6 +50,17 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * All 83 past terms with HiGHS: no broken rule, 43,530 of 45,890 classes placed, four fewer than with Gurobi ([PAST_TERMS_CHECK.md](PAST_TERMS_CHECK.md)).
 * Found on the way, each with a test: travel time between campuses was checked but not planned; a rule for labs was applied to discussions; a backup with impossible university numbers was accepted.
 
+## Tests of the model and backend (first pass)
+
+* New: `test_metamorphic.py`, `test_rules.py`, `test_model_input.py`, `test_backend_paths.py`, `tests/api-fuzz.test.ts`; how to run them: [verification/README.md](../verification/README.md).
+* Planted faults in the model and its input: 386 of 458 noticed ([mutations.json](evidence/results/mutations.json)). 72 are not. Some of those mean the same (an extra row that changes nothing); most were not looked at one by one yet. Tests added after that run (commit 35a0002) are not in the number.
+* Branch coverage: not measured again after the new tests.
+
+## Tests of the website (first pass)
+
+* New: the whole workflow at Fall 2026 size, judged by the independent checker (`tests/workflow.browser.ts`), failed runs and lost connections (`tests/recovery.browser.ts`), moves by hand with random semesters (`edits.test.ts`). `tests/speed.browser.ts` measures the pages with 1,000+ meetings and 320 exams.
+* An independent review of the website found 16 faults, and one of the backend 12. They are not fixed on this branch.
+
 ## Next step
 
-Phase 5: `verification/mutate.py` (219 planted faults), branch coverage, then the worker tests on `-p5` get their pull request. Phase 6 has its first tests on `-p6`.
+The owner asked to start again from Phase 4 once the exam planner is finished: see the branch `claude/zen-clarke-4mppoj-exams`. The fault and coverage runs are repeated there.
