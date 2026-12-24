@@ -17,7 +17,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 | 6 again | `claude/zen-clarke-4mppoj-r6` | done |
 | 7 Quality and performance | `claude/zen-clarke-4mppoj-r7` | done, measured again on r9 |
 | 8 Review | `claude/zen-clarke-4mppoj-r8` | three passes, nothing blocking left |
-| 9 Evidence | `claude/zen-clarke-4mppoj-r9` | results in; planted faults and coverage running |
+| 9 Evidence | `claude/zen-clarke-4mppoj-r9` | done |
 
 The pull requests 18 to 29 were merged into each other's branches, not into `main`, which has only #17 and still runs on Gurobi. Pull request 30 (`claude/zen-clarke-4mppoj-r9`) brings everything to `main`.
 
@@ -62,8 +62,7 @@ The pull requests 18 to 29 were merged into each other's branches, not into `mai
 ## Tests of the model and backend (first pass)
 
 * New: `test_metamorphic.py`, `test_rules.py`, `test_model_input.py`, `test_backend_paths.py`, `tests/api-fuzz.test.ts`; how to run them: [verification/README.md](../verification/README.md).
-* Planted faults in the model and its input: 386 of 458 noticed ([mutations.json](evidence/results/mutations.json)). 72 are not. Some of those mean the same (an extra row that changes nothing); most were not looked at one by one yet. Tests added after that run (commit 35a0002) are not in the number.
-* Branch coverage: not measured again after the new tests.
+* Planted faults in the model and its input: 386 of 458 noticed at that time; the final numbers are in the evidence below.
 
 ## Tests of the website (first pass)
 
@@ -87,11 +86,10 @@ The pull requests 18 to 29 were merged into each other's branches, not into `mai
 
 ## Tests of the model and backend, second pass
 
-* Planted faults of the exam planner and the room model: 207 of 241 noticed; the other 34 change nothing that a plan or its score could show, each with its reason ([mutations-exams.json](evidence/results/mutations-exams.json)).
-* Planted faults of the course model and its input: the first run is still the one in `mutations.json`. The review of Phase 8 changes this model, so the run after the new tests is made there.
+* Planted faults of the course model, its input, the exam planner and the room model: 691 of 762 noticed; the other 71 change nothing that a plan or its score could show, each with its reason ([mutations.json](evidence/results/mutations.json)). Two real faults were found on the way and fixed.
 * `verification/test_gate.py`: the site's last check of a plan agrees with the independent checker on 400 randomly damaged plans of the open universities in every test run, and on 3,000 when this was written (`GATE_SEEDS=0-299`).
 * The independent checker judges the midterm sheets of a download (X24 to X33). The older checker had four gaps, which are closed.
-* Found on the way: one open question about "Same Day" rules (D23) and one clarified sentence (D24). Branch coverage is measured with the final model too.
+* Found on the way: one open question about "Same Day" rules (D23) and one clarified sentence (D24). Branch coverage of the final code: [evidence](evidence/README.md).
 
 ## Tests of the website, second pass
 
@@ -118,4 +116,6 @@ Known and left: merged cells of a workbook are reported only through the classes
 
 ## Next step
 
-All results are in `docs/evidence/README.md` except three, which are being made: the planted faults of the course model, branch coverage, and the past terms once more with the independent checker as a second judge (until now the older checker judged them). Then all suites and the browser tests, and pull request 30 is ready to merge.
+The work plan is done. All results are in [docs/evidence/README.md](evidence/README.md), and pull request 30 waits for the owner to merge it. Then the decisions marked open in [DECISIONS.md](DECISIONS.md).
+
+The branches in the table above, the three `claude/project-thread-*` branches and `solver-verification-and-fixes` are deleted: all their commits are in `claude/zen-clarke-4mppoj-r9`. GitHub can restore each from the page of its pull request.

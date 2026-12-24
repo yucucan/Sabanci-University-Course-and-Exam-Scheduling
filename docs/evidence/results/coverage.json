@@ -1,0 +1,125 @@
+{
+ "commit": "cb65ea60ba7b154f61bbc73f2e283a3e662feb98",
+ "date": "2026-12-24",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "suites": "every verification/test_*.py except test_universities, and prototype/; coverage run --branch",
+ "files": {
+  "model/comet_sighted.py": {
+   "statements": 1423,
+   "missing": 37,
+   "branches": 918,
+   "percent": 97.2
+  },
+  "model/highs_mip.py": {
+   "statements": 366,
+   "missing": 7,
+   "branches": 80,
+   "percent": 97.3
+  },
+  "model/real_rooms.py": {
+   "statements": 48,
+   "missing": 3,
+   "branches": 20,
+   "percent": 91.2
+  },
+  "prototype/benchmark_past_semesters.py": {
+   "statements": 106,
+   "missing": 106,
+   "branches": 34,
+   "percent": 0.0
+  },
+  "prototype/check_merge.py": {
+   "statements": 32,
+   "missing": 2,
+   "branches": 6,
+   "percent": 92.1
+  },
+  "prototype/enrich_classroom_capacities.py": {
+   "statements": 283,
+   "missing": 283,
+   "branches": 164,
+   "percent": 0.0
+  },
+  "prototype/keep_places.py": {
+   "statements": 113,
+   "missing": 4,
+   "branches": 54,
+   "percent": 95.8
+  },
+  "prototype/rebuild_past_semesters.py": {
+   "statements": 27,
+   "missing": 27,
+   "branches": 10,
+   "percent": 0.0
+  },
+  "prototype/relaxations.py": {
+   "statements": 54,
+   "missing": 13,
+   "branches": 30,
+   "percent": 71.4
+  },
+  "prototype/room_stage.py": {
+   "statements": 161,
+   "missing": 3,
+   "branches": 78,
+   "percent": 97.5
+  },
+  "prototype/run_job.py": {
+   "statements": 116,
+   "missing": 11,
+   "branches": 30,
+   "percent": 90.4
+  },
+  "prototype/scenario_report.py": {
+   "statements": 203,
+   "missing": 1,
+   "branches": 86,
+   "percent": 98.3
+  },
+  "prototype/scrape_bannerweb.py": {
+   "statements": 585,
+   "missing": 174,
+   "branches": 246,
+   "percent": 70.2
+  },
+  "prototype/semester.py": {
+   "statements": 1045,
+   "missing": 35,
+   "branches": 582,
+   "percent": 95.9
+  },
+  "prototype/semester_check.py": {
+   "statements": 279,
+   "missing": 3,
+   "branches": 180,
+   "percent": 98.3
+  },
+  "prototype/solver_status.py": {
+   "statements": 15,
+   "missing": 1,
+   "branches": 2,
+   "percent": 88.2
+  },
+  "prototype/team_model.py": {
+   "statements": 729,
+   "missing": 17,
+   "branches": 352,
+   "percent": 97.0
+  },
+  "prototype/university.py": {
+   "statements": 127,
+   "missing": 7,
+   "branches": 48,
+   "percent": 94.3
+  },
+  "prototype/workbooks.py": {
+   "statements": 600,
+   "missing": 20,
+   "branches": 314,
+   "percent": 96.0
+  }
+ },
+ "percent": 87.7
+}

@@ -43,8 +43,8 @@ Made with the final code. The comparisons under "Quality", the weights and the s
 | All 83 past terms of Sabancı, 60 s | no rule broken for any of three checkers; 43,534 of 45,890 classes placed, 98.2% without the three online terms | [past-semesters.json](../../verification/results/past-semesters.json), [per term](../PAST_TERMS_CHECK.md) |
 | Against what Gurobi had left in the repository | 140 instances proved and equal, none different, 19 not proved by HiGHS | [highs-vs-gurobi.json](results/highs-vs-gurobi.json) |
 | 99 valid plans damaged in one way each | the independent checker names all 99 | `independent/test_planted.py` |
-| Faults planted in the code | course model: *being measured*; exam planner and rooms: 207 of 241 noticed before the last fixes, the other 34 change nothing that a plan could show | [mutations.json](results/mutations.json), [mutations-exams.json](results/mutations-exams.json) |
-| Branch coverage of `model/` and `prototype/` | *being measured* | |
+| 762 faults planted in the course model, its input, the exam planner and the room model | the tests notice 691; the other 71 change nothing that a plan or its score could show, each with its reason in `verification/mutate.py` | [mutations.json](results/mutations.json) |
+| Branch coverage of `model/` and `prototype/` | 96% without the four scripts that collect old data (three of them have no tests), 88% with them | [coverage.json](results/coverage.json) |
 
 The website is tested in a real browser: the whole way from an empty semester to the download at Fall 2026 size, failed runs and lost connections, every page with 1,000 meetings ([website-speed.json](results/website-speed.json)), and the files that five universities download (`tests/*.browser.ts`).
 
