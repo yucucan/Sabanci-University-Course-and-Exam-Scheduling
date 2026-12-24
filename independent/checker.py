@@ -18,7 +18,7 @@ from fractions import Fraction
 from itertools import combinations, zip_longest
 from types import SimpleNamespace
 
-from ._data import (DAYS, FOREVER, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
+from ._data import (DAYS, FOREVER, Class_, Exam, Semester, Settings, candidate_weeks, classes_overlap, clock, common_weeks,
                     course_table, day_number, dig, exam_seats, exams_overlap, first_meeting, get_rules, held_on, in_week, is_hard,
                     key, minutes, num, number, overlap, peak, read_exams, rows, share_dates, shared_students, starts_too_early,
                     text, weekday, words)
@@ -93,7 +93,8 @@ def check_courses(before, after, settings=None, engine="builtin", unplaced=None,
     _order_rules(out, sem, placed)
     if old:
         _fixed_times(out, sem, old_class, st)
-        _untouched(out, "C25", before, after, ("sections", "labs"), {"day", "start", "end", "classroom"}, set(), lambda row: _input_length(old, row, num_rules))
+        _untouched(out, "C25", before, after, ("sections", "labs"), {"day", "start", "end", "classroom"}, set(),
+                   lambda course, row: _input_meetings(old, Class_(course, row, "", ()), num_rules))
     if unplaced is not None:
         _reported(out, "C26", "class", [c.name for c in sem.classes], [c.name for c in sem.classes if not c.placed], unplaced)
     return out.in_order()
@@ -111,10 +112,14 @@ def _blocks(sem, m, r):
     return max(1, math.floor(Fraction(m.end - m.start + r["max_break_minutes"]) / Fraction(r["block_minutes"]) + Fraction(1, 2)))
 
 
-def _input_length(sem, row, r):
-    """The number of blocks that C2 derives from a meeting's row without `blocks`, else None."""
-    day, start, end = weekday(row.get("day")), minutes(row.get("start")), minutes(row.get("end"))
-    return _blocks(sem, SimpleNamespace(day=day, start=start, end=end, blocks=None, ok=None not in (day, start, end) and start < end), r)
+def _input_meetings(sem, c, r):
+    """(lengths, alone) of a class of the input: the number of blocks of each meeting, from the meeting itself, else from
+    its place in the pattern, else 1. alone: the class is described by its pattern alone, which then gives every meeting (C25)."""
+    pattern = text(c.raw.get("pattern")) or text(c.course.get("patterns")).split(",")[0]
+    parts = [n for n in (num(p, None) for p in pattern.split("+")) if isinstance(n, int) and n > 0] or [1]
+    if len(c.meetings) == 1 and not c.meetings[0].day_text and text(c.raw.get("blocks")) == "":
+        return parts, True
+    return [_blocks(sem, m, r) or (parts[m.index] if m.index < len(parts) else 1) for m in c.meetings], False
 
 
 def _places(out, sem, old, placed, old_class, st, r):
@@ -131,6 +136,10 @@ def _places(out, sem, old, placed, old_class, st, r):
         kind = key(c.course.get("classRequirements"))
         raw_demand = num(c.raw.get("demand"))
         need = Fraction(str(c.demand)) * (100 + Fraction(str(st.margin))) / 100
+        earlier = old_class.get(c.uid)
+        lengths, alone = _input_meetings(old, earlier, r) if earlier else ((), False)
+        if alone and len(c.meetings) < len(lengths):
+            out.add("C1", f"{c.name} has {len(c.meetings)} of the {len(lengths)} meetings of its pattern", (c.name,))
         for m in c.meetings:
             room, who = sem.rooms.get(m.room), f"{c.name} meeting {m.index + 1}"
             missing = [w for w, bad in (("day", m.day is None), ("start", m.start is None), ("end", m.end is None)) if bad]
@@ -141,9 +150,7 @@ def _places(out, sem, old, placed, old_class, st, r):
             if missing:
                 out.add("C1", f"{who} has no {', no '.join(missing)}", (c.name,), m)
             if m.ok:
-                earlier = old_class.get(c.uid)
-                source = earlier.meetings[m.index] if earlier and m.index < len(earlier.meetings) else m
-                n = _blocks(old if source is not m else sem, source, r) or _blocks(sem, m, r)
+                n = lengths[m.index] if m.index < len(lengths) else _blocks(sem, m, r)
                 if not sem.is_interval(m.day, m.start, m.end, n, r["max_break_minutes"]):
                     out.add("C2", f"{who} does not fill {n} successive teaching slot(s)", (c.name,), m)
                 if m.weeks[2] is None and m.weeks[0] > m.weeks[1] or not common_weeks(m.weeks, m.weeks):
@@ -555,35 +562,45 @@ def _plain(x):
 
 def _untouched(out, rule, before, after, placed_tables, class_fields, exam_fields, length=None):
     """Report every changed, removed or added value apart from the placement fields.
-    length: for the row of a meeting in the input, the number that may be filled in where `blocks` is blank (C25)."""
+    length: for the rows of a course and its class in the input, what _input_meetings gives: the numbers that may be
+    filled in where `blocks` is blank, and whether the meetings may be written out (C25)."""
+    course = {}
+
     def add(path, message):
         out.add(rule, f"{' / '.join(path)}: {message}", path)
 
     def free(table):  # fields the run may write
         return class_fields if table in placed_tables or table == "additionalMeetings" else exam_fields if table == "exams" else set()
 
-    def value(old, new, path, table):
+    def value(old, new, path, table, blocks=None):  # blocks: the length of this meeting in the input
         old, new = _plain(old), _plain(new)
         if old == new:
             return
         if isinstance(old, dict) and isinstance(new, dict):
-            record(old, new, path, table)
+            record(old, new, path, table, blocks)
         elif isinstance(old or new, list) and isinstance(old or [], list) and isinstance(new or [], list):
             table_rows(old or [], new or [], path, table)
         else:
             add(path, f"was {_short(old)}, is {_short(new)}")
 
-    def record(old, new, path, table):
+    def record(old, new, path, table, blocks=None):
+        nonlocal course
+        if table == "courses":
+            course = old
+        lengths, alone = length(course, old) if length and table in ("sections", "labs") else ((), False)
+        blocks = lengths[0] if lengths else blocks
         # keys the run adds are tolerated unless the spec gives them a meaning
         for k in dict.fromkeys([*old, *SPEC_FIELDS.get(table, ())]):
             if k == "additionalMeetings" and k not in free(table):
                 a, b = (x.get(k) if isinstance(x.get(k), list) else [] for x in (old, new))
-                if len(a) != len(b):
-                    add(path, f"had {len(a) + 1} meeting(s), has {len(b) + 1}")
+                if alone and len(b) + 1 == len(lengths):
+                    a = [{}] * len(b)  # written out
+                elif len(a) != len(b) or alone and text(new.get("blocks")) != "":
+                    add(path, f"had {len(lengths) if alone else len(a) + 1} meeting(s), has {len(b) + 1}")
                 for i, (x, y) in enumerate(zip(a, b)):
-                    value(x, y, path + (f"meeting {i + 2}",), k)
-            elif k == "blocks" and length and table in ("sections", "labs", "additionalMeetings") and text(old.get(k)) == "" \
-                    and num(new.get(k), None) is not None and num(new.get(k), None) == length(old):
+                    written = alone and isinstance(y, dict)
+                    (record if written else value)(x, y, path + (f"meeting {i + 2}",), k, lengths[i + 1] if i + 1 < len(lengths) else None)
+            elif k == "blocks" and blocks is not None and text(old.get(k)) == "" and num(new.get(k), None) == blocks:
                 continue
             elif k not in free(table):
                 value(old.get(k), new.get(k), path + (str(k),), k)

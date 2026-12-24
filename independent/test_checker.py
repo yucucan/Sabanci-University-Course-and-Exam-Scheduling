@@ -714,11 +714,74 @@ class CourseRules(Case):
         off = "Mon 08:00-09:50 R1"
         self.none(filled(off, "", 2, to=two))
         self.one(filled(off, "", 1, to=two), "C25")
-        # neither times nor a length: nothing can be derived, so nothing may be filled in
-        self.one(filled("", "", 2, to=two), "C25")
-        self.none(filled("", "", "", to=two))
+        # neither times nor a length nor a pattern: 1
+        one = "Mon 08:40-09:30 R1"
+        self.none(filled("", "", 1, to=one))
+        self.none(filled("", "", "", to=one))
+        self.one(filled("", "", 2, to=one), "C25")
+        self.one(filled("", "", "", to=two), "C2")
         # a run for exams adds no lengths
         self.one(filled(two, "", 2, check=check_exams), "E13")
+
+    def test_C25_length_from_pattern(self):
+        """Without times the number at the meeting's place in the pattern counts; times go first."""
+        def filled(new, when="", to="", old="", **fields):
+            def make(at, n):
+                return semester(course("P 1", {**cls("P 1-1", "Fri 08:40-09:30 R1"), "pattern": "1+2+1", **fields,
+                                               "additionalMeetings": [{**place(at), "blocks": n}]}))
+            return check_courses(make(when, old), make(to, new))
+        where = ("P 1", "P 1-1", "meeting 2", "blocks")
+        self.none(filled(2, to="Mon 08:40-10:30 R1"))
+        self.one(filled(1, to="Mon 08:40-10:30 R1"), "C25", where)
+        self.one(filled(2, to="Mon 08:40-09:30 R1"), "C2", ("P 1-1",))
+        self.one(filled("", to="Mon 08:40-09:30 R1"), "C2", ("P 1-1",))
+        self.none(filled(1, when="Mon 08:40-09:30 R1", to="Mon 08:40-09:30 R1"))
+        self.one(filled(2, when="Mon 08:40-09:30 R1", to="Mon 08:40-09:30 R1"), "C25", where)
+        self.one(filled(2, old=1, to="Mon 08:40-09:30 R1"), "C25", where)  # a given length stays
+        self.none(filled(1, to="Mon 08:40-09:30 R1", pattern="1"))  # the pattern has no second place: 1
+        self.one(filled(2, to="Mon 08:40-09:30 R1", pattern="1"), "C25", where)
+
+    def test_C25_pattern_alone(self):
+        """A class described by its pattern alone may get its meetings written out, and exactly those."""
+        def written(first, *more, before={}, check=check_courses, patterns="", **fields):
+            """first, more: (place, blocks) of the meetings in the result."""
+            def make(row):
+                return semester(course("P 1", {**cls("P 1-1", ""), **fields, **row}, patterns=patterns))
+            (a, n), rest = first, [{**place(w), "blocks": k} for w, k in more]
+            return check(make({"blocks": "", **before}), make({**before, **place(a), "blocks": n, "additionalMeetings": rest}))
+        two, one, late = "Mon 08:40-10:30 R1", "Tue 08:40-09:30 R1", "Wed 08:40-10:30 R1"
+        for source in ({"pattern": "2+1"}, {"patterns": "2+1, 1+1+1"}, {"pattern": "2+1", "patterns": "3"}, {"pattern": " 2 + x + 0 + 1 "}):
+            self.none(written((two, 2), (one, 1), **source))
+            self.none(written(("", 2), ("", 1), **source))  # written out but not placed
+            self.none(written(("", ""), **source))  # left as it was
+            self.one(written((two, 2), (one, 2), **source), "C25", ("P 1", "P 1-1", "meeting 2", "blocks"))
+            self.one(written(("", 1), ("", 1), **source), "C25", ("P 1", "P 1-1", "blocks"))
+            self.one(written(("", 2), **source), "C25", ("P 1", "P 1-1"))
+            self.one(written((two, 2), (one, 1), ("Wed 08:40-09:30 R1", 1), **source), "C25", ("P 1", "P 1-1"))
+            self.one(written((two, 2), (late, 1), **source), "C2", ("P 1-1",))
+            self.one(written((two, ""), **source), "C1", ("P 1-1",))  # placed without its second meeting
+        self.none(written((one, 1)))  # no pattern at all: one meeting of 1
+        self.one(written(("", 1), ("", 1)), "C25", ("P 1", "P 1-1"))
+        # not by the pattern alone: a length or a day was given
+        self.one(written(("", 2), ("", 1), pattern="2+1", before={"blocks": 2}), "C25", ("P 1", "P 1-1"))
+        self.one(written((two, 2), (one, 1), pattern="2+1", before=place(two)), "C25", ("P 1", "P 1-1"))
+        # an added meeting brings nothing else with it, and a run for exams writes nothing out
+        before = semester(course("P 1", cls("P 1-1", "", pattern="2+1")))
+        after = copy.deepcopy(before)
+        after["courses"][0]["sections"][0].update(blocks=2, additionalMeetings=[{**place(""), "blocks": 1, "fixedTime": True}])
+        self.one(check_courses(before, after), "C25", ("P 1", "P 1-1", "meeting 2", "fixedTime"))
+        self.assertEqual({v.rule for v in written(("", 2), ("", 1), pattern="2+1", check=check_exams)}, {"E13"})
+
+    def test_C26_written_out(self):
+        """C23 and C26 look at days and names, so a class written out from its pattern changes nothing there."""
+        before = semester(course("P 1", cls("P 1-1", "", pattern="2+1", fixedTime=True)))
+        after = copy.deepcopy(before)
+        after["courses"][0]["sections"][0].update(blocks=2, additionalMeetings=[{**place(""), "blocks": 1}])
+        self.none(check_courses(before, after, unplaced=["P 1-1"]))
+        self.one(check_courses(before, after, unplaced=[]), "C26", ("P 1-1",))
+        after["courses"][0]["sections"][0].update(place("Mon 08:40-10:30 R1"))
+        after["courses"][0]["sections"][0]["additionalMeetings"][0].update(place("Tue 08:40-09:30 R1"))
+        self.none(check_courses(before, after, {"relaxations": {"freezeTimes": True}}, unplaced=[]))
 
     def test_C25_allowed(self):
         before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1")))
