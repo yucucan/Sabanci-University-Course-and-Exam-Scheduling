@@ -23,6 +23,8 @@ npm start
 | `rules.morning_until` | labs and recitations before this time cost points | 12:40 |
 | `rules.short_break_minutes` | two exams with a shorter break are "back to back" | 60 |
 | `rules.exams_per_group_per_day` | exams of one student group on one date | 2 |
+| `rules.finals_days` | length of the finals period that the site proposes, in days | 10 |
+| `rules.midterm_gap_days` | fewest days between two midterms of one course | 21 |
 | `weights.courses`, `weights.exams` | default weights, by the names in [MODEL_SPEC.md](MODEL_SPEC.md) | the built-in ones |
 | `faculties` | subject codes of each faculty; the first four have a colour of their own | none |
 

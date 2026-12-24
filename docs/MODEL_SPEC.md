@@ -19,16 +19,16 @@ A semester is one JSON object. Only the fields below matter to the rules. Missin
 | `campusTravel[]`, `buildingTravel[]`, `campusBuildingTravel[]` | `from`, `to`, `minutes` |
 | `standardRules[]` | `name`, `type`, `elements` (comma separated course codes or section names), `enforcement` ("Hard"/"Soft"), `importance` (0-100), `blockPolicy` |
 | `orderRules[]` | `before`, `after` (comma separated), `enforcement`, `importance` |
-| `exams[]` | `course`, `sourceExam`, `type`, `duration` (minutes), `demand`, `date`, `start`, `end`, `classroom`, `extraRooms[]`, `invigilator`, `roomDetails[]` (`room`, `staff`), `confirmedGroups` (comma separated), `taCount`, `assistantCount`, `minGradingDays`, `gradingLoad`, `preferredClassroomType` |
+| `exams[]` | `course`, `sourceExam`, `type` ("Final" or "Midterm"), `number`, `duration` (minutes), `demand`, `date`, `start`, `end`, `classroom`, `extraRooms[]`, `invigilator`, `roomDetails[]` (`room`, `staff`), `confirmedGroups` (comma separated), `taCount`, `assistantCount`, `minGradingDays`, `gradingLoad`, `preferredClassroomType` |
 | `examWindows[]` | `type`, `date`, `start`, `end`, `workbookPeriod`, `officialPeriod` |
 | `modelInputs.course.tables` | `academic_blocks` (`block`, `course`), `block_enrollment` (`block`, `section`, `students`), `order_required`, `order_exceptions` (`course`), `prerequisites` (`course`, `prerequisite`), `faculty_hours` (`faculty`, `day`, `slot`), `instructor_preferences` (`instructor`, `day`, `slot`, `penalty`), `time_grid` (`day`, `slot`, `label`), `weights` (`name`, `weight`) |
 | `modelInputs.course` | `blockPolicies` {block: policy}, `blockWeights` {block: 0-100}, `clashWeights[]` (`courseA`, `courseB`, `weight`) |
 | `modelInputs.exam` | `gradingDeadline`, `maxGradingLoad`, `tables.shared_students` (`exam_a`, `exam_b`, `shared_students`), `tables.exam_rooms` |
 | `modelInputs.confirmedExamGroups` | {exam: [group ids]} |
 
-**Numbers of a university.** `modelInputs.university` holds `name`, `campus`, `days` (["Monday", ...], the week begins with the first one) and `rules`. A rule that is missing has the value in brackets: `block_minutes` (60), `max_break_minutes` (10), `morning_until` ("12:40"), `short_break_minutes` (60), `exams_per_group_per_day` (2). `days` that are missing are Monday to Friday. An import takes them from the installation's file ([CONFIGURATION.md](CONFIGURATION.md)).
+**Numbers of a university.** `modelInputs.university` holds `name`, `campus`, `days` (["Monday", ...], the week begins with the first one) and `rules`. A rule that is missing has the value in brackets: `block_minutes` (60), `max_break_minutes` (10), `morning_until` ("12:40"), `short_break_minutes` (60), `exams_per_group_per_day` (2), `finals_days` (10), `midterm_gap_days` (21). `days` that are missing are Monday to Friday. An import takes them from the installation's file ([CONFIGURATION.md](CONFIGURATION.md)).
 
-A run has **settings**: `capacityMargin` (percent, default 0), `avoidTeaching` (default true), `reschedule`, `freezeTimes`, `gradingDeadline`, `maxGradingLoad`, `keep`, `weights`, and `relaxations`: `academicBlocks` ("lectures_single" default, "strict", "soft"), `nonLectureStaff`, `teamLectures`, `unlockFixedTimes`, `sameDayParts`, `hardRulesToSoft`, `allowOverflow`, `ignoreUnavailability`, `examSoftConflicts`, `examAllowOverflow` (all false by default).
+A run has **settings**: `capacityMargin` (percent, default 0), `avoidTeaching` (default true), `examType` (default: both kinds), `reschedule`, `freezeTimes`, `gradingDeadline`, `maxGradingLoad`, `keep`, `weights`, and `relaxations`: `academicBlocks` ("lectures_single" default, "strict", "soft"), `nonLectureStaff`, `teamLectures`, `unlockFixedTimes`, `sameDayParts`, `hardRulesToSoft`, `allowOverflow`, `ignoreUnavailability`, `examSoftConflicts`, `examAllowOverflow` (all false by default).
 
 ### Derived words
 
@@ -91,11 +91,17 @@ An exam's **name** is `sourceExam`, else `course`. An exam is placed when it has
 | E6 | Two exams that overlap have no shared students (`shared_students` > 0, by name) and no common confirmed group (from `confirmedExamGroups` and `confirmedGroups`). Off with `examSoftConflicts`. | U |
 | E7 | No confirmed group has more than `exams_per_group_per_day` exams on one date. Off with `examSoftConflicts`. | C |
 | E8 | Rooms and proctors are available, unless `ignoreUnavailability`. | U |
-| E9 | With `avoidTeaching`: an exam does not overlap a class meeting that takes place on that date when it is the same course, uses one of the exam's rooms, or has one of the proctors in its listed staff. | C |
+| E9 | With `avoidTeaching`, and for a Midterm **whatever that setting says** (midterms are held while classes go on): an exam does not overlap a class meeting that takes place on that date when it is the same course, uses one of the exam's rooms, or has one of the proctors in its listed staff. | C |
 | E10 | `roomDetails` rows name booked rooms, each at most once, none with a staff member for the main room (that is the invigilator's), and no person twice in one exam. | U |
 | E11 | Finals only, off with `examSoftConflicts`. With a deadline: days from exam to deadline are ≥ 0 and ≥ `minGradingDays`. If `maxGradingLoad` > 0 and there are assistants (`taCount`, else `assistantCount`), demand / (assistants × days) ≤ the maximum, where days are those to the deadline, or `minGradingDays` when there is no deadline. No rule without both. | C |
 | E12 | Without `reschedule`, an exam that was placed keeps its date, start and rooms. | C |
 | E13 | Everything else in the input is untouched; each exam is placed or reported. | U |
+| E14 | Two Midterms of the same `course` are at least `midterm_gap_days` days apart (difference of the dates). Off with `examSoftConflicts`. | C |
+| E15 | With the setting `examType` ("Final" or "Midterm"), exams of the other type keep date, start, end and rooms, and one without a place stays without a place and need not be reported. | C |
+
+### The two kinds of exam
+
+*Finals* are held in one period after the classes, about `finals_days` days long (10 at Sabancı University), in fixed sittings: a window for each date and start, with `officialPeriod` or `workbookPeriod`. *Midterms* have no week of their own. They are held through the term beside the classes, so their windows cover every teaching date, are long (for example 08:40 to 21:00) and have neither flag: a midterm may start at any time in them. A course may have several midterms; `number` (1, 2, …) only names them and is not a rule. `finals_days` is what the site proposes and is not a rule either.
 
 ## 4. Soft rules and objective
 
@@ -132,7 +138,10 @@ The same `moved`, `room_change`, `morning_rec`, `instructor_pref` (of the lead, 
 | `same_day` | 5 | 100 shared students with two exams of one kind on one day; never less than 2 × `next_day` | C |
 | `next_day` | 1 | 100 shared students with exams on consecutive days | C |
 | `back_to_back` | 3 | 100 shared students with a break under `short_break_minutes` | C |
-| `grading` | 0.25 | 40 of `gradingLoad` for each day after the first day of that exam type | C |
+| `grading` | 0.25 | Finals only: 40 of `gradingLoad` for each day after the first date of the windows for Finals. Midterms are to be spread over the term, not pulled to its beginning | C |
+| `same_week` | 0.5 | Midterms only: 100 shared students with two midterms in one week (also when they are on one day). A week begins on the first of the university's `days` (Monday without them) | C |
+| `week_load` | 2 | Midterms only: 100 pairs of midterms in one week | C |
+| `missed_class` | 10 | Midterms only: 100 shared students who have a class during the exam. Counted for each other course with exactly one placed lecture class, when a meeting of that class is held on that date (its dates and weeks) and overlaps the exam; the students are the most that any exam of that course shares with this one, by exam name | C |
 | `room` | 1 | a room used | C |
 | `empty_seats` | 0.01 | an empty seat | C |
 | `crowding` | 1 | 100 pairs of rooms used at the same time by different exams | C |
