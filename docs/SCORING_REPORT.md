@@ -158,6 +158,20 @@ The score of a large term is not proven to be the best. Where the published time
 
 One run showed a fault, which is fixed: when the time ended during the step that decides which classes to leave out, the solver could return a crude answer in place of its good start. On the real term with 95 seconds, 942 classes moved and 18 had no place; now 5 move and 11 have no place. Longer runs place all 786.
 
+## Search settings that were tried
+
+Ten terms of the five open universities, 20 seconds and one thread each; two or three seeds. Each row is one change against the model as it is.
+
+| Change | Cost against now (95% interval) | Better, worse | Runs proven best (now, then) | Kept |
+| --- | ---: | ---: | ---: | --- |
+| 95% of the time for the search, 5% for the proof (now 60%) | ×0.974 (0.961 to 0.988) | 14, 1 of 20 | 3, 0 | no |
+| 80% for the search | ×0.984 (0.973 to 0.995) | 15, 5 of 30 | 5, 0 | no |
+| equal classes in a fixed order (breaks symmetry) | ×0.995 (0.989 to 1.001) | 6, 3 of 20 | 3, 3 | no: no clear gain |
+| fewer steps with related classes (30% instead of 60%) | ×1.003 (0.983 to 1.023) | 8, 9 of 20 | 3, 0 | no |
+| larger first step (24 classes instead of 12) | ×1.015 (0.982 to 1.049) | 6, 11 of 20 | 3, 2 | no |
+
+More time for the search gives timetables that are about 2% cheaper, but no run can say any more that its timetable is the best one, so nothing was changed. Results: [first four](evidence/results/ab-search-settings.json), [80%](evidence/results/ab-search-share-80.json); the settings themselves are in [a patch](evidence/results/ab-search-variants.patch). A warm start (a greedy plan), a decomposition (some classes free at a time) and a tighter form of the clash rows are part of the model since the change to HiGHS.
+
 ## How the time grows
 
 | What | Size | Time |
