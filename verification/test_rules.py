@@ -307,6 +307,29 @@ class Start(unittest.TestCase):
             with self.subTest(want):
                 self.assertIn(want, self.used(start, sections, **more))
 
+    def test_a_start_is_kept_exactly_when_the_model_allows_it(self):
+        """Every place of a one-hour and a two-hour class; a start may become the result, so both must agree."""
+        long, days = dict(B, distribution="2"), ("Mon", "Tue")
+        same, rooms = dict(long, instructor="TA"), [R1, room("R2", 20)]
+        held = dict(hold={("A 1-0", 0): "R1", ("B 1-0", 0): "R2"})
+        cases = [(f"{kind}, {a}", long, dict(site=dict(held, relations=[(kind, a, b)])))
+                 for kind in ("apart", "different day", "same day", "same time", "order") for a, b in (("A 1-0", "B 1-0"), ("B 1-0", "A 1-0"))]
+        cases += [("one person", same, dict(site=held)),
+                  ("a way", same, dict(site=dict(held, sites=dict(R1=0, R2=1), near={(0, 1): {(0, 1), (1, 2), (2, 3)}}))),
+                  ("hours of a day", same, dict(site=dict(held, daily_max=dict(TA=159), lesson={1: 50, 2: 110}))),
+                  ("a group", long, dict(site=held, academic_blocks=blocks("A 1", "B 1"))),
+                  ("a lab", dict(long, course="A 1", type="lab"), dict(site=held))]
+        for name, other, more in cases:
+            kept = set()
+            for da, ta, db, tb in ((da, ta, db, tb) for da in days for ta in range(4) for db in days for tb in range(3)):
+                start = {("A 1-0", 0): (da, ta, "R1"), ("B 1-0", 0): (db, tb, "R2")}
+                fixed = [dict(section=s, meeting=1, day=d, slot=h) for (s, _), (d, h, _) in start.items()]
+                allowed = solve(4, rooms, [A, other], days=days, fixed_times=fixed, **more) is not None
+                kept.add(allowed)
+                with self.subTest(name, start=start):
+                    self.assertIn("2 toplantıdan 2" if allowed else "2 toplantıdan 1", self.used(start, [A, other], slots=4, rooms=rooms, **more))
+            self.assertEqual(kept, {True, False}, name)
+
     def test_a_lab_before_its_lecture(self):
         start = lambda lecture, lab: {("A 1-0", 0): ("Mon", lecture, "R1"), ("A 1-L", 0): ("Mon", lab, "R1"), ("B 1-0", 0): ("Tue", 0, "R1")}
         required = dict(order_required=[dict(course="A 1")])
