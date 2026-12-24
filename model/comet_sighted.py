@@ -899,7 +899,7 @@ def solve_stage1(D):
     # programını tamamlamayı imkânsız kılar.
     single_in = {}
     for b, courses in D["blocks"].items():
-        for s in block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)], b):
+        for s in block_singles(D, courses, b):
             single_in.setdefault(s, set()).add(b)
     start_of, used, busy, teaching = {}, {}, set(), {}
     at_hour, day_of = {}, {}      # (blok ya da ders, gün, slot) -> şubeler; (hoca, gün) -> [(şube, süre)]
@@ -1192,10 +1192,10 @@ def solve_stage1(D):
         return wb[key]
 
     for b, courses in D["blocks"].items():
-        # lecture şubesi olmayan dersler blok kuralına girmez (load_data uyarı yazar)
+        single = block_singles(D, courses, b)      # lecture'ı dışarıda kalan dersin tek lab'ı da ayrı tutulur
+        # lecture şubesi olmayan dersler koltuk kuralına girmez (load_data uyarı yazar)
         courses = [c for c in courses if D["lectures_of_course"].get(c)]
         lec = {c: D["lectures_of_course"][c] for c in courses}
-        single = block_singles(D, courses, b)
         # (4a) Bloktaki her öğrencinin girmek zorunda olduğu şubeler çakışmaz
         for d in DAYS:
             for h in range(n):
@@ -1777,7 +1777,7 @@ def check(D, df):
             if any(meet(D, a, b, "hoca", d) for n_, a in enumerate(secs) for b in secs[n_ + 1:]):
                 errors.append(f"{d} {h}: {i} aynı anda iki derste")
         for b, courses in D["blocks"].items():
-            single = set(block_singles(D, [c for c in courses if D["lectures_of_course"].get(c)], b))
+            single = set(block_singles(D, courses, b))
             here = [r.section for r in rows if r.section in single]
             if any(meet(D, p, q, day=d) for n_, p in enumerate(here) for q in here[n_ + 1:]):
                 errors.append(f"{d} {h}: {b} bloğunda çakışma {here}")

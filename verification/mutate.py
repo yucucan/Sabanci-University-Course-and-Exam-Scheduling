@@ -45,6 +45,11 @@ SAME_MEANING = {
     '<= instead of ==: m.addConstr(chain[0] == gp.quicksum(ends.get(0, [])), name=f"done[{l},0]")': "a smaller number of finished lectures only costs more",
     '<= instead of ==: m.addConstr(chain[T] == chain[T - 1] + gp.quicksum(ends.get(T, [])), name=f"done[{l},{T}]")': "a smaller number of finished lectures only costs more",
     '>= in len(pattern) > 1': "the only length is read the same way before",
+    '>= in max(map(len, together(D, [*here, s], d))) > rooms': "only the timetable that the solver starts from",
+    'not in in frozenset((s, r)) in D["pooled"]': "a longer way to add up the same minutes",
+    '<= in hours[h - 1][1] < begins': "a break of no length",
+    '>= in len(group) > 1': "adds rows that every timetable meets",
+    '>= in len(g) > 1': "adds rows that every timetable meets",
     '< in held <= other': "the groups come from a set, so no two are equal",
     '>= in len(c) > 3': "a kind of rooms has two parts or at least five",
     '<= in sol.obj * sol.gap < 0.5 - 0.4': "differs only when the bound is exactly the limit",
@@ -158,7 +163,7 @@ def main():
     ap.add_argument("--files", default="", help="only these files, with commas between them")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--quick", action="store_true", help="only the five suites that take a few seconds together")
-    ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed, and keep its other rows")
+    ap.add_argument("--again", metavar="FILE", help="try only the faults that this result file says nobody noticed (and that mean something), and keep its other rows")
     ap.add_argument("--out", default=os.path.join(ROOT, "docs", "evidence", "results", "mutations.json"))
     a = ap.parse_args()
     global SUITES
@@ -168,7 +173,7 @@ def main():
     kept = []
     if a.again:
         with open(a.again, encoding="utf-8") as f:
-            kept = [r for r in json.load(f)["rows"] if r["noticedBy"]]
+            kept = [r for r in json.load(f)["rows"] if r["noticedBy"] or r.get("sameMeaning")]
         done = Counter((r["file"], r["line"], r["fault"]) for r in kept)
         missed, todo = todo, []
         for x in missed:

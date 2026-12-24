@@ -422,8 +422,8 @@ def build_tables(state, settings):
                 blocks.append(dict(block=g, course=info["course"]))
                 taking[g].add(info["course"])
     disabled_blocks = {blk for blk, pol in block_policies.items() if pol == "Off" or not relaxed and pol in ("All-Pairs", "Lectures Only")}
-    if rel["academicBlocks"] == "strict":      # every pair of classes is kept apart instead (site_relations)
-        disabled_blocks |= {b["block"] for b in blocks if block_policy(b["block"], "strict", block_policies) == "All-Pairs"}
+    if rel["academicBlocks"] == "strict":      # site_relations keeps the classes apart, and seats are not counted (C18)
+        disabled_blocks |= {b["block"] for b in blocks if block_policies.get(b["block"]) != "Soft (Weighted)"}
     is_soft = lambda blk: relaxed or block_policies.get(blk) == "Soft (Weighted)"
     lectured = {row["course"] for row in sec_rows if row["type"] == "lecture"}
     native = {

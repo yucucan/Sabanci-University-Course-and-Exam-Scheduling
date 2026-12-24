@@ -106,6 +106,7 @@ Each has a test that fails on the code before it. This table lists what a user c
 | Classes of different dates that fit no common rooms: the semester was called impossible, or too many classes were left out | `ed0f5ca`, `4c4adef` | `test_solver_review.py` |
 | With shared teaching allowed, two half-term lectures let a person teach two real ones at one hour | `ed0f5ca` | `test_solver_review.py` |
 | Groups of the Rules page also asked for seats, and classes with a place were left out (D30) | `4c4adef` | `test_solver_review.py` |
+| The only lab of a course was no longer kept apart in its group when the lecture was left out, so one class too many stayed out; a strict run counted seats in groups with "Multi-Section Choice", which the specification does not ask | the commit "Two faults behind planted faults" | `test_solver_review.py` |
 | Choosing a class in a large term froze the page for 2.3 s | `f92bf25` | `speed.browser.ts` |
 
 ## Limitations

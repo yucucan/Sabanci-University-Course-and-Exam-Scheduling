@@ -289,6 +289,68 @@ class SolverReview(unittest.TestCase):
             self.assertEqual(len(out["findings"]), 1)
             self.assertIn("Not enough room hours in the week: the sections that fit only in L1 need more than 5 hours", out["findings"][0])
 
+    def fits(self, courses, slots=1, **more):
+        """Whether these classes fit into one day of so many hours, with a room for each."""
+        settings = {k: more.pop(k) for k in ("relaxations", "leaveOut") if k in more}
+        inputs = more.pop("inputs", {})
+        state = semester(1, slots, R, "ABCD", courses, **more)
+        state["modelInputs"]["course"].update(inputs)
+        try:
+            return self.plan(state, **settings)
+        except ValueError:
+            return None
+
+    def test_strict_groups_hold_for_departments_and_terms_too(self):
+        plan = [dict(department="D", term="1", percentage=80)]
+        courses = [course("X 1", [X], distributions=plan), course("Y 1", [Y], distributions=plan)]
+        self.assertTrue(self.fits(courses))
+        self.assertFalse(self.fits(courses, relaxations=dict(academicBlocks="strict")))
+
+    def test_the_only_lab_and_recitation_of_a_course_without_a_lecture(self):
+        courses = [course("X 1", labs=[lab("X1", "A"), lab("X2", "B", "Recitation")])]
+        self.assertFalse(self.fits(courses, tables=group("X 1")))
+        self.assertTrue(self.fits(courses, tables=group("X 1"), inputs=dict(blockPolicies=dict(G="All-Pairs"))))
+
+    def test_a_different_time_rule_keeps_apart_what_its_policy_says(self):
+        rule = lambda policy: [dict(name="r", type="Different Time", elements="X 1, Y 1", importance=50, enforcement="Hard", blockPolicy=policy)]
+        lecture_and_lab = [course("X 1", [X]), course("Y 1", labs=[lab("Y1", "B")])]
+        self.assertTrue(self.fits(lecture_and_lab, standardRules=rule("Lectures Only")))
+        self.assertFalse(self.fits(lecture_and_lab, standardRules=rule("")))
+        self.assertFalse(self.fits([course("X 1", [X]), course("Y 1", [Y])], standardRules=rule("Lectures Only")))
+        # One teacher gives both lectures of X 1, so in two hours Y1 meets one of them; the other stays free.
+        two = [course("X 1", [X, cls("X2", "A")]), course("Y 1", [Y])]
+        self.assertTrue(self.fits(two, 2, standardRules=rule("Multi-Section Choice")))
+        self.assertFalse(self.fits(two, 2, standardRules=rule("")))
+
+    def test_a_lab_and_the_class_it_is_linked_to(self):
+        self.assertFalse(self.fits([course("X 1", labs=[lab("X1", "A", linkedSection="Y1")]), course("Y 1", [Y])]))
+        self.assertFalse(self.fits([course("X 1", labs=[lab("X1", "A", linkedSection="X2"), lab("X2", "B", "Recitation")])]))
+
+    def test_other_classes_of_a_cross_listed_course_are_no_part_of_the_group(self):
+        # Y1 is a class of Z 1 as well, the lab YL is not: in two hours it has to meet with X1.
+        courses = [course("X 1", [X]), course("Y 1", [cls("Y1", "B", codes="Y 1/Z 1")], [lab("YL", "C")])]
+        self.assertTrue(self.fits(courses, 2, tables=group("X 1", "Z 1")))
+        courses.append(course("Z 1", labs=[lab("ZL", "D")]))
+        out = self.fits(courses, 2, inputs=dict(clashWeights=[dict(courseA="X 1", courseB="Z 1", weight=100)]))
+        self.assertAlmostEqual(out["teamModel"]["objective"], evaluator.course_objective((deepcopy(out["candidate"]), out["candidate"]))["total"], 6)
+
+    def test_a_clash_weight_of_the_only_two_courses(self):
+        out = self.fits([course("X 1", [X]), course("Y 1", [Y])], inputs=dict(clashWeights=[dict(courseA="X 1", courseB="Y 1", weight=100)]))
+        self.assertEqual(out["teamModel"]["soft"]["soft_block_slots"], 1)
+
+    def test_a_strict_run_asks_for_no_seats_in_a_group_with_a_choice(self):
+        # X1 has ten students of the group and Y2, the only class that does not meet with it, five seats; only the default mode counts them (C18).
+        tables = group("X 1", "Y 1", block_enrollment=[dict(block="G", section=n, students=k) for n, k in (("X1", 10), ("Y1", 5), ("Y2", 5))])
+        at = lambda r, h: dict(r, day="MONDAY", start=h, end=f"{int(h[:2]) + 1:02d}:00", fixedTime=True)
+        three = [course("X 1", [at(X, "09:00")]), course("Y 1", [at(Y, "09:00"), at(cls("Y2", "B"), "10:00")])]
+        for mode, fits in (("strict", True), ("lectures_single", False)):
+            self.assertEqual(bool(self.fits(three, 2, tables=tables, inputs=dict(blockPolicies=dict(G="Multi-Section Choice")), relaxations=dict(academicBlocks=mode))), fits, mode)
+
+    def test_the_only_lab_stays_apart_when_the_lecture_is_left_out(self):
+        import varied_semesters
+
+        self.assertEqual(varied_semesters.one(True, 31027)[1], "right")
+
     def test_random_semesters_that_were_wrong(self):
         import varied_semesters
 
@@ -323,6 +385,8 @@ class Exams(unittest.TestCase):
         busy = [course("Y 1", [cls("Y1", "B", day="MONDAY", start="09:00", end="10:30", classroom="R1")])]
         midterm = [dict(course="X 1", type="Midterm", duration=90)]
         self.assertEqual(self.plan(midterm, window, courses=busy), [("10:30", "R1")])
+        early = [course("Y 1", [cls("Y1", "B", day="MONDAY", start="09:00", end="10:20", classroom="R1")])]
+        self.assertEqual(self.plan(midterm, [dict(window[0], end="11:55")], courses=early), [("10:20", "R1")])
         shut = [room("R1", availability={"0-9": "Unavailable", "0-11": "Unavailable"})]
         self.assertEqual(self.plan([dict(midterm[0], duration=60)], [dict(window[0], start="09:30")], shut), [("10:00", "R1")])
 
