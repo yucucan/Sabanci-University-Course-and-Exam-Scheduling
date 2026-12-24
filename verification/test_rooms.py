@@ -119,7 +119,7 @@ class NoStudents(unittest.TestCase):
 
 def sittings(seed):
     r = random.Random(seed)
-    rows = [web(sec("Z 1-0", "Z 1", staff="T1"), day="MONDAY", **r.choice((dict(start="09:40", end="10:30"), dict(start="10:00", end="11:00"))), classroom="R0")]
+    rows = [web(sec("Z 1-0", "Z 1", staff="T1"), day="MONDAY", **r.choice((dict(start="09:40", end="10:30"), dict(start="10:00", end="11:00"), dict(start="12:00", end="13:00"))), classroom="R0")]
     exams = []
     for i in range(r.randint(1, 3)):
         kind = r.choice(("Final", "Midterm"))

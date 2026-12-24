@@ -10,8 +10,11 @@ from synthetic import exam, exam_term, period, room, sec, web
 NONE = dict.fromkeys(("same_day", "next_day", "back_to_back", "grading", "same_week", "week_load", "missed_class", "room", "empty_seats", "crowding", "wrong_type"), 0)
 
 
-def first(state, **settings):
-    e = run(state, **settings)[1][0]
+def first(state, alone=False, **settings):
+    """alone: the search for sittings without the room model after it, which would mend its choice of rooms."""
+    from semester import exam_run
+
+    e = (exam_run(deepcopy(state), settings, float("inf"))["candidate"]["exams"] if alone else run(state, **settings)[1])[0]
     return (e["date"], e["start"], [e["classroom"], *e["extraRooms"]]) if e["date"] else None
 
 
@@ -60,12 +63,12 @@ class Rooms(unittest.TestCase):
 
     def test_a_room_with_exactly_the_seats_is_enough(self):
         state = finals([exam("A 1", 40)], self.PERIOD, rooms=[room("R1", 40), room("R2", 100)])
-        self.assertEqual(first(state, weights=dict(NONE, empty_seats=1))[2], ["R1"])
+        self.assertEqual(first(state, True, weights=dict(NONE, empty_seats=1))[2], ["R1"])
 
     def test_the_wished_kind_of_room_is_worth_its_price(self):
         state = finals([exam("A 1", 20, preferredClassroomType="Laboratory")], self.PERIOD, rooms=[room("R1", 30), room("R2", 40, "lab")])
-        self.assertEqual(first(state, weights=dict(NONE, empty_seats=0.1, wrong_type=9))[2], ["R2"])
-        self.assertEqual(first(state, weights=dict(NONE, empty_seats=0.1, wrong_type=0.5))[2], ["R1"])
+        self.assertEqual(first(state, True, weights=dict(NONE, empty_seats=0.1, wrong_type=9))[2], ["R2"])
+        self.assertEqual(first(state, True, weights=dict(NONE, empty_seats=0.1, wrong_type=0.5))[2], ["R1"])
 
     def test_a_listed_room_without_exam_seats_is_not_booked(self):
         state = finals([exam("A 1", 70, preferredClassroomType="Laboratory")], self.PERIOD, rooms=[room("R1", 40), room("R2", 40), room("R3", 40, "lab")], exam_rooms=True)
@@ -83,7 +86,7 @@ class Rooms(unittest.TestCase):
 
 class Findings(unittest.TestCase):
     def test_nothing_is_planned_when_an_exam_without_a_place_costs_nothing(self):
-        self.assertIsNone(first(finals([exam("A 1")], Rooms.PERIOD), weights=dict(unplaced=0)))
+        self.assertIsNone(first(finals([exam("A 1"), exam("B 1")], Rooms.PERIOD), weights=dict(unplaced=0)))
 
     def test_no_time_and_no_place_are_told_apart(self):
         from semester import exam_run

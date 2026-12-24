@@ -39,6 +39,7 @@ SAME_MEANING = {
     '>= in min_days > 0': "fewer days than none were refused a line above",
     '>= in step > 0': "the step is 1 or -1",
     '<= in sum(id(e) in spot for e in queue) < len(old_plan)': "as many exams have a place in the old plan as in the new one: either may stay",
+    '<= in label(e) < label(o)': "no two exams have one name",
     '>= in v.X > 0.5': "a chosen room is 1, any other 0",
     '>= in len(active) > 1': "a row for one room that is taken once",
     '<= in seats[c] < item["demand"]': "a room with exactly the seats is on the list already",
