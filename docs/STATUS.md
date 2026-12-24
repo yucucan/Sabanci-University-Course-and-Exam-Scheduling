@@ -94,7 +94,7 @@ Work plan: baseline, independent checker, synthetic instances, HiGHS port, simpl
 * The 16 faults that the review of the website found are fixed; `general-pages.test.tsx` has 15 tests of the pages in weeks that are not Sabancı's, with answers counted by hand.
 * Free places, problems, the calendar of a person and the sample file follow the university's own days and hours. The edit window asks before it saves a new conflict, and leaving with unsaved work asks too.
 * `tests/downloads.browser.ts`: the Excel files that each of the five open universities downloads are judged by the independent checker.
-* Speed with 1,000+ meetings and 320 exams: @@SPEED@@
+* Speed with 1,000+ meetings and 320 exams: the longest hold is 0.55 s (saving a change) on a processor slowed down four times, and 0.23 s for every page; before the second pass 0.28 s and 0.24 s ([website-speed.json](evidence/results/website-speed.json)). Saving costs more because the edit window now checks every rule. On the way the test found a slow check of a person's day (choosing a class held the page for 2.3 s), which is fixed.
 
 ## Next step
 
