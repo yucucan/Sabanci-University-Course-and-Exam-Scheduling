@@ -839,6 +839,39 @@ def seated(D, whole, start_of):
         whole.discard(min(bad))
 
 
+def pairs_together(m, here, counts, exempt, most, where):
+    """counts içindeki çiftlerden kaçı aynı anda derste (here: şube -> derste mi, 0 ya da 1).
+
+    Bir saatte N ders varsa çakışan çift sayısı N(N-1)/2'dir; tamsayı N'de bu sayı, k = 1, 2, ... için
+    kN - k(k+1)/2 doğrularının en büyüğüdür. Böylece her çift için bir değişken yerine tek değişken yeter.
+    Sayılmayacak çiftler (exempt) gerçekten birlikteyse düşülür; onlar çoksa çiftler tek tek sayılır.
+    most: aynı anda en fazla kaç ders olabilir (derslik sayısı)."""
+    if len(counts) <= 2 * len(exempt):
+        single = []
+        for i, j in counts:
+            single.append(m.addVar(name=f"both[{i},{j}]{where}"))
+            m.addConstr(single[-1] >= here[i] + here[j] - 1, name=f"both[{i},{j}]{where}")
+        return gp.quicksum(single)
+    total = gp.quicksum(here.values())
+    if len(here) > 2:      # yalnızca satırları kısaltır
+        hour = m.addVar(name="hour" + where)
+        m.addConstr(hour >= total, name="hour" + where)
+        total = hour
+    pairs = m.addVar(name="pairs" + where)
+    for k in range(1, min(len(here), most)):
+        m.addConstr(pairs >= k * total - k * (k + 1) / 2, name="pairs" + where)
+    if not exempt:
+        return pairs
+    apart = []      # 1: bu çift o saatte birlikte değil
+    for i, j in exempt:
+        apart.append(m.addVar(name=f"apart[{i},{j}]{where}"))
+        m.addConstr(apart[-1] >= 1 - here[i], name="apart" + where)
+        m.addConstr(apart[-1] >= 1 - here[j], name="apart" + where)
+    counted = m.addVar(name="counted" + where)
+    m.addConstr(counted >= pairs - len(exempt) + gp.quicksum(apart), name="counted" + where)
+    return counted
+
+
 def solve_stage1(D):
     n, w = D["n_slots"], D["w"]
     S, K = D["S"], D["K"]
@@ -1327,27 +1360,22 @@ def solve_stage1(D):
 
     # (5d) Aynı ön ekli (aynı bölüm kodlu) farklı dersler aynı saatte olmasın (soft, ceza)
     # [EKİP KARARI]. Ön koşul çiftleri hariç (5b: muaf).
-    # q[i,j,d,h] >= 1 ancak ikisi de o saatte derste ise; her ortak slot cezalı.
-    q = {}
     if SAME_CODE:
         by_subject = {}
         for s in S:
             if D["type"][s] == LECTURE:
                 by_subject.setdefault(str(D["course"][s]).split()[0], []).append(s)
         for subj, secs in by_subject.items():
-            for a in range(len(secs)):
-                for b in range(a + 1, len(secs)):
-                    i, j = secs[a], secs[b]
+            exempt, counts = [], []
+            for a, i in enumerate(secs):
+                for j in secs[a + 1:]:
                     ci, cj = D["course"][i], D["course"][j]
-                    if ci == cj or frozenset((ci, cj)) in prereq_set:
-                        continue          # aynı dersin şubeleri ya da ön koşul çifti
-                    for d in DAYS:
-                        for h in range(n):
-                            if (i, d, h) in occ and (j, d, h) in occ:
-                                v = m.addVar(lb=0, name=f"q[{i},{j},{d},{h}]")
-                                m.addConstr(v >= OCC(i, d, h) + OCC(j, d, h) - 1)
-                                q[(i, j, d, h)] = v
-        extra_obj += w["samecode"] * gp.quicksum(q.values())
+                    (exempt if ci == cj or frozenset((ci, cj)) in prereq_set else counts).append((i, j))
+            for d in DAYS:
+                for h in range(n):
+                    here = {s: OCC(s, d, h) for s in secs if (s, d, h) in occ}
+                    both = lambda pairs: [(i, j) for i, j in pairs if i in here and j in here]
+                    extra_obj += w["samecode"] * pairs_together(m, here, both(counts), both(exempt), len(D["rooms"]), f"[{subj},{d},{h}]")
 
     # Yumuşak bloklar (soft_blocks): (4a) ile aynı şubeler, ama çakışma yasak değil;
     # o saatteki her FAZLA zorunlu şube weight/100 x w["soft_block"] ile cezalı.
