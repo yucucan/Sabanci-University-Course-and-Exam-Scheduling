@@ -1,5 +1,5 @@
 {
- "commit": "73d548edbbef4b8b89aae620592ca8ce0fbcd4f3",
+ "commit": "4c4adef2c5fef097bbbbefd9ae91589b9d5f3980",
  "command": "verification/run_synthetic.py --jobs 4",
  "solver": "HiGHS 1.16.0",
  "python": "3.13.18",
@@ -22,7 +22,7 @@
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.22
+   "elapsed": 0.2
   },
   {
    "id": "002-random-small",
@@ -32,11 +32,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 100-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.05,
+   "seconds": 0.06,
    "website": "4/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.22
+   "elapsed": 0.26
   },
   {
    "id": "003-random-small",
@@ -46,7 +46,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 103-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "5/6",
    "solver": "highs",
    "announced": [],
@@ -61,11 +61,11 @@
    "model": "timetable",
    "objective": 2.4,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.06,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.25
+   "elapsed": 0.33
   },
   {
    "id": "005-random-small",
@@ -75,11 +75,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (3 sorun): MA 100-0: 30 kişi için yeterince büyük derslik yok; MA 101-0: 30 kişi için yeterince büyük derslik yok; CS 102-0: 30 kişi için yeterince büyük derslik yok",
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "1/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.11
   },
   {
    "id": "006-random-small",
@@ -90,11 +90,11 @@
    "model": "timetable",
    "objective": 0.30000000000000004,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.09
   },
   {
    "id": "007-random-small",
@@ -104,7 +104,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): T1: 6 saat ders verecek ama yalnızca 5 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı)",
-   "seconds": 0.05,
+   "seconds": 0.06,
    "website": "4/5",
    "solver": "highs",
    "announced": [],
@@ -118,11 +118,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): CS 100-0: 30 kişi için yeterince büyük derslik yok; CS 102-0: 30 kişi için yeterince büyük derslik yok",
-   "seconds": 0.06,
+   "seconds": 0.07,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.18
   },
   {
    "id": "009-random-small",
@@ -132,11 +132,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): MA 101-L: 20 kişi için yeterince büyük 'lab' dersliği yok; MA 101-L 1. toplantı (1 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.04,
+   "seconds": 0.06,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.17
   },
   {
    "id": "010-random-small",
@@ -147,11 +147,11 @@
    "model": "timetable",
    "objective": 4.6,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.06,
    "website": "6/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.15
+   "elapsed": 0.21
   },
   {
    "id": "011-random-small",
@@ -165,7 +165,7 @@
    "website": "5/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.11
   },
   {
    "id": "012-random-small",
@@ -195,7 +195,7 @@
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.13
   },
   {
    "id": "014-random-small",
@@ -205,11 +205,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): MA 101-0: 30 kişi için yeterince büyük derslik yok; CS 102-1: 30 kişi için yeterince büyük derslik yok",
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "4/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.13
   },
   {
    "id": "015-random-small",
@@ -220,11 +220,11 @@
    "model": "timetable",
    "objective": 2.1,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "6/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.16
   },
   {
    "id": "016-random-small",
@@ -234,11 +234,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 7 şube (ör. MA 100-0, MA 100-1, MA 100-L) haftada 10 saat istiyor, bu dersliklerde 5 saat var",
-   "seconds": 0.06,
+   "seconds": 0.09,
    "website": "4/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.16
+   "elapsed": 0.22
   },
   {
    "id": "017-random-small",
@@ -248,11 +248,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 101-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.05,
+   "seconds": 0.09,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.17
   },
   {
    "id": "018-random-small",
@@ -262,11 +262,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 103-L 1. toplantı (1 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.06,
+   "seconds": 0.11,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.14
+   "elapsed": 0.21
   },
   {
    "id": "019-random-small",
@@ -280,7 +280,7 @@
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.09
   },
   {
    "id": "020-random-small",
@@ -290,11 +290,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 102-1 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.07,
+   "seconds": 0.09,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.2
   },
   {
    "id": "021-random-small",
@@ -304,11 +304,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 101-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.08
   },
   {
    "id": "022-random-small",
@@ -319,7 +319,7 @@
    "model": "timetable",
    "objective": 4.9,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.03,
    "website": "6/6",
    "solver": "highs",
    "announced": [],
@@ -348,11 +348,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (4 sorun): MA 102-0: 30 kişi için yeterince büyük derslik yok; MA 102-1: 30 kişi için yeterince büyük derslik yok; MA 102-0 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi); MA 102-1 1. toplantı (2 saat): hiçbir gün/saate kona",
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "2/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.11
   },
   {
    "id": "025-random-small",
@@ -363,11 +363,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.16
   },
   {
    "id": "026-random-small",
@@ -377,11 +377,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 5 şube (ör. MA 100-0, MA 100-1, CS 101-0) haftada 8 saat istiyor, bu dersliklerde 5 saat var",
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.14
   },
   {
    "id": "027-random-small",
@@ -395,7 +395,7 @@
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 3.96
+   "elapsed": 5.08
   },
   {
    "id": "028-random-small",
@@ -409,7 +409,7 @@
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.09
   },
   {
    "id": "029-random-small",
@@ -419,11 +419,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (3 sorun): CS 102-0: 30 kişi için yeterince büyük derslik yok; CS 102-L: 10 kişi için yeterince büyük 'lab' dersliği yok; CS 100-0 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.12
   },
   {
    "id": "030-random-small",
@@ -437,7 +437,7 @@
    "website": "2/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.11
   },
   {
    "id": "031-random-small",
@@ -447,11 +447,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): CS 100-L: 20 kişi için yeterince büyük 'lab' dersliği yok; CS 101-L: 10 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.05,
+   "seconds": 0.08,
    "website": "4/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.19
   },
   {
    "id": "032-random-small",
@@ -477,11 +477,11 @@
    "model": "timetable",
    "objective": 6.7,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "7/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.16
+   "elapsed": 0.13
   },
   {
    "id": "034-random-small",
@@ -491,11 +491,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 102-0 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.07,
+   "seconds": 0.1,
    "website": "5/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.15
+   "elapsed": 0.23
   },
   {
    "id": "035-random-small",
@@ -510,7 +510,7 @@
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.09
   },
   {
    "id": "036-random-small",
@@ -521,11 +521,11 @@
    "model": "timetable",
    "objective": 2.5,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.11
   },
   {
    "id": "037-random-small",
@@ -540,7 +540,7 @@
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.06
   },
   {
    "id": "038-random-small",
@@ -550,11 +550,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (3 sorun): MA 101-L: 10 kişi için yeterince büyük 'lab' dersliği yok; T1: 7 saat ders verecek ama yalnızca 6 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı); Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 6 şube (ör. MA 100-0, MA 101-0,",
-   "seconds": 0.05,
+   "seconds": 0.07,
    "website": "4/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.27
+   "elapsed": 0.29
   },
   {
    "id": "039-random-small",
@@ -564,11 +564,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 102-L: 10 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.11
   },
   {
    "id": "040-random-small",
@@ -593,11 +593,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (3 sorun): MA 100-1 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi); T1: 6 saat ders verecek ama yalnızca 3 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı); Derslik saati yetmiyor: yaln",
-   "seconds": 0.07,
+   "seconds": 0.05,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.15
   },
   {
    "id": "042-random-small",
@@ -608,11 +608,11 @@
    "model": "timetable",
    "objective": 0.30000000000000004,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.17
   },
   {
    "id": "043-random-small",
@@ -622,11 +622,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): T0: 8 saat ders verecek ama yalnızca 6 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı); Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 7 şube (ör. CS 100-0, MA 101-0, MA 101-1) haftada 10 saat istiyor, bu dersliklerde 6 saat ",
-   "seconds": 0.08,
+   "seconds": 0.07,
    "website": "5/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.73
+   "elapsed": 0.72
   },
   {
    "id": "044-random-small",
@@ -641,7 +641,7 @@
    "website": "6/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.14
+   "elapsed": 0.13
   },
   {
    "id": "045-random-small",
@@ -655,7 +655,7 @@
    "website": "2/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.13
   },
   {
    "id": "046-random-small",
@@ -666,11 +666,11 @@
    "model": "timetable",
    "objective": 5.299999999999999,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "7/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.16
   },
   {
    "id": "047-random-small",
@@ -684,7 +684,7 @@
    "website": "5/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.12
   },
   {
    "id": "048-random-small",
@@ -698,7 +698,7 @@
    "website": "2/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.11
   },
   {
    "id": "049-random-small",
@@ -737,11 +737,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 102-L: 10 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.1
   },
   {
    "id": "052-random-small",
@@ -752,7 +752,7 @@
    "model": "timetable",
    "objective": 5.7,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "6/6",
    "solver": "highs",
    "announced": [],
@@ -799,7 +799,7 @@
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.09
   },
   {
    "id": "056-random-small",
@@ -814,7 +814,7 @@
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.14
   },
   {
    "id": "057-random-small",
@@ -825,11 +825,11 @@
    "model": "timetable",
    "objective": 4.4,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.15
   },
   {
    "id": "058-random-small",
@@ -844,7 +844,7 @@
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.14
   },
   {
    "id": "059-random-small",
@@ -855,11 +855,11 @@
    "model": "timetable",
    "objective": 3.3000000000000003,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.05,
    "website": "6/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.17
   },
   {
    "id": "060-random-small",
@@ -870,11 +870,11 @@
    "model": "timetable",
    "objective": 2.5000000000000004,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.16
   },
   {
    "id": "061-random-small",
@@ -898,11 +898,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): MA 100-L: 10 kişi için yeterince büyük 'lab' dersliği yok; CS 101-L: 10 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "4/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.11
   },
   {
    "id": "063-random-small",
@@ -912,11 +912,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (3 sorun): CS 100-0: 30 kişi için yeterince büyük derslik yok; CS 101-0: 30 kişi için yeterince büyük derslik yok; CS 102-0: 30 kişi için yeterince büyük derslik yok",
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "3/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.13
   },
   {
    "id": "064-random-small",
@@ -927,11 +927,11 @@
    "model": "timetable",
    "objective": 2.2,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.13
   },
   {
    "id": "065-random-small",
@@ -941,11 +941,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 7 şube (ör. CS 100-0, CS 101-0, CS 101-L) haftada 10 saat istiyor, bu dersliklerde 6 saat var",
-   "seconds": 0.05,
+   "seconds": 0.06,
    "website": "5/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.47
+   "elapsed": 0.65
   },
   {
    "id": "066-random-small",
@@ -956,11 +956,11 @@
    "model": "timetable",
    "objective": 2.3000000000000003,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.15
   },
   {
    "id": "067-random-small",
@@ -975,7 +975,7 @@
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.11
   },
   {
    "id": "068-random-small",
@@ -990,7 +990,7 @@
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.07
   },
   {
    "id": "069-random-small",
@@ -1001,11 +1001,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.1
   },
   {
    "id": "070-random-small",
@@ -1016,11 +1016,11 @@
    "model": "timetable",
    "objective": 3.4000000000000004,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.16
   },
   {
    "id": "071-optimum",
@@ -1032,11 +1032,11 @@
    "objective": 0.15000000000000002,
    "gap": 0.0,
    "optimum": 0.15000000000000002,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.1
   },
   {
    "id": "072-optimum",
@@ -1048,11 +1048,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.12
   },
   {
    "id": "073-optimum",
@@ -1064,11 +1064,11 @@
    "objective": 0.15000000000000002,
    "gap": 0.0,
    "optimum": 0.15000000000000002,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.12
   },
   {
    "id": "074-optimum",
@@ -1078,11 +1078,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 101-A 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.07
   },
   {
    "id": "075-optimum",
@@ -1094,11 +1094,11 @@
    "objective": 2.2,
    "gap": 0.0,
    "optimum": 2.1999999999999997,
-   "seconds": 0.03,
+   "seconds": 0.07,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.23
   },
   {
    "id": "076-optimum",
@@ -1114,7 +1114,7 @@
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.17
   },
   {
    "id": "077-optimum",
@@ -1126,11 +1126,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.16
   },
   {
    "id": "078-optimum",
@@ -1142,11 +1142,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.1
   },
   {
    "id": "079-optimum",
@@ -1158,11 +1158,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.02,
+   "seconds": 0.05,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.19
   },
   {
    "id": "080-optimum",
@@ -1174,11 +1174,11 @@
    "objective": 0.25,
    "gap": 0.0,
    "optimum": 0.25,
-   "seconds": 0.03,
+   "seconds": 0.06,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.16
   },
   {
    "id": "081-optimum",
@@ -1190,11 +1190,11 @@
    "objective": 0.25,
    "gap": 0.0,
    "optimum": 0.25,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.09
   },
   {
    "id": "082-optimum",
@@ -1206,11 +1206,11 @@
    "objective": 0.25,
    "gap": 0.0,
    "optimum": 0.25,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.11
   },
   {
    "id": "083-optimum",
@@ -1222,11 +1222,11 @@
    "objective": 2.2,
    "gap": 0.0,
    "optimum": 2.1999999999999997,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.15
+   "elapsed": 0.22
   },
   {
    "id": "084-optimum",
@@ -1238,11 +1238,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.1
   },
   {
    "id": "085-optimum",
@@ -1254,11 +1254,11 @@
    "objective": 5.199999999999999,
    "gap": 0.0,
    "optimum": 5.199999999999999,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.08
   },
   {
    "id": "086-optimum",
@@ -1270,11 +1270,11 @@
    "objective": 3.2,
    "gap": 0.0,
    "optimum": 3.2,
-   "seconds": 0.03,
+   "seconds": 0.06,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.14
   },
   {
    "id": "087-optimum",
@@ -1286,11 +1286,11 @@
    "objective": 0.25,
    "gap": 0.0,
    "optimum": 0.25,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.08
   },
   {
    "id": "088-optimum",
@@ -1302,11 +1302,11 @@
    "objective": 2.25,
    "gap": 0.0,
    "optimum": 2.25,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.13
   },
   {
    "id": "089-optimum",
@@ -1318,11 +1318,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.15
   },
   {
    "id": "090-optimum",
@@ -1334,11 +1334,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.17
   },
   {
    "id": "091-optimum",
@@ -1350,11 +1350,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.1
   },
   {
    "id": "092-optimum",
@@ -1382,11 +1382,11 @@
    "objective": 3.2,
    "gap": 0.0,
    "optimum": 3.2,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.1
   },
   {
    "id": "094-optimum",
@@ -1402,7 +1402,7 @@
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.24
+   "elapsed": 0.25
   },
   {
    "id": "095-optimum",
@@ -1418,7 +1418,7 @@
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.1
   },
   {
    "id": "096-planted",
@@ -1429,11 +1429,11 @@
    "model": "timetable",
    "objective": 4.59,
    "gap": 0.0,
-   "seconds": 0.21,
+   "seconds": 0.22,
    "website": "15/15",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.67
+   "elapsed": 0.76
   },
   {
    "id": "097-planted",
@@ -1444,11 +1444,11 @@
    "model": "timetable",
    "objective": 9.68,
    "gap": 0.0,
-   "seconds": 0.24,
+   "seconds": 0.29,
    "website": "25/25",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.8
+   "elapsed": 1.09
   },
   {
    "id": "098-planted",
@@ -1459,11 +1459,11 @@
    "model": "timetable",
    "objective": 15.450000000000001,
    "gap": 0.0,
-   "seconds": 0.61,
+   "seconds": 0.79,
    "website": "29/29",
    "solver": "highs",
    "announced": [],
-   "elapsed": 7.99
+   "elapsed": 8.04
   },
   {
    "id": "099-planted",
@@ -1474,11 +1474,11 @@
    "model": "timetable",
    "objective": 5.5699999999999985,
    "gap": 0.0,
-   "seconds": 6.59,
+   "seconds": 6.73,
    "website": "40/40",
    "solver": "highs",
    "announced": [],
-   "elapsed": 21.84
+   "elapsed": 21.58
   },
   {
    "id": "100-planted",
@@ -1488,12 +1488,12 @@
    "notes": [],
    "model": "timetable",
    "objective": 14.700000000000006,
-   "gap": 0.0,
-   "seconds": 8.16,
+   "gap": 0.7836734693877551,
+   "seconds": 8.17,
    "website": "51/51",
    "solver": "highs",
    "announced": [],
-   "elapsed": 76.03
+   "elapsed": 74.43
   },
   {
    "id": "101-planted",
@@ -1503,12 +1503,12 @@
    "notes": [],
    "model": "timetable",
    "objective": 28.400000000000002,
-   "gap": 0.10563380281690128,
-   "seconds": 8.3,
+   "gap": 0.10563380281690127,
+   "seconds": 8.16,
    "website": "46/46",
    "solver": "highs",
    "announced": [],
-   "elapsed": 26.96
+   "elapsed": 27.05
   },
   {
    "id": "102-planted",
@@ -1518,12 +1518,12 @@
    "notes": [],
    "model": "timetable",
    "objective": 23.259999999999998,
-   "gap": 0.0494411006018919,
-   "seconds": 8.2,
+   "gap": 0.04944110060189111,
+   "seconds": 8.17,
    "website": "54/54",
    "solver": "highs",
    "announced": [],
-   "elapsed": 29.77
+   "elapsed": 30.8
   },
   {
    "id": "103-planted",
@@ -1533,12 +1533,12 @@
    "notes": [],
    "model": "timetable",
    "objective": 58.550000000000004,
-   "gap": 0.1485909479077701,
-   "seconds": 8.19,
+   "gap": 0.14859094790777005,
+   "seconds": 8.26,
    "website": "64/64",
    "solver": "highs",
    "announced": [],
-   "elapsed": 31.63
+   "elapsed": 30.75
   },
   {
    "id": "104-planted",
@@ -1549,11 +1549,11 @@
    "model": "timetable",
    "objective": 59.47,
    "gap": 0.9717504624180259,
-   "seconds": 8.29,
+   "seconds": 8.41,
    "website": "84/84",
    "solver": "highs",
    "announced": [],
-   "elapsed": 30.16
+   "elapsed": 30.85
   },
   {
    "id": "105-planted",
@@ -1564,11 +1564,11 @@
    "model": "timetable",
    "objective": 56.43000000000001,
    "gap": 0.9457735247208938,
-   "seconds": 8.27,
+   "seconds": 8.34,
    "website": "75/75",
    "solver": "highs",
    "announced": [],
-   "elapsed": 31.77
+   "elapsed": 32.0
   },
   {
    "id": "106-planted",
@@ -1577,13 +1577,13 @@
    "expect": "feasible",
    "notes": [],
    "model": "timetable",
-   "objective": 60.30999999999998,
+   "objective": 61.06999999999998,
    "gap": null,
-   "seconds": 8.38,
+   "seconds": 12.41,
    "website": "98/98",
    "solver": "highs",
    "announced": [],
-   "elapsed": 32.83
+   "elapsed": 35.66
   },
   {
    "id": "107-planted",
@@ -1594,11 +1594,11 @@
    "model": "timetable",
    "objective": 72.94000000000001,
    "gap": 0.9023855223471345,
-   "seconds": 8.51,
+   "seconds": 8.53,
    "website": "114/114",
    "solver": "highs",
    "announced": [],
-   "elapsed": 31.5
+   "elapsed": 33.67
   },
   {
    "id": "108-planted",
@@ -1609,11 +1609,11 @@
    "model": "timetable",
    "objective": 43.56,
    "gap": 0.9235537190082646,
-   "seconds": 8.4,
+   "seconds": 8.55,
    "website": "105/105",
    "solver": "highs",
    "announced": [],
-   "elapsed": 32.98
+   "elapsed": 36.77
   },
   {
    "id": "109-planted",
@@ -1623,12 +1623,12 @@
    "notes": [],
    "model": "timetable",
    "objective": 90.66,
-   "gap": 0.9397749834546659,
-   "seconds": 8.53,
+   "gap": null,
+   "seconds": 11.67,
    "website": "121/121",
    "solver": "highs",
    "announced": [],
-   "elapsed": 32.72
+   "elapsed": 49.96
   },
   {
    "id": "110-planted",
@@ -1639,11 +1639,11 @@
    "model": "timetable",
    "objective": 82.70000000000002,
    "gap": 0.8898428053204352,
-   "seconds": 8.52,
+   "seconds": 8.75,
    "website": "115/115",
    "solver": "highs",
    "announced": [],
-   "elapsed": 33.11
+   "elapsed": 36.9
   },
   {
    "id": "111-planted",
@@ -1654,11 +1654,11 @@
    "model": "timetable",
    "objective": 172.99,
    "gap": 0.9677438002196658,
-   "seconds": 8.68,
+   "seconds": 8.77,
    "website": "133/133",
    "solver": "highs",
    "announced": [],
-   "elapsed": 33.88
+   "elapsed": 36.85
   },
   {
    "id": "112-planted",
@@ -1669,11 +1669,11 @@
    "model": "timetable",
    "objective": 173.94999999999993,
    "gap": null,
-   "seconds": 8.69,
+   "seconds": 10.36,
    "website": "134/134",
    "solver": "highs",
    "announced": [],
-   "elapsed": 45.52
+   "elapsed": 42.32
   },
   {
    "id": "113-planted",
@@ -1682,13 +1682,13 @@
    "expect": "feasible",
    "notes": [],
    "model": "timetable",
-   "objective": 245.73999999999998,
-   "gap": 0.9886872304061203,
-   "seconds": 23.85,
+   "objective": 311.52,
+   "gap": null,
+   "seconds": 13.04,
    "website": "153/153",
    "solver": "highs",
    "announced": [],
-   "elapsed": 60.97
+   "elapsed": 45.95
   },
   {
    "id": "114-planted",
@@ -1697,13 +1697,13 @@
    "expect": "feasible",
    "notes": [],
    "model": "timetable",
-   "objective": 268.73,
+   "objective": 269.92999999999995,
    "gap": null,
-   "seconds": 9.03,
+   "seconds": 9.54,
    "website": "149/149",
    "solver": "highs",
    "announced": [],
-   "elapsed": 33.94
+   "elapsed": 35.1
   },
   {
    "id": "115-planted",
@@ -1714,11 +1714,11 @@
    "model": "timetable",
    "objective": 317.36999999999995,
    "gap": null,
-   "seconds": 19.62,
+   "seconds": 11.49,
    "website": "169/169",
    "solver": "highs",
    "announced": [],
-   "elapsed": 56.7
+   "elapsed": 41.12
   },
   {
    "id": "116-planted",
@@ -1729,11 +1729,11 @@
    "model": "timetable",
    "objective": 257.03999999999996,
    "gap": null,
-   "seconds": 14.97,
+   "seconds": 8.95,
    "website": "176/176",
    "solver": "highs",
    "announced": [],
-   "elapsed": 47.71
+   "elapsed": 35.49
   },
   {
    "id": "117-planted",
@@ -1742,13 +1742,13 @@
    "expect": "feasible",
    "notes": [],
    "model": "timetable",
-   "objective": 313.34,
+   "objective": 285.97999999999996,
    "gap": null,
-   "seconds": 19.84,
+   "seconds": 11.23,
    "website": "176/176",
    "solver": "highs",
    "announced": [],
-   "elapsed": 90.53
+   "elapsed": 42.85
   },
   {
    "id": "118-planted",
@@ -1759,11 +1759,11 @@
    "model": "timetable",
    "objective": 290.07,
    "gap": null,
-   "seconds": 17.51,
+   "seconds": 8.87,
    "website": "188/188",
    "solver": "highs",
    "announced": [],
-   "elapsed": 45.93
+   "elapsed": 35.34
   },
   {
    "id": "119-planted",
@@ -1772,13 +1772,13 @@
    "expect": "feasible",
    "notes": [],
    "model": "timetable",
-   "objective": 413.82999999999987,
+   "objective": 429.3299999999999,
    "gap": null,
-   "seconds": 17.5,
+   "seconds": 10.58,
    "website": "187/187",
    "solver": "highs",
    "announced": [],
-   "elapsed": 90.83
+   "elapsed": 38.12
   },
   {
    "id": "120-packed",
@@ -1789,11 +1789,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.09,
+   "seconds": 0.08,
    "website": "30/30",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.25
+   "elapsed": 0.18
   },
   {
    "id": "121-packed",
@@ -1804,11 +1804,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.15,
+   "seconds": 0.11,
    "website": "41/41",
    "solver": "highs",
    "announced": [],
-   "elapsed": 34.23
+   "elapsed": 26.65
   },
   {
    "id": "122-packed",
@@ -1819,11 +1819,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.06,
+   "seconds": 0.05,
    "website": "22/22",
    "solver": "highs",
    "announced": [],
-   "elapsed": 8.68
+   "elapsed": 6.27
   },
   {
    "id": "123-packed",
@@ -1834,11 +1834,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.05,
    "website": "29/29",
    "solver": "highs",
    "announced": [],
-   "elapsed": 20.41
+   "elapsed": 11.22
   },
   {
    "id": "124-packed",
@@ -1853,7 +1853,7 @@
    "website": "45/45",
    "solver": "highs",
    "announced": [],
-   "elapsed": 20.65
+   "elapsed": 13.58
   },
   {
    "id": "125-packed",
@@ -1864,11 +1864,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.11,
+   "seconds": 0.14,
    "website": "58/58",
    "solver": "highs",
    "announced": [],
-   "elapsed": 7.85
+   "elapsed": 8.04
   },
   {
    "id": "126-packed",
@@ -1879,11 +1879,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.07,
+   "seconds": 0.06,
    "website": "24/24",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.13
   },
   {
    "id": "127-packed",
@@ -1898,7 +1898,7 @@
    "website": "20/20",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.33
+   "elapsed": 0.25
   },
   {
    "id": "128-impossible",
@@ -1922,11 +1922,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): Derslik saati yetmiyor: yalnızca R1 dersliğine sığan 4 şube (ör. A0 1-0, A1 1-0, A2 1-0) haftada 4 saat istiyor, bu dersliklerde 3 saat var",
-   "seconds": 0.09,
+   "seconds": 0.04,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.05
   },
   {
    "id": "130-impossible",
@@ -1936,11 +1936,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): Derslik saati yetmiyor: yalnızca R1 dersliğine sığan 5 şube (ör. A0 1-0, A1 1-0, A2 1-0) haftada 5 saat istiyor, bu dersliklerde 4 saat var",
-   "seconds": 0.09,
+   "seconds": 0.04,
    "website": "4/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.12
+   "elapsed": 0.06
   },
   {
    "id": "131-just-possible",
@@ -1951,11 +1951,11 @@
    "model": "timetable",
    "objective": 0.6000000000000001,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.05
   },
   {
    "id": "132-impossible",
@@ -1979,11 +1979,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): T1: 4 saat ders verecek ama yalnızca 3 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı)",
-   "seconds": 0.09,
+   "seconds": 0.03,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.05
   },
   {
    "id": "134-impossible",
@@ -2008,11 +2008,11 @@
    "model": "timetable",
    "objective": 0.6000000000000001,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.05
   },
   {
    "id": "136-impossible",
@@ -2026,7 +2026,7 @@
    "website": "2/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.05
   },
   {
    "id": "137-impossible",
@@ -2036,11 +2036,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.07,
+   "seconds": 0.09,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.16
   },
   {
    "id": "138-impossible",
@@ -2050,11 +2050,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.04,
+   "seconds": 0.07,
    "website": "4/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.16
+   "elapsed": 0.17
   },
   {
    "id": "139-just-possible",
@@ -2065,11 +2065,11 @@
    "model": "timetable",
    "objective": 0.6000000000000001,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.09
   },
   {
    "id": "140-impossible",
@@ -2079,11 +2079,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0: 41 kişi için yeterince büyük derslik yok",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.05
   },
   {
    "id": "141-impossible",
@@ -2093,11 +2093,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0: 42 kişi için yeterince büyük derslik yok",
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.06
   },
   {
    "id": "142-impossible",
@@ -2107,11 +2107,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0: 43 kişi için yeterince büyük derslik yok",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.05
   },
   {
    "id": "143-just-possible",
@@ -2122,11 +2122,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.06
   },
   {
    "id": "144-impossible",
@@ -2136,11 +2136,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.05
   },
   {
    "id": "145-impossible",
@@ -2150,11 +2150,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.05
   },
   {
    "id": "146-impossible",
@@ -2168,7 +2168,7 @@
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "147-just-possible",
@@ -2179,11 +2179,11 @@
    "model": "timetable",
    "objective": 2.2,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.07,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.1
   },
   {
    "id": "148-impossible",
@@ -2221,11 +2221,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.04
+   "elapsed": 0.06
   },
   {
    "id": "151-just-possible",
@@ -2236,11 +2236,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.04
+   "elapsed": 0.05
   },
   {
    "id": "152-impossible",
@@ -2254,7 +2254,7 @@
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.04
+   "elapsed": 0.05
   },
   {
    "id": "153-impossible",
@@ -2278,11 +2278,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.04
+   "elapsed": 0.05
   },
   {
    "id": "155-just-possible",
@@ -2293,11 +2293,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.05
   },
   {
    "id": "156-impossible",
@@ -2307,11 +2307,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0 1. toplantı (1 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "157-impossible",
@@ -2321,11 +2321,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0 1. toplantı (1 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "158-impossible",
@@ -2335,11 +2335,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0 1. toplantı (1 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "159-just-possible",
@@ -2350,11 +2350,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.04
+   "elapsed": 0.05
   },
   {
    "id": "160-impossible",
@@ -2364,11 +2364,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "2/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.08
   },
   {
    "id": "161-impossible",
@@ -2378,11 +2378,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.08,
+   "seconds": 0.05,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.48
+   "elapsed": 0.44
   },
   {
    "id": "162-impossible",
@@ -2392,11 +2392,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.04,
+   "seconds": 0.08,
    "website": "4/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.47
+   "elapsed": 0.51
   },
   {
    "id": "163-just-possible",
@@ -2411,7 +2411,7 @@
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.08
   },
   {
    "id": "164-impossible",
@@ -2421,11 +2421,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 1.27
+   "elapsed": 1.61
   },
   {
    "id": "165-impossible",
@@ -2439,7 +2439,7 @@
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 1.32
+   "elapsed": 1.3
   },
   {
    "id": "166-impossible",
@@ -2449,11 +2449,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.03,
+   "seconds": 0.05,
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 1.2
+   "elapsed": 1.41
   },
   {
    "id": "167-just-possible",
@@ -2464,7 +2464,7 @@
    "model": "timetable",
    "objective": 1.0,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
@@ -2478,7 +2478,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
    "announced": [],
@@ -2510,7 +2510,7 @@
    "website": "1/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.06
   },
   {
    "id": "171-just-possible",
@@ -2521,7 +2521,7 @@
    "model": "timetable",
    "objective": 2.4000000000000004,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
@@ -2535,11 +2535,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.05
   },
   {
    "id": "173-impossible",
@@ -2549,11 +2549,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.05
   },
   {
    "id": "174-impossible",
@@ -2563,11 +2563,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.05,
+   "seconds": 0.03,
    "website": "2/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.05
   },
   {
    "id": "175-just-possible",
@@ -2614,7 +2614,7 @@
    "announced": [
     "block-seats"
    ],
-   "elapsed": 0.04
+   "elapsed": 0.06
   },
   {
    "id": "178-impossible",
@@ -2624,13 +2624,13 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): B bloğu: B 1 derslerinde bloğa ayrılan koltuk (9) A 1 şubesindeki blok öğrencisinden (10) az",
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "3/3",
    "solver": "highs",
    "announced": [
     "block-seats"
    ],
-   "elapsed": 0.04
+   "elapsed": 0.07
   },
   {
    "id": "179-just-possible",
@@ -2641,11 +2641,11 @@
    "model": "timetable",
    "objective": 0.6000000000000001,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.07
   },
   {
    "id": "180-impossible",
@@ -2673,7 +2673,7 @@
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "182-impossible",
@@ -2683,7 +2683,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): A 1-0 1. toplantı (1 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi); T1: 1 saat ders verecek ama yalnızca 0 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı)",
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "0/1",
    "solver": null,
    "announced": [],
@@ -2698,11 +2698,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "184-impossible",
@@ -2716,7 +2716,7 @@
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "185-impossible",
@@ -2730,7 +2730,7 @@
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "186-impossible",
@@ -2744,7 +2744,7 @@
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "187-just-possible",
@@ -2755,11 +2755,11 @@
    "model": "timetable",
    "objective": 0.6,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "188-impossible",
@@ -2769,7 +2769,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "0/1",
    "solver": null,
    "announced": [],
@@ -2842,11 +2842,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "194-edge",
@@ -2857,11 +2857,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.07
   },
   {
    "id": "195-edge",
@@ -2876,7 +2876,7 @@
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.07
   },
   {
    "id": "196-edge",
@@ -2887,11 +2887,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.04
   },
   {
    "id": "197-edge",
@@ -2902,11 +2902,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.04
   },
   {
    "id": "198-edge",
@@ -2917,11 +2917,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.04
   },
   {
    "id": "199-edge",
@@ -2932,7 +2932,7 @@
    "model": "timetable",
    "objective": 0.30000000000000004,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
@@ -2947,11 +2947,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.07
   },
   {
    "id": "201-edge",
@@ -2962,13 +2962,13 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.01,
    "website": "2/2",
    "solver": "highs",
    "announced": [
     "staff-clash"
    ],
-   "elapsed": 0.07
+   "elapsed": 0.04
   },
   {
    "id": "202-edge",
@@ -2994,11 +2994,11 @@
    "model": "timetable",
    "objective": 0.7799999999999999,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "12/12",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.08
   },
   {
    "id": "204-edge",
@@ -3009,11 +3009,11 @@
    "model": "timetable",
    "objective": 1.5599999999999998,
    "gap": 0.0,
-   "seconds": 0.06,
+   "seconds": 0.04,
    "website": "12/12",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.08
   },
   {
    "id": "205-edge",
@@ -3024,11 +3024,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.06
   },
   {
    "id": "206-edge",
@@ -3039,11 +3039,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.05
   },
   {
    "id": "207-edge",
@@ -3054,11 +3054,11 @@
    "model": "timetable",
    "objective": 0.8,
    "gap": 0.0,
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.09
+   "elapsed": 0.08
   },
   {
    "id": "208-edge",
@@ -3069,11 +3069,11 @@
    "model": "timetable",
    "objective": 0.8,
    "gap": 0.0,
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.06
   },
   {
    "id": "209-edge",
@@ -3088,7 +3088,7 @@
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.08
   },
   {
    "id": "210-edge",
@@ -3099,11 +3099,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.06
   },
   {
    "id": "211-edge",
@@ -3129,11 +3129,11 @@
    "model": "timetable",
    "objective": 0.4,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.06
   },
   {
    "id": "213-edge",
@@ -3144,11 +3144,11 @@
    "model": "timetable",
    "objective": 4.4,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.04,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.08
   },
   {
    "id": "214-edge",
@@ -3159,11 +3159,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.06
   },
   {
    "id": "215-edge",
@@ -3174,11 +3174,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.06
+   "elapsed": 0.05
   },
   {
    "id": "216-edge",
@@ -3189,11 +3189,11 @@
    "model": "timetable",
    "objective": 0.2,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.04
   },
   {
    "id": "217-edge",
@@ -3208,7 +3208,7 @@
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.1
+   "elapsed": 0.04
   },
   {
    "id": "218-edge",
@@ -3219,11 +3219,11 @@
    "model": "timetable",
    "objective": 0.0,
    "gap": 0.0,
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.08
+   "elapsed": 0.05
   },
   {
    "id": "219-edge",
@@ -3248,7 +3248,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): T4: 2 saat ders verecek ama yalnızca 1 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı)",
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
    "announced": [
@@ -3264,11 +3264,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): A 1-0: 20 kişi için yeterince büyük 'teal' dersliği yok",
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "0/1",
    "solver": null,
    "announced": [],
-   "elapsed": 0.05
+   "elapsed": 0.04
   },
   {
    "id": "222-edge",
@@ -3278,11 +3278,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.1,
+   "seconds": 0.07,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.28
+   "elapsed": 0.18
   },
   {
    "id": "223-edge",
@@ -3292,7 +3292,7 @@
    "notes": [],
    "model": "refused",
    "refusal": "Veri okunamadı: 1 hata: A 1-0: hoca yazılmamış (hoca kuralları için gerekli)",
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "0/1",
    "solver": null,
    "elapsed": 0.04
@@ -3306,7 +3306,7 @@
    "model": "refused",
    "refusal": "VERİ HATASI - aynı adla birden fazla şube var ya da şube adı boş: ['A 1-0']. Her şubenin adı tek olmalı.",
    "website": "import refused",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "225-edge",
@@ -3317,7 +3317,7 @@
    "model": "refused",
    "refusal": "VERİ HATASI - derslik adları boş olamaz ve tek olmalı: ['R']",
    "website": "import refused",
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "226-edge",
@@ -3328,7 +3328,7 @@
    "model": "refused",
    "refusal": "Veri okunamadı: 1 hata: A 1-0: enrollment negatif",
    "website": "import refused",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "227-edge",
@@ -3350,7 +3350,7 @@
    "model": "refused",
    "refusal": "Veri okunamadı: 1 hata: A 1-0: distribution 'two' anlaşılamadı (örnek: 2+1, 3, 1+1+1)",
    "website": "import refused",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "229-edge",
@@ -3361,7 +3361,7 @@
    "model": "refused",
    "refusal": "Veri okunamadı: 1 hata: A 1-0: tür 'seminar' tanınmıyor (lecture/recitation/lab/discussion)",
    "website": "import refused",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "230-edge",
@@ -3383,7 +3383,7 @@
    "model": "refused",
    "refusal": "Veri okunamadı: 1 hata: fixed_times satır 2: A 1-0 şubesinin 2. toplantısı yok (distribution 1)",
    "website": "import refused",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "232-edge",
@@ -3413,10 +3413,10 @@
    "why": "room closed except one hour (1 slots)",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "235-website",
@@ -3427,7 +3427,7 @@
    "seconds": 0.02,
    "website": "0/1",
    "solver": null,
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "236-website",
@@ -3446,10 +3446,10 @@
    "why": "room closed except one hour (2 slots)",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "238-website",
@@ -3457,10 +3457,10 @@
    "why": "only room closed all week (2 slots)",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "0/1",
    "solver": null,
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "239-website",
@@ -3471,7 +3471,7 @@
    "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "240-website",
@@ -3479,10 +3479,10 @@
    "why": "room closed except one hour (3 slots)",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "241-website",
@@ -3501,10 +3501,10 @@
    "why": "one of two rooms closed (3 slots)",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "243-website",
@@ -3512,10 +3512,10 @@
    "why": "two sections, room open one hour",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.04
+   "elapsed": 0.02
   },
   {
    "id": "244-website",
@@ -3545,10 +3545,10 @@
    "why": "Same Day rule",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.01,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.01
   },
   {
    "id": "247-website",
@@ -3556,10 +3556,10 @@
    "why": "Same Day rule on section names",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "248-website",
@@ -3567,10 +3567,10 @@
    "why": "Different Day rule",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.05,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.03
   },
   {
    "id": "249-website",
@@ -3578,10 +3578,10 @@
    "why": "Different Day rule on section names",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "250-website",
@@ -3589,10 +3589,10 @@
    "why": "Different Time rule",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "251-website",
@@ -3600,10 +3600,10 @@
    "why": "Different Time rule on section names",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "252-website",
@@ -3611,10 +3611,10 @@
    "why": "Same Time rule, one teacher",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.04,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "253-website",
@@ -3622,10 +3622,10 @@
    "why": "Different Day rule, one teaching day",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "254-website",
@@ -3633,10 +3633,10 @@
    "why": "Different Time rule, one hour",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "255-website",
@@ -3644,10 +3644,10 @@
    "why": "Order rule",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "256-website",
@@ -3666,10 +3666,10 @@
    "why": "soft rule only",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.01,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "258-website",
@@ -3677,10 +3677,10 @@
    "why": "travel of 10 minutes",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "259-website",
@@ -3688,10 +3688,10 @@
    "why": "travel of 30 minutes",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "260-website",
@@ -3699,10 +3699,10 @@
    "why": "room needs 30 minutes between classes",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.01,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.01
   },
   {
    "id": "261-website",
@@ -3713,7 +3713,7 @@
    "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.04
   },
   {
    "id": "262-website",
@@ -3721,10 +3721,10 @@
    "why": "daily limit of one hour",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.05,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.07
+   "elapsed": 0.02
   },
   {
    "id": "263-website",
@@ -3732,10 +3732,10 @@
    "why": "daily limit, one teaching day",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.07,
+   "seconds": 0.02,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.07
+   "elapsed": 0.02
   },
   {
    "id": "264-website",
@@ -3776,10 +3776,10 @@
    "why": "alternate-week labs share one hour",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.06,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.07
+   "elapsed": 0.02
   },
   {
    "id": "268-website",
@@ -3787,10 +3787,10 @@
    "why": "same-week labs in one hour",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.08,
+   "seconds": 0.04,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.08
+   "elapsed": 0.04
   },
   {
    "id": "269-website",
@@ -3798,10 +3798,10 @@
    "why": "weekend grid only",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": null,
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "270-website",
@@ -3809,10 +3809,10 @@
    "why": "needs the weekend",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.11,
+   "seconds": 0.03,
    "website": "6/6",
    "solver": "highs",
-   "elapsed": 0.11
+   "elapsed": 0.04
   },
   {
    "id": "271-website",
@@ -3820,10 +3820,10 @@
    "why": "team-taught pool in one hour",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.01,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "272-website",
@@ -3831,10 +3831,10 @@
    "why": "coordinator only",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.07,
+   "seconds": 0.01,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.07
+   "elapsed": 0.01
   },
   {
    "id": "273-website",
@@ -3842,10 +3842,10 @@
    "why": "fixed published time",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "274-website",
@@ -3853,10 +3853,10 @@
    "why": "two fixed times, one teacher",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.06,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.06
+   "elapsed": 0.03
   },
   {
    "id": "275-website",
@@ -3864,10 +3864,10 @@
    "why": "published clash that may move",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "276-website",
@@ -3875,10 +3875,10 @@
    "why": "published in a room that is too small",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "277-website",
@@ -3886,10 +3886,10 @@
    "why": "published in an unknown room",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "278-website",
@@ -3897,10 +3897,10 @@
    "why": "published on a weekend day without grid",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.05,
+   "seconds": 0.02,
    "website": "1/1",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.02
   },
   {
    "id": "279-website",
@@ -3963,10 +3963,10 @@
    "why": "block policy Off, one hour",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "285-website",
@@ -3985,10 +3985,10 @@
    "why": "block policy All-Pairs, one hour",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.06,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.06
+   "elapsed": 0.03
   },
   {
    "id": "287-website",
@@ -4007,10 +4007,10 @@
    "why": "block policy Multi-Section Choice, one hour",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "289-website",
@@ -4018,10 +4018,10 @@
    "why": "block policy All-Pairs, two hours for three",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.07,
+   "seconds": 0.05,
    "website": "3/4",
    "solver": "highs",
-   "elapsed": 0.08
+   "elapsed": 0.05
   },
   {
    "id": "290-website",
@@ -4029,10 +4029,10 @@
    "why": "block policy All-Pairs keeps every section apart",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.03,
    "website": "3/3",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.03
   },
   {
    "id": "291-website",
@@ -4043,7 +4043,7 @@
    "seconds": 0.04,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.04
   },
   {
    "id": "292-website",
@@ -4051,10 +4051,10 @@
    "why": "joint course codes, one hour",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.05,
+   "seconds": 0.03,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.04
   },
   {
    "id": "293-random-small",
@@ -4065,11 +4065,11 @@
    "model": "timetable",
    "objective": 2.8000000000000003,
    "gap": 0.0,
-   "seconds": 0.07,
+   "seconds": 0.04,
    "website": "7/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.21
+   "elapsed": 0.16
   },
   {
    "id": "294-random-small",
@@ -4079,11 +4079,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (3 sorun): CS 101-0: 30 kişi için yeterince büyük derslik yok; CS 100-0 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi); Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 4 şube (ör. CS 100-0, CS 100-1, CS 100-L) haftada 6",
-   "seconds": 0.07,
+   "seconds": 0.04,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.18
+   "elapsed": 0.13
   },
   {
    "id": "295-random-small",
@@ -4108,11 +4108,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.08,
+   "seconds": 0.04,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.26
+   "elapsed": 0.14
   },
   {
    "id": "297-random-small",
@@ -4122,11 +4122,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): MA 101-L: 20 kişi için yeterince büyük 'lab' dersliği yok; Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 6 şube (ör. MA 100-0, MA 100-1, MA 100-L) haftada 9 saat istiyor, bu dersliklerde 6 saat var",
-   "seconds": 0.16,
+   "seconds": 0.09,
    "website": "4/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.41
+   "elapsed": 0.25
   },
   {
    "id": "298-random-small",
@@ -4137,11 +4137,11 @@
    "model": "timetable",
    "objective": 2.6,
    "gap": 0.0,
-   "seconds": 0.11,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.25
+   "elapsed": 0.15
   },
   {
    "id": "299-random-small",
@@ -4151,11 +4151,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 101-L: 10 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.06,
+   "seconds": 0.05,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.16
+   "elapsed": 0.13
   },
   {
    "id": "300-random-small",
@@ -4166,11 +4166,11 @@
    "model": "timetable",
    "objective": 0.30000000000000004,
    "gap": 0.0,
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "2/2",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.07
+   "elapsed": 0.1
   },
   {
    "id": "301-random-small",
@@ -4180,11 +4180,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Stage 1 çözümsüz. Yukarıdaki kurallardan biri gevşetilmeli ya da veri düzeltilmeli.",
-   "seconds": 0.14,
+   "seconds": 0.13,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 2.46
+   "elapsed": 1.59
   },
   {
    "id": "302-random-small",
@@ -4194,11 +4194,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 101-0: 30 kişi için yeterince büyük derslik yok",
-   "seconds": 0.07,
+   "seconds": 0.04,
    "website": "4/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.11
   },
   {
    "id": "303-random-small",
@@ -4208,11 +4208,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 101-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.06,
+   "seconds": 0.04,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.15
+   "elapsed": 0.12
   },
   {
    "id": "304-random-small",
@@ -4223,11 +4223,11 @@
    "model": "timetable",
    "objective": 2.6000000000000005,
    "gap": 0.0,
-   "seconds": 0.06,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.14
   },
   {
    "id": "305-random-small",
@@ -4242,7 +4242,7 @@
    "website": "6/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.12
   },
   {
    "id": "306-random-small",
@@ -4252,11 +4252,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 101-L: 10 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.06,
+   "seconds": 0.08,
    "website": "6/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.26
   },
   {
    "id": "307-random-small",
@@ -4266,11 +4266,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): MA 102-0 1. toplantı (2 saat): hiçbir gün/saate konamıyor (hoca müsaitliği, ortak saat veya sabit saat çelişkisi)",
-   "seconds": 0.07,
+   "seconds": 0.09,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.17
+   "elapsed": 0.21
   },
   {
    "id": "308-random-small",
@@ -4280,11 +4280,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): T0: 8 saat ders verecek ama yalnızca 6 saat müsait (şubelerin hocası doğru mu? recitation'larda dersi veren asistan yazılmalı); Derslik saati yetmiyor: yalnızca R0 dersliğine sığan 7 şube (ör. CS 100-0, CS 100-1, MA 101-0) haftada 11 saat istiyor, bu dersliklerde 6 saat ",
-   "seconds": 0.11,
+   "seconds": 0.1,
    "website": "4/7",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.29
+   "elapsed": 0.27
   },
   {
    "id": "309-random-small",
@@ -4294,11 +4294,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (2 sorun): CS 101-0: 30 kişi için yeterince büyük derslik yok; MA 102-0: 30 kişi için yeterince büyük derslik yok",
-   "seconds": 0.08,
+   "seconds": 0.06,
    "website": "3/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.16
   },
   {
    "id": "310-random-small",
@@ -4313,7 +4313,7 @@
    "website": "5/5",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.2
+   "elapsed": 0.19
   },
   {
    "id": "311-random-small",
@@ -4327,7 +4327,7 @@
    "website": "5/6",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.18
+   "elapsed": 0.21
   },
   {
    "id": "312-random-small",
@@ -4337,11 +4337,11 @@
    "notes": [],
    "model": "refused",
    "refusal": "Program kurulamaz (1 sorun): CS 102-L: 20 kişi için yeterince büyük 'lab' dersliği yok",
-   "seconds": 0.07,
+   "seconds": 0.03,
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.15
+   "elapsed": 0.09
   },
   {
    "id": "313-soft-block",
@@ -4355,7 +4355,7 @@
    "website": "3/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.11
+   "elapsed": 0.1
   },
   {
    "id": "314-soft-block",
@@ -4367,11 +4367,11 @@
    "objective": 5.75,
    "gap": 0.0,
    "optimum": 5.749999999999999,
-   "seconds": 0.05,
+   "seconds": 0.07,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.33
+   "elapsed": 0.4
   },
   {
    "id": "315-soft-block",
@@ -4383,11 +4383,11 @@
    "objective": 0.15000000000000002,
    "gap": 0.0,
    "optimum": 0.15000000000000002,
-   "seconds": 0.06,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.17
   },
   {
    "id": "316-soft-block",
@@ -4399,11 +4399,11 @@
    "objective": 0.15000000000000002,
    "gap": 0.0,
    "optimum": 0.15000000000000002,
-   "seconds": 0.03,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.15
   },
   {
    "id": "317-soft-block",
@@ -4431,11 +4431,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.09,
+   "seconds": 0.02,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.22
+   "elapsed": 0.11
   },
   {
    "id": "319-soft-block",
@@ -4447,11 +4447,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.07,
+   "seconds": 0.05,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.17
+   "elapsed": 0.15
   },
   {
    "id": "320-soft-block",
@@ -4463,11 +4463,11 @@
    "objective": 2.2,
    "gap": 0.0,
    "optimum": 2.1999999999999997,
-   "seconds": 0.06,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.57
+   "elapsed": 0.4
   },
   {
    "id": "321-soft-block",
@@ -4479,11 +4479,11 @@
    "objective": 2.1999999999999997,
    "gap": 0.0,
    "optimum": 2.1999999999999997,
-   "seconds": 0.07,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.26
+   "elapsed": 0.17
   },
   {
    "id": "322-soft-block",
@@ -4495,11 +4495,11 @@
    "objective": 0.25,
    "gap": 0.0,
    "optimum": 0.25,
-   "seconds": 0.08,
+   "seconds": 0.05,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.3
+   "elapsed": 0.13
   },
   {
    "id": "323-soft-block",
@@ -4511,11 +4511,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.07,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.27
+   "elapsed": 0.13
   },
   {
    "id": "324-soft-block",
@@ -4527,11 +4527,11 @@
    "objective": 4.25,
    "gap": 0.0,
    "optimum": 4.25,
-   "seconds": 0.07,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.58
+   "elapsed": 0.36
   },
   {
    "id": "325-soft-block",
@@ -4543,11 +4543,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.07,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.2
+   "elapsed": 0.11
   },
   {
    "id": "326-soft-block",
@@ -4559,11 +4559,11 @@
    "objective": 6.1499999999999995,
    "gap": 0.0,
    "optimum": 6.1499999999999995,
-   "seconds": 0.07,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.09
   },
   {
    "id": "327-soft-block",
@@ -4575,11 +4575,11 @@
    "objective": 0.15000000000000002,
    "gap": 0.0,
    "optimum": 0.15000000000000002,
-   "seconds": 0.06,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.15
+   "elapsed": 0.13
   },
   {
    "id": "328-soft-block",
@@ -4591,11 +4591,11 @@
    "objective": 0.2,
    "gap": 0.0,
    "optimum": 0.2,
-   "seconds": 0.07,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.21
+   "elapsed": 0.11
   },
   {
    "id": "329-soft-block",
@@ -4607,11 +4607,11 @@
    "objective": 1.5000000000000002,
    "gap": 0.0,
    "optimum": 1.5000000000000002,
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.13
+   "elapsed": 0.06
   },
   {
    "id": "330-soft-block",
@@ -4623,11 +4623,11 @@
    "objective": 2.15,
    "gap": 0.0,
    "optimum": 2.15,
-   "seconds": 0.06,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.16
+   "elapsed": 0.12
   },
   {
    "id": "331-soft-block",
@@ -4639,11 +4639,11 @@
    "objective": 3.25,
    "gap": 0.0,
    "optimum": 3.25,
-   "seconds": 0.08,
+   "seconds": 0.03,
    "website": "4/4",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.2
+   "elapsed": 0.09
   },
   {
    "id": "332-soft-block",
@@ -4655,11 +4655,11 @@
    "objective": 7.2,
    "gap": 0.0,
    "optimum": 7.2,
-   "seconds": 0.06,
+   "seconds": 0.05,
    "website": "3/3",
    "solver": "highs",
    "announced": [],
-   "elapsed": 0.19
+   "elapsed": 0.13
   },
   {
    "id": "333-keep",
@@ -4667,10 +4667,10 @@
    "why": "fill 0",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "6/6",
    "solver": "built-in",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "334-keep",
@@ -4678,10 +4678,10 @@
    "why": "fix 1",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "14/14",
    "solver": "built-in",
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "335-keep",
@@ -4689,10 +4689,10 @@
    "why": "fill 2",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "8/8",
    "solver": "built-in",
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "336-keep",
@@ -4700,10 +4700,10 @@
    "why": "fix 3",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "6/6",
    "solver": "built-in",
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "337-keep",
@@ -4711,10 +4711,10 @@
    "why": "fill 4",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "14/14",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "338-keep",
@@ -4722,10 +4722,10 @@
    "why": "fix 5",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "15/15",
    "solver": "built-in",
-   "elapsed": 0.04
+   "elapsed": 0.02
   },
   {
    "id": "339-keep",
@@ -4733,7 +4733,7 @@
    "why": "fill 6",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "16/16",
    "solver": "built-in",
    "elapsed": 0.03
@@ -4755,7 +4755,7 @@
    "why": "fill 8",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "9/9",
    "solver": "built-in",
    "elapsed": 0.02
@@ -4766,10 +4766,10 @@
    "why": "fix 9",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "6/6",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "343-keep",
@@ -4777,10 +4777,10 @@
    "why": "fill 10",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "10/10",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "344-keep",
@@ -4788,10 +4788,10 @@
    "why": "fix 11",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "8/8",
    "solver": "built-in",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "345-keep",
@@ -4802,7 +4802,7 @@
    "seconds": 0.02,
    "website": "7/7",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "346-keep",
@@ -4810,10 +4810,10 @@
    "why": "fix 13",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "13/13",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "347-keep",
@@ -4821,10 +4821,10 @@
    "why": "fill 14",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "9/9",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.01
   },
   {
    "id": "348-keep",
@@ -4835,7 +4835,7 @@
    "seconds": 0.02,
    "website": "12/12",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "349-keep",
@@ -4843,10 +4843,10 @@
    "why": "fill 16",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "13/13",
    "solver": "built-in",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "350-keep",
@@ -4854,10 +4854,10 @@
    "why": "fix 17",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "10/10",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.01
   },
   {
    "id": "351-keep",
@@ -4865,10 +4865,10 @@
    "why": "fill 18",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.01,
    "website": "10/10",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.01
   },
   {
    "id": "352-keep",
@@ -4876,10 +4876,10 @@
    "why": "fix 19",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "6/6",
    "solver": "built-in",
-   "elapsed": 0.02
+   "elapsed": 0.01
   },
   {
    "id": "353-keep",
@@ -4890,7 +4890,7 @@
    "seconds": 0.03,
    "website": "13/13",
    "solver": "built-in",
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "354-keep",
@@ -4898,10 +4898,10 @@
    "why": "fix 21",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.01,
    "website": "9/9",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.01
   },
   {
    "id": "355-keep",
@@ -4909,10 +4909,10 @@
    "why": "fill 22",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.04,
+   "seconds": 0.02,
    "website": "13/13",
    "solver": "built-in",
-   "elapsed": 0.04
+   "elapsed": 0.02
   },
   {
    "id": "356-keep",
@@ -4920,10 +4920,10 @@
    "why": "fix 23",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.01,
    "website": "13/13",
    "solver": "built-in",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "357-exams",
@@ -4933,7 +4933,7 @@
    "notes": [],
    "website": "7/7",
    "missed": false,
-   "elapsed": 0.21
+   "elapsed": 0.11
   },
   {
    "id": "358-exams",
@@ -4943,7 +4943,7 @@
    "notes": [],
    "website": "3/3",
    "missed": false,
-   "elapsed": 0.09
+   "elapsed": 0.07
   },
   {
    "id": "359-exams",
@@ -4953,7 +4953,7 @@
    "notes": [],
    "website": "0/2",
    "missed": false,
-   "elapsed": 0.06
+   "elapsed": 0.08
   },
   {
    "id": "360-exams",
@@ -4963,7 +4963,7 @@
    "notes": [],
    "website": "2/7",
    "missed": false,
-   "elapsed": 0.06
+   "elapsed": 0.09
   },
   {
    "id": "361-exams",
@@ -4973,7 +4973,7 @@
    "notes": [],
    "website": "2/3",
    "missed": false,
-   "elapsed": 0.11
+   "elapsed": 0.08
   },
   {
    "id": "362-exams",
@@ -4983,7 +4983,7 @@
    "notes": [],
    "website": "1/6",
    "missed": false,
-   "elapsed": 0.07
+   "elapsed": 0.06
   },
   {
    "id": "363-exams",
@@ -4993,7 +4993,7 @@
    "notes": [],
    "website": "3/3",
    "missed": false,
-   "elapsed": 0.15
+   "elapsed": 0.1
   },
   {
    "id": "364-exams",
@@ -5003,7 +5003,7 @@
    "notes": [],
    "website": "5/6",
    "missed": false,
-   "elapsed": 0.13
+   "elapsed": 0.15
   },
   {
    "id": "365-exams",
@@ -5013,7 +5013,7 @@
    "notes": [],
    "website": "3/6",
    "missed": false,
-   "elapsed": 0.19
+   "elapsed": 0.11
   },
   {
    "id": "366-exams",
@@ -5023,7 +5023,7 @@
    "notes": [],
    "website": "4/7",
    "missed": false,
-   "elapsed": 0.09
+   "elapsed": 0.11
   },
   {
    "id": "367-exams",
@@ -5033,7 +5033,7 @@
    "notes": [],
    "website": "1/3",
    "missed": false,
-   "elapsed": 0.34
+   "elapsed": 0.31
   },
   {
    "id": "368-exams",
@@ -5043,7 +5043,7 @@
    "notes": [],
    "website": "4/7",
    "missed": false,
-   "elapsed": 0.22
+   "elapsed": 0.12
   },
   {
    "id": "369-exams",
@@ -5053,7 +5053,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.04
+   "elapsed": 0.05
   },
   {
    "id": "370-exams",
@@ -5073,7 +5073,7 @@
    "notes": [],
    "website": "1/7",
    "missed": false,
-   "elapsed": 0.05
+   "elapsed": 0.06
   },
   {
    "id": "372-exams",
@@ -5093,7 +5093,7 @@
    "notes": [],
    "website": "3/6",
    "missed": false,
-   "elapsed": 0.16
+   "elapsed": 0.18
   },
   {
    "id": "374-exams",
@@ -5103,7 +5103,7 @@
    "notes": [],
    "website": "4/4",
    "missed": false,
-   "elapsed": 0.09
+   "elapsed": 0.05
   },
   {
    "id": "375-exams",
@@ -5113,7 +5113,7 @@
    "notes": [],
    "website": "0/7",
    "missed": false,
-   "elapsed": 0.15
+   "elapsed": 0.1
   },
   {
    "id": "376-exams",
@@ -5123,7 +5123,7 @@
    "notes": [],
    "website": "3/6",
    "missed": false,
-   "elapsed": 0.13
+   "elapsed": 0.12
   },
   {
    "id": "377-exams",
@@ -5133,7 +5133,7 @@
    "notes": [],
    "website": "4/7",
    "missed": false,
-   "elapsed": 0.19
+   "elapsed": 0.16
   },
   {
    "id": "378-exams",
@@ -5143,7 +5143,7 @@
    "notes": [],
    "website": "6/6",
    "missed": false,
-   "elapsed": 0.1
+   "elapsed": 0.06
   },
   {
    "id": "379-exams",
@@ -5153,7 +5153,7 @@
    "notes": [],
    "website": "3/4",
    "missed": false,
-   "elapsed": 0.13
+   "elapsed": 0.1
   },
   {
    "id": "380-exams",
@@ -5163,7 +5163,7 @@
    "notes": [],
    "website": "3/3",
    "missed": false,
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "381-exams",
@@ -5173,7 +5173,7 @@
    "notes": [],
    "website": "6/6",
    "missed": false,
-   "elapsed": 0.07
+   "elapsed": 0.04
   },
   {
    "id": "382-exams",
@@ -5183,7 +5183,7 @@
    "notes": [],
    "website": "2/3",
    "missed": false,
-   "elapsed": 0.2
+   "elapsed": 0.12
   },
   {
    "id": "383-exams",
@@ -5193,7 +5193,7 @@
    "notes": [],
    "website": "4/6",
    "missed": false,
-   "elapsed": 0.12
+   "elapsed": 0.17
   },
   {
    "id": "384-exams",
@@ -5203,7 +5203,7 @@
    "notes": [],
    "website": "0/2",
    "missed": false,
-   "elapsed": 0.09
+   "elapsed": 0.12
   },
   {
    "id": "385-exams",
@@ -5213,7 +5213,7 @@
    "notes": [],
    "website": "5/7",
    "missed": false,
-   "elapsed": 0.11
+   "elapsed": 0.14
   },
   {
    "id": "386-exams",
@@ -5223,7 +5223,7 @@
    "notes": [],
    "website": "2/3",
    "missed": false,
-   "elapsed": 0.12
+   "elapsed": 0.07
   },
   {
    "id": "387-exams",
@@ -5233,7 +5233,7 @@
    "notes": [],
    "website": "6/6",
    "missed": false,
-   "elapsed": 0.08
+   "elapsed": 0.09
   },
   {
    "id": "388-exams",
@@ -5243,7 +5243,7 @@
    "notes": [],
    "website": "2/7",
    "missed": false,
-   "elapsed": 0.06
+   "elapsed": 0.08
   },
   {
    "id": "389-exams",
@@ -5253,7 +5253,7 @@
    "notes": [],
    "website": "2/5",
    "missed": false,
-   "elapsed": 0.16
+   "elapsed": 0.19
   },
   {
    "id": "390-exams",
@@ -5263,7 +5263,7 @@
    "notes": [],
    "website": "4/6",
    "missed": false,
-   "elapsed": 0.38
+   "elapsed": 0.31
   },
   {
    "id": "391-exams",
@@ -5273,7 +5273,7 @@
    "notes": [],
    "website": "3/5",
    "missed": false,
-   "elapsed": 0.16
+   "elapsed": 0.12
   },
   {
    "id": "392-exams",
@@ -5293,7 +5293,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.05
+   "elapsed": 0.06
   },
   {
    "id": "394-exams",
@@ -5303,7 +5303,7 @@
    "notes": [],
    "website": "2/2",
    "missed": false,
-   "elapsed": 0.02
+   "elapsed": 0.04
   },
   {
    "id": "395-exams",
@@ -5313,7 +5313,7 @@
    "notes": [],
    "website": "0/2",
    "missed": false,
-   "elapsed": 0.05
+   "elapsed": 0.18
   },
   {
    "id": "396-exams",
@@ -5323,7 +5323,7 @@
    "notes": [],
    "website": "2/7",
    "missed": false,
-   "elapsed": 0.16
+   "elapsed": 0.22
   },
   {
    "id": "397-exams",
@@ -5343,7 +5343,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.05
+   "elapsed": 0.06
   },
   {
    "id": "399-exams",
@@ -5353,7 +5353,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.07
+   "elapsed": 0.06
   },
   {
    "id": "400-exams",
@@ -5363,7 +5363,7 @@
    "notes": [],
    "website": "2/2",
    "missed": false,
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "401-exams",
@@ -5383,7 +5383,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.04
+   "elapsed": 0.07
   },
   {
    "id": "403-exams",
@@ -5393,7 +5393,7 @@
    "notes": [],
    "website": "2/3",
    "missed": false,
-   "elapsed": 0.13
+   "elapsed": 0.08
   },
   {
    "id": "404-exams",
@@ -5403,7 +5403,7 @@
    "notes": [],
    "website": "3/3",
    "missed": false,
-   "elapsed": 0.06
+   "elapsed": 0.05
   },
   {
    "id": "405-exams",
@@ -5463,7 +5463,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.05
+   "elapsed": 0.08
   },
   {
    "id": "411-exams",
@@ -5513,7 +5513,7 @@
    "notes": [],
    "website": "2/2",
    "missed": false,
-   "elapsed": 0.04
+   "elapsed": 0.03
   },
   {
    "id": "416-exams",
@@ -5523,7 +5523,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.1
+   "elapsed": 0.05
   },
   {
    "id": "417-exams",
@@ -5563,7 +5563,7 @@
    "notes": [],
    "website": "1/2",
    "missed": false,
-   "elapsed": 0.1
+   "elapsed": 0.08
   },
   {
    "id": "421-exams",
@@ -5593,7 +5593,7 @@
    "notes": [],
    "website": "1/1",
    "missed": false,
-   "elapsed": 0.01
+   "elapsed": 0.0
   },
   {
    "id": "424-exams",
@@ -5733,7 +5733,7 @@
    "notes": [],
    "website": "2/2",
    "missed": false,
-   "elapsed": 0.02
+   "elapsed": 0.04
   },
   {
    "id": "438-exams",
@@ -5783,7 +5783,7 @@
    "notes": [],
    "website": "1/1",
    "missed": false,
-   "elapsed": 0.01
+   "elapsed": 0.0
   },
   {
    "id": "443-site-settings",
@@ -5802,10 +5802,10 @@
    "why": "the lead teaches the lab too",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.13,
+   "seconds": 0.02,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.13
+   "elapsed": 0.02
   },
   {
    "id": "445-site-settings",
@@ -5813,10 +5813,10 @@
    "why": "one assistant in two labs",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.02,
+   "seconds": 0.03,
    "website": "1/3",
    "solver": "highs",
-   "elapsed": 0.02
+   "elapsed": 0.03
   },
   {
    "id": "446-site-settings",
@@ -5835,10 +5835,10 @@
    "why": "parallel lectures that were never published",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.03,
+   "seconds": 0.02,
    "website": "1/2",
    "solver": "highs",
-   "elapsed": 0.03
+   "elapsed": 0.02
   },
   {
    "id": "448-site-settings",
@@ -5846,10 +5846,10 @@
    "why": "a third parallel lecture",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.07,
+   "seconds": 0.03,
    "website": "2/3",
    "solver": "highs",
-   "elapsed": 0.07
+   "elapsed": 0.03
   },
   {
    "id": "449-site-settings",
@@ -5857,10 +5857,10 @@
    "why": "clash weight, one hour",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
-   "elapsed": 0.01
+   "elapsed": 0.02
   },
   {
    "id": "450-site-settings",
@@ -5868,7 +5868,7 @@
    "why": "clash weight, two hours",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.01,
+   "seconds": 0.02,
    "website": "2/2",
    "solver": "highs",
    "elapsed": 0.02
@@ -5901,10 +5901,10 @@
    "why": "4 courses, 5 hours, seed 0",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.51,
+   "seconds": 0.04,
    "website": "8/8",
    "solver": "highs",
-   "elapsed": 0.52
+   "elapsed": 0.04
   },
   {
    "id": "454-choice-group",
@@ -5912,10 +5912,10 @@
    "why": "4 courses, 5 hours, seed 1",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.08,
+   "seconds": 0.06,
    "website": "9/9",
    "solver": "highs",
-   "elapsed": 0.08
+   "elapsed": 0.07
   },
   {
    "id": "455-choice-group",
@@ -5923,10 +5923,10 @@
    "why": "3 courses, 6 hours, seed 2",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.08,
+   "seconds": 0.04,
    "website": "5/5",
    "solver": "highs",
-   "elapsed": 0.08
+   "elapsed": 0.04
   },
   {
    "id": "456-choice-group",
@@ -5934,10 +5934,10 @@
    "why": "3 courses, 2 hours, seed 3",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.16,
+   "seconds": 0.19,
    "website": "5/6",
    "solver": "highs",
-   "elapsed": 0.16
+   "elapsed": 0.19
   },
   {
    "id": "457-choice-group",
@@ -5945,10 +5945,10 @@
    "why": "2 courses, 2 hours, seed 4",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.05,
+   "seconds": 0.04,
    "website": "4/4",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.04
   },
   {
    "id": "458-choice-group",
@@ -5956,10 +5956,10 @@
    "why": "2 courses, 2 hours, seed 5",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.13,
+   "seconds": 0.04,
    "website": "5/5",
    "solver": "highs",
-   "elapsed": 0.13
+   "elapsed": 0.04
   },
   {
    "id": "459-choice-group",
@@ -5967,10 +5967,10 @@
    "why": "3 courses, 5 hours, seed 6",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.15,
+   "seconds": 0.08,
    "website": "6/6",
    "solver": "highs",
-   "elapsed": 0.15
+   "elapsed": 0.08
   },
   {
    "id": "460-choice-group",
@@ -5978,10 +5978,10 @@
    "why": "4 courses, 4 hours, seed 7",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.6,
+   "seconds": 0.82,
    "website": "7/8",
    "solver": "highs",
-   "elapsed": 0.6
+   "elapsed": 0.83
   },
   {
    "id": "461-choice-group",
@@ -5992,7 +5992,7 @@
    "seconds": 0.05,
    "website": "5/5",
    "solver": "highs",
-   "elapsed": 0.05
+   "elapsed": 0.06
   },
   {
    "id": "462-choice-group",
@@ -6000,10 +6000,10 @@
    "why": "4 courses, 5 hours, seed 9",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.07,
+   "seconds": 0.06,
    "website": "9/9",
    "solver": "highs",
-   "elapsed": 0.07
+   "elapsed": 0.06
   },
   {
    "id": "463-choice-group",
@@ -6011,10 +6011,10 @@
    "why": "4 courses, 6 hours, seed 10",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.11,
+   "seconds": 0.06,
    "website": "6/6",
    "solver": "highs",
-   "elapsed": 0.11
+   "elapsed": 0.06
   },
   {
    "id": "464-choice-group",
@@ -6022,10 +6022,10 @@
    "why": "4 courses, 5 hours, seed 11",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.82,
+   "seconds": 0.93,
    "website": "8/9",
    "solver": "highs",
-   "elapsed": 0.82
+   "elapsed": 0.93
   },
   {
    "id": "465-choice-group",
@@ -6033,10 +6033,10 @@
    "why": "4 courses, 4 hours, seed 12",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.14,
+   "seconds": 0.04,
    "website": "6/6",
    "solver": "highs",
-   "elapsed": 0.15
+   "elapsed": 0.04
   },
   {
    "id": "466-choice-group",
@@ -6044,10 +6044,10 @@
    "why": "2 courses, 4 hours, seed 13",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.18,
+   "seconds": 0.06,
    "website": "5/5",
    "solver": "highs",
-   "elapsed": 0.19
+   "elapsed": 0.07
   },
   {
    "id": "467-choice-group",
@@ -6055,10 +6055,10 @@
    "why": "4 courses, 5 hours, seed 14",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.12,
+   "seconds": 0.07,
    "website": "10/10",
    "solver": "highs",
-   "elapsed": 0.12
+   "elapsed": 0.08
   },
   {
    "id": "468-choice-group",
@@ -6066,10 +6066,10 @@
    "why": "4 courses, 3 hours, seed 15",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.55,
+   "seconds": 0.45,
    "website": "6/7",
    "solver": "highs",
-   "elapsed": 0.55
+   "elapsed": 0.45
   },
   {
    "id": "469-choice-group",
@@ -6077,10 +6077,10 @@
    "why": "3 courses, 5 hours, seed 16",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.11,
+   "seconds": 0.04,
    "website": "5/5",
    "solver": "highs",
-   "elapsed": 0.12
+   "elapsed": 0.05
   },
   {
    "id": "470-choice-group",
@@ -6088,10 +6088,10 @@
    "why": "3 courses, 3 hours, seed 17",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.12,
+   "seconds": 0.04,
    "website": "8/8",
    "solver": "highs",
-   "elapsed": 0.13
+   "elapsed": 0.05
   },
   {
    "id": "471-choice-group",
@@ -6099,10 +6099,10 @@
    "why": "2 courses, 3 hours, seed 18",
    "expect": "feasible",
    "notes": [],
-   "seconds": 0.09,
+   "seconds": 0.04,
    "website": "3/3",
    "solver": "highs",
-   "elapsed": 0.09
+   "elapsed": 0.04
   },
   {
    "id": "472-choice-group",
@@ -6110,10 +6110,10 @@
    "why": "3 courses, 3 hours, seed 19",
    "expect": "infeasible",
    "notes": [],
-   "seconds": 0.51,
+   "seconds": 0.33,
    "website": "5/7",
    "solver": "highs",
-   "elapsed": 0.51
+   "elapsed": 0.33
   }
  ]
 }
