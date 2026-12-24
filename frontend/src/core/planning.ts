@@ -63,15 +63,18 @@ schemas.standardRules.push({...f('blockPolicy','rules.blockOverlapPolicy','selec
 /** `on`: the record it belongs to, for its teaching dates and weeks. */
 interface Interval { day: string; start: number; end: number; on: Section | Lab }
 function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck {
+  // A course stands for one of its lectures and one of its practice classes; a class named itself is that class.
   const tokenSet = new Set((tokens || []).map(t => String(t).trim()).filter(Boolean));
-  const matchedCourses = (workspace.courses || []).filter(c =>
-    courseIsEnabled(c) && (tokenSet.has(c.code) || c.sections.some(s => tokenSet.has(s.name)) || c.labs.some(l => tokenSet.has(l.name)))
-  );
+  const matchedCourses = (workspace.courses || []).filter(courseIsEnabled).flatMap(c => [
+    ...(tokenSet.has(c.code) ? [c] : []),
+    ...c.sections.filter(s => tokenSet.has(s.name)).map(s => ({...c, name: s.name, code: s.name, sections: [s], labs: [] as Lab[]})),
+    ...c.labs.filter(l => tokenSet.has(l.name)).map(l => ({...c, name: l.name, code: l.name, sections: [] as Section[], labs: [l]})),
+  ]);
   const intervalsOf = (rec: Section | Lab): Interval[] => [rec, ...(rec.additionalMeetings || [])]
     .filter(isScheduled)
     .map(m => ({day: m.day!, start: minutes(m.start!), end: minutes(m.end!), on: rec}));
   const intervalsOverlap = (listA: Interval[], listB: Interval[]) =>
-    listA.some(a => listB.some(b => a.day === b.day && a.start < b.end && b.start < a.end &&
+    listA.some(a => listB.some(b => a.on !== b.on && a.day === b.day && a.start < b.end && b.start < a.end &&
       calendarsMeet({...a.on, day: a.day}, {...b.on, day: b.day})));
 
   const courseBundles: {code: string, bundles: {label: string, intervals: Interval[]}[]}[] = [];

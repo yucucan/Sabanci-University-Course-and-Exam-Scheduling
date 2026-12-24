@@ -36,10 +36,13 @@ from semester import (
 )
 
 
-def check_block_cohort_feasibility(state, course_codes):
-    code_set = set(course_codes)
+def check_block_cohort_feasibility(state, names):
+    """Whether one lecture and one practice class of each named course, and each class named itself, can be taken together."""
+    alone = lambda c, kind, r: {**c, "sections": [], "labs": [], kind: [r]}
     matched = [
-        c for c in state["courses"] if c.get("scheduleStatus") != "Off" and c["code"] in code_set
+        x
+        for c in state["courses"] if c.get("scheduleStatus") != "Off"
+        for x in [c] * (c["code"] in names) + [alone(c, kind, r) for kind in ("sections", "labs") for r in c[kind] if r["name"] in names]
     ]
     bundles_by_course = []
     for c in matched:
@@ -51,6 +54,7 @@ def check_block_cohort_feasibility(state, course_codes):
         def ivs(rec):
             when = {k: rec.get(k) or c.get(k) for k in ("fromDate", "toDate")}
             when["weekAnchor"] = rec.get("weekAnchor") if rec.get("scheduleType") == "Biweekly" else None
+            when["name"] = rec["name"]
             return [
                 (p["day"], minutes(p["start"]), minutes(p["end"]), when)
                 for p in parts(rec)
@@ -89,7 +93,7 @@ def check_block_cohort_feasibility(state, course_codes):
             if steps[0] > 200_000:
                 return True  # undecided: do not reject a timetable that may be fine
             if any(
-                da == db and sa < eb and sb < ea and dates_overlap(wa, wb, da)
+                da == db and sa < eb and sb < ea and wa["name"] != wb["name"] and dates_overlap(wa, wb, da)
                 for prev in chosen
                 for da, sa, ea, wa in prev
                 for db, sb, eb, wb in b

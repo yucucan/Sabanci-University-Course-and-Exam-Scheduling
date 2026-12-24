@@ -130,3 +130,11 @@ test('who asks for a new timetable sees it, although a class was open', async ()
   expect(selectedSession()).toBeFalsy(); // it would keep the result back
   cleanup();
 });
+
+test('"one combination stays free" of single classes: a class named itself is that class', async () => {
+  const { checkBlockCohortFeasibility } = await import('../core/planning.ts');
+  const c = (x: string, start: string, end: string) => ({ name: x, ...at('MONDAY', start, end) });
+  await small({ courses: [{ code: 'A 1', sections: [c('A 1.1', '08:40', '09:30'), c('A 1.2', '10:40', '11:30')] }, { code: 'B 1', sections: [c('B 1.1', '08:40', '09:30')] }] });
+  const free = (...names: string[]) => checkBlockCohortFeasibility(core.data, names).feasible;
+  expect([free('A 1', 'B 1'), free('A 1.1', 'B 1.1'), free('A 1.2', 'B 1.1'), free('A 1', 'A 1.1')]).toEqual([true, false, true, true]);
+});

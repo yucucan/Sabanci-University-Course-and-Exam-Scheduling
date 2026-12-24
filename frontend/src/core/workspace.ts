@@ -595,7 +595,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const cohortCheck=later.checkBlockCohortFeasibility(data,tokens);
       if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
         impossible.add(rule.name);
-        const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
+        const firstIdx=Math.max(0,data.courses.findIndex(c=>[c.code,...[...c.sections,...c.labs].map(x=>x.name)].some(x=>cohortCheck.coursesChecked.includes(x))));
         add(sev,`Academic block cohort infeasibility: ${rule.name}`,cohortCheck.bottleneckCourses.length?'checks.descNoCombinationBottleneck':'checks.descNoCombinationExists',{courses:cohortCheck.coursesChecked.join(', '),bottleneck:cohortCheck.bottleneckCourses.join(', ')},{courseIndex:firstIdx},'cohort');
       }
       continue;

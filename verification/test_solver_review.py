@@ -16,6 +16,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, "prototype"), os.path.join(ROOT, "model
 
 from independent import checker, evaluator  # noqa: E402
 from run_job import process  # noqa: E402
+from semester_check import check_block_cohort_feasibility  # noqa: E402
 
 FIRST, SECOND = dict(fromDate="2026-09-07", toDate="2026-10-25"), dict(fromDate="2026-10-26", toDate="2026-12-18")
 WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
@@ -190,6 +191,23 @@ class SolverReview(unittest.TestCase):
             with self.subTest(name):
                 out = self.plan(state, weights=weights)
                 self.assertAlmostEqual(out["teamModel"]["objective"], evaluator.course_objective((state, out["candidate"]), weights=weights)["total"], 6)
+
+    def test_a_choice_of_single_classes(self):
+        # "One combination stays free" for two classes by name: they may not overlap, whatever else their courses have.
+        rule = dict(name="r", type="Different Time", elements="X1, Y1", importance=50, blockPolicy="Multi-Section Choice", enforcement="Hard")
+        courses = [course("X 1", [cls("X1", "A"), cls("X2", "B")]), course("Y 1", [cls("Y1", "C"), cls("Y2", "D")])]
+        self.assertEqual(self.plan(semester(1, 2, R[:2], "ABCD", courses, standardRules=[rule]))["metrics"]["placed"], 4)
+        both = dict(day="MONDAY", start="09:00", end="10:00")
+        courses = [course("X 1", [cls("X1", **both, classroom="R1"), cls("X2")]), course("Y 1", [cls("Y1", **both, classroom="R2"), cls("Y2")])]
+        state = semester(1, 2, R[:2], "ABCD", courses, standardRules=[rule])
+        self.assertFalse(check_block_cohort_feasibility(state, ["X1", "Y1"]))
+        self.assertTrue(check_block_cohort_feasibility(state, ["X1", "X 1"]))
+
+    def test_kinds_of_practice_classes_of_the_university(self):
+        import small_semesters
+
+        for seed in (683, 700):  # a studio and a recitation at one hour are not "parallel classes of one type"
+            self.assertIsNone(small_semesters.one(seed)["wrong"])
 
     def test_no_gap_for_a_timetable_that_was_changed_afterwards(self):
         # The team model plans the days of the university; the search beside it uses Saturday too.
