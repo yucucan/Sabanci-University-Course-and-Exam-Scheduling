@@ -108,6 +108,8 @@ Three agents that had written none of the code tried to prove the solver, the ba
 * Planted violations (`independent/test_planted.py`): 99 valid plans damaged in one way each, at least one for every rule C1 to C26 and E1 to E15. The checker missed one at first (a rule with a blank `enforcement`); now it names all 99. A hundredth, a field that the input did not have, is allowed by the specification.
 * The universities `kiyose` and `brannoch` were unseen only until the first run after Phase 4. Later fixes were not made for them, but they are no longer held out in the strict sense.
 
+A second review looked only at those fixes. It found two serious faults and eight smaller ones, all fixed with tests: a semester with classes of different dates was called impossible when no rooms fitted one timetable, and with `teamLectures` two half-term lectures at one hour allowed a person two real ones. Its generator is now `verification/varied_semesters.py`: every timetable of semesters with two meetings a class, travel, equipment, breaks and classes that must be left out.
+
 Known and left: merged cells of a workbook are reported only through the classes that then have no instructor; D23 and D29 wait for the owner; where one class follows another in the middle of a week, the model asks for lecture before lab although they may share no week.
 
 ## Next step

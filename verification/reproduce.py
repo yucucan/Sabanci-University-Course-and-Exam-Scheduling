@@ -49,6 +49,11 @@ def tiny(old, new):
     yield "semesters where the planner is wrong", len(old["wrong"]), len(new["wrong"]), not new["wrong"]
 
 
+def varied(old, new):
+    yield "semesters tried", old["semesters"], new["semesters"], old["semesters"] == new["semesters"]
+    yield "semesters where the planner is wrong", len(old["wrong"]), len(new["wrong"]), not new["wrong"]
+
+
 def past(old, new):
     count = lambda d: (sum(t["placed"] for t in d["terms"]), sum(t["violations"] for t in d["terms"]))
     (a, x), (b, y) = count(old), count(new)
@@ -69,6 +74,8 @@ STEPS = dict(
     heldout=("run_universities.py --held-out --jobs {jobs}", (EVIDENCE, "universities-held-out.json"), universities, False),
     optimum=("same_optimum.py", (EVIDENCE, "optimum-after.json"), optimum, False),
     small=("small_semesters.py 0 1500 --jobs {jobs}", (EVIDENCE, "small-semesters.json"), tiny, False),
+    varied=("varied_semesters.py 1000 1600 --jobs {jobs}", (EVIDENCE, "varied-semesters.json"), varied, False),
+    leftout=("varied_semesters.py 20000 20600 --leave --jobs {jobs}", (EVIDENCE, "varied-semesters-left-out.json"), varied, False),
     heldoutfull=("run_universities.py --held-out --seeds 1 --scale 1 --kinds feasible,tight,infeasible --seconds 60 --jobs 2", (EVIDENCE, "universities-held-out-full.json"), universities, True),
     past=("run_past_semesters.py --site --seconds 60 --jobs {jobs} --threads 1", (SAVED, "past-semesters.json"), past, True),
     baselines=("baselines.py --seconds 60 --jobs {jobs}", (SAVED, "baselines.json"), scores, True),
