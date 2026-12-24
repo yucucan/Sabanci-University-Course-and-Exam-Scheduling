@@ -15,6 +15,7 @@ from independent import checker
 from independent.checker import check_courses, check_exams, check_export
 
 HERE = Path(__file__).resolve().parent
+SUN_TO_THU = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"]
 SLOTS = [(f"{h:02d}:40", f"{h + 1:02d}:30") for h in range(8, 18)]
 
 
@@ -24,7 +25,7 @@ def place(when):
         return {"day": "", "start": "", "end": "", "classroom": ""}
     day, hours, *room = when.split(" ")
     start, end = hours.split("-")
-    full = {"Mon": "MONDAY", "Tue": "TUESDAY", "Wed": "WEDNESDAY", "Thu": "THURSDAY", "Fri": "FRIDAY"}[day]
+    full = {"Mon": "MONDAY", "Tue": "TUESDAY", "Wed": "WEDNESDAY", "Thu": "THURSDAY", "Fri": "FRIDAY", "Sat": "SATURDAY", "Sun": "SUNDAY"}[day]
     return {"day": full, "start": start, "end": end, "classroom": room[0] if room else ""}
 
 
@@ -462,6 +463,55 @@ class CourseRules(Case):
         self.none(check_courses(None, self.lecture_first("Tue 09:40-10:30 R2"), engine="team"))
         self.none(check_courses(None, self.lecture_first("Mon 10:40-11:30 R2", "Discussion"), engine="team"))
         self.none(check_courses(None, self.lecture_first("Mon 10:40-11:30 R2", order_exceptions=[{"course": "P 1"}]), engine="team"))
+
+    def week_from(self, days, s):
+        """The semester with teaching slots on all seven days and the university's `days` (None: not given)."""
+        s["timeStructure"] = [{"day": d, "start": a, "end": b} for d in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday") for a, b in SLOTS]
+        if days is not None:
+            s.setdefault("modelInputs", {})["university"] = {"days": days}
+        return s
+
+    def test_C21_week_begins_on_sunday(self):
+        sunday_first, monday_first = ("Sun 08:40-09:30 R1", "Mon 08:40-09:30 R2"), ("Mon 08:40-09:30 R1", "Sun 08:40-09:30 R2")
+        self.none(check_courses(None, self.week_from(SUN_TO_THU, self.order(*sunday_first))))
+        self.one(check_courses(None, self.week_from(SUN_TO_THU, self.order(*monday_first))), "C21", ("O", "P 1-1", "Q 1-1"), "Sunday", "08:40", "09:30", ("R1", "R2"))
+        # within Sunday the time decides
+        self.one(check_courses(None, self.week_from(SUN_TO_THU, self.order("Sun 09:40-10:30 R1", "Sun 08:40-09:30 R2"))), "C21")
+        # a day that is not in `days` keeps its place in that week
+        self.none(check_courses(None, self.week_from(SUN_TO_THU, self.order("Thu 08:40-09:30 R1", "Sat 08:40-09:30 R2"))))
+
+    def test_C21_C22_week_begins_on_monday_without_days(self):
+        for days in (None, [], ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]):
+            self.one(check_courses(None, self.week_from(days, self.order("Sun 08:40-09:30 R1", "Mon 08:40-09:30 R2"))), "C21")
+            self.none(check_courses(None, self.week_from(days, self.order("Mon 08:40-09:30 R1", "Sun 08:40-09:30 R2"))))
+            self.none(check_courses(None, self.week_from(days, self.sunday_practice("Mon", "Sun")), engine="team"))
+
+    def sunday_practice(self, lecture, practice):
+        return semester(course("P 1", cls("P 1-1", f"{lecture} 08:40-09:30 R1"), labs=[cls("P 1-R", f"{practice} 08:40-09:30 R2", "Bob B", activityType="Recitation")]),
+                        modelInputs=blocks(order_required=[{"course": "P 1"}]))
+
+    def test_C22_week_begins_on_sunday(self):
+        from independent.evaluator import evaluate_courses
+        good, bad = (self.week_from(SUN_TO_THU, self.sunday_practice(*days)) for days in (("Sun", "Mon"), ("Mon", "Sun")))
+        self.none(check_courses(None, good, engine="team"))
+        self.one(check_courses(None, bad, engine="team"), "C22", ("P 1-R", "P 1-1"), "Sunday", "08:40", "09:30", ("R2", "R1"))
+        self.assertEqual([evaluate_courses(None, s)["order_pairs"] for s in (good, bad)], [0, 1])  # the soft rule counts the same way
+        # the lecture's first meeting is the one on Sunday, not the one on Monday
+        good["courses"][0]["sections"][0].update(place("Mon 10:40-11:30 R1"), additionalMeetings=[place("Sun 08:40-09:30 R1")])
+        self.none(check_courses(None, good, engine="team"))
+
+    def test_malformed_days(self):
+        from independent.evaluator import evaluate_courses
+        for days in ("Sunday", 6, True, {"a": 1}, {}, [None], ["?"], [[]], [{}], [6, 2.5]):  # nothing readable: from Monday
+            s = self.week_from(days, self.order("Sun 08:40-09:30 R1", "Mon 08:40-09:30 R2"))
+            self.one(check_courses(None, s, engine="team"), "C21")
+            evaluate_courses(None, s)
+        for days in ([None, "Sunday"], ["?", " sunday "], ["SUN"]):  # the first readable day counts
+            self.none(check_courses(None, self.week_from(days, self.order("Sun 08:40-09:30 R1", "Mon 08:40-09:30 R2"))))
+        for university in (None, [], "x", 3):
+            s = self.week_from(None, self.order("Sun 08:40-09:30 R1", "Mon 08:40-09:30 R2"))
+            s["modelInputs"] = {"university": university}
+            self.one(check_courses(None, s), "C21")
 
     def moved(self, fixed, settings=None, to="Mon 09:40-10:30 R2"):
         before = semester(course("P 1", cls("P 1-1", "Mon 08:40-09:30 R1", fixedTime=fixed)))

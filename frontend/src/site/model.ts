@@ -1,12 +1,13 @@
+import type { WeekDay } from '../../../shared/workspace.ts';
 import { data, days } from '../core/app.ts';
-import { allSessions, calendarsMeet, clock, configuredTeachingStarts, isScheduled, minutes, type Session, unavailableHours } from '../core/workspace.ts';
+import { allSessions, calendarsMeet, clock, configuredTeachingStarts, isScheduled, minutes, type Session, unavailableHours, usesFortyBlocks } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
 import { knownIssues, leadConflictsChecked, sessionStaff, staffName } from '../core/staff.ts';
 import { buildFastPlacementIndex, configuredBlocks, probeSessionSlotFast, sessionRoomRequirement, unplacedMeetingDuration } from '../core/placement.ts';
 import { issueDescription, issueTitle, type Issue } from '../issues.ts';
 import type { Classroom, Instructor } from '../../../shared/workspace.ts';
 import { getLang, num, tDay } from '../i18n.ts';
-import subjects from '../../../shared/faculties.json';
+import { breakMinutes, teachingDays, university, usualSlots } from '../core/university.ts';
 import { N, nameText, T } from './text.ts';
 
 // How the pages name and group what is in the workspace, and what the Problems page finds and suggests.
@@ -16,8 +17,10 @@ export const who = (name: string | undefined): string => (name || '').replace(/ 
 export const personName = (p: Instructor): string => who(staffName(p));
 
 export type FacultyKey = 'f' | 'a' | 'b' | 'l' | 'n';
-const FACULTY_KEYS: Record<string, FacultyKey> = { 'Engineering and Natural Sciences': 'f', 'Arts and Social Sciences': 'a', Management: 'b', 'School of Languages': 'l' };
-const SUBJECTS = new Map(Object.entries(subjects).flatMap(([name, list]) => list.split(' ').map((s) => [s, name] as const)));
+/** Each of the first four faculties of the settings has a colour of its own. */
+const FACULTY_KEYS: Record<string, FacultyKey> = Object.fromEntries(Object.keys(university.faculties || {}).slice(0, 4).map((name, i) => [name, (['f', 'a', 'b', 'l'] as const)[i]]));
+export const facultyNamed = (key: FacultyKey): string => Object.keys(FACULTY_KEYS).find((name) => FACULTY_KEYS[name] === key) || '';
+const SUBJECTS = new Map(Object.entries(university.faculties || {}).flatMap(([name, list]) => list.map((s) => [s, name] as const)));
 /** A course's faculty: its department's, or for older imports the one its subject belongs to. */
 export function facultyOf(course: { code: string; department: string }): string {
   const own = data.departments.find((d) => d.abbreviation === course.department)?.faculty;
@@ -63,7 +66,7 @@ export const shortDay = (day: string): string => tDay(day.slice(0, 3));
 export const seatsText = (n: number) => N(n, '{n} seat', '{n} seats');
 export const studentsText = (n: number) => N(n, '{n} student', '{n} students');
 export const hoursText = (n: number) => N(n, '{n} hour', '{n} hours');
-export const weekHours = (sessions: Session[]) => Math.round(sessions.filter(isScheduled).reduce((n, s) => n + (minutes(s.end) - minutes(s.start) + 10) / 60, 0));
+export const weekHours = (sessions: Session[]) => Math.round(sessions.filter(isScheduled).reduce((n, s) => n + (minutes(s.end) - minutes(s.start) + breakMinutes()) / 60, 0));
 /** Hours a person is busy: classes at the same time count once. */
 export const busyHours = (sessions: Session[]) =>
   new Set(sessions.filter(isScheduled).flatMap((s) => Array.from({ length: Math.ceil((minutes(s.end) - minutes(s.start)) / 60) }, (_, i) => s.day + (minutes(s.start) + i * 60)))).size;
@@ -74,13 +77,17 @@ export function weekSlots(sessions: Session[] = []): number[] {
   const placed = sessions.filter(isScheduled);
   const from = Math.min(...starts, ...placed.map((s) => minutes(s.start)), 24 * 60);
   const to = Math.max(...data.timeStructure.map((s) => minutes(s.end)), ...placed.map((s) => minutes(s.end)), 0);
-  const slots = [];
+  const slots: number[] = [];
+  if (starts.length && !usesFortyBlocks()) return [...new Set([...starts, ...placed.map((s) => minutes(s.start))])].sort((a, b) => a - b);
   for (let at = Number.isFinite(from) && to > from ? from : 520; at < (to > from ? to : 1170); at += 60) slots.push(at);
   return slots;
 }
-/** Monday to Friday, and the weekend when something is taught there. */
+/** When the teaching hour that starts then ends. */
+export const slotEnd = (at: number): number => Math.max(...data.timeStructure.filter((s) => minutes(s.start) === at).map((s) => minutes(s.end)), 0) || at + (usualSlots()[0].end - usualSlots()[0].start);
+/** The usual teaching days, and another when something is taught there; the week begins with its first day. */
+const inWeekOrder = (all: typeof days) => { const first = Math.max(0, all.indexOf(teachingDays()[0] as WeekDay)); return [...all.slice(first), ...all.slice(0, first)]; };
 export const weekDays = (sessions: Session[] = []) =>
-  days.filter((day, i) => i < 5 || data.timeStructure.some((s) => s.day === day) || sessions.some((s) => isScheduled(s) && s.day === day.toUpperCase()));
+  inWeekOrder(days).filter((day) => teachingDays().includes(day) || data.timeStructure.some((s) => s.day === day) || sessions.some((s) => isScheduled(s) && s.day === day.toUpperCase()));
 export const openStarts = configuredTeachingStarts;
 
 /** Sessions by a key, for lists that look one up for each row. */

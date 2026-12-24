@@ -396,7 +396,7 @@ def check_workspace(before, after, capacity_margin=0, unplaced_ok=True, claimed=
     if team:
         first = {r["course"] for r in tables.get("order_required") or []} - {r["course"] for r in tables.get("order_exceptions") or []}
         for lab in sections:
-            if lab.lecture or lab.activity == "discussion" or lab.course not in first or not lab.meetings:
+            if lab.lecture or "discussion" in (lab.activity, str(lab.row.get("sourceType") or "").lower()) or lab.course not in first or not lab.meetings:
                 continue
             starts = min((e.day, e.lo) for e in lab.meetings)
             for lec in sections:

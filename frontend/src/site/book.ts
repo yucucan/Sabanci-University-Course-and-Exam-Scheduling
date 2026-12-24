@@ -1,5 +1,6 @@
 import { courseIsEnabled, data, days, notify } from '../core/app.ts';
-import { isScheduled, minutes } from '../core/workspace.ts';
+import { blockMinutes, blocksIn, breakMinutes, teachingDays, usualSlots } from '../core/university.ts';
+import { clock, isScheduled, minutes } from '../core/workspace.ts';
 import { examAssistants, examIsAssigned, examProctors, examRoomList } from '../core/exams.ts';
 import { unplacedPatternParts } from '../core/placement.ts';
 import { staffName } from '../core/staff.ts';
@@ -62,7 +63,7 @@ function gridOf(tables: Tables) {
   // Hours opened here that the file does not list: the days are numbered again, with them.
   if (!listed.length || data.timeStructure.some((s) => !known.has(s.day.slice(0, 3) + s.start))) {
     const ends = new Map([...data.timeStructure.map((s): [string, string] => [s.start, s.end]), ...listed.map((r) => String(r.label).split('-') as [string, string])]);
-    const used = SHORT.filter((day, i) => i < 5 || listed.some((r) => r.day === day) || data.timeStructure.some((s) => s.day === days[i]));
+    const used = SHORT.filter((day, i) => teachingDays().includes(days[i]) || listed.some((r) => r.day === day) || data.timeStructure.some((s) => s.day === days[i]));
     rows = used.flatMap((day) => [...ends].sort(([a], [b]) => a.localeCompare(b)).map(([start, end], slot) => ({ day, slot, label: `${start}-${end}` })));
   }
   const slot = new Map(rows.map((r) => [r.day + startOf(r), Number(r.slot)]));
@@ -75,13 +76,13 @@ function gridOf(tables: Tables) {
   return { rows, slot, moved };
 }
 const meetingsOf = (s: Section): Meeting[] => [s, ...(s.additionalMeetings || [])];
-const blocksOf = (m: Meeting) => (isScheduled(m as { day: string; start: string; end: string }) ? Math.max(1, Math.round((minutes(m.end!) - minutes(m.start!) + 10) / 60)) : m.blocks || 1);
+const blocksOf = (m: Meeting) => (isScheduled(m as { day: string; start: string; end: string }) ? Math.max(1, Math.round((minutes(m.end!) - minutes(m.start!) + breakMinutes()) / blockMinutes())) : m.blocks || 1);
 
 /** "2+1": the hours of each meeting; a class that was never placed takes those of its course. */
 function hoursOf(s: Section, courseIndex: number, lab: boolean): string {
   const meetings = meetingsOf(s);
   if (meetings.length > 1 || s.blocks || s.day) return meetings.map(blocksOf).join('+');
-  return unplacedPatternParts({ ...s, kind: lab ? 'Lab' : 'Section', courseIndex }).map((minutes) => (minutes + 10) / 60).join('+');
+  return unplacedPatternParts({ ...s, kind: lab ? 'Lab' : 'Section', courseIndex }).map(blocksIn).join('+');
 }
 /** Two courses that use one section name; the files name every section once. */
 function sharedName(): { name: string; a: string; b: string } | null {
@@ -209,8 +210,8 @@ export async function exportExams(title: string) {
 
 /** A small invented semester in the layout the import reads, to look at or to fill in. */
 export function sampleBook(): Sheet[] {
-  const starts = Array.from({ length: 11 }, (_, i) => `${String(8 + i).padStart(2, '0')}:40-${String(9 + i).padStart(2, '0')}:30`);
-  const week = SHORT.slice(0, 5);
+  const starts = usualSlots().map((s) => `${clock(s.start)}-${clock(s.end)}`);
+  const week = teachingDays().map((day) => day.slice(0, 3));
   const section = (name: string, course: string, type: string, person: string, hours: string, students: number, need = ''): Cell[] => [name, course, course, type, person, hours, students, need || null, null, null, 'sample'];
   const head = (key: string) => COURSE_SHEETS[key].split(' ');
   return [

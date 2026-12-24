@@ -1,9 +1,10 @@
 import { data, days } from './app.ts';
-import { attendsLecture, blockPairConflict, blockRows, calendarsMeet, isScheduled, minTravelMinutes, minutes, sessionCodes, teachingBlockCount, usesSabanciBlocks, workbookBlockPolicy } from './workspace.ts';
+import { attendsLecture, blockPairConflict, blockRows, calendarsMeet, isScheduled, minTravelMinutes, minutes, sessionCodes, teachingBlockCount, usesFortyBlocks, workbookBlockPolicy } from './workspace.ts';
 import { sessionKey } from './occupancy.ts';
 import { givenTogether, leadConflictsChecked, leadPairConflictsChecked, sharedStaff } from './staff.ts';
 import type { Classroom, Course } from '../../../shared/workspace';
 import { type Issue } from '../issues.ts';
+import { blockMinutes, breakMinutes } from './university.ts';
 import { t, tDay, tOption } from '../i18n.ts';
 
 import type { Session } from './workspace.ts';
@@ -11,12 +12,12 @@ import type { Session } from './workspace.ts';
 
 function configuredBlocks(duration: number) {
   const blocks: {day: string, start: string, end: string}[] = [];
-  const standard = usesSabanciBlocks();
+  const standard = usesFortyBlocks();
   for (const day of days) {
     const slots = data.timeStructure.filter(s => s.day === day && (!standard || teachingBlockCount(s.start,s.end)===1)).sort((a, b) => a.start.localeCompare(b.start));
     for (let i = 0; i < slots.length; i++) {
       for (let j = i; j < slots.length; j++) {
-        if (j > i && minutes(slots[j].start) - minutes(slots[j - 1].end) !== 10) break;
+        if (j > i && minutes(slots[j].start) - minutes(slots[j - 1].end) > breakMinutes()) break;
         const span = minutes(slots[j].end) - minutes(slots[i].start);
         if (span === duration) blocks.push({day:day.toUpperCase(), start:slots[i].start, end:slots[j].end});
         if (span >= duration) break;
@@ -32,19 +33,19 @@ function unplacedPatternParts(session: PatternFields): number[] {
   const pattern=session.kind==='Lab'?session.pattern:(session.pattern||data.courses[session.courseIndex]?.patterns);
   for(const alternative of String(pattern||'').split(',')){
     const parts=alternative.trim().split('+');
-    if(parts.every(part=>/^[0-4]$/.test(part.trim()))){
+    if(parts.every(part=>/^\d$/.test(part.trim()))){
       const nums=parts.map(Number).filter(Boolean);
-      if(nums.length)return nums.map(n=>n*60-10);
+      if(nums.length)return nums.map(n=>n*blockMinutes()-breakMinutes());
     }
   }
-  return [110];
+  return [2*blockMinutes()-breakMinutes()];
 }
 
 function unplacedMeetingDuration(session: PatternFields): number {
-  if (session.blocks && Number.isInteger(session.blocks) && session.blocks >= 1 && session.blocks <= 4) {
-    return session.blocks * 60 - 10;
+  if (session.blocks && Number.isInteger(session.blocks) && session.blocks >= 1) {
+    return session.blocks * blockMinutes() - breakMinutes();
   }
-  return unplacedPatternParts(session)[0] || 110;
+  return unplacedPatternParts(session)[0] || 2 * blockMinutes() - breakMinutes();
 }
 
 function issueIdentity(issue: Issue): string {

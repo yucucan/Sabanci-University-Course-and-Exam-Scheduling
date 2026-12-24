@@ -7,6 +7,7 @@ import { english, getLang, t, type MessageKey } from '../i18n.ts';
 
 // A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
 const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
+import { breakMinutes } from './university.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -296,18 +297,32 @@ function sessionRecord(workspace: Workspace, session: Pick<Session, 'kind' | 'co
 function sessionLabel(session: Pick<Session, 'name' | 'meetingIndex'>){return session.meetingIndex?`${session.name} · Meeting ${session.meetingIndex+1}`:session.name;}
 
 function teachingBlockCount(start: string | undefined, end: string | undefined): number {
+  if(!usesFortyBlocks())return configuredRun(start,end);
   if(!/^(?:[01]\d|2[0-3]):40$/.test(start||'')||!/^(?:[01]\d|2[0-3]):30$/.test(end||''))return 0;
   const elapsed=minutes(end!)-minutes(start!);
   return [50,110,170].includes(elapsed)?(elapsed+10)/60:0;
 }
-function usesSabanciBlocks(){return data.timeStructure.some(slot=>teachingBlockCount(slot.start,slot.end)===1);}
+/** Hours of 08:40-09:30 and so on. The site knows their shape, so that a class in a closed one still counts. */
+function usesFortyBlocks(){return data.timeStructure.some(slot=>/^(?:[01]\d|2[0-3]):40$/.test(slot.start)&&minutes(slot.end)-minutes(slot.start)===50);}
+/** In any other week: how many configured hours in a row make up this time; 0 when none do. */
+function configuredRun(start: string | undefined, end: string | undefined): number {
+  for(const first of data.timeStructure){
+    if(first.start!==start)continue;
+    const later=data.timeStructure.filter(slot=>slot.day===first.day&&slot.start>=first.start).sort((a,b)=>a.start.localeCompare(b.start));
+    for(let i=0;i<later.length&&!(i&&minutes(later[i].start)-minutes(later[i-1].end)>breakMinutes());i++)if(later[i].end===end)return i+1;
+  }
+  return 0;
+}
+/** Whether a meeting lies in open hours of its own day. */
+const configuredBlocksOn=(s: { day: string; start: string; end: string })=>data.timeStructure.some(slot=>slot.day.toUpperCase()===s.day&&slot.start===s.start)&&data.timeStructure.some(slot=>slot.day.toUpperCase()===s.day&&slot.end===s.end);
 function configuredTeachingStarts(){
-  return new Set(data.timeStructure.filter(slot=>teachingBlockCount(slot.start,slot.end)===1)
+  const forty=usesFortyBlocks();
+  return new Set(data.timeStructure.filter(slot=>!forty||teachingBlockCount(slot.start,slot.end)===1)
     .map(slot=>slot.day.toUpperCase()+'-'+minutes(slot.start)));
 }
 function unavailableHours(entity: { availability?: Record<string, string> } | null | undefined, dayIndex: number, start: string, end: string): number[] {
   if(!entity?.availability)return [];
-  const from=minutes(start),to=minutes(end),offset=usesSabanciBlocks()?40:0;
+  const from=minutes(start),to=minutes(end),offset=usesFortyBlocks()?40:0;
   const result: number[]=[];
   for(let hour=Math.floor((from-offset)/60);hour<Math.ceil((to-offset)/60);hour++){
     const blockStart=hour*60+offset;
@@ -316,7 +331,7 @@ function unavailableHours(entity: { availability?: Record<string, string> } | nu
   return result;
 }
 function validateTeachingPlacement(record: FormRecord, key: RecordKey): string {
-  const standard=usesSabanciBlocks();
+  const standard=usesFortyBlocks();
   if(key==='timeStructure'&&standard&&teachingBlockCount(record.start,record.end)!==1)return t('notice.teachingBlockShape');
   return ['sections','labs'].includes(key)?meetingValidation(record,standard):'';
 }
@@ -434,7 +449,7 @@ function blockPairConflict(policy: WorkbookBlockPolicy, a: Session, b: Session):
   return sessionIsSingle(a)&&sessionIsSingle(b);
 }
 function workspaceIssues(): WorkspaceIssue[] {
-  const sessions=allSessions(),issues: WorkspaceIssue[]=[],use40=usesSabanciBlocks();
+  const sessions=allSessions(),issues: WorkspaceIssue[]=[],use40=usesFortyBlocks();
   const teachingSlots=configuredTeachingStarts();
   const roomByCode=new Map(data.classrooms.map(r=>[r.code,r]));
   const instByName=new Map(data.instructors.map(p=>[p.name+' '+p.surname,p]));
@@ -466,6 +481,7 @@ function workspaceIssues(): WorkspaceIssue[] {
         break;
       }
     }
+    if(!use40&&data.modelInputs?.university&&!configuredBlocksOn(s))add('error','Meeting outside configured teaching hours','checks.descClosedBlock',{session:sessionLabel(s),day:s.day,time:s.start},s,'capacity');
     const dayIndex=dayNamesUpper.indexOf(s.day);
     const skipLead=!later.leadConflictsChecked(s);
     const entities: [{ availability?: Record<string, string> } | null | undefined, string][]=[[room,'Classroom'],...(skipLead?[]:[[instructor,'Instructor'] as [typeof instructor, string]])];
@@ -692,7 +708,7 @@ render();
 export {
   undoHistory, undoLocally, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs,
   recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
-  sessionLabel, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
+  sessionLabel, teachingBlockCount, usesFortyBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
   meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
   blockRows, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
 };

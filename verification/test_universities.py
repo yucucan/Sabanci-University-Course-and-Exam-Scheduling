@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..")]
 
 from independent.checker import check_courses, check_exams  # noqa: E402
-from universities import HELD_OUT, SPECS, planted, term  # noqa: E402
+from universities import FIXTURE, HELD_OUT, SPECS, fixture, planted, term  # noqa: E402
 
 
 def classes(state):
@@ -24,6 +24,10 @@ class Universities(unittest.TestCase):
                     self.assertTrue(classes(state) and state["exams"])
                     self.assertEqual(check_courses(state, state, engine="team"), [])
                     self.assertEqual(check_exams(state, state), [])
+
+    def test_the_website_tests_read_what_the_generator_writes(self):
+        with open(FIXTURE, encoding="utf-8") as f:
+            self.assertEqual(f.read(), fixture(), "run: python verification/universities.py --fixture")
 
     def test_a_term_has_no_places_left_and_is_the_same_every_time(self):
         for name in SPECS:

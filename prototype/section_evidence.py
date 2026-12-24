@@ -7,6 +7,7 @@ from math import ceil
 import platform
 
 from relaxations import effective_team, normalize_relaxations, published_team_caps
+from university import university
 from workbooks import DAYS, clock, minutes
 
 DAY = [v.upper() for v in DAYS.values()]
@@ -91,21 +92,21 @@ def solver_versions():
     }
 
 
-def _part_blocks(p, pattern_parts, idx):
+def _part_blocks(p, pattern_parts, idx, uni):
     if p.get("blocks"):
         return int(p["blocks"])
     if p.get("end") and p.get("start"):
-        return max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+        return uni.length(minutes(p["end"]) - minutes(p["start"]))
     if idx < len(pattern_parts) and pattern_parts[idx].strip().isdecimal():
         return max(1, int(pattern_parts[idx].strip()))
     return 1
 
 
-def _section_part_lengths(c, r):
+def _section_part_lengths(c, r, uni):
     from semester import parts
 
     pat = [s for s in str(r.get("pattern") or c.get("patterns") or "1").split(",")[0].split("+")]
-    return [_part_blocks(p, pat, idx) for idx, p in enumerate(parts(r))]
+    return [_part_blocks(p, pat, idx, uni) for idx, p in enumerate(parts(r))]
 
 
 def _is_full_term(r, c=None):
@@ -146,7 +147,8 @@ def _min_omitted_by_blocks(block_totals, slot_capacity):
 
 def compute_group_bounds(original, settings=None):
     """Compute recheckable combinatorial counting/packing bounds on the supplied inputs."""
-    from semester import block_policy, context, grid_options, section_info, sections, unavailable
+    uni = university(original)
+    from semester import block_policy, cells_at_40, context, grid_options, section_info, sections, unavailable
 
     short_hash, _ = compute_input_hash(original, settings)
     rel = normalize_relaxations(settings)
@@ -154,7 +156,7 @@ def compute_group_bounds(original, settings=None):
     ctx = context(original)
     _, people, names, rooms = ctx
     options = grid_options(original)
-    standard = any(s["start"].endswith(":40") for s in original.get("timeStructure", []))
+    standard = cells_at_40(original)
     total_1slot = len(options.get(1, []))
     max_2win = max_disjoint_windows(options.get(2, []))
     team_caps = published_team_caps(original) if rel["teamLectures"] else {}
@@ -168,7 +170,7 @@ def compute_group_bounds(original, settings=None):
     for c, kind, r in sections(original):
         inf = section_info(c, kind, r, ctx)
         active_team = effective_team(c, kind, r, inf, names, rel)
-        p_lens = _section_part_lengths(c, r)
+        p_lens = _section_part_lengths(c, r, uni)
         sec_records.append(
             {
                 "course": c["code"],
@@ -550,7 +552,9 @@ def _can_place_all_parts(part_open_days_and_intervals, same_day_ok):
 
 def build_course_evidence(candidate, original=None, settings=None, search_meta=None):
     """Build group counting bounds and per-section 3-tier evidence cards for all unplaced sections."""
+    uni = university(candidate)
     from semester import (
+        cells_at_40,
         block_pair_conflict,
         block_policy,
         busy_minutes,
@@ -576,7 +580,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
     ctx = context(candidate)
     _, people, names, rooms = ctx
     options = grid_options(candidate)
-    standard = any(s["start"].endswith(":40") for s in candidate.get("timeStructure", []))
+    standard = cells_at_40(candidate)
     margin = max(0, min(100, float((settings or {}).get("capacityMargin", 0)))) / 100
     types = {t["name"] for t in candidate.get("classroomTypes", [])}
     rules = [] if rel["hardRulesToSoft"] else relationship_rules(candidate, rel)
@@ -659,7 +663,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
         inf = section_info(c, kind, r, ctx)
         inf["activeTeam"] = effective_team(c, kind, r, inf, names, rel)
         inf["_lecCount"] = lec_counts.get(c["code"], 1)
-        p_lens = _section_part_lengths(orig_c, orig_r)
+        p_lens = _section_part_lengths(orig_c, orig_r, uni)
         orig_parts = parts(orig_r)
         cand_parts = parts(r)
 
@@ -755,7 +759,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                     locked_tuple = (op["day"], minutes(op["start"]), minutes(op["end"]))
                 elif (r["name"], idx) in wb_fixed:
                     wd_d, wd_s = wb_fixed[r["name"], idx]
-                    locked_tuple = (wd_d, wd_s, wd_s + L * 60 - 10)
+                    locked_tuple = (wd_d, wd_s, wd_s + L * uni.block - uni.pause)
                 elif freeze and op.get("day") and op.get("start") and op.get("end"):
                     locked_tuple = (op["day"], minutes(op["start"]), minutes(op["end"]))
 
@@ -877,7 +881,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                         if rel["teamLectures"] and kind == "sections" and not staff_blockers:
                             for t in inf["activeTeam"]:
                                 cap_t = team_caps.get((c["code"], t), 1)
-                                for slot_m in range(a, b, 60):
+                                for slot_m in range(a, b, uni.block):
                                     simul = 1 + sum(
                                         ev["kind"] == "sections"
                                         and ev["course"] == c["code"]
@@ -894,7 +898,7 @@ def build_course_evidence(candidate, original=None, settings=None, search_meta=N
                             other_placed = [ev for ev in placed_events if not (ev["name"] == r["name"] and ev["course"] == c["code"])]
                             for rl in rules:
                                 for ev in other_placed:
-                                    if dates_overlap(probe_ev, ev) and rule_broken(probe_ev, ev, rl):
+                                    if dates_overlap(probe_ev, ev) and rule_broken(probe_ev, ev, rl, uni.order):
                                         rule_blockers.append(f"{rl[0]} with {ev['name']}")
                                         if len(rule_blockers) >= 3:
                                             break

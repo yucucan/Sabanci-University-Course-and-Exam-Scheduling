@@ -5,9 +5,10 @@ from datetime import date
 from itertools import combinations
 from semester import (
     DAY,
+    calendar_hours,
+    cells_at_40,
     block_policy,
     context,
-    SHORT_BREAK,
     exam_rooms,
     exam_seats,
     minutes,
@@ -20,9 +21,11 @@ from semester import (
     dates_overlap,
     rule_broken,
 )
+from university import university
 
 
 def course_metrics(state, original, weights):
+    uni, standard = university(state), cells_at_40(state)
     ctx = context(state)
     rooms = ctx[3]
     people = ctx[1]
@@ -68,14 +71,14 @@ def course_metrics(state, original, weights):
         previous = parts(prior)
         for i, p in enumerate(parts(r)):
             old = previous[i] if i < len(previous) else {}
-            length = max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+            length = uni.length(minutes(p["end"]) - minutes(p["start"]))
             moved = bool(old.get("day")) and any(p.get(f) != old.get(f) for f in ("day", "start", "end"))
             room_change = bool(old.get("classroom")) and p["classroom"] != old["classroom"]
             if moved or room_change or not old.get("classroom"):
                 changed.add(c["code"])
             counts["moved"] += moved
             counts["room_change"] += room_change
-            counts["morning_rec"] += k == "labs" and p["start"] < "12:40"
+            counts["morning_rec"] += k == "labs" and minutes(p["start"]) < uni.morning
             day = p["day"].title()[:3]
             slot = slots.get((day, p["start"]))
             if slot is not None:
@@ -96,15 +99,15 @@ def course_metrics(state, original, weights):
             counts["preferred_calendar"] += sum(
                 people[t]
                 .get("availability", {})
-                .get(f"{DAY.index(p['day'])}-{minutes(p['start']) // 60 + j}")
+                .get(f"{DAY.index(p['day'])}-{hour}")
                 != "Preferred"
                 for t in info["team"] & preferred
-                for j in range(length)
+                for hour in calendar_hours(minutes(p["start"]), minutes(p["end"]), standard)
             )
             event = dict(info, day=p["day"], start=minutes(p["start"]), end=minutes(p["end"]))
             for rule, strength in soft_pairs:
                 counts["soft_rule"] += (
-                    sum(rule_broken(event, other, rule) for other in events if dates_overlap(event, other))
+                    sum(rule_broken(event, other, rule, uni.order) for other in events if dates_overlap(event, other))
                     * strength
                 )
             if block_policies or clash_pair_weights:
@@ -136,6 +139,7 @@ def course_metrics(state, original, weights):
 
 
 def exam_metrics(state, subset=None):
+    uni = university(state)
     t = tables(state, "exam")
     entries = [
         e for e in state["exams"] if subset is None or (e.get("sourceExam") or e["course"]) in subset
@@ -165,7 +169,7 @@ def exam_metrics(state, subset=None):
         for a in by_name[one] if one != two else ():
             for b in by_name[two]:
                 gap = abs((a[0] - b[0]).days)
-                close += n * (gap == 0 and 0 <= max(b[1] - a[2], a[1] - b[2]) < SHORT_BREAK)
+                close += n * (gap == 0 and 0 <= max(b[1] - a[2], a[1] - b[2]) < uni.short_break)
                 same += n * (gap == 0)
                 consecutive += n * (gap == 1)
     return {

@@ -394,7 +394,8 @@ def prepare_data(xl):
             D["lectures_of_course"].setdefault(D["course"][s], []).append(s)
     # Web sitesinin ek kuralları (prototype/team_model.py doldurur; Excel'de yoktur, hepsi boş kalır):
     #   breaks: bu slot ile bir önceki arasında ders yapılamayan boşluk var (toplantı aşamaz)
-    #   room_closed: derslik -> kapalı (gün, slot)'lar; turnover: dersten sonra boş kalacak slot sayısı
+    #   room_closed: derslik -> kapalı (gün, slot)'lar; turnover: derslik -> her slot için, o slotta biten
+    #   dersten sonra boş kalacak slot sayısı
     #   never: hiçbir hafta karşılaşmayan şube çiftleri; pooled: aynı hocayı paylaşabilen çiftler
     #   at_once: (ders, hoca) -> bu hocanın dersin aynı saatte en çok kaç lecture'ını verebileceği
     #   stay: dışarıda bırakılamayan şubeler; hold: (şube, toplantı) -> değişmeyecek derslik
@@ -406,7 +407,10 @@ def prepare_data(xl):
     site = xl.get("site_rules") or {}
     D["breaks"] = set(site.get("breaks", ()))
     D["room_closed"] = {r: frozenset(site.get("room_closed", {}).get(r, ())) for r in D["rooms"]}
-    D["turnover"] = {r: site.get("turnover", {}).get(r, 0) for r in D["rooms"]}
+    D["turnover"] = {r: site.get("turnover", {}).get(r, ()) for r in D["rooms"]}
+    # sites: derslik -> yerleşke/bina grubu; near: (grup, grup) -> aralarında yol süresine yetmeyen
+    # (biten slot, başlayan slot) çiftleri. Bir hoca bu iki yerde art arda ders veremez.
+    D["sites"], D["near"] = dict(site.get("sites", {})), {k: frozenset(v) for k, v in site.get("near", {}).items()}
     D["never"] = set(site.get("never", ()))
     D["not_held"] = set(site.get("not_held", ()))
     D["pooled"] = set(site.get("pooled", ()))
@@ -432,8 +436,8 @@ def prepare_data(xl):
     # toplantıların derslikleri tek başına bir sınıftır)
     held = set(D["hold"].values())
     D["class_of"] = {r: (D["cap"][r], D["eq"][r]) + (
-        (tuple(sorted(D["room_closed"][r])), D["turnover"][r]) if D["room_closed"][r] or D["turnover"][r] or r in held
-        else ()) + ((r,) if r in held else ())
+        (tuple(sorted(D["room_closed"][r])), D["turnover"][r], D["sites"].get(r, 0))
+        if D["room_closed"][r] or D["turnover"][r] or D["near"] or r in held else ()) + ((r,) if r in held else ())
                      for r in D["rooms"]}
     D["classes"] = sorted(set(D["class_of"].values()))
     D["class_rooms"] = {c: [r for r in D["rooms"] if D["class_of"][r] == c] for c in D["classes"]}
@@ -673,6 +677,11 @@ def _finite_gap(gap):
 # ---------------------------------------------------------------------------
 # 3. STAGE 1: GÜN VE BAŞLANGIÇ SAATİ
 # ---------------------------------------------------------------------------
+def room_slots(c, t, length):
+    """t'de başlayan toplantının c sınıfından bir dersliği tuttuğu slotlar (sonraki boşluk dahil)."""
+    return range(t, t + length + (c[3][t + length - 1] if len(c) > 3 and c[3] else 0))
+
+
 def open_class(D, c, d, hours):
     """c sınıfının derslikleri d günü bu saatlerin hepsinde açık mı?"""
     closed = D["closed_in"][c]
@@ -909,6 +918,15 @@ def solve_stage1(D):
             related.setdefault(s, []).append(rule)
 
     dropped = {}
+    going = {}     # (hoca, gün) -> [(şube, ilk slot, son slot, yer)]: yerler arası yol süresi için
+
+    def too_far(s, d, t, L, c):
+        """Hocalarından biri bu yere, o günkü başka bir dersinden zamanında yetişemez mi?"""
+        if not D["near"] or not instructor_rule_applies(D, s):
+            return False
+        return any(r != s and here != c[4] and meet(D, s, r) and (
+                       (b, t) if b < t else (t + L - 1, a)) in D["near"].get((min(here, c[4]), max(here, c[4])), ())
+                   for i in D["instrs"][s] for r, a, b, here in going.get((i, d), ()))
 
     def breaks_relation(s, k, d, t):
         """Sitenin adlandırılmış kuralları, yeri belli olan öteki şubelerle birlikte (model: 5w)."""
@@ -959,7 +977,10 @@ def solve_stage1(D):
             dropped[why] = dropped.get(why, 0) + 1
         return why is not None
 
-    def take(s, k, d, t):
+    def take(s, k, d, t, c):
+        if D["near"] and instructor_rule_applies(D, s):
+            for i in D["instrs"][s]:
+                going.setdefault((i, d), []).append((s, t, t + K[s][k] - 1, c[4]))
         busy.add(("day", s, d))
         placed_at.setdefault(s, {})[k] = (d, t)
         for i in D["daily_max"].keys() & set(D["instrs"][s]) if instructor_rule_applies(D, s) else ():
@@ -981,11 +1002,11 @@ def solve_stage1(D):
         keys.sort(key=lambda key: key[4] != D["class_of"].get(room))
         for key in keys:
             _, _, d, t, c = key
-            hours = [(c, d, h) for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0))]
-            if all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
+            hours = [(c, d, h) for h in room_slots(c, t, K[s][k])]
+            if all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours) and not too_far(s, d, t, K[s][k], c):
                 for ch in hours:
                     used[ch] = used.get(ch, 0) + 1
-                take(s, k, d, t)
+                take(s, k, d, t, c)
                 start_of[(s, k)] = key
                 break
     if hint and not LEAVE_OUT:
@@ -1002,11 +1023,12 @@ def solve_stage1(D):
                     continue
                 for key in sorted(by_sk.get((s, k), []), key=lambda key: cost(*key)):
                     _, _, d, t, c = key
-                    hours = [(c, d, h) for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0))]
-                    if not taken(s, k, d, t) and all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours):
+                    hours = [(c, d, h) for h in room_slots(c, t, K[s][k])]
+                    if (all(used.get(ch, 0) < len(D["class_rooms"][c]) for ch in hours)
+                            and not too_far(s, d, t, K[s][k], c) and not taken(s, k, d, t)):
                         for ch in hours:
                             used[ch] = used.get(ch, 0) + 1
-                        take(s, k, d, t)
+                        take(s, k, d, t, c)
                         places[(s, k)] = key
                         break
                 else:
@@ -1047,7 +1069,7 @@ def solve_stage1(D):
     for key in xkeys:
         s, k, d, t, c = key
         # c sınıfında d/h'de kaç ders (ders arası boşluk isteyen dersliklerde boşluk dahil)
-        for h in range(t, t + K[s][k] + (c[3] if len(c) > 2 else 0)):
+        for h in room_slots(c, t, K[s][k]):
             cls_occ.setdefault((c, d, h), []).append(x[key])
 
     def OCC(s, d, h):
@@ -1120,6 +1142,37 @@ def solve_stage1(D):
                     here = gp.quicksum(v for k in range(len(K[s])) for v in by_skd.get((s, k, d), []))
                     m.addConstr(taught[s] + gp.quicksum(taught[r] for r in others) <= most + slack * (1 - here),
                                 name=f"daily[{i},{d},{s}]")
+
+    # (3c) Yerleşke ve binalar arası yol (web sitesi): bir hocanın iki dersi arasında yol süresi kadar
+    # ara yoksa ikisi farklı yerde olamaz. İkisi de o günün aynı haftasında yapılan dersler için.
+    if D["near"]:
+        there = {}      # (hoca, gün, slot, yer) -> [(şube, x)]
+        busy_staff = {i: secs for i, secs in lec_of.items() if len(secs) > 1}
+        for key in xkeys:
+            s, k, d, t, c = key
+            for i in D["instrs"][s]:
+                if s in busy_staff.get(i, ()):
+                    for h in range(t, t + K[s][k]):
+                        there.setdefault((i, d, h, c[4]), []).append((s, x[key]))
+        for i, secs in busy_staff.items():
+            alone = all(meet(D, a, b, "hoca") for j, a in enumerate(secs) for b in secs[j + 1:]) and not any(
+                i == person for _, person in D["at_once"])
+            for (p, q), pairs in D["near"].items():
+                for d in DAYS:
+                    for h1, h2 in pairs:
+                        for one, two in ((p, q), (q, p)):
+                            first, then = there.get((i, d, h1, one)), there.get((i, d, h2, two))
+                            if not first or not then or len({s for s, _ in first + then}) < 2:
+                                continue
+                            name = f"travel[{i},{d},{h1},{h2},{one}]"
+                            if alone:      # aynı anda tek derste olduğu için toplamlar en çok 1'dir
+                                m.addConstr(gp.quicksum(v for _, v in first + then) <= 1, name=name)
+                                continue
+                            for a in dict.fromkeys(s for s, _ in first):
+                                for b in dict.fromkeys(s for s, _ in then):
+                                    if a != b and meet(D, a, b):
+                                        m.addConstr(gp.quicksum([v for s, v in first if s == a] + [v for s, v in then if s == b]) <= 1,
+                                                    name=name + f"[{a},{b}]")
 
     for (crs, i), most in D["at_once"].items():      # web sitesi: ortak verilen paralel lecture sayısı
         secs = [s for s in D["lectures_of_course"].get(crs, []) if i in D["instrs"][s]]
@@ -1503,7 +1556,7 @@ def solve_stage2(D, start, cls):
         for r in D["rooms"]:
             for h in range(D["n_slots"]):
                 terms = [y[s, k, r] for (s, k, t) in M
-                         if t <= h < t + K[s][k] + D["turnover"][r] and (s, k, r) in y]
+                         if h in room_slots(D["class_of"][r], t, K[s][k]) and (s, k, r) in y]
                 if len(terms) > 1:
                     m.addConstr(gp.quicksum(terms) <= 1)
 
@@ -1525,7 +1578,7 @@ def solve_stage2(D, start, cls):
             if sol[y[s, k, r]] > 0.5:
                 room_of[(s, k)] = r
 
-    print(f"Stage 2 amaç değeri (5 günün toplamı): {total_obj:.2f}")
+    print(f"Stage 2 amaç değeri (günlerin toplamı): {total_obj:.2f}")
     return room_of, total_obj
 
 

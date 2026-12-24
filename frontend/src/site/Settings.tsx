@@ -2,12 +2,13 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { clone, data, days, downloadJson, notify, persist, render, setData } from '../core/app.ts';
 import { ask } from '../core/confirm.ts';
 import { checkpoint, clock, minutes, validateImport } from '../core/workspace.ts';
+import { usualSlots } from '../core/university.ts';
 import { semesters } from '../core/shared.ts';
 import { setTheme, subscribeTheme, theme, type Theme } from '../core/themes.ts';
 import type { TableKey, WeekDay, Workspace } from '../../../shared/workspace.ts';
 import { useModel } from '../hooks.ts';
 import { useSemesters } from './App.tsx';
-import { dayText, shortDay } from './model.ts';
+import { dayText, shortDay, slotEnd } from './model.ts';
 import { checkSolver, useSolver } from './run.ts';
 import { Segments } from './ui.tsx';
 import { chooseLang, getLang, type Lang } from '../i18n.ts';
@@ -65,9 +66,12 @@ function Look() {
   );
 }
 
+/** The usual hours of the university, unless this semester has quite different ones. */
+const usualHere = () => { const usual = usualSlots().map((s) => s.start); return !data.timeStructure.length || data.timeStructure.some((s) => usual.includes(minutes(s.start))) ? usual : []; };
+
 function Hours() {
   const m = useModel(() => {
-    const starts = [...new Set([...Array.from({ length: 11 }, (_, i) => 520 + i * 60), ...data.timeStructure.map((s) => minutes(s.start))])].sort((a, b) => a - b);
+    const starts = [...new Set([...usualHere(), ...data.timeStructure.map((s) => minutes(s.start))])].sort((a, b) => a - b);
     const open = new Map(data.timeStructure.map((s) => [s.day + s.start, s]));
     return { starts, open };
   }, []);
@@ -75,7 +79,7 @@ function Hours() {
     checkpoint();
     const found = m.open.get(day + start);
     if (found) data.timeStructure = data.timeStructure.filter((s) => s !== found);
-    else data.timeStructure.push({ day, start, end: clock(minutes(start) + 50) });
+    else data.timeStructure.push({ day, start, end: clock(slotEnd(minutes(start))) });
     persist();
     render();
   };
