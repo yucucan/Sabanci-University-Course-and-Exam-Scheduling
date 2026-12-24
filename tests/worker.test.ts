@@ -57,7 +57,7 @@ async function solver(script: string) {
 }
 
 test('a request that is too large, broken or of another kind is refused and the server goes on', async () => {
-  assert.equal((await post('{"action":"list","x":"' + 'x'.repeat(4_000_001) + '"}')).code, 413);
+  assert.equal((await post('{"action":"list","x":"' + 'x'.repeat(16_000_001) + '"}')).code, 413);
   for (const body of ['', '{', '[]', 'null', '"x"', '{"action":"list"}x', '\u0000']) assert.equal((await post(body)).code, 400, JSON.stringify(body));
   assert.equal((await post('{}', { 'content-type': 'text/plain' })).code, 415);
   assert.equal((await post('{"action":"list"}', { 'content-type': 'application/json', origin: 'https://elsewhere.test' })).code, 403);
