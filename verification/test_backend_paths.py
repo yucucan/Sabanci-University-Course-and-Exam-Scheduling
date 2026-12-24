@@ -168,6 +168,52 @@ class RoomList(unittest.TestCase):
             self.assertEqual((list(out), list(out["rooms"]["room"]), list(out["rooms"]["equipment"])), (["rooms", "time_grid"], ["A 1"], ["lab"]))
 
 
+class ModelTables(unittest.TestCase):
+    """team_model.build_tables: what the website's semester becomes for the course model."""
+
+    def tables(self, state, **settings):
+        sheets, unplaced, findings, *_ = team_model.build_tables(state, dict(settings))
+        return sheets, unplaced, findings
+
+    def test_closed_rooms_and_absent_people(self):
+        shut = {"0-8": "Unavailable"}
+        state = workspace(3, [dict(ROOMS[0], web=dict(availability=shut)), ROOMS[1]], [sec("A 1-0", "A 1")], people=dict(T1=dict(availability={"1-9": "Unavailable"})))
+        sheets, _, _ = self.tables(state)
+        self.assertEqual(sheets["site_rules"]["room_closed"], {"R1": [("Mon", 0)]})
+        self.assertEqual(sheets["instructor_unavailability"].values.tolist(), [["t1@x.invalid", "Tue", 1]])
+        sheets, _, _ = self.tables(state, relaxations=dict(ignoreUnavailability=True))
+        self.assertEqual((sheets["site_rules"]["room_closed"], len(sheets["instructor_unavailability"])), ({}, 0))
+
+    def test_kinds_of_classes(self):
+        state = workspace(3, ROOMS, [sec("A 1-0", "A 1"), sec("A 1-S", "A 1", "lab", staff="T2"), sec("A 1-T", "A 1", "lab", staff="T3")])
+        lecture, (studio, tutorial) = state["courses"][0]["sections"][0], state["courses"][0]["labs"]
+        lecture["sourceType"], studio["sourceType"], tutorial["sourceType"] = "Seminar", "Studio", "Discussion"
+        kinds = dict(zip(*(self.tables(state)[0]["sections"][k] for k in ("section", "type"))))
+        self.assertEqual(kinds, {"A 1-0": "lecture", "A 1-S": "recitation", "A 1-T": "discussion"})
+
+    def test_wishes_that_can_be_used(self):
+        state = workspace(3, ROOMS, [sec("A 1-0", "A 1")])
+        row = dict(instructor="T1", day="Mon", slot=1, penalty=3)
+        state["modelInputs"] = dict(course=dict(tables=dict(instructor_preferences=[row, dict(row, instructor="nobody"), dict(row, day="Sun"), dict(row, slot=9)])))
+        self.assertEqual(self.tables(state)[0]["instructor_preferences"].values.tolist(), [["t1@x.invalid", "Mon", 1, 3]])
+
+    def test_who_may_teach_two_classes_at_once(self):
+        state = workspace(3, ROOMS, [sec(f"A 1-{i}", "A 1") for i in range(3)] + [sec("A 1-L", "A 1", "lab"), sec("A 1-M", "A 1", "lab")])
+        lectures, labs = state["courses"][0]["sections"], state["courses"][0]["labs"]
+        pairs = lambda **k: {tuple(sorted(p)) for p in self.tables(state, **k)[0]["site_rules"]["pooled"]}
+        every = {("A 1-0", "A 1-1"), ("A 1-0", "A 1-2"), ("A 1-1", "A 1-2")}
+        together = dict(relaxations=dict(teamLectures=True), _teamCap={("A 1", "t1@x.invalid"): 2})
+        self.assertEqual(pairs(), set())
+        self.assertEqual(pairs(**together), every)
+        self.assertEqual(self.tables(state, **together)[0]["site_rules"]["at_once"], together["_teamCap"])
+        self.assertEqual(pairs(relaxations=dict(teamLectures=True), _teamCap={}), set())
+        for r in labs:
+            r["staffPolicy"] = "Team-Taught Pool"
+        self.assertEqual(pairs(), {("A 1-L", "A 1-M")})
+        del lectures[2]
+        self.assertEqual(self.tables(state, **together)[0]["site_rules"]["at_once"], {})  # never more than two anyway
+
+
 class OptionalHelp(unittest.TestCase):
     def test_a_start_that_fails_does_not_stop_the_run(self):
         from run_job import process

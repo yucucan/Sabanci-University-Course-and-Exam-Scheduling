@@ -119,6 +119,9 @@ class Rules(unittest.TestCase):
         self.rule("the same with a class of the other half", 2, need["rooms"], need["sections"] + [dict(C, instructor="TA")], dict(slots=3), fixed_times=fixed,
                   site=dict(sites=sites, near={(0, 1): {(0, 1), (1, 2)}}, never={pair(A, C), pair(same, C)}), settings=dict(MAX_ROOM_CLASSES=1))
 
+        self.assertIsNotNone(solve(2, need["rooms"], need["sections"], fixed_times=fixed + [dict(fixed[0], section="B 1-0", slot=1)],
+                                   settings=dict(MAX_ROOM_CLASSES=1), site=dict(sites=sites, near={(0, 1): {(0, 1)}}, never={pair(A, same)})))
+
     def test_rooms_of_the_site(self):
         self.rule("closed hour", 1, [R1], [A], dict(slots=2), site=dict(room_closed=dict(R1={("Mon", 0)})))
         self.rule("time between two classes", 2, [R1], [A, B], dict(slots=3), site=dict(turnover=dict(R1=(1, 1, 0))))
@@ -199,7 +202,8 @@ class LeavingOut(unittest.TestCase):
         case = dict(slots=2, rooms=[R1, R2], sections=[A, b0, dict(b1, enrollment=99)], fixed_times=self.at(A_0=0, B_0=0))
         self.assertEqual(self.left(**case)[0], ["B 1-1"])
         self.assertEqual(len(self.left(**case, site=dict(choices=[("G", ["A 1", "B 1"])]))[0]), 2)
-        self.assertEqual(len(self.left(**case, academic_blocks=blocks("A 1", "B 1"))[0]), 2)
+        seats = [dict(block="G", section=s, students=n) for s, n in (("A 1-0", 20), ("B 1-0", 0), ("B 1-1", 20))]
+        self.assertEqual(len(self.left(**case, academic_blocks=blocks("A 1", "B 1"), block_enrollment=seats)[0]), 2)
 
     def test_a_choice_goes_on_with_the_lectures_that_are_left(self):
         case = dict(slots=2, rooms=[R1, R2], sections=[A, *two("B")], site=dict(choices=[("G", ["A 1", "B 1"])]))
