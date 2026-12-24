@@ -26,7 +26,7 @@ ROOT = os.path.dirname(HERE)
 MODEL, TEAM = "model/comet_sighted.py", "prototype/team_model.py"
 PLACES = {MODEL: ("solve_stage1", "solve_stage2", "pairs_together", "allowed_starts", "block_singles", "room_slots", "open_class", "meet", "clash_var"),
           TEAM: ("build_tables", "travel_sites", "grid")}
-SUITES = ("test_model_input", "test_formulations", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
+SUITES = ("test_rules", "test_model_input", "test_formulations", "test_backend_paths", "test_verification", "test_instances", "test_configuration", "test_highs", "test_metamorphic")
 SWAP = {ast.LtE: ast.GtE, ast.GtE: ast.LtE, ast.Lt: ast.LtE, ast.Gt: ast.GtE, ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In}
 SIGNS = {ast.LtE: "<=", ast.GtE: ">=", ast.Lt: "<", ast.Gt: ">", ast.Eq: "==", ast.NotEq: "!=", ast.In: "in", ast.NotIn: "not in"}
 
