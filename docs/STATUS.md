@@ -118,4 +118,4 @@ Known and left: merged cells of a workbook are reported only through the classes
 
 The work plan is done. All results are in [docs/evidence/README.md](evidence/README.md), and pull request 30 waits for the owner to merge it. Then the decisions marked open in [DECISIONS.md](DECISIONS.md).
 
-The branches in the table above, the three `claude/project-thread-*` branches and `solver-verification-and-fixes` are deleted: all their commits are in `claude/zen-clarke-4mppoj-r9`. GitHub can restore each from the page of its pull request.
+The branches in the table above, the three `claude/project-thread-*` branches and `solver-verification-and-fixes` can be deleted: all their commits are in `claude/zen-clarke-4mppoj-r9`. GitHub can restore each from the page of its pull request.
