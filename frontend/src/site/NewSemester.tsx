@@ -63,12 +63,15 @@ export function NewSemester({ first }: { first: boolean }) {
   );
 }
 
+/** What the import says about the file, without the sentence that every report has. */
+const notesOf = (reading: Reading | null) => (reading?.report.findings || []).filter((f) => !/^Matching records are updated/.test(f)).map(tServer);
+
 function Ready({ reading, value, onName, busy, taken }: { reading: Reading; value: string; onName: (v: string) => void; busy: boolean; taken: boolean }) {
   const [show, setShow] = useState(false);
   const w = reading.state!;
   const all = w.courses.flatMap((c) => [...c.sections, ...c.labs]);
   const noRoom = all.flatMap((s) => [s, ...(s.additionalMeetings || [])].filter((m) => m.day && !m.classroom).map(() => s.name)), noTime = all.filter((s) => !s.day).map((s) => s.name);
-  const notes = (reading.report.findings || []).filter((f) => !/^Matching records are updated/.test(f)).map(tServer);
+  const notes = notesOf(reading);
   const counts: [number, string, string][] = [[w.courses.length, T('course'), T('courses')], [all.length, T('section'), T('sections')], [w.classrooms.length, T('classroom'), T('classrooms')], [w.instructors.length, T('teacher'), T('teachers')], ...(w.exams.length ? [[w.exams.length, T('exam'), T('exams')] as [number, string, string]] : [])];
   return (
     <div>
@@ -98,6 +101,7 @@ export function UpdateFromExcel({ name, onClose, onDone }: { name: string; onClo
     ['exams', (n) => N(n, '{n} exam', '{n} exams')], ['exam_slots', (n) => N(n, '{n} exam period', '{n} exam periods')], ['exam_rooms', (n) => N(n, '{n} exam classroom', '{n} exam classrooms')],
   ];
   const lines = kinds.map(([table, text]) => { const n = changes.filter((c) => c.table === table && c.change !== 'absent from new source').length; return n ? text(n) : ''; }).filter(Boolean);
+  const notes = notesOf(reading);
   const gone = changes.filter((c) => c.table === 'sections' && c.change === 'absent from new source' && m.has(String(c.name)));
   return (
     <Modal title={T('Update {name} from Excel', { name })} onClose={onClose}>
@@ -106,6 +110,7 @@ export function UpdateFromExcel({ name, onClose, onDone }: { name: string; onClo
           <>
             {lines.length ? <><p style={{ margin: '16px 0 6px' }}>{T('The file changes:')}</p>{lines.map((l) => <div className="li" key={l}>{l}</div>)}</> : <p style={{ margin: '16px 0' }}>{T('The file has nothing new. Accepting it brings back the file’s times and classrooms.')}</p>}
             {gone.length > 0 && <p className="notice" style={{ marginTop: 14 }}><span>{N(gone.length, '{n} section is not in the new file. It stays in the semester.', '{n} sections are not in the new file. They stay in the semester.')}</span></p>}
+            {notes.map((n) => <p className="muted" key={n} style={{ marginTop: 14 }}>{n}</p>)}
             <p className="muted" style={{ marginTop: 14 }}>{T('Times, classrooms and instructors in the file replace the ones here. You can undo the update.')}</p>
             <div className="acts" style={{ display: 'flex' }}><button type="button" className="primary" disabled={s.busy} onClick={async () => { if (await semesters.applyUpdate()) onDone(); }}>{T('Update semester')}</button><button type="button" onClick={onClose}>{T('Cancel')}</button></div>
           </>

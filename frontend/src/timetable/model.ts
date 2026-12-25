@@ -1,8 +1,9 @@
-import { courseIsEnabled, data, notify, persist, render } from '../core/app.ts';
+import { blockMinutes, breakMinutes } from '../core/university.ts';
+import { courseIsEnabled, data, followHooks, notify, persist, render } from '../core/app.ts';
 import { allSessions, clock, isScheduled, minutes, sessionRecord, teachingBlockCount, type Session } from '../core/workspace.ts';
 import { sessionKey } from '../core/occupancy.ts';
 import { staffedBy, staffName } from '../core/staff.ts';
-import { configuredBlocks, unplacedMeetingDuration } from '../core/placement.ts';
+import { configuredBlocks, meetingLength } from '../core/placement.ts';
 import { studioCommit } from '../core/edits.ts';
 import { semesters } from '../core/shared.ts';
 import type { Workspace } from '../../../shared/workspace.ts';
@@ -57,6 +58,13 @@ export function current() {
 }
 export const selectedSession = () => (state.selected ? allSessions().find((s) => sessionKey(s) === state.selected) || null : null);
 
+followHooks.push((now) => {
+  const [, course, kind, index, rest = ''] = /^(\d+):(Section|Lab):(\d+)(.*)$/.exec(state.selected) || [];
+  if (!course) return;
+  const [at, own] = [now('courses', Number(course)), now(kind === 'Section' ? 'sections' : 'labs', Number(index), Number(course))];
+  state.selected = at < 0 || own < 0 ? '' : `${at}:${kind}:${own}${rest}`;
+});
+
 function commit(session: Session, mutate: (workspace: Workspace) => void, message: string, after?: () => void) {
   return studioCommit(session, mutate, () => {
     const saved = persist();
@@ -89,8 +97,7 @@ export const timetable = {
   },
   /** Times of the week as long as the class. */
   times(s: Session) {
-    const length = isScheduled(s) ? minutes(s.end) - minutes(s.start) : unplacedMeetingDuration(s);
-    const list = configuredBlocks(length);
+    const list = configuredBlocks(meetingLength(s));
     if (isScheduled(s) && !list.some((b) => b.day === s.day && b.start === s.start)) list.push({ day: s.day, start: s.start, end: s.end });
     return list;
   },
@@ -103,7 +110,9 @@ export const timetable = {
     }, t('timetable.savedPlacement', { session: classTitle(s), day: dayText(edit.day), start: edit.start, end: edit.end, room: edit.classroom ? ', ' + edit.classroom : '' }), () => follow(edit.classroom));
   },
   move(s: Session, to: { day: string; start: string; end?: string; room?: string }) {
-    const end = to.end || clock(minutes(to.start) + (isScheduled(s) ? minutes(s.end) - minutes(s.start) : unplacedMeetingDuration(s)));
+    const length = meetingLength(s);
+    const end = to.end || configuredBlocks(length).find((b) => b.day === to.day && b.start === to.start)?.end
+      || clock(minutes(to.start) + ('hours' in length ? length.hours * blockMinutes() - breakMinutes() : length.minutes));
     const room = to.room ?? s.classroom ?? '';
     return commit(s, (workspace) => {
       const record = sessionRecord(workspace, s);

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fallTerm, openTerm, withSite } from './helpers/site';
+import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fallTerm, openTerm, pythonOf, withSite } from './helpers/site';
 
 // A planner's whole term at the size of Fall 2026: the Excel files come in, the timetable is made, what has no
 // place is looked at, a class is moved and locked by hand, the timetable is made again around it, and the
@@ -51,8 +54,7 @@ test('a term of the size of Fall 2026, from its Excel files to the finished ones
     let now = await saved();
     assert.equal(sessions(now).length, sessions(state).length);
     assert.equal(sessions(now).flatMap(meetings).length, sessions(state).flatMap(meetings).length);
-    // The exam file has no place for midterms; the site says so as it writes it.
-    assert.equal(now.exams.length, state.exams.filter((e: Any) => e.type === 'Final').length);
+    for (const type of ['Final', 'Midterm']) assert.equal(now.exams.filter((e: Any) => e.type === type).length, state.exams.filter((e: Any) => e.type === type).length, type);
     step('imported');
 
     // The solver, and what it could not place.
@@ -101,6 +103,7 @@ test('a term of the size of Fall 2026, from its Excel files to the finished ones
     const locked = now.courses.find((c: Any) => c.code === name);
     const isThere = (c: Any) => [...c.sections, ...c.labs].flatMap(meetings).some((m) => m.day === day.toUpperCase() && m.start === start && m.fixedTime);
     assert.ok(isThere(locked), `${name} is locked on ${label}`);
+    const beforeRun = now; // what the second run starts from
     step('class moved and locked');
 
     // Made again: the locked class stays.
@@ -115,6 +118,21 @@ test('a term of the size of Fall 2026, from its Excel files to the finished ones
 
     // Out again, with the lock.
     const out = await exporting();
+
+    // The files are judged by the checker that shares no code with the site: every hard rule, and that they
+    // say the same as the semester.
+    // It is told the settings of the run, which say for example whether assistants teach the practice classes.
+    const run = (await db.query("SELECT settings FROM defterdar.jobs WHERE kind='courses' ORDER BY created_at DESC LIMIT 1")).rows[0] as Any;
+    const [before, after, settings] = [['before.json', beforeRun], ['after.json', now], ['settings.json', run.settings]].map(([name, state]) => {
+      const file = path.join(site.files, name as string);
+      writeFileSync(file, JSON.stringify(state));
+      return file;
+    });
+    const book = (exams: boolean) => out.find((f) => /exam/i.test(path.basename(f)) === exams)!;
+    const judged = spawnSync(pythonOf(), ['-m', 'independent.checker', before, after, '--settings', settings, '--engine', 'team', '--only', 'courses', '--courses-xlsx', book(false), '--exams-xlsx', book(true), '--json'],
+      { encoding: 'utf8', maxBuffer: 50_000_000, env: { ...process.env, PYTHONUTF8: '1' } });
+    assert.equal(judged.status, 0, (judged.stdout + judged.stderr).slice(0, 2000));
+    step('files judged by the independent checker');
     await page.goto(url + '/#new');
     await page.locator('input[type=file]').setInputFiles(out);
     await heading('The file is ready', 90_000);

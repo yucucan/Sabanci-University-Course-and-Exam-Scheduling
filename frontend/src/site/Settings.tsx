@@ -2,12 +2,13 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { clone, data, days, downloadJson, notify, persist, render, setData } from '../core/app.ts';
 import { ask } from '../core/confirm.ts';
 import { checkpoint, clock, minutes, validateImport } from '../core/workspace.ts';
+import { usualSlots } from '../core/university.ts';
 import { semesters } from '../core/shared.ts';
 import { setTheme, subscribeTheme, theme, type Theme } from '../core/themes.ts';
 import type { TableKey, WeekDay, Workspace } from '../../../shared/workspace.ts';
 import { useModel } from '../hooks.ts';
 import { useSemesters } from './App.tsx';
-import { dayText, shortDay } from './model.ts';
+import { dayText, shortDay, slotEnd } from './model.ts';
 import { checkSolver, useSolver } from './run.ts';
 import { Segments } from './ui.tsx';
 import { chooseLang, getLang, type Lang } from '../i18n.ts';
@@ -65,9 +66,12 @@ function Look() {
   );
 }
 
+/** The usual hours of the university, unless this semester has quite different ones. */
+const usualHere = () => { const usual = usualSlots().map((s) => s.start); return !data.timeStructure.length || data.timeStructure.some((s) => usual.includes(minutes(s.start))) ? usual : []; };
+
 function Hours() {
   const m = useModel(() => {
-    const starts = [...new Set([...Array.from({ length: 11 }, (_, i) => 520 + i * 60), ...data.timeStructure.map((s) => minutes(s.start))])].sort((a, b) => a - b);
+    const starts = [...new Set([...usualHere(), ...data.timeStructure.map((s) => minutes(s.start))])].sort((a, b) => a - b);
     const open = new Map(data.timeStructure.map((s) => [s.day + s.start, s]));
     return { starts, open };
   }, []);
@@ -75,7 +79,7 @@ function Hours() {
     checkpoint();
     const found = m.open.get(day + start);
     if (found) data.timeStructure = data.timeStructure.filter((s) => s !== found);
-    else data.timeStructure.push({ day, start, end: clock(minutes(start) + 50) });
+    else data.timeStructure.push({ day, start, end: clock(slotEnd(minutes(start))) });
     persist();
     render();
   };
@@ -109,18 +113,13 @@ function Records({ table, title, add, text, gap }: { table: TableKey; title: str
 function Maker() {
   const { solver, checking } = useSolver(), { online } = useSemesters();
   useEffect(() => { if (!solver) void checkSolver(); }, []);
-  const why: Record<string, string> = {
-    missing: T('Gurobi is not installed here. Timetables are made with the built-in search, which works without a licence.'),
-    limited: T('The Gurobi licence on this computer is the small trial one. Timetables are made with the built-in search until a full licence is added.'),
-    licence: T('No valid Gurobi licence was found. Timetables are made with the built-in search until one is added.'),
-  };
   return (
     <>
       <h2>{T('Timetable maker')}</h2>
-      <Row text={T('Gurobi licence')} note={!online ? T('Can be checked when the site is opened from its address.') : solver ? T('Checked at {time}.', { time: solver.checked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }) : ''}>
-        <span style={{ display: 'flex', gap: 16, alignItems: 'center' }}>{solver && !checking && (solver.ready ? <span className="yes">{T('Ready')}</span> : <span className="muted nw">{T('Not connected')}</span>)}{online && <button type="button" disabled={checking} onClick={() => void checkSolver(true)}>{checking ? T('Checking…') : T('Check again')}</button>}</span>
+      <Row text={T('Solver')} note={!online ? T('Can be checked when the site is opened from its address.') : solver ? T('Checked at {time}.', { time: solver.checked.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) }) : ''}>
+        <span style={{ display: 'flex', gap: 16, alignItems: 'center' }}>{solver && !checking && (solver.ready ? <span className="yes">{T('Ready')}</span> : <span className="muted nw">{T('Not installed')}</span>)}{online && <button type="button" disabled={checking} onClick={() => void checkSolver(true)}>{checking ? T('Checking…') : T('Check again')}</button>}</span>
       </Row>
-      {solver && !solver.ready && <p style={{ marginTop: 16, maxWidth: '62ch' }}>{why[solver.reason] || why.missing}</p>}
+      {solver && !solver.ready && <p style={{ marginTop: 16, maxWidth: '62ch' }}>{T('The solver is not installed here. Timetables are made with the built-in search, which can leave more classes without a place.')}</p>}
     </>
   );
 }

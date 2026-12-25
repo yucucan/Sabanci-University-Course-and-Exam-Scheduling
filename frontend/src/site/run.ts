@@ -12,7 +12,7 @@ export interface Solver { ready: boolean; reason: string; checked: Date }
 let solver: Solver | null = null;
 let checking: Promise<void> | null = null;
 const listeners = new Set<() => void>();
-/** Asks the server whether Gurobi can plan here; `fresh` checks again instead of using a recent answer. */
+/** Asks the server whether the solver can run there; `fresh` checks again instead of using a recent answer. */
 export function checkSolver(fresh = false): Promise<void> {
   if (!semesters.snapshot().online) return Promise.resolve();
   if (!checking) {

@@ -118,6 +118,21 @@ function occupiedMinutes(sessions: Pick<Session, 'day' | 'start' | 'end'>[]): nu
     return sum + total;
   }, 0);
 }
+/** The classes of a day that count for a person's daily limit (rule C13): not those they lead while assistants teach. */
+const teachingOn=(person: Instructor, assigned: Session[], day: string): Session[] =>
+  assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s)));
+const WEEK=['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+/** The hours of the fullest such day. What a person teaches grows only when a class begins, so the first two weeks of each
+ *  class are looked at, as on_one_date does in prototype/semester.py. All the classes are on one weekday. */
+const mostHours=(daily: Session[]): number => {
+  const anchor=(s: Session)=>s.scheduleType==='Biweekly'?s.weekAnchor:undefined;
+  const known=daily.flatMap(s=>[s.fromDate,s.toDate,anchor(s)]).filter((d): d is string=>Boolean(d));
+  if(!known.length)return occupiedMinutes(daily)/60;
+  const shift=(iso: string,n: number)=>new Date(Date.parse(iso+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+  const begins=new Set([...daily.map(s=>s.fromDate),shift([...known].sort()[0],-14)].filter((d): d is string=>Boolean(d)));
+  const dates=new Set([...begins].flatMap(d=>Array.from({length:14},(_,n)=>shift(d,n))).filter(d=>new Date(d+'T00:00:00Z').getUTCDay()===(WEEK.indexOf(daily[0].day||'')+1)%7));
+  return Math.max(0,...[...dates].map(on=>occupiedMinutes(daily.filter(s=>calendarsMeet(s,{day:s.day,fromDate:on,toDate:on})))))/60;
+};
 interface StaffState { sessions: Session[]; busy: boolean; blocked: boolean; free: boolean; collision: boolean }
 function staffWindow(person: Instructor, day: string, start: string, end: string, excludeKey = '', preloaded: Session[] | null = null): StaffState {
   if(!day){
@@ -174,7 +189,7 @@ function checkSchedule(): Issue[] {
     for(const [field,role]of assistantFields){
       if(!session[field])continue;
       const person=byEmail.get(session[field]!);
-      if(!person||!session.sourceType&&staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex});
+      if(!person||!session.sourceType&&staffRole(person)!==role)issues.push({severity:'error',title:`Invalid ${role} assignment`,...described('checks.descNeedsRole',{session:session.name}),courseIndex:session.courseIndex,on:[session]});
     }
     if(isScheduled(session)){
       const lead=byName.get(session.instructor||'');
@@ -191,29 +206,29 @@ function checkSchedule(): Issue[] {
     if(!assigned.length)continue;
     assigned.forEach((a,i)=>{
       const roleA=staffAssignment(person,a);
-      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name}),courseIndex:a.courseIndex});
+      if(roleA!=='Lead instructor'&&staffWindow(person,a.day,a.start,a.end).blocked)issues.push({severity:'error',title:'Assistant unavailable',...described('checks.descStaffUnavailable',{person:staffName(person),session:a.name,day:a.day}),courseIndex:a.courseIndex,on:[a]});
       assigned.slice(i+1).forEach(b=>{
         if(a.day!==b.day)return;
         const roleB=staffAssignment(person,b);
         if((roleA==='Lead instructor'&&!leadConflictsChecked(a))||(roleB==='Lead instructor'&&!leadConflictsChecked(b)))return;
-        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!givenTogether(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex});
+        if(a.day===b.day&&overlaps(minutes(a.start),minutes(a.end),minutes(b.start),minutes(b.end))&&calendarsMeet(a,b)&&!givenTogether(a,b)&&!(roleA==='Lead instructor'&&roleB==='Lead instructor'))issues.push({severity:'error',title:'Teaching staff overlap',...described('checks.descStaffOverlap',{person:staffName(person),a:a.name,b:b.name}),courseIndex:a.courseIndex,on:[a,b]});
       });
     });
     for(const day of dayList){
-      const daily=assigned.filter(s=>s.day===day&&!(staffAssignment(person,s)==='Lead instructor'&&!leadConflictsChecked(s))),hours=Math.max(0,...daily.map(s=>occupiedMinutes(daily.filter(other=>calendarsMeet(s,other)))))/60;
-      if(hours>person.max&&daily.length)issues.push({severity:'warning',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
+      const daily=teachingOn(person,assigned,day),hours=mostHours(daily);
+      if(hours>person.max)issues.push({severity:'error',title:'Daily teaching limit exceeded',...described('checks.descDailyLimit',{person:staffName(person),hours:hours.toFixed(1),day,max:person.max}),courseIndex:daily[0].courseIndex});
     }
   }
   // Rules switched off on the Rules page (modelInputs.rules) leave nothing to report.
   const rules=(data.modelInputs?.rules||{}) as {unavailability?: boolean, capacity?: boolean, together?: boolean};
-  return issues.filter(i=>!(rules.unavailability===false&&/unavailable$/.test(i.title))&&!(rules.capacity===false&&i.title==='Room capacity overflow')
+  return issues.filter(i=>!(rules.unavailability===false&&(/unavailable$/.test(i.title)||i.title==='Daily teaching limit exceeded'))&&!(rules.capacity===false&&i.title==='Room capacity overflow')
     &&!(rules.together===false&&/^(Academic block|Student cohort)/.test(i.title)));
 }
 
 export {
   staffRoles, staffPolicies, assistantsTeach, effectiveStaffPolicy, leadConflictsChecked, leadPairConflictsChecked, givenTogether, sharedStaff, staffName, staffRole,
   assistantFields, normalizeStaffData, optionLabel, sessionStaff, sessionsForStaff, staffAssignment, occupiedMinutes,
-  staffWindow, validateStaffRecord, scheduleIssues, knownIssues, staffedBy,
+  staffWindow, teachingOn, mostHours, validateStaffRecord, scheduleIssues, knownIssues, staffedBy,
 };
 // For the modules that load earlier (late.ts).
 expose({ leadConflictsChecked, leadPairConflictsChecked, sharedStaff, staffRole, normalizeStaffData, validateStaffRecord });

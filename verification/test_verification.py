@@ -286,7 +286,7 @@ class RunsThatWentWrong(unittest.TestCase):
         def out_of_time(m, *args, **kwargs):
             if m.ModelName == "stage1_times" and not M.LEAVE_OUT:
                 asked.append(m)
-                return M.Solution("gurobi", M.GRB.TIME_LIMIT)
+                return M.Solution("highs", M.GRB.TIME_LIMIT)
             return solve(m, *args, **kwargs)
 
         M.solve = out_of_time
@@ -432,8 +432,8 @@ class RunsThatWentWrong(unittest.TestCase):
                 return solve(m, *args, **kwargs)
             if M.LEAVE_OUT:
                 M.BUILD_SECONDS = 1e6
-                return M.Solution("gurobi", M.GRB.TIME_LIMIT)
-            return M.Solution("gurobi", M.GRB.INFEASIBLE)
+                return M.Solution("highs", M.GRB.TIME_LIMIT)
+            return M.Solution("highs", M.GRB.INFEASIBLE)
 
         M.solve = out_of_time
         try:
@@ -458,6 +458,17 @@ class RunsThatWentWrong(unittest.TestCase):
             M.REPAIR_MAX_VARS, M.solve, M.gp.Model = limit, solve, model
         self.assertEqual(result["metrics"]["placed"], 2)
         self.assertEqual([x for x in built if x[0] == "stage1_times"], [("stage1_times", True), ("stage1_times", False)])
+
+    def test_one_choice_of_a_group_stays_free_although_other_places_cost_less(self):
+        # Two sections of each of three courses. In the first two hours any two of the courses can be taken
+        # together, but not all three; the third hour costs a little. The model did not plan this rule, and
+        # its sections were taken out afterwards.
+        classes = [sec(f"{c} 1-{i}", f"{c} 1", staff=f"T{c}{i}") for c in "ABC" for i in range(2)]
+        rule = dict(name="Year 1", type="Different Time", elements="A 1, B 1, C 1", enforcement="Hard", importance=50, blockPolicy="Multi-Section Choice")
+        dear = dict(course=dict(tables=dict(instructor_preferences=[dict(instructor=f"T{c}{i}", day="Mon", slot=2, penalty=5) for c in "ABC" for i in range(2)])))
+        state = workspace(3, [room(f"R{i}", 40) for i in range(6)], classes, days=("Mon",), standardRules=[rule], modelInputs=dear)
+        result = run(state)
+        self.assertEqual((result["metrics"]["placed"], result["teamModel"]["keptFromBuiltin"], check_workspace(state, result["candidate"])), (6, [], []))
 
     def test_clash_weights_the_team_model_cannot_use_are_named(self):
         weights = dict(course=dict(tables={}, clashWeights=[dict(courseA="A 1", courseB="B 1", weight=80), dict(courseA="A 1", courseB="C 1", weight=80)]))
@@ -501,7 +512,7 @@ class Review2026(unittest.TestCase):
     def without_time(self, state, small=False, **settings):
         """A run in which the model that may leave sections out gets no time at all."""
         solve, limit = M.solve, M.REPAIR_MAX_VARS
-        M.solve = lambda m, *a, **k: M.Solution("gurobi", M.GRB.TIME_LIMIT) if M.LEAVE_OUT and m.ModelName.startswith("stage1") else solve(m, *a, **k)
+        M.solve = lambda m, *a, **k: M.Solution("highs", M.GRB.TIME_LIMIT) if M.LEAVE_OUT and m.ModelName.startswith("stage1") else solve(m, *a, **k)
         if small:
             M.REPAIR_MAX_VARS = 0
         try:
@@ -559,7 +570,7 @@ class Review2026(unittest.TestCase):
         state = workspace(2, [room("R0", 40), room("R1", 40)], [sec(f"{c} 1-0", f"{c} 1", staff=f"T{c}") for c in "AB"], days=("Mon",),
                           modelInputs=dict(course=dict(tables=dict(academic_blocks=[dict(block="X", course=c) for c in ("A 1", "B 1")]))))
         solve = M.solve
-        M.solve = lambda m, *a, **k: M.Solution("gurobi", M.GRB.TIME_LIMIT) if m.ModelName.startswith("blockcheck") else solve(m, *a, **k)
+        M.solve = lambda m, *a, **k: M.Solution("highs", M.GRB.TIME_LIMIT) if m.ModelName.startswith("blockcheck") else solve(m, *a, **k)
         try:
             self.assertFalse([f for f in run(state, seconds=20)["findings"] if "block check" in f])
         finally:
@@ -609,6 +620,49 @@ class Review2026(unittest.TestCase):
         self.assertEqual(check_exams(state, again, dict(reschedule=True)), [])
 
 
+class OlderChecker(unittest.TestCase):
+    """What the independent checker judged and feasibility_checker.py or exam_checker.py did not."""
+
+    def test_the_most_exams_of_a_group_on_a_day_is_the_universitys_number(self):
+        from exam_checker import check_exams
+        from synthetic import exam, exam_term, period
+
+        for limit, allowed in ((1, False), (2, True)):
+            before = exam_term([room("R1", 40)], [exam("A 1", confirmedGroups="G"), exam("B 1", confirmedGroups="G")], [period("2027-01-05", "09:00", "15:00")])
+            before["modelInputs"]["university"] = dict(rules=dict(exams_per_group_per_day=limit))
+            after = deepcopy(before)
+            for e, (a, b) in zip(after["exams"], (("09:00", "11:00"), ("12:00", "14:00"))):
+                e.update(date="2027-01-05", start=a, end=b, classroom="R1")
+            self.assertEqual([v.code for v in check_exams(before, after, {})], [] if allowed else ["exam-daily"])
+
+    def test_a_run_that_ignores_closed_hours_may_use_them(self):
+        from exam_checker import check_exams
+        from synthetic import exam, exam_term, period
+
+        before = exam_term([room("R1", 40)], [exam("A 1")], [period("2027-01-05")])
+        before["classrooms"][0]["availability"] = {"1-9": "Unavailable"}
+        after = deepcopy(before)
+        after["exams"][0].update(date="2027-01-05", start="09:00", end="11:00", classroom="R1")
+        self.assertEqual([v.code for v in check_exams(before, after, {})], ["exam-room-closed"])
+        self.assertEqual(check_exams(before, after, dict(ignoreUnavailability=True)), [])
+
+    def test_a_lab_keeps_clear_of_its_linked_lecture_in_another_course(self):
+        at = lambda hour, code: dict(day="MONDAY", start=f"{hour:02d}:40", end=f"{hour + 1}:30", classroom=code)
+        for hour, codes in ((9, ["own-lecture"]), (10, [])):
+            state = workspace(4, [room("R1", 40), room("R2", 40)], [web(sec("A 1.1", "A 1", "lecture", "I1", 10), **at(9, "R1")),
+                                                                  web(sec("B 1.L", "B 1", "lab", "I2", 10), linkedSection="A 1.1", **at(hour, "R2"))])
+            self.assertEqual([v.code for v in check_workspace(state, state)], codes)
+
+    def test_before_and_after_count_from_the_first_day_of_the_universitys_week(self):
+        at = lambda day: dict(day=day, start="09:40", end="10:30", classroom="R1")
+        state = workspace(1, [room("R1", 40)], [web(sec("A 1.1", "A 1", "lecture", "I1", 10), **at("SUNDAY")), web(sec("B 1.1", "B 1", "lecture", "I2", 10), **at("MONDAY"))])
+        state["timeStructure"] = [dict(day=d, start="09:40", end="10:30") for d in ("Sunday", "Monday")]
+        state["orderRules"] = [dict(name="first A", before="A 1", after="B 1", enforcement="Hard")]
+        self.assertEqual([v.code for v in check_workspace(state, state)], ["rule"])
+        state.setdefault("modelInputs", {})["university"] = dict(days=["Sunday", "Monday"])
+        self.assertEqual(check_workspace(state, state), [])
+
+
 class MergedResults(unittest.TestCase):
     """check_merge.py: a clash that reads like one the semester already had is still a new one."""
 
@@ -620,6 +674,47 @@ class MergedResults(unittest.TestCase):
         merged = workspace(4, [room("R1", 40)], [web(A, **on(9, length=2)), web(B, **on(9))], days=("Mon",))
         self.assertTrue(new_conflicts("courses", merged, now, {}))
         self.assertEqual(new_conflicts("courses", now, now, {}), [])
+
+    def test_the_midterms_of_an_exam_workbook(self):
+        import base64
+        import datetime as dt
+        import io
+
+        from openpyxl import Workbook
+        from workbooks import import_book
+
+        def read(state, **changed):
+            sheets = dict(exams=[dict(exam="A 1", students=20, hours=2, grading_load=0, teaching_assistants=1)],
+                          exam_rooms=[dict(room="R1", capacity=30, capacity_source="list")], exam_slots=[dict(date="2027-01-04", weekday="Mon", start="09:00")],
+                          shared_students=[dict(exam_a="A 1", exam_b="B 2", shared_students=5)], model_schedule=[dict(exam="A 1", date="2027-01-04", start="09:00", rooms="R1", students=20)],
+                          comparison=[dict(schedule="x")], real_2025_schedule=[dict(course="A 1")], weights=[dict(name="same_day", weight=1)],
+                          midterms=[dict(exam="A 1", number=1, students=20, hours=1.5, teaching_assistants=2), dict(exam="A 1", number=2, students=20, hours=1, teaching_assistants=2),
+                                    dict(exam="B 2", number=None, students=9, hours=1, teaching_assistants=None)],
+                          midterm_slots=[dict(date=dt.date(2026, 11, 2), start=dt.time(8, 40), end="19:30")])
+            sheets.update(changed)
+            book, out = Workbook(), io.BytesIO()
+            book.remove(book.active)
+            for name, rows in sheets.items():
+                sheet = book.create_sheet(name)
+                sheet.append(list(rows[0]))
+                for row in rows:
+                    sheet.append(list(row.values()))
+            book.save(out)
+            return import_book(state, base64.b64encode(out.getvalue()).decode())["candidate"]
+
+        got = read(workspace(1, [room("R1", 30)], []))
+        self.assertEqual([(e["type"], e["course"], e.get("number"), e["duration"]) for e in got["exams"]],
+                         [("Final", "A 1", None, 120), ("Midterm", "A 1", 1, 90), ("Midterm", "A 1", 2, 60), ("Midterm", "B 2", 1, 60)])
+        self.assertEqual([w for w in got["examWindows"] if w["type"] == "Midterm"], [dict(type="Midterm", date="2026-11-02", start="08:40", end="19:30")])
+        # The same exams again: each finds its own record, and one with a place keeps it with its new length.
+        got["exams"][1].update(date="2026-11-02", start="09:00", end="10:30", classroom="R1", extraRooms=[], roomDetails=[])
+        again = read(got, midterms=[dict(exam="A 1", number=1, students=25, hours=2, teaching_assistants=2), dict(exam="B 2", number=1, students=9, hours=1, teaching_assistants=0)])
+        self.assertEqual(len(again["exams"]), 4)
+        self.assertEqual((again["exams"][1]["demand"], again["exams"][1]["end"], again["exams"][0]["demand"]), (25, "11:00", 20))
+        for sheet, rows in dict(midterms=[dict(exam="A 1", number=1, students=20, hours=1, teaching_assistants=0)] * 2,
+                                midterm_slots=[dict(date="2026-11-02", start="19:30", end="08:40")]).items():
+            with self.subTest(sheet), self.assertRaisesRegex(ValueError, f"^{sheet} row [23]: invalid or duplicate"):
+                read(workspace(1, [room("R1", 30)], []), **{sheet: rows})
 
     def test_an_exam_that_meets_another_class_on_its_new_day(self):
         from check_merge import new_conflicts
@@ -643,12 +738,11 @@ class SecondReview2026(unittest.TestCase):
         solve, left = M.solve, []
 
         def hurried(m, *args, **kwargs):
-            m.update()
             if not m.ModelName.startswith("stage1"):
                 return solve(m, *args, **kwargs)
             if M.LEAVE_OUT:
-                return M.Solution("gurobi", M.GRB.TIME_LIMIT, values=lambda v: float(v.VarName.startswith("out")), obj=3.0, gap=1.0)
-            return M.Solution("gurobi", M.GRB.INFEASIBLE) if not left else solve(m, *args, **kwargs)
+                return M.Solution("highs", M.GRB.TIME_LIMIT, values=lambda v: float(v.VarName.startswith("out")), obj=3.0, gap=1.0)
+            return M.Solution("highs", M.GRB.INFEASIBLE) if not left else solve(m, *args, **kwargs)
 
         stage1 = M.solve_stage1
 
@@ -716,7 +810,7 @@ class SecondReview2026(unittest.TestCase):
 
         settings = dict(engine="team", keep="fix", leaveOut=True, seconds=30, relaxations=dict(academicBlocks="strict"))
         result, used, errors = keep_run(state, settings, time.monotonic(), 30, first_pass_fails)
-        self.assertEqual((result["metrics"]["placed"], errors, used.get("engine"), used["relaxations"]["academicBlocks"]), (1, [], "team", "lectures_single"))
+        self.assertEqual((result["metrics"]["placed"], errors, used.get("engine"), used["relaxations"]["academicBlocks"]), (1, [], "team", "strict"))
 
     def test_a_run_that_keeps_the_timetable_leaves_seats_for_the_students_of_a_block(self):
         # All 20 students of A need B at another hour, and the first section of B has ten seats.

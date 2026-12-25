@@ -1,0 +1,72 @@
+diff --git a/model/comet_sighted.py b/model/comet_sighted.py
+index 9e7d4f4..2b62816 100644
+--- a/model/comet_sighted.py
++++ b/model/comet_sighted.py
+@@ -51,6 +51,7 @@ BUILD_SECONDS = 0.0      # son Stage 1 modelinin kurulum süresi (LEAVE_OUT)
+ REPAIR_MAX_VARS = 400_000
+ DIRECT_FIRST = 50_000    # sıfır olmayan katsayı: buna kadar olan modeller önce tek parça çözülür
+ DIRECT_MAX = 400_000     # daha büyük modeller hiç tek parça çözülmez, yalnızca komşuluk aramasıyla iyileştirilir
++SEARCH_SHARE, FIRST_STEP, PATIENCE, STEP_LIMIT, STEP_GAP, ORDER_TWINS, KIN = 0.6, 12, math.inf, 6.0, 1e-3, False, 0.6
+ SEED = 1                 # komşuluk aramasının rastgele seçimleri
+ LEAVE_OUT = False        # web sitesi: program yoksa en az şubeyi dışarıda bırakan çözüm aranır (LeftOut)
+ EXPLAIN = True           # çözümsüzlükte IIS hesaplanıp yazdırılsın mı?
+@@ -514,7 +515,7 @@ def solve(m, time_limit=None, start=None, pick=None, target=None):
+     if best is None:
+         return Solution("highs", GRB.TIME_LIMIT)
+     left = end - time.monotonic()
+-    best = search.run(search.settle(np.array(best)), pick, 0.6 * left if small else left, target)
++    best = search.run(search.settle(np.array(best)), pick, SEARCH_SHARE * left if small else left, target, FIRST_STEP, PATIENCE if small else math.inf, STEP_LIMIT, STEP_GAP)
+     obj, gap = search.value(best), None
+     if small and end - time.monotonic() > 1 and (target is None or obj > target):      # kalan sürede bütün model: daha iyisi ya da kanıt
+         m.known, m.Params.TimeLimit = best, end - time.monotonic()
+@@ -567,7 +568,7 @@ class Neighbours:
+         free = {first}
+         if gone:      # öteki yersiz şubelerden birkaçı da denenir
+             free.update(dice.sample(gone, min(len(gone), size // 4)))
+-        if dice.random() < 0.6 and self.tags.get(first):
++        if dice.random() < KIN and self.tags.get(first):
+             pool = self.kin[dice.choice(self.tags[first])]
+             free.update(dice.sample(pool, min(len(pool), max(2, size // 2))))
+         rooms = set(D["compatible_classes"][first])
+@@ -1073,6 +1074,17 @@ def solve_stage1(D):
+         m.addConstr(gp.quicksum(z[key] for key in by_st.get((s, k), [])) == 1 - out[s],
+                     name=f"place[{s},{k}]")
+ 
++    if ORDER_TWINS and not hint:
++        twins = {}
++        for s in S:
++            special = s in D["stay"] or any(k[0] == s for k in D["hold"]) or any(k[0] == s for k in D["F"]) or any(k[0] == s for k in D["pub"]) or any(s in r[1:] for r in D["relations"]) or s in D["linked"] or s in D["linked"].values() or any(s in p for p in D["never"] | D["pooled"]) or any(q[0] == s for q in D["not_held"])
++            if len(K[s]) == 1 and not special:
++                twins.setdefault((D["course"][s], D["type"][s], tuple(D["instrs"][s]), D["enr"][s], tuple(D["compatible_classes"][s]), K[s][0], tuple(D["nb"].get((b, s), 0) for b in D["blocks"])), []).append(s)
++        rank = {(d, t_): i * n + t_ for i, d in enumerate(DAYS) for t_ in range(n)}
++        for same in twins.values():
++            for a, b in zip(same, same[1:]):
++                m.addConstr(gp.quicksum(rank[key[2:]] * z[key] for key in by_st[a, 0]) <= gp.quicksum(rank[key[2:]] * z[key] for key in by_st[b, 0]), name=f"twins[{a},{b}]")
++        print("twins", sum(len(x) - 1 for x in twins.values()))
+     # (2) Toplantılar farklı günlerde [TEAM]
+     if DIFF_DAYS:
+         for (s, d), terms in by_sd.items():
+diff --git a/model/highs_mip.py b/model/highs_mip.py
+index f2600cb..2711a11 100644
+--- a/model/highs_mip.py
++++ b/model/highs_mip.py
+@@ -468,7 +468,7 @@ class Search:
+         better = self.value(new) < self.value(v) - 1e-9
+         return (new, done) if better and self.feasible(new) else (v, done)
+ 
+-    def run(self, v, pick, seconds, target=None, size=12, patience=INF):
++    def run(self, v, pick, seconds, target=None, size=12, patience=INF, longest=6.0, gap=1e-3):
+         """Steps until the time is over, the objective reaches target, or `patience` steps in a row
+         changed nothing. pick(v, size) names the groups to set free. The size of a step follows how
+         long the last ones took."""
+@@ -477,8 +477,8 @@ class Search:
+             if target is not None and self.value(v) <= target + 1e-9:
+                 break
+             t0 = time.monotonic()
+-            limit = min(left, 6.0)
+-            new, done = self.step(v, pick(v, int(size)), limit)
++            limit = min(left, longest)
++            new, done = self.step(v, pick(v, int(size)), limit, gap)
+             took = time.monotonic() - t0
+             idle = 0 if new is not v else idle + 1
+             v, steps = new, steps + 1

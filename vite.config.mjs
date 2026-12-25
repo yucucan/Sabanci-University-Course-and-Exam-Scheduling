@@ -1,10 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import path from 'node:path';
 
 // The local server (scripts/site.ts) serves frontend/ as static files. React pages are built
 // from frontend/src into frontend/build with fixed names that index.html loads.
 export default defineConfig({
   plugins: [react()],
+  // The settings of the university the site is built for (frontend/src/core/university.ts).
+  resolve: { alias: { '@university': path.resolve(process.env.UNIVERSITY_CONFIG || 'config/university.json') } },
   root: 'frontend',
   // Relative asset paths: the page also opens from disk, where /build/... would point at the drive root.
   base: './',

@@ -106,6 +106,21 @@ test('a run that fails, waits or is stopped', async () => {
     await start();
     await page.getByRole('heading', { name: /We recommend/ }).waitFor({ timeout: 200_000 });
     await button(page, 'Keep the current timetable').click();
+
+    // The page is loaded again, and closed, while the timetable is being made: the run goes on and its result waits.
+    await button(page, 'Create timetable').click();
+    await page.getByRole('radio', { name: /Fill in what is missing/ }).check();
+    await start();
+    const running = async () => (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM defterdar.jobs WHERE status='running'")).rows[0].n;
+    for (let i = 0; i < 100 && !(await running()); i++) await page.waitForTimeout(50);
+    assert.equal(await running(), 1);
+    await page.reload();
+    await button(page, 'Stop creating').or(page.getByRole('heading', { name: /We recommend/ })).first().waitFor();
+    await page.goto('about:blank');
+    for (let i = 0; i < 400 && (await running()); i++) await new Promise((done) => setTimeout(done, 500));
+    await page.goto(url + '/#timetable');
+    await page.getByRole('heading', { name: /We recommend/ }).waitFor();
+    await button(page, 'Keep the current timetable').click();
     await button(page, 'Create timetable').waitFor();
     assert.deepEqual(site.errors, []);
   }, { worker: false });
@@ -134,6 +149,12 @@ test('the connection is lost while something is saved, opened or read', async ()
     await change(!was);
     await page.getByText('Your last change is not saved.').waitFor();
     assert.equal(await revisions(site, term), first);
+    // Closing the tab would lose it: the browser asks first.
+    const question = page.waitForEvent('dialog');
+    await page.close({ runBeforeUnload: true });
+    const dialog = await question;
+    assert.equal(dialog.type(), 'beforeunload');
+    await dialog.dismiss();
     await button(page, 'Save again').click();
     await page.getByText('Your last change is not saved.').waitFor();
     await context.setOffline(false);

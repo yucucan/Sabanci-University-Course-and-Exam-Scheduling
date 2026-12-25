@@ -6,7 +6,6 @@ Defterdar turns a semester's Excel file into a timetable of courses and exams, f
 > - [Teammate handoff, verification commands, and continuation prompt](./docs/TEAM_HANDOFF.md)
 > - [Local installation, data, scheduling, and recovery](./docs/LOCAL_IMPLEMENTATION.md)
 > - [Frontend Design Decisions & Behavior (`frontend/DESIGN-NOTES.md`)](./frontend/DESIGN-NOTES.md)
-> - [Legacy Dynamic Website Documentation (`docs/DYNAMIC_WEBSITE_DOCUMENTATION.md`)](./docs/DYNAMIC_WEBSITE_DOCUMENTATION.md)
 
 ## The site
 
@@ -15,12 +14,12 @@ Defterdar turns a semester's Excel file into a timetable of courses and exams, f
 | Overview | What still needs work, and how full the week is |
 | Timetable | The week of a classroom, a person or a course; Create timetable |
 | Problems | Each conflict and each class without a time, with places that fit |
-| Exams | Exam periods, exams, their classrooms and proctors; Place exams |
+| Exams | Finals (one period of about 10 days, fixed sittings) and midterms (any teaching day of the term, beside the classes): periods, exams, classrooms and proctors; Place exams |
 | Courses, Classrooms, Teaching staff | The records, and the hours someone or somewhere is unavailable |
 | Rules | What the timetable must follow and what it prefers |
 | Settings, Help | Teaching hours, buildings, backup; how to do each task |
 
-The Excel files are described in the Help page and in `prototype/workbooks.py`. **Export** gives the semester back in the same sheets and columns. Midterms, placed exam times and proctors are outside that layout: the exam list and the backup (Settings) hold them.
+The Excel files are described in the Help page and in `prototype/workbooks.py`. **Export** gives the semester back in the same sheets and columns. The exam file holds the midterms in sheets of their own. The import does not read the times and proctors of placed exams back: the exam list and the backup (Settings) hold them.
 
 The code of the pages is described in [frontend/README.md](./frontend/README.md). The November workbooks and the first models are no longer in the repository; [docs/LOCAL_IMPLEMENTATION.md](./docs/LOCAL_IMPLEMENTATION.md#start-with-the-supplied-fall-2026-data) says how to get them from its history. The scheduling worker and its tests are in `prototype/`.
 

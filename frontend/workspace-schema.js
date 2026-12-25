@@ -48,7 +48,7 @@
       {name:'Classroom turnaround gap', scope:'All teaching spaces · consecutive classes', requirement:'Preserve each classroom’s minimum turnaround gap between sequential sessions before the next class begins.'},
       {name:'Common academic event blocks', scope:'University-wide · protected hours', requirement:'Protect university-wide common academic event periods from regular course placements across all faculties.'},
       {name:'Confirmed fixed faculty time blocks', scope:'Courses with mandatory fixed slots', requirement:'Lock confirmed mandatory faculty time blocks (sabit zaman talepleri) in Schedule review. Record ordinary time requests as preferences.'},
-      {name:'Approved institutional teaching windows', scope:'All course sessions · 08:40–19:30 structure', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals (08:40–19:30 slots configured in General).'},
+      {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals.'},
       {name:'Classroom capacity & technical attributes', scope:'Each section and lab · Class Reqs', requirement:'Ensure classroom seat capacity meets expected section demand and matches required physical/technical attributes (Lecture Hall, Computer Laboratory, Science Lab).'},
       {name:'Faculty-defined weekly patterns & section counts', scope:'Course intake · alternative patterns (e.g., 2+2, 3+1)', requirement:'Select exactly one approved weekly hour distribution pattern per section (e.g., 2+2 or 3+1) and preserve faculty-defined section counts.'},
       {name:'Registration & Add/Drop schedule freeze', scope:'Published timetable · protected periods', requirement:'Freeze meeting days and times during student course registration and Add/Drop windows; allow post-registration room re-allocation when enrollments shift.'}
@@ -213,7 +213,8 @@
       {...f('classroom', 'Assigned classroom', 'select', 'classroomCodes'), optional: true},
       {...f('confirmedGroups', 'Confirmed student or cohort IDs (comma separated)'), optional: true},
       {...f('taCount', 'Teaching assistants (TAs)', 'number'), min: 0, optional: true},
-      {...f('minGradingDays', 'Min grading days', 'number'), min: 0, optional: true}
+      {...f('minGradingDays', 'Min grading days', 'number'), min: 0, optional: true},
+      {...f('number', 'Midterm number', 'number'), min: 1, optional: true}
     ],
     examWindows: [
       f('type', 'Exam type', 'select', ['Midterm', 'Final']),
@@ -263,13 +264,7 @@
   const isScheduled = s => Boolean(s && DAY_UPPER.includes(s.day) && /^\d\d:\d\d$/.test(s.start || '') && /^\d\d:\d\d$/.test(s.end || '') && s.start < s.end);
   const staffRoleOf = p => p.role || 'Instructor';
 
-  function teachingBlockCount(start, end) {
-    if (!/^(?:[01]\d|2[0-3]):40$/.test(start || '') || !/^(?:[01]\d|2[0-3]):30$/.test(end || '')) return 0;
-    const elapsed = toMinutes(end) - toMinutes(start);
-    return [50, 110, 170].includes(elapsed) ? (elapsed + 10) / 60 : 0;
-  }
-
-  function normalizeWorkspace(workspace, {exampleCourses = []} = {}) {
+  function normalizeWorkspace(workspace) {
     if (Array.isArray(workspace.instructors)) {
       workspace.instructors.forEach(person => {
         if (person && typeof person === 'object' && person.role === undefined) person.role = 'Instructor';
@@ -318,14 +313,12 @@
         });
       }
     }
-    const exampleByCode = new Map((exampleCourses || []).map(c => [c.code, c]));
     if (Array.isArray(workspace.courses)) {
       workspace.courses.forEach(course => {
         if (!course || typeof course !== 'object') return;
         if (course.scheduleStatus === undefined) course.scheduleStatus = 'On';
-        const ref = exampleByCode.get(course.code);
         INTAKE_FIELD_KEYS.forEach(k => {
-          if (course[k] === undefined) course[k] = ref?.[k] ?? '';
+          if (course[k] === undefined) course[k] = '';
         });
       });
     }
@@ -351,7 +344,7 @@
     return record.code || record.name;
   }
 
-  function meetingValidation(ws, record, enforceBlocks) {
+  function meetingValidation(ws, record) {
     if (record.additionalMeetings !== undefined && !Array.isArray(record.additionalMeetings)) return 'Additional meetings must be a list.';
     const meetings = record.additionalMeetings || [];
     if ([record, ...meetings].some(m => m && m.blocks !== undefined && m.blocks !== null && !(Number.isInteger(m.blocks) && m.blocks >= 0))) return 'The number of teaching blocks must be a whole number.';
@@ -360,15 +353,6 @@
       if (!meeting || !isScheduled(meeting) || !windowValid(meeting.start, meeting.end)) return 'Each additional meeting needs a valid day, start time, and end time.';
       if (!(record.sourceType && !meeting.classroom) && !ws.classrooms.some(room => room.code === meeting.classroom)) return 'Choose an existing classroom for each additional meeting.';
       if (meeting.fixedTime !== undefined && typeof meeting.fixedTime !== 'boolean') return 'A meeting time lock must be true or false.';
-    }
-    if (enforceBlocks && [record, ...meetings].some(meeting => isScheduled(meeting) && !teachingBlockCount(meeting.start, meeting.end) && !(record.sourceType && meeting.blocks === 4 && meeting.start.endsWith(':40') && toMinutes(meeting.end) - toMinutes(meeting.start) === 230))) {
-      return 'Meetings must follow the configured teaching blocks.';
-    }
-    if (enforceBlocks) {
-      const scheduled = [record, ...meetings].filter(isScheduled);
-      if (scheduled.some((meeting, index) => scheduled.slice(index + 1).some(other => meeting.day === other.day && meeting.start < other.end && other.start < meeting.end))) {
-        return 'Meetings of the same section or lab must have separate times.';
-      }
     }
     return '';
   }
@@ -476,11 +460,11 @@
     return '';
   }
 
-  function validateWorkspaceImport(input, options = {}) {
+  function validateWorkspaceImport(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {
       throw new Error('Expected a JSON workspace object.');
     }
-    const candidate = normalizeWorkspace(cloneObj(input), options);
+    const candidate = normalizeWorkspace(cloneObj(input));
     const expected = [...WORKSPACE_TABLE_KEYS];
     for (const key of expected) {
       if (!Array.isArray(candidate[key])) throw new Error(`Missing ${key} table.`);
@@ -494,7 +478,7 @@
           throw new Error('Fixed time must be true or false.');
         }
         if (['sections', 'labs'].includes(key)) {
-          const meetingProblem = meetingValidation(candidate, r, false);
+          const meetingProblem = meetingValidation(candidate, r);
           if (meetingProblem) throw new Error(`${TITLES[key]}: ${meetingProblem}`);
         }
         for (const spec of SCHEMAS[key]) {
@@ -550,6 +534,24 @@
         return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
       };
       if (!isObj(mi)) throw new Error('Invalid workbook inputs.');
+      // The numbers of the university, as prototype/university.py writes them at an import.
+      if (mi.university !== undefined) {
+        const u = mi.university, rules = isObj(u) ? u.rules ?? {} : {};
+        const whole = (key, low, high) => rules[key] === undefined || (Number.isInteger(rules[key]) && rules[key] >= low && rules[key] <= high);
+        const first = isObj(u) && Array.isArray(u.days) ? DAYS.indexOf(u.days[0]) : 0;
+        const place = isObj(u) && Array.isArray(u.days) ? u.days.map(day => (DAYS.includes(day) ? (DAYS.indexOf(day) - first + 7) % 7 : -1)) : [0];
+        if (
+          !isObj(u) || !isObj(rules) || !isObj(u.rules ?? {}) || u.rules === null ||
+          Object.keys(u).some(key => !['name', 'campus', 'days', 'rules'].includes(key)) ||
+          ['name', 'campus'].some(key => u[key] !== undefined && (typeof u[key] !== 'string' || !u[key].trim())) ||
+          (u.days !== undefined && !Array.isArray(u.days)) || !place.length || place.some((at, i) => at < 0 || (i && at <= place[i - 1])) ||
+          Object.keys(rules).some(key => !['block_minutes', 'max_break_minutes', 'morning_until', 'short_break_minutes', 'exams_per_group_per_day', 'finals_days', 'midterm_gap_days'].includes(key)) ||
+          !whole('block_minutes', 5, 480) || !whole('max_break_minutes', 0, 240) || !whole('short_break_minutes', 0, 1440) || !whole('exams_per_group_per_day', 1, 20) || !whole('finals_days', 1, 60) || !whole('midterm_gap_days', 1, 200) ||
+          (rules.max_break_minutes ?? 10) >= (rules.block_minutes ?? 60) || (rules.morning_until !== undefined && !validClock(rules.morning_until))
+        ) {
+          throw new Error('Invalid university settings.');
+        }
+      }
       for (const side of ['course', 'exam']) {
         if (mi[side] === undefined) continue;
         if (!isObj(mi[side])) throw new Error('Invalid workbook inputs.');

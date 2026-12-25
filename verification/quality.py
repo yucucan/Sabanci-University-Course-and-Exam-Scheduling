@@ -5,7 +5,7 @@ reads a finished website semester and measures it from the raw data, so that a m
 solver's own score cannot hide here. Hard rules are the business of feasibility_checker.py and
 exam_checker.py; a plan that breaks one is still measured.
 
-* exam_quality(state, enrolment=None): students, grading, rooms and proctors of an exam plan.
+* exam_quality(state, enrolment=None): students, grading, midterms, rooms and proctors of an exam plan.
   `enrolment` maps a student to the names of their exams. Without it, daily loads are measured on
   the confirmed student groups and on the course plans that the shared_students rows name.
 * course_quality(state, before=None): preferences, soft rules and rooms of a course timetable.
@@ -16,11 +16,12 @@ import datetime
 from collections import Counter, defaultdict
 from itertools import combinations
 
-from feasibility_checker import WEEK, _active_sections, _hm, _rows, _Section
+from feasibility_checker import WEEK, _active_sections, _calendar, _hm, _rows, _Section
 
 SHORT_BREAK = 60  # minutes: a shorter break between two exams (or two duties) is back to back
 NOON = 12 * 60 + 40  # recitations and labs should not start earlier
-EXAM_WEIGHTS = dict(unplaced=1000, same_day=5, next_day=1, back_to_back=3, grading=0.25, room=1, empty_seats=0.01, crowding=1)
+EXAM_WEIGHTS = dict(unplaced=1000, same_day=5, next_day=1, back_to_back=3, grading=0.25, room=1, empty_seats=0.01, crowding=1, wrong_type=1,
+                    same_week=0.5, week_load=2, missed_class=10)
 COURSE_WEIGHTS = dict(unplaced=1000, moved=10, room_change=5, faculty_hour=3, morning_rec=2, instructor_pref=0.1,
                       empty_seats=0.01, order=1, samecode=1, spread_lec=0.5, spread_other=0.2)
 
@@ -123,15 +124,67 @@ def exam_quality(state, enrolment=None):
     if enrolment is not None:
         out["students"] = _daily_loads(enrolment, sittings)
 
-    # Grading can only start after the exam: papers wait from the first day of the same kind of exam.
-    first = {}
-    for w in state["examWindows"]:
-        first[w["type"]] = min(first.get(w["type"], w["date"]), w["date"])
-    out["gradingDelay"] = round(sum((e.get("gradingLoad") or 0) / 40 * (_day(e) - datetime.date.fromisoformat(first.get(e["type"], e["date"]))).days
-                                    for e in live), 4)
+    # Grading can only start after the exam: papers of finals wait from the first day of the finals.
+    # Midterms are to be spread over the term, so a late one costs nothing.
+    finals = [e for e in live if e["type"] == "Final"]
+    first = min([w["date"] for w in state["examWindows"] if w["type"] == "Final"] or [e["date"] for e in finals], default=None)
+    out["gradingDelay"] = round(sum((e.get("gradingLoad") or 0) / 40 * (_day(e) - datetime.date.fromisoformat(first)).days for e in finals), 4)
+    out["midterms"] = _midterms(state, live, shared, enrolment)
     out["rooms"] = _exam_rooms(state, tables, live)
     out["proctors"] = _proctors(state, live)
     return out
+
+
+def _week_of(state):
+    """The function that gives the first date of the university's week of an exam."""
+    named = ((state.get("modelInputs") or {}).get("university") or {}).get("days") or ["Monday"]
+    begins = WEEK.index(named[0].upper())
+    return lambda e: _day(e) - datetime.timedelta(days=(_day(e).weekday() - begins) % 7)
+
+
+def _midterms(state, live, shared, enrolment):
+    """How midterms are spread over the weeks of the term, and the classes that students miss for them."""
+    held, week_of = [e for e in live if e["type"] == "Midterm"], _week_of(state)
+    weeks = Counter(week_of(e).isoformat() for e in held)
+    on_date = Counter(e["date"] for e in held)
+    # a pair on one date counts twice: the days of a week are to be filled evenly too
+    pairs = sum(n * (n - 1) // 2 for n in [*weeks.values(), *on_date.values()])
+    same_week = sum(shared.get(frozenset((_name(a), _name(b))), 0) for a, b in combinations(held, 2) if week_of(a) == week_of(b))
+    out = dict(placed=len(held), weeks=dict(sorted(weeks.items())), most=max(weeks.values(), default=0),
+               weekPairs=pairs, sameWeek=same_week, missedClass=_missed_classes(state, held, shared))
+    if enrolment is not None:  # known students: how many have a week with two midterms or more
+        when = defaultdict(list)
+        for e in held:
+            when[_name(e)].append(week_of(e))
+        out["studentsWithTwoInAWeek"] = sum(max(Counter(w for n in set(names) for w in when.get(n, ())).values(), default=0) > 1
+                                            for names in enrolment.values())
+    return out
+
+
+def _missed_classes(state, held, shared):
+    """Shared students of each midterm and each other course whose only lecture meets during it."""
+    if not held:
+        return 0
+    emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}
+    lectures, exam_names = defaultdict(list), defaultdict(set)
+    for course, kind, row in _active_sections(state):
+        sec = _Section(course, kind, row, emails, defaultdict(set))
+        if sec.lecture and any(m.get("day") for m in _rows(row)):
+            lectures[sec.course].append([(WEEK.index(m["day"]), _hm(m["start"]), _hm(m["end"]), _calendar(sec, WEEK.index(m["day"])))
+                                         for m in _rows(row) if m.get("day") and m.get("start") and m.get("end")])
+    for e in state["exams"]:
+        exam_names[e["course"]].add(_name(e))
+    total = 0
+    for code, placed in lectures.items():
+        if len(placed) != 1:
+            continue  # the students can be in another lecture of the course
+        for e in held:
+            students = max((shared.get(frozenset((_name(e), n)), 0) for n in exam_names[code]), default=0)
+            if code != e["course"] and students and any(
+                    day == _day(e).weekday() and lo < _hm(e["end"]) and _hm(e["start"]) < hi and (dates is None or _day(e) in dates)
+                    for day, lo, hi, dates in placed[0]):
+                total += students
+    return total
 
 
 def _exam_rooms(state, tables, live):
@@ -180,7 +233,8 @@ def exam_score(q, weights=None):
     w = dict(EXAM_WEIGHTS, **(weights or {}))
     return (w["unplaced"] * q["unplaced"] + (w["same_day"] * q["sameDay"] + w["next_day"] * q["nextDay"] + w["back_to_back"] * q["backToBack"]) / 100
             + w["grading"] * q["gradingDelay"] + w["room"] * q["rooms"]["bookings"] + w["empty_seats"] * q["rooms"]["emptySeats"]
-            + w["crowding"] * q["rooms"]["roomPairs"] / 100 + q["rooms"]["otherType"])
+            + w["crowding"] * q["rooms"]["roomPairs"] / 100 + w["wrong_type"] * q["rooms"]["otherType"]
+            + (w["same_week"] * q["midterms"]["sameWeek"] + w["week_load"] * q["midterms"]["weekPairs"] + w["missed_class"] * q["midterms"]["missedClass"]) / 100)
 
 
 # ----------------------------------------------------------------------------------- courses

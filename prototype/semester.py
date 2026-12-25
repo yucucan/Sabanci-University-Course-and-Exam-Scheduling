@@ -8,6 +8,7 @@ import random
 import time
 
 from relaxations import effective_team, normalize_relaxations, published_team_caps
+from university import calendar_hours, cells_at_40, university
 from workbooks import clock, minutes, DAYS
 
 VERSION = "semester-2"
@@ -33,9 +34,12 @@ EXAM_WEIGHTS = dict(
     room=1,
     empty_seats=0.01,
     crowding=1,
+    wrong_type=1,
+    same_week=0.5,
+    week_load=2,
+    missed_class=10,
 )
 REPLAN_TRIES = 200  # groups of exams to try without an improvement before an exam run stops
-SHORT_BREAK = 60  # minutes: exams of one student with a shorter break are back to back
 DAY = [v.upper() for v in DAYS.values()]
 
 
@@ -46,6 +50,7 @@ def tables(state, kind):
 def weights(state, kind, settings, defaults):
     result = {
         **defaults,
+        **{k: v for k, v in university(state).weights.get("courses" if kind == "course" else "exams", {}).items() if k in defaults},
         **{r["name"]: r["weight"] for r in tables(state, kind).get("weights", []) if r["name"] in defaults},
         **settings.get("weights", {}),
     }
@@ -105,15 +110,8 @@ def dates_overlap(a, b, weekday=None):
 
 
 def unavailable(resource, day, start, end, standard=True):
-    for hour in range(max(0, start // 60 - 1), min(24, (end + 59) // 60)):
-        block = 60 * hour + (40 if standard else 0)
-        if (
-            block < end
-            and start < block + (50 if standard else 60)
-            and resource.get("availability", {}).get(f"{DAY.index(day)}-{hour}") == "Unavailable"
-        ):
-            return True
-    return False
+    cells = resource.get("availability", {})
+    return any(cells.get(f"{DAY.index(day)}-{hour}") == "Unavailable" for hour in calendar_hours(start, end, standard))
 
 
 def sections(state):
@@ -144,11 +142,26 @@ def meets_within_term(info, weekday):
     return first <= last
 
 
-def pair_loss(free_starts, start, end):
+def slot_counter(state):
+    """How many teaching hours a meeting fills from its start to its end: those of the grid that begin
+    and end there, else (a time outside the grid) as many as its minutes are worth."""
+    uni, filled = university(state), {}
+    for n, options in grid_options(state).items():
+        for option in options:
+            filled.setdefault(tuple(option), n)
+
+    def count(p):
+        a, b = minutes(p["start"]), minutes(p["end"])
+        return filled.get((p.get("day"), a, b)) or uni.length(b - a)
+
+    return count
+
+
+def pair_loss(free_starts, start, end, block):
     before_pairs = after_pairs = run = 0
     prev = None
     for s in free_starts:
-        if prev is not None and s - prev == 60:
+        if prev is not None and s - prev == block:
             run += 1
         else:
             before_pairs += run // 2
@@ -162,7 +175,7 @@ def pair_loss(free_starts, start, end):
     run = 0
     prev = None
     for s in rem:
-        if prev is not None and s - prev == 60:
+        if prev is not None and s - prev == block:
             run += 1
         else:
             after_pairs += run // 2
@@ -173,6 +186,7 @@ def pair_loss(free_starts, start, end):
 
 
 def grid_options(state):
+    pause = university(state).pause
     slots = defaultdict(list)
     for s in state["timeStructure"]:
         slots[s["day"].upper()].append((minutes(s["start"]), minutes(s["end"])))
@@ -181,19 +195,25 @@ def grid_options(state):
         entries = sorted(set(entries))
         for i, (start, end) in enumerate(entries):
             for j in range(i, len(entries)):
-                if j > i and not 0 <= entries[j][0] - entries[j - 1][1] <= 10:
+                if j > i and not 0 <= entries[j][0] - entries[j - 1][1] <= pause:
                     break
                 options[j - i + 1].append((day, start, entries[j][1]))
     return options
 
 
+def choice_names(rule):
+    """The courses and single classes of a hard "keep one combination free" rule, or an empty list."""
+    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or (rule.get("enforcement") or "Hard") != "Hard":
+        return []
+    names = list(dict.fromkeys(v.strip() for v in rule["elements"].split(",") if v.strip()))
+    return names if len(names) > 1 else []
+
+
 def group_courses(state, rule):
     """The courses of a hard "keep one combination free" group, or an empty list. The Rules page adds
     groups of this kind; a rule that names single sections is not one."""
-    if rule["type"] != "Different Time" or rule.get("blockPolicy") != "Multi-Section Choice" or rule.get("enforcement", "Hard") != "Hard":
-        return []
-    names = [v.strip() for v in rule["elements"].split(",") if v.strip()]
-    return names if len(names) > 1 and set(names) <= {c["code"] for c in state["courses"]} else []
+    names = choice_names(rule)
+    return names if set(names) <= {c["code"] for c in state["courses"]} else []
 
 
 def block_rows(state):
@@ -279,10 +299,10 @@ def relationship_rules(state, rel=None):
         bpol = r.get("blockPolicy") or "All-Pairs"
         if r["type"] == "Different Time" and (blocks_off or bpol in ("Off", "Soft (Weighted)")):
             continue
-        if r.get("enforcement", "Hard") == "Hard":
+        if (r.get("enforcement") or "Hard") == "Hard":
             rules.append((r["type"], set(map(str.strip, r["elements"].split(","))), {bpol}))
     for r in state["orderRules"]:
-        if r.get("enforcement", "Hard") == "Hard":
+        if (r.get("enforcement") or "Hard") == "Hard":
             rules.append(
                 (
                     "Order",
@@ -338,7 +358,9 @@ def travel_times(state):
     return routes
 
 
-def rule_broken(a, b, rule):
+def rule_broken(a, b, rule, order=DAY.index):
+    if a["name"] == b["name"]:  # rules are between two classes
+        return False
     name, x, y = rule
     at = {a["name"], a["course"]}
     bt = {b["name"], b["course"]}
@@ -346,10 +368,10 @@ def rule_broken(a, b, rule):
         return bool(
             at & x
             and bt & y
-            and (DAY.index(a["day"]), a["end"]) > (DAY.index(b["day"]), b["start"])
+            and (order(a["day"]), a["end"]) > (order(b["day"]), b["start"])
             or bt & x
             and at & y
-            and (DAY.index(b["day"]), b["end"]) > (DAY.index(a["day"]), a["start"])
+            and (order(b["day"]), b["end"]) > (order(a["day"]), a["start"])
         )
     if not at & x or not bt & x or len((at & x) | (bt & x)) < 2:
         return False
@@ -401,16 +423,31 @@ def block_pair_conflict(pol, a, b):
 
 
 def _pair_block_conflict(a, b, block_mode, block_policies=None):
-    if a["cohorts"] & b["cohorts"] and block_mode == "strict":
+    """Two classes that an academic block keeps apart. Within one course these are the only lab and
+    the only recitation, which all its students attend."""
+    same = a["course"] == b["course"]
+    if not same and a["cohorts"] & b["cohorts"] and block_mode == "strict":
         return True
     if block_mode == "soft":
         return False
     return any(
-        block_pair_conflict(block_policy(g, block_mode, block_policies), a, b) for g in a["groups"] & b["groups"]
+        block_pair_conflict(pol := block_policy(g, block_mode, block_policies), a, b)
+        and not (same and (a["name"] == b["name"] or pol in ("All-Pairs", "Lectures Only")))
+        for g in a["groups"] & b["groups"]
     )
 
 
-def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
+def coupled(a, b):
+    """A practice class and the class it is linked to, or any lecture of its own course (team model
+    rule 5): their students attend both."""
+    return (
+        a["linked"] == b["name"]
+        or b["linked"] == a["name"]
+        or a["course"] == b["course"] and {a["kind"], b["kind"]} == {"sections", "labs"}
+    )
+
+
+def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None, order=DAY.index):
     if not dates_overlap(a, b):
         return False
     same = a["day"] == b["day"]
@@ -439,24 +476,12 @@ def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
         ):
             return True
     block_mode = rel.get("academicBlocks", "lectures_single") if rel else "lectures_single"
-    if overlap and a["course"] != b["course"]:
-        if _pair_block_conflict(a, b, block_mode, block_policies):
-            return True
-    if (
-        overlap
-        and not (rel and rel.get("hardRulesToSoft"))
-        and a["course"] == b["course"]
-        and (
-            a["linked"] == b["name"]
-            or b["linked"] == a["name"]
-            # Team model (5) COREQ: a recitation/lab/discussion never overlaps any lecture of its course
-            or {a["kind"], b["kind"]} == {"sections", "labs"}
-        )
-    ):
+    if overlap and _pair_block_conflict(a, b, block_mode, block_policies):
+        return True
+    if overlap and coupled(a, b):
         return True
     if (
-        not (rel and rel.get("hardRulesToSoft"))
-        and same
+        same
         and not overlap
         and (common_staff or same_room)
         and a.get("room")
@@ -469,9 +494,7 @@ def clashes(a, b, rules, travel, rooms, rel=None, block_policies=None):
             return True
         if common_staff and gap < travel.get((left["code"], right["code"]), 0):
             return True
-    if rel and rel.get("hardRulesToSoft"):
-        return False
-    return any(rule_broken(a, b, rule) for rule in rules)
+    return any(rule_broken(a, b, rule, order) for rule in rules)
 
 
 def busy_minutes(intervals):
@@ -488,7 +511,26 @@ def busy_minutes(intervals):
     return total
 
 
-def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies, fits=None):
+def on_one_date(classes, day):
+    """Of classes that may meet on this weekday, those that are held on one date, for every date that
+    can matter: the first two weeks of each class, since the number held at once grows only there."""
+    dated = [c for c in classes if c.get("fromDate") or c.get("toDate") or c.get("weekAnchor")]
+    if not dated:
+        return [list(classes)]
+    known = {date.fromisoformat(c[k]).toordinal() for c in dated for k in ("fromDate", "toDate", "weekAnchor") if c.get(k)}
+    begin = {date.fromisoformat(c["fromDate"]).toordinal() for c in dated if c.get("fromDate")} | {min(known) - 14}
+    first = {b + (DAY.index(day) - date.fromordinal(b).weekday()) % 7 for b in begin}
+    dates = sorted({date.fromordinal(f + week).isoformat() for f in first for week in (0, 7)})
+    return [[c for c in classes if active_on(c, on)] for on in dates]
+
+
+def day_minutes(events):
+    """The most minutes that these classes of one weekday take from one person on one date."""
+    span = lambda held: busy_minutes([(e["start"], e["end"]) for e in held])
+    return max(map(span, on_one_date(events, events[0]["day"])), default=0) if events else 0
+
+
+def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, block_policies, order, fits=None):
     """Events for a section's current placement, or None when it is incomplete, now clashes, or
     breaks one of the section's own requirements (``fits``: room, availability, daily limit)."""
     olds = [(p.get("day"), p.get("start"), p.get("end"), p.get("classroom")) for p in meetings]
@@ -499,7 +541,7 @@ def keep_existing_placement(base, meetings, book, rules, travel, rooms, rel, blo
     ]
     for n, event in enumerate(events):
         others = (*events[:n], *book)
-        if any(clashes(event, other, rules, travel, rooms, rel, block_policies) for other in others):
+        if any(clashes(event, other, rules, travel, rooms, rel, block_policies, order) for other in others):
             return None
     if fits and not fits(events):
         return None
@@ -534,6 +576,7 @@ def team_rule_breaks(course_rows, placed_lecs, block_courses, lec_counts):
 
 
 def course_run(state, settings, deadline):
+    uni = university(state)
     ctx = context(state)
     _, people, _, rooms = ctx
     rel = normalize_relaxations(settings)
@@ -573,7 +616,6 @@ def course_run(state, settings, deadline):
             if cw > 0:
                 key = frozenset((ca, cb))
                 clash_pair_weights[key] = max(clash_pair_weights.get(key, 0.0), cw)
-    repair_mode = bool(settings.get("repairMode"))
     team_caps = settings.get("_teamCap") if rel["teamLectures"] else None
     if rel["teamLectures"] and team_caps is None:
         team_caps = published_team_caps(state)
@@ -600,7 +642,7 @@ def course_run(state, settings, deadline):
             part_lengths = [
                 p.get("blocks")
                 or (
-                    max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+                    uni.length(minutes(p["end"]) - minutes(p["start"]))
                     if p.get("end") and p.get("start")
                     else (int(pattern_parts[idx]) if idx < len(pattern_parts) and pattern_parts[idx].strip().isdecimal() else 1)
                 )
@@ -652,16 +694,6 @@ def course_run(state, settings, deadline):
         c, k, r = item
         inf = infos[id(r)]
         has_fixed = any(p.get("fixedTime") for p in parts(r))
-        if repair_mode:
-            already_placed = all(p.get("day") and p.get("classroom") for p in parts(r))
-            return (
-                not has_fixed,
-                not already_placed,
-                (c["code"], k, r["name"]) not in boosted,
-                -len(inf["groups"]),
-                -r["demand"],
-                r["name"],
-            )
         if pack_mode:
             in_tight_block = bool(inf["groups"] & tight_blocks)
             has_tight_staff = bool(inf["team"] & tight_staff)
@@ -716,7 +748,7 @@ def course_run(state, settings, deadline):
     changes = []
     placed = 0
     cost = 0.0
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+    standard = cells_at_40(state)
     placed_lecs = defaultdict(dict)  # course -> {sec_name: [events]}
     block_courses = defaultdict(set)
     for c_item, k_item, r_item in course_rows:
@@ -724,6 +756,8 @@ def course_run(state, settings, deadline):
             for g in infos[id(r_item)]["groups"]:
                 if block_policy(g, rel["academicBlocks"], block_policies) not in ("Off", "Soft (Weighted)"):
                     block_courses[g].add(c_item["code"])
+    slots_filled = slot_counter(state)
+    links = {n for i in infos.values() if i["linked"] for n in (i["name"], i["linked"])}
     for c, kind, r in course_rows:
         base = infos[id(r)]
         needed_seats = ceil(r["demand"] * (1 + margin) - 1e-9)
@@ -759,7 +793,7 @@ def course_run(state, settings, deadline):
             # A meeting's own start and end win over a stored block count, which an edit on the
             # website may have left behind (a 2-block meeting shortened to one block).
             length = (
-                max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+                slots_filled(p)
                 if p.get("end") and p.get("start")
                 else p.get("blocks")
                 or (int(pattern[idx]) if idx < len(pattern) and pattern[idx].strip().isdecimal() else 1)
@@ -781,14 +815,7 @@ def course_run(state, settings, deadline):
                 old = (p.get("day"), p.get("start"), p.get("end"))
                 moved = (day, clock(start), clock(end)) != old
                 locked = locked_slots.get(i) if p.get("fixedTime") else None
-                broke_lock = bool(
-                    locked
-                    and list((day, clock(start), clock(end))) != locked
-                    or settings.get("freezeTimes")
-                    and bool(old[0])
-                    and moved
-                )
-                if broke_lock and not rel["unlockFixedTimes"]:
+                if locked and [day, clock(start), clock(end)] != locked or settings.get("freezeTimes") and old[0] and moved:
                     continue
                 if not meets_within_term(base, day) or not r.get("instructor") or not base["team"]:
                     continue
@@ -801,13 +828,13 @@ def course_run(state, settings, deadline):
                     unavailable(people[email], day, start, end, standard) for email in base["team"]
                 )
                 score = w["moved"] * int(moved and bool(old[0])) + w["morning_rec"] * int(
-                    kind == "labs" and start < 760
+                    kind == "labs" and start < uni.morning
                 )
                 score += w["preferred_calendar"] * sum(
-                    people[t].get("availability", {}).get(f"{DAY.index(day)}-{start // 60 + off}")
+                    people[t].get("availability", {}).get(f"{DAY.index(day)}-{hour}")
                     != "Preferred"
                     for t in base["team"] & has_preference
-                    for off in range(length)
+                    for hour in calendar_hours(start, end, standard)
                 )
                 short = list(DAYS)[DAY.index(day)]
                 first = slot_index.get((short, start))
@@ -817,11 +844,6 @@ def course_run(state, settings, deadline):
                         for offset in range(length)
                     )
                 guide = 0.0
-                if repair_mode and bool(old[0]):
-                    if moved:
-                        guide += 95.0 if day == old[0] else 210.0
-                if broke_lock:
-                    guide += 180.0
                 if hard_unavail:
                     guide += 260.0
                 elif full_unavail:
@@ -849,7 +871,7 @@ def course_run(state, settings, deadline):
                             free_s = [
                                 s for s in day_slots[day] if not any(b["start"] <= s < b["end"] for b in occ_all)
                             ]
-                            guide += guide_unit * pair_loss(free_s, start, end)
+                            guide += guide_unit * pair_loss(free_s, start, end, uni.block)
                     for t in base["activeTeam"] & tight_staff:
                         occ_t = [
                             b
@@ -859,10 +881,10 @@ def course_run(state, settings, deadline):
                         free_t = [
                             s
                             for s in day_slots[day]
-                            if not unavailable(people[t], day, s, s + 50, standard)
+                            if not unavailable(people[t], day, s, s + uni.block - uni.pause, standard)
                             and not any(b["start"] <= s < b["end"] for b in occ_t)
                         ]
-                        guide += guide_unit * pair_loss(free_t, start, end)
+                        guide += guide_unit * pair_loss(free_t, start, end, uni.block)
                 ranked.append((score + guide, score, day, start, end))
             best = None
             ranked_rooms = []
@@ -878,8 +900,7 @@ def course_run(state, settings, deadline):
                     bool(people[t].get("accessRoomType")) and people[t]["accessRoomType"] != room["type"]
                     for t in base["team"]
                 )
-                rm_repair_pen = 18.0 if (repair_mode and p.get("classroom") and room["code"] != p["classroom"]) else 0.0
-                ranked_rooms.append((room_cost + rm_repair_pen + 240.0 * overflow, room_cost, room))
+                ranked_rooms.append((room_cost + 240.0 * overflow, room_cost, room))
             ranked_rooms.sort(key=lambda entry: entry[0])
             if not ranked_rooms:
                 break
@@ -889,26 +910,26 @@ def course_run(state, settings, deadline):
                 team_events = [b for t in base["team"] for b in day_team[day, t]]
                 check_with = (
                     book
-                    if rules and not rel["hardRulesToSoft"]
+                    if rules
                     else [
                         *team_events,
                         *day_course[day, base["course"]],
                         *(b for g in base["groups"] | base["cohorts"] for b in day_group[day, g]),
+                        *(b for b in (book if base["name"] in links else ()) if b["day"] == day and coupled(base, b)),
                     ]
                 )
                 if (
-                    not rel["hardRulesToSoft"]
-                    and not rel["ignoreUnavailability"]
+                    not rel["ignoreUnavailability"]
                     and any(
-                        busy_minutes(
+                        day_minutes(
                             [
-                                (b["start"], b["end"])
+                                b
                                 for b in (*pending, *day_team[day, t])
                                 if b["day"] == day
                                 and t in b.get("activeTeam", b["team"])
                                 and dates_overlap(base, b, day)
                             ]
-                            + [(start, end)]
+                            + [dict(base, day=day, start=start, end=end)]
                         )
                         > people[t].get("max", 24) * 60
                         for t in base["activeTeam"]
@@ -917,9 +938,9 @@ def course_run(state, settings, deadline):
                     continue
                 event = dict(base, day=day, start=start, end=end, room=None)
                 if any(
-                    clashes(event, b, rules, travel, rooms, rel, block_policies)
+                    clashes(event, b, rules, travel, rooms, rel, block_policies, uni.order)
                     for b in (*pending, *check_with)
-                    if (rules and not rel["hardRulesToSoft"])
+                    if rules
                     or b["team"] & base["team"]
                     or (b["start"] < end and start < b["end"])
                     or b["name"] == base["name"]
@@ -930,14 +951,14 @@ def course_run(state, settings, deadline):
                     exceeded = False
                     for t in base["activeTeam"]:
                         cap_t = (team_caps or {}).get((base["course"], t), 1)
-                        for slot_m in range(start, end, 60):
-                            simul = 1 + sum(
-                                b["kind"] == "sections"
+                        for slot_m in range(start, end, uni.block):
+                            simul = max(map(len, on_one_date([base] + [
+                                b for b in day_team[day, t]
+                                if b["kind"] == "sections"
                                 and b["course"] == base["course"]
                                 and b["start"] <= slot_m < b["end"]
                                 and dates_overlap(base, b, day)
-                                for b in day_team[day, t]
-                            )
+                            ], day)))
                             if simul > cap_t or (
                                 cap_t <= 1
                                 and any(
@@ -999,7 +1020,7 @@ def course_run(state, settings, deadline):
                 soft_cost = 0
                 for rule, strength in zip(soft_rules, rule_strength):
                     soft_cost += strength * sum(
-                        rule_broken(event, other, rule)
+                        rule_broken(event, other, rule, uni.order)
                         for other in (*book, *pending)
                         if dates_overlap(event, other)
                     )
@@ -1037,13 +1058,6 @@ def course_run(state, settings, deadline):
                         for g in base["groups"] | base["cohorts"]
                         for b in day_group[day, g]
                     )
-                if rel["hardRulesToSoft"] and rules:
-                    extra_guide += 120.0 * sum(
-                        rule_broken(event, other, rule)
-                        for rule in rules
-                        for other in (*book, *pending)
-                        if dates_overlap(event, other)
-                    )
                 for room_guide_cost, room_cost, room in ranked_rooms:
                     total_guide = guide_score + extra_guide + w["soft_rule"] * soft_cost + room_guide_cost
                     total_real = score + w["soft_rule"] * soft_cost + room_cost
@@ -1073,10 +1087,7 @@ def course_run(state, settings, deadline):
             if len(pending_by_idx) == len(meetings)
             else []
         )
-        allow_high_cost = bool(settings.get("fitAll")) and w["unplaced"] > 0
-        success = len(ordered_pending) == len(meetings) and (
-            allow_high_cost or sum(e["cost"] for e in ordered_pending) <= w["unplaced"]
-        )
+        success = len(ordered_pending) == len(meetings) and sum(e["cost"] for e in ordered_pending) <= w["unplaced"]
         if not success and time.monotonic() > deadline:
             # Out of search time: never erase a placement the section already has, as long as it
             # still fits around everything booked so far.
@@ -1099,21 +1110,21 @@ def course_run(state, settings, deadline):
                         or any(unavailable(people[t], e["day"], e["start"], e["end"], standard) for t in base["activeTeam"])
                     ):
                         return False
-                if rel["hardRulesToSoft"] or rel["ignoreUnavailability"]:
+                if rel["ignoreUnavailability"]:
                     return True
                 for t in base["activeTeam"]:
                     for d in {e["day"] for e in events}:
-                        spans = [
-                            (b["start"], b["end"])
+                        together = [
+                            b
                             for b in book
                             if b["day"] == d and t in b.get("activeTeam", b["team"]) and dates_overlap(base, b, d)
-                        ] + [(e["start"], e["end"]) for e in events if e["day"] == d]
-                        if busy_minutes(spans) > people[t].get("max", 24) * 60:
+                        ] + [e for e in events if e["day"] == d]
+                        if day_minutes(together) > people[t].get("max", 24) * 60:
                             return False
                 return True
 
             kept = keep_existing_placement(
-                base, meetings, book, rules, travel, rooms, rel, block_policies, fits=kept_fits
+                base, meetings, book, rules, travel, rooms, rel, block_policies, uni.order, fits=kept_fits
             )
             if kept:
                 ordered_pending, success = kept, True
@@ -1283,15 +1294,42 @@ def exam_grading_violation(exam, exam_date, grading_deadline, max_grading_load):
     return None
 
 
+def beside_classes(e, settings):
+    """Midterms are held while classes go on, whatever the answer for the finals is."""
+    return e["type"] == "Midterm" or (settings or {}).get("avoidTeaching", True)
+
+
+def in_exam_run(e, settings):
+    """A run can be for the finals or for the midterms only; the other exams stay as they are."""
+    return (settings or {}).get("examType") in (None, e["type"])
+
+
+def lone_lectures(state):
+    """[(day, start, end, course, info)] of courses with one placed lecture class: all their students are there."""
+    ctx, out = context(state), []
+    for c in state["courses"]:
+        placed = [r for r in c["sections"] if any(p.get("day") for p in parts(r))]
+        if c.get("scheduleStatus") != "Off" and len(placed) == 1:
+            info = section_info(c, "sections", placed[0], ctx)
+            out += [(p["day"], minutes(p["start"]), minutes(p["end"]), c["code"], info) for p in parts(placed[0]) if p.get("day")]
+    return out
+
+
+def shared_by_course(e, partners):
+    """The students that an exam shares with each other course: the most that any exam of it has. partners: [(exam, students)]."""
+    out = defaultdict(int)
+    for o, n in partners:
+        if o["course"] != e["course"]:
+            out[o["course"]] = max(out[o["course"]], n)
+    return out
+
+
 def exam_run(state, settings, deadline):
+    uni = university(state)
     rel = normalize_relaxations(settings)
     rooms = {r["code"]: r for r in state["classrooms"]}
     if tables(state, "exam").get("exam_rooms"):
-        rooms = {
-            k: r
-            for k, r in rooms.items()
-            if isinstance(r.get("examCapacity"), int) and r["examCapacity"] > 0
-        }
+        rooms = {k: r for k, r in rooms.items() if isinstance(r.get("examCapacity"), int) and r["examCapacity"] > 0}
     people = {p["email"]: p for p in state["instructors"]}
     w = weights(state, "exam", settings, EXAM_WEIGHTS)
     # Two exams on one day are worse than on two days in a row, whatever the weights say: a planner who
@@ -1328,42 +1366,37 @@ def exam_run(state, settings, deadline):
 
     queue = []
     for e in state["exams"]:
-        if e.get("date") and e.get("classroom") and not settings.get("reschedule"):
-            reserve(e)
-        else:
+        placed, wanted = e.get("date") and e.get("classroom"), in_exam_run(e, settings)
+        if wanted and (settings.get("reschedule") or not placed):
             queue.append(e)
+        elif placed:
+            reserve(e)
     queue.sort(key=lambda e: (-len(pairs[label(e)]), -(e.get("gradingLoad") or 0), -e["demand"], label(e)))
     windows = sorted(state["examWindows"], key=lambda r: (r["date"], r["start"]))
-    # Papers wait from the first day of the same kind of exam: the midterm weeks do not delay the finals.
-    first_day = {}
-    for win in windows:
-        first_day.setdefault(win["type"], date.fromisoformat(win["date"]).toordinal())
+    # The papers of a final wait from the first day of the finals. Midterms are spread over the term instead.
+    first_day = min((date.fromisoformat(win["date"]).toordinal() for win in windows if win["type"] == "Final"), default=0)
     teaching = defaultdict(list)
-    if settings.get("avoidTeaching", True):
+    if any(beside_classes(e, settings) for e in queue):
         ctx = context(state)
         for c, k, r in sections(state):
             info = section_info(c, k, r, ctx)
             for p in parts(r):
                 if p.get("day"):
-                    teaching[p["day"]].append(
-                        (
-                            minutes(p["start"]),
-                            minutes(p["end"]),
-                            p.get("classroom"),
-                            info["team"],
-                            c["code"],
-                            info,
-                        )
-                    )
-    standard = any(s["start"].endswith(":40") for s in state["timeStructure"])
+                    teaching[p["day"]].append((minutes(p["start"]), minutes(p["end"]), p.get("classroom"), info["team"], c["code"], info))
+    missed = defaultdict(list)  # (midterm, day) -> [(start, end, course, students, class)]: who would miss a class
+    if any(e["type"] == "Midterm" for e in queue):
+        lone = lone_lectures(state)
+        for e in queue:
+            with_course = shared_by_course(e, partners[id(e)].values()) if e["type"] == "Midterm" else {}
+            for day, a, b, code, info in lone:
+                if with_course.get(code):
+                    missed[id(e), day].append((a, b, code, with_course[code], info))
+    standard = cells_at_40(state)
     exam_inputs = state.get("modelInputs", {}).get("exam") or {}
     grading_deadline = settings.get("gradingDeadline") or exam_inputs.get("gradingDeadline")
-    max_grading_load = (
-        settings.get("maxGradingLoad")
-        if settings.get("maxGradingLoad") not in (None, "")
-        else exam_inputs.get("maxGradingLoad")
-    )
-    before = {id(e): " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip() for e in queue}
+    max_grading_load = exam_inputs.get("maxGradingLoad") if settings.get("maxGradingLoad") in (None, "") else settings["maxGradingLoad"]
+    place = lambda e: " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip()
+    before = {id(e): place(e) for e in queue}
     named = {}
     for e in queue:  # one person can be in one room only: the first of two keeps the name
         there, rows_ = {e.get("invigilator")}, []
@@ -1374,78 +1407,97 @@ def exam_run(state, settings, deadline):
     open_rooms = {}
 
     def day_costs(e, days):
-        """What each date alone costs, and the extra price of a third exam for a group."""
-        met = defaultdict(int)
-        for key, (_, n) in partners[id(e)].items():
+        """What each date alone costs."""
+        met, term = defaultdict(int), e["type"] == "Midterm"
+        in_week, weekly, daily = defaultdict(int), defaultdict(int), defaultdict(int)
+        for key, (o, n) in partners[id(e)].items():
             if key in spot:
                 met[spot[key][0]] += n
+                if term and o["type"] == "Midterm":
+                    in_week[uni.week(spot[key][0])] += n
+        if term:
+            for d, there in booked.items():
+                day = date.fromisoformat(d).toordinal()
+                daily[day] = sum(o["type"] == "Midterm" for o in there)
+                weekly[uni.week(day)] += daily[day]
         out = {}
         for d in days:
             day = date.fromisoformat(d).toordinal()
-            out[d] = (
-                w["grading"] * float(e.get("gradingLoad") or 0) / 40 * (day - first_day[e["type"]])
-                + (w["same_day"] * met.get(day, 0) + w["next_day"] * (met.get(day - 1, 0) + met.get(day + 1, 0))) / 100,
-                180.0 * sum(cohort_counts[d, m] >= 2 for m in members[id(e)]),
-            )
+            if term:
+                own = (w["same_week"] * in_week[uni.week(day)] + w["week_load"] * (weekly[uni.week(day)] + daily[day])) / 100
+            else:
+                own = w["grading"] * float(e.get("gradingLoad") or 0) / 40 * (day - first_day)
+            out[d] = own + (w["same_day"] * met.get(day, 0) + w["next_day"] * (met.get(day - 1, 0) + met.get(day + 1, 0))) / 100
         return out
 
     def sitting_cost(e, d, start, end, selected):
-        """What the hour and the rooms cost, and the extra price of conflicts that a relaxed run allows."""
+        """What the hour and the rooms cost."""
         pref = e.get("preferredClassroomType")
         seats = sum(exam_seats(r) for r in selected)
-        close = clash = crowd = 0
+        close = crowd = 0
         for o in booked[d]:
             shared = partners[id(e)].get(id(o), (o, 0))[1]
             _, a, b = spot[id(o)]
             if a < end and start < b:
                 crowd += len(exam_rooms(o))
-                clash += bool(shared or members[id(e)] & members[id(o)])
-            elif max(a - end, start - b) < SHORT_BREAK:
+            elif max(a - end, start - b) < uni.short_break:
                 close += shared
+        absent = sum({code: n for a, b, code, n, info in missed.get((id(e), DAY[date.fromisoformat(d).weekday()]), ()) if a < end and start < b and active_on(info, d)}.values())
         return (
             w["back_to_back"] * close / 100
+            + w["missed_class"] * absent / 100
             + w["room"] * len(selected)
             + w["empty_seats"] * max(0, seats - e["demand"])
             + w["crowding"] * crowd * len(selected) / 100
-            + sum(bool(pref and r["type"] != pref) for r in selected),
-            220.0 * clash + 50.0 * max(0, e["demand"] - seats),
+            + w["wrong_type"] * sum(bool(pref and r["type"] != pref) for r in selected)
         )
 
     def choose(e):
-        """The cheapest sitting for one exam around all the others: (rank, date, start, end, rooms)."""
+        """The cheapest sitting for one exam around all the others: (rank, date, start, end, rooms).
+        Without one at the usual starts, directly after or before another exam, a class or a full hour."""
+        return sitting(e) or sitting(e, beside=True)
+
+    def sitting(e, beside=False):
         best = None
         mine = [win for win in windows if win["type"] == e["type"]]
+        if e["type"] == "Midterm":
+            near = [spot[id(o)][0] for o in state["exams"] if o is not e and id(o) in spot and o["type"] == "Midterm" and o["course"] == e["course"]]
+            mine = [win for win in mine if all(abs(date.fromisoformat(win["date"]).toordinal() - o) >= uni.midterm_gap for o in near)]
         prices = day_costs(e, {win["date"] for win in mine})
         # The cheapest days first: once a sitting is found, most of the others cannot be better.
-        for win in sorted(mine, key=lambda win: sum(prices[win["date"]])):
+        for win in sorted(mine, key=lambda win: prices[win["date"]]):
             d = win["date"]
-            base, guide_pen = prices[d]
-            if time.monotonic() >= deadline or best and base + guide_pen + w["room"] >= best[0]:
+            base = prices[d]
+            if time.monotonic() >= deadline or best and base + w["room"] >= best[0]:
                 break
-            if guide_pen and not rel["examSoftConflicts"]:
-                continue
-            if not rel["examSoftConflicts"] and exam_grading_violation(e, d, grading_deadline, max_grading_load):
+            if any(cohort_counts[d, m] >= uni.exams_per_day for m in members[id(e)]) or exam_grading_violation(e, d, grading_deadline, max_grading_load):
                 continue
             day = DAY[date.fromisoformat(d).weekday()]
-            starts = range(minutes(win["start"]), minutes(win["end"]) - e["duration"] + 1, 15)
+            starts = range(minutes(win["start"]), minutes(win["end"]) - e["duration"] + 1, uni.block if e["type"] == "Midterm" else 15)
             if win.get("workbookPeriod") or win.get("officialPeriod"):
-                starts = starts[:1]
+                starts = () if beside else starts[:1]
+            elif beside:
+                first, last = minutes(win["start"]), minutes(win["end"]) - e["duration"]
+                taken_at = [spot[id(o)][1:] for o in booked[d]] + [(h, h) for h in range(0, 24 * 60, 60)]  # closed hours are whole ones
+                if beside_classes(e, settings):
+                    taken_at += [x[:2] for x in teaching[day] if active_on(x[5], d)]
+                starts = sorted({x for a, b in taken_at for x in (b, a - e["duration"]) if first <= x <= last} - set(starts))
             for start in starts:
                 end = start + e["duration"]
                 over = [o for o in booked[d] if spot[id(o)][1] < end and start < spot[id(o)][2]]
                 inv = e.get("invigilator")
-                if best and base + guide_pen + w["room"] + w["crowding"] * len(over) / 100 >= best[0]:
+                if best and base + w["room"] + w["crowding"] * len(over) / 100 >= best[0]:
                     continue
-                if any(o["course"] == e["course"] or (inv and inv in proctors(o)) for o in over):
+                if any(o["course"] == e["course"] for o in over):
                     continue
-                if not rel["examSoftConflicts"] and any(
-                    id(o) in partners[id(e)] or members[id(e)] & members[id(o)] for o in over
-                ):
+                if any(id(o) in partners[id(e)] or members[id(e)] & members[id(o)] for o in over):
                     continue
-                if inv and unavailable(people.get(inv, {}), day, start, end, standard) and not rel["ignoreUnavailability"]:
+                classes = [x for x in teaching[day] if x[0] < end and start < x[1] and active_on(x[5], d)] if beside_classes(e, settings) else []
+                if any(e["course"] == x[4] for x in classes):
                     continue
-                classes = [x for x in teaching[day] if x[0] < end and start < x[1] and active_on(x[5], d)]
-                if any(e["course"] == x[4] or inv and inv in x[3] for x in classes):
+                busy = set().union(*map(proctors, over), *(x[3] for x in classes))
+                absent = lambda t: t in busy or not rel["ignoreUnavailability"] and unavailable(people.get(t, {}), day, start, end, standard)
+                if inv and absent(inv):
                     continue
                 taken = {room for o in over for room in exam_rooms(o)} | {x[2] for x in classes}
                 if (day, start, end) not in open_rooms:
@@ -1456,37 +1508,27 @@ def exam_run(state, settings, deadline):
                 pref = e.get("preferredClassroomType")
                 need = e["demand"]
                 selected = []
-                while need > 0 and free:
-                    room = min(
-                        free,
-                        key=lambda r: (
-                            bool(pref and r["type"] != pref),
-                            exam_seats(r) < need,
-                            exam_seats(r) if exam_seats(r) >= need else -exam_seats(r),
-                            r["code"],
-                        ),
-                    )
+                while (need > 0 or not selected) and free:  # also an exam without students yet has a room
+                    wrong = lambda r: w["wrong_type"] * bool(pref and r["type"] != pref)
+                    alone = [r for r in free if exam_seats(r) >= need]  # one room for the rest, or the largest and go on
+                    if alone:
+                        room = min(alone, key=lambda r: (w["empty_seats"] * exam_seats(r) + wrong(r), exam_seats(r), r["code"]))
+                    else:
+                        room = min(free, key=lambda r: (wrong(r), -exam_seats(r), r["code"]))
                     selected.append(room)
                     free.remove(room)
                     need -= exam_seats(room)
-                if need > 0 and not (rel["examAllowOverflow"] and selected):
+                if need > 0 or not selected:
                     continue
                 secondary = {r["code"] for r in selected[1:]}
-                assigned_staff = {
-                    entry["staff"] for entry in named[id(e)] if entry.get("staff") and entry["room"] in secondary
-                }
-                if any(
-                    (not rel["ignoreUnavailability"] and unavailable(people.get(t, {}), day, start, end, standard))
-                    or any(t in proctors(o) for o in over)
-                    or any(t in x[3] for x in classes)
-                    for t in assigned_staff
-                ):
+                if any(row.get("staff") and row["room"] in secondary and absent(row["staff"]) for row in named[id(e)]):
                     continue
-                if selected:
-                    rank = base + guide_pen + sum(sitting_cost(e, d, start, end, selected))
-                    if best is None or rank < best[0]:
-                        best = (rank, d, start, end, selected)
+                rank = base + sitting_cost(e, d, start, end, selected)
+                if best is None or rank < best[0]:
+                    best = (rank, d, start, end, selected)
         return best
+
+    nowhere = lambda: dict(date="", start="", end="", classroom="", extraRooms=[], roomDetails=[])
 
     def put(e, best):
         _, d, start, end, selected = best
@@ -1505,8 +1547,9 @@ def exam_run(state, settings, deadline):
         ]
         reserve(e)
 
+    findings, old_plan = [], [(e, {k: e.get(k) or v for k, v in nowhere().items()}) for e in queue if e.get("date") and e.get("classroom")]
     for e in queue:
-        e.update(date="", start="", end="", classroom="", extraRooms=[], roomDetails=[])
+        e.update(nowhere())
     timed_out = set()
     for e in queue if w["unplaced"] > 0 else ():  # a weight of 0: nothing is lost by leaving an exam out
         best = choose(e)
@@ -1514,15 +1557,25 @@ def exam_run(state, settings, deadline):
             put(e, best)
         elif time.monotonic() >= deadline:
             timed_out.add(id(e))
+    if timed_out and sum(id(e) in spot for e in queue) < len(old_plan):
+        for e in queue:
+            if e["date"]:
+                reserve(e, -1)
+            e.update(nowhere())
+        for e, was in old_plan:
+            e.update(was)
+            reserve(e)
+        findings.append("The time was up before the exams had new places, so they keep their old places.")
+
     def price(e):
         """What this exam costs where it is now, around all the others."""
-        return sum(day_costs(e, [e["date"]])[e["date"]]) + sum(
-            sitting_cost(e, e["date"], minutes(e["start"]), minutes(e["end"]), [rooms[c] for c in exam_rooms(e)])
+        return day_costs(e, [e["date"]])[e["date"]] + sitting_cost(
+            e, e["date"], minutes(e["start"]), minutes(e["end"]), [rooms[c] for c in exam_rooms(e)]
         )
 
     def replan(some):
         """Takes these exams out and places them again; keeps the result only when it is better."""
-        old = [(e, {k: e[k] for k in ("date", "start", "end", "classroom", "extraRooms", "roomDetails")}) for e in some]
+        old = [(e, {k: e[k] for k in nowhere()}) for e in some]
         gone, cost = 0, 0.0
         for e in some:
             if e["date"]:
@@ -1538,7 +1591,7 @@ def exam_run(state, settings, deadline):
                 put(e, best)
                 now += best[0]
             else:
-                e.update(date="", start="", end="", classroom="", extraRooms=[], roomDetails=[])
+                e.update(nowhere())
                 left += 1
             if (left, now) >= (gone, cost - 1e-6):
                 break
@@ -1579,47 +1632,31 @@ def exam_run(state, settings, deadline):
             group = {id(e): e for pool in (near, same, queue) for e in few(pool, 3) if e is not first}.values()
         rest = sorted(group, key=lambda e: (-len(partners[id(e)]), dice.random()))
         tries = 0 if replan([first, *rest]) else tries + 1
-    findings, changes = [], []
+    changes = []
     for e in queue:
-        after = " ".join([e.get("date", ""), e.get("start", ""), ", ".join(exam_rooms(e))]).strip()
+        after = place(e)
         if not after:
-            findings.append(
-                label(e)
-                + " — "
-                + (
-                    "search time limit"
-                    if id(e) in timed_out
-                    else "no eligible sitting within the selected constraints and weights"
-                )
-            )
+            why = "search time limit" if id(e) in timed_out else "no eligible sitting within the selected constraints and weights"
+            findings.append(f"{label(e)} — {why}")
         if after != before[id(e)]:
             changes.append({"name": label(e), "before": before[id(e)] or "Unplaced", "after": after or "Unplaced"})
     # A course can have several exams (Midterm, Final): compare sittings of the same exam type.
-    assigned = defaultdict(dict)
-    for es in booked.values():
-        for e in es:
-            assigned[e.get("type", "")][label(e)] = e
-    same = following = 0
-    for sittings in assigned.values():
-        for a, neighbors in pairs.items():
-            for b, n in neighbors.items():
-                if a >= b or a not in sittings or b not in sittings:
-                    continue
-                diff = abs(
-                    (date.fromisoformat(sittings[a]["date"]) - date.fromisoformat(sittings[b]["date"])).days
-                )
-                same += n * (diff == 0)
-                following += n * (diff == 1)
-    count = sum(map(len, booked.values()))
+    apart = Counter()  # days between two exams -> students that both have, each pair once
+    for e in state["exams"]:
+        for other, (o, n) in partners[id(e)].items():
+            if label(e) < label(o) and e["type"] == o["type"] and id(e) in spot and other in spot:
+                apart[abs(spot[id(e)][0] - spot[other][0])] += n
+    mine = [e for e in state["exams"] if in_exam_run(e, settings)]
+    count = sum(id(e) in spot for e in mine)
     return {
         "candidate": state,
         "metrics": {
-            "exams": len(state["exams"]),
+            "exams": len(mine),
             "placed": count,
-            "unplaced": len(state["exams"]) - count,
+            "unplaced": len(mine) - count,
             "multiRoom": sum(len(exam_rooms(e)) > 1 for es in booked.values() for e in es),
-            "sameDayShared": same,
-            "consecutiveDayShared": following,
+            "sameDayShared": apart[0],
+            "consecutiveDayShared": apart[1],
             "roomBookings": sum(len(exam_rooms(e)) for es in booked.values() for e in es),
         },
         "changes": changes,

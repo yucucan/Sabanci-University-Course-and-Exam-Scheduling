@@ -8,10 +8,8 @@ from openpyxl import Workbook
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import relaxations
 import room_stage
 import scenario_report
-import section_evidence
 import semester
 import semester_check
 import workbooks
@@ -151,9 +149,9 @@ class TeacherFeaturesTest(unittest.TestCase):
                 state = semester_with(blocked)
                 semester.exam_run(state, {"avoidTeaching": False}, float("inf"))
                 self.assertFalse(state["exams"][0].get("date"))
-                placed = semester_with(blocked, **at)
-                report = relaxations.audit_exam_relaxations(placed, placed, {"relaxations": {"ignoreUnavailability": True}})
-                self.assertEqual(report["totalExceptions"], 1)
+                state = semester_with(blocked)
+                semester.exam_run(state, {"avoidTeaching": False, "relaxations": {"ignoreUnavailability": True}}, float("inf"))
+                self.assertEqual(state["exams"][0].get("date"), "2027-01-05")
         placed = semester_with("classrooms", **at)
         item = next(room_stage.exam_items(placed, placed, {"avoidTeaching": False}, {"room": 1}))
         self.assertEqual(item["costs"], {})
@@ -232,14 +230,11 @@ class TeacherFeaturesTest(unittest.TestCase):
         state["courses"][0]["sections"] = [
             {"name": "CS201-A", "demand": 40, "instructor": "Ada Lovelace"},
         ]
-        # When BLK_CS is Off or Soft (Weighted), default lectures_single mode must still place all 3 lectures
-        # and section_evidence must not claim a hard bound < 3.
+        # When BLK_CS is Off or Soft (Weighted), default lectures_single mode must still place all 3 lectures.
         for policy in ("Off", "Soft (Weighted)"):
             test_state = eval(repr(state))
             test_state["modelInputs"]["course"]["blockPolicies"] = {"BLK_CS": policy}
             test_state["modelInputs"]["course"]["blockWeights"] = {"BLK_CS": 50}
-            evidence = section_evidence.build_course_evidence(test_state, test_state, {})
-            self.assertEqual(evidence["groupBounds"], [])
             semester.course_run(test_state, {}, float("inf"))
             placed = [
                 s

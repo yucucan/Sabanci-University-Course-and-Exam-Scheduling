@@ -9,28 +9,32 @@ is authoritative: the PDF describes an older version.
 | File | What it is |
 | --- | --- |
 | `comet_sighted.py` | The model. It runs as a script, in Colab, or from the website. |
-| `Comet_Sighted.ipynb` | The same code as a Colab notebook. It reads the Gurobi licence from Colab Secrets. |
+| `highs_mip.py` | The layer between the model and HiGHS: variables, rows, a neighbourhood search for models that are too large to solve in one piece, and the search for rules in conflict. |
 | `real_rooms.py` | Converts the university classroom list (`BUILDING CODE`, `ROOM CODE`, `CATEGORY`, `CAPACITY`) into the model's `rooms` sheet. |
 
 ## Run it
 
 ```bash
-pip install gurobipy pandas openpyxl
-python comet_sighted.py                      # DATA_FILE in the settings block; None = small example
+pip install highspy pandas openpyxl
+python comet_sighted.py veri_s1.0.xlsx timetable_result.xlsx
 python real_rooms.py "sınıf kapasiteleri.xlsx" veri_s1.0.xlsx veri_s1.0_real_rooms.xlsx
 ```
 
-The licence is never written in the code. The model looks in this order for a licence: a
-`gp.Env` opened in the notebook, the `GUROBI_WLS` / `GUROBI_LICENSE_FILE` settings, the
-`GRB_WLSACCESSID` + `GRB_WLSSECRET` + `GRB_LICENSEID` environment variables, and then
-Gurobi's own `gurobi.lic` search. Gurobi is the only solver. Without a usable full licence
-(an expired `gurobi.lic`, or the size-limited pip licence, which cannot solve models of
-this size), the run stops with a message that says so.
+## How it is solved
+
+HiGHS is the only solver; no licence is needed. (Until December 2026 the model ran on Gurobi: commit `e3eef54` has the last version.)
+
+1. A greedy pass places every class that the starting timetable does not. If all have a place, that is the start.
+2. A small model (up to 50,000 coefficients) is solved in one piece and normally to optimality.
+3. A larger one is improved step by step: some classes are set free (one that has no place, those of one person, course, subject or block, those in the way), HiGHS solves that part exactly with everything else fixed, and the better timetable is kept. The seed is `SEED`.
+4. Up to 400,000 coefficients, the time that is left goes to the whole model again, for a better timetable or a bound. Above that no bound is known and the gap is reported as unknown.
+5. Without a complete start, the `LEAVE_OUT` model first finds the fewest classes to leave out.
+
+HiGHS 1.16.0 sometimes reports a wrong objective when it gets a starting solution (`verification/test_highs.py` has the case), so the objective is always recomputed from the solution.
 
 ## Changes from the version the team shared
 
-* The Colab `!pip` lines and unused imports (statsmodels, simpy, random, matplotlib, scipy)
-  are removed. The hard-coded WLS licence is removed. **Rotate that licence key**,
+* The hard-coded WLS licence of the shared notebook is removed. **Rotate that licence key**,
   because it was shared inside the notebook.
 * `prepare_data` checks the whole workbook before solving and lists every problem it finds.
   It checks for missing sheets or columns, duplicate or empty names, bad distributions and
@@ -44,12 +48,11 @@ this size), the run stops with a message that says so.
   recitation or lab option. On `veri_s1.0` with the real rooms, that built 192 million
   coefficients and needed more than 13 GB of memory. A cumulative "lectures finished by
   time T" chain gives the same model with 14 million coefficients.
-* `BLOCK_PRACTICE` (new, on by default) extends rule (4a). If a course has only one
+* Rule (4a) is extended. If a course has only one
   recitation, lab or discussion of a type, every block student must attend it, so it is
   kept apart from the block's other required sections, like a single-section lecture.
   Without this rule, the website's browser check found the only recitation of ECON 301 at
   the same time as the only OPIM 390 lecture, in a block that contains both courses.
-  Set it to `False` for the earlier behaviour.
 * `soft_blocks` sheet (optional, columns `block` and `weight` from 0 to 100): the listed
   academic blocks leave rules (4a) and (4b-c). Each extra required section of the block in
   the same slot costs `weight / 100 × soft_block` in the objective instead. The website
@@ -69,14 +72,6 @@ this size), the run stops with a message that says so.
   incomplete, and completing it moves many other classes.
 * `LEAVE_OUT` (website) finds the fewest sections to leave out. Between equally good answers
   it takes the one that moves the fewest meetings of the starting timetable.
-* If the start has no place for some meetings, a small repair model first frees only those
-  sections, then their courses, then the sections that share their staff or blocks (and,
-  for small cases, room classes). It completes the start before the main solve. If the
-  main solve runs out of time, the completed start is returned as the solution.
-* The HiGHS fallback is removed (team decision: Gurobi is the only solver), together with
-  the parts that only ran with HiGHS: `SOLVER`, `highs_needed()`, the bundled-licence
-  fallback (`LICENCE_PROBLEM`), `DROP_UNSTARTED` / `UnstartedSections` and the
-  neighbourhood search (`LNS_*`).
 * `precheck` also compares room hours. The sections that fit only in a set of rooms must
   fit into that set's weekly slots. This proves at once that `veri_s1.0` cannot be
   scheduled with the real classrooms: 70 lab sections with more than 24 students need 140
@@ -94,6 +89,4 @@ back. The website's own independent checker then verifies the result before **Ap
 The website can import the team's workbook format (`veri_s*.xlsx`) and the university
 classroom list directly.
 
-Environment variables: `TEAM_MODEL_ROOM_CLASSES` (default 8) and the Gurobi licence
-variables above. The team model needs a full Gurobi licence on the computer or server that
-runs the website.
+Environment variables: `TEAM_MODEL_ROOM_CLASSES` (default 8).

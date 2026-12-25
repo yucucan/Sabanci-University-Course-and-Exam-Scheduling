@@ -1,0 +1,2592 @@
+{
+"commit": "9dac4479615f5b015627cd90fd08105b2c89a174",
+"command": "verification/same_optimum.py --root /tmp/claude-0/s/318714944556/scratchpad/before --out /tmp/claude-0/s/318714944556/scratchpad/o1.json",
+"solver": "HiGHS 1.16.0",
+"python": "3.13.18",
+"hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+"date": "2026-12-24",
+"model": "/tmp/claude-0/s/318714944556/scratchpad/before",
+"instances": [
+{
+"seed": 0,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 1,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 2,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 3,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 4,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 5,
+"objective": 6.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 6,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 7,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 8,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 9,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 10,
+"objective": 13.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 11,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 12,
+"objective": 12.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 13,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 14,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 15,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 16,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 17,
+"objective": 11.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 18,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 19,
+"objective": "InfeasibleProgram",
+"leftOut": 11,
+"proven": true
+},
+{
+"seed": 20,
+"objective": 4.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 21,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 22,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 23,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 24,
+"objective": 11.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 25,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 26,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 27,
+"objective": 6.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 28,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 29,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 30,
+"objective": 4.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 31,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 32,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 33,
+"objective": 8.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 34,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 35,
+"objective": 11.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 36,
+"objective": 5.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 37,
+"objective": 6.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 38,
+"objective": 10.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 39,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 40,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 41,
+"objective": 5.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 42,
+"objective": 0.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 43,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 44,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 45,
+"objective": 4.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 46,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 47,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 48,
+"objective": 5.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 49,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 50,
+"objective": 4.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 51,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 52,
+"objective": 6.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 53,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 54,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 55,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 56,
+"objective": 11.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 57,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 58,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 59,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 60,
+"objective": 5.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 61,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 62,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 63,
+"objective": 14.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 64,
+"objective": 19.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 65,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 66,
+"objective": 4.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 67,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 68,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 69,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 70,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 71,
+"objective": 1.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 72,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 73,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 74,
+"objective": 7.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 75,
+"objective": 4.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 76,
+"objective": 6.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 77,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 78,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 79,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 80,
+"objective": 0.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 81,
+"objective": 4.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 82,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 83,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 84,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 85,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 86,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 87,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 88,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 89,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 90,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 91,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 92,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 93,
+"objective": 8.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 94,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 95,
+"objective": 6.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 96,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 97,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 98,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 99,
+"objective": 4.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 100,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 101,
+"objective": 4.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 102,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 103,
+"objective": 6.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 104,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 105,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 106,
+"objective": 7.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 107,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 108,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 109,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 110,
+"objective": 15.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 111,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 112,
+"objective": 19.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 113,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 114,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 115,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 116,
+"objective": 19.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 117,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 118,
+"objective": 4.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 119,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 120,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 121,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 122,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 123,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 124,
+"objective": 6.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 125,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 126,
+"objective": 13.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 127,
+"objective": 4.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 128,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 129,
+"objective": 6.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 130,
+"objective": 7.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 131,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 132,
+"objective": 6.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 133,
+"objective": 0.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 134,
+"objective": 8.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 135,
+"objective": 19.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 136,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 137,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 138,
+"objective": 6.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 139,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 140,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 141,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 142,
+"objective": 8.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 143,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 144,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 145,
+"objective": 0.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 146,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 147,
+"objective": 24.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 148,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 149,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 150,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 151,
+"objective": 6.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 152,
+"objective": 6.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 153,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 154,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 155,
+"objective": 5.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 156,
+"objective": 7.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 157,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 158,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 159,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 160,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 161,
+"objective": 4.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 162,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 163,
+"objective": 9.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 164,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 165,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 166,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 167,
+"objective": 2.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 168,
+"objective": 0.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 169,
+"objective": 11.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 170,
+"objective": 1.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 171,
+"objective": 4.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 172,
+"objective": 1.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 173,
+"objective": 7.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 174,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 175,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 176,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 177,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 178,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 179,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 180,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 181,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 182,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 183,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 184,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 185,
+"objective": "InfeasibleProgram",
+"leftOut": 13,
+"proven": true
+},
+{
+"seed": 186,
+"objective": 6.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 187,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 188,
+"objective": 10.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 189,
+"objective": 4.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 190,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 191,
+"objective": 7.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 192,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 193,
+"objective": 12.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 194,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 195,
+"objective": 6.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 196,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 197,
+"objective": 11.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 198,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 199,
+"objective": 12.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 200,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 201,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 202,
+"objective": 4.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 203,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 204,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 205,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 206,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 207,
+"objective": 10.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 208,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 209,
+"objective": 11.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 210,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 211,
+"objective": 15.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 212,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 213,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 214,
+"objective": 0.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 215,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 216,
+"objective": 5.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 217,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 218,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 219,
+"objective": 8.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 220,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 221,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 222,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 223,
+"objective": 12.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 224,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 225,
+"objective": 8.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 226,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 227,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 228,
+"objective": 11.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 229,
+"objective": 12.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 230,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 231,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 232,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 233,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 234,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 235,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 236,
+"objective": 17.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 237,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 238,
+"objective": 6.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 239,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 240,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 241,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 242,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 243,
+"objective": 0.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 244,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 245,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 246,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 247,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 248,
+"objective": 10.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 249,
+"objective": 20.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 250,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 251,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 252,
+"objective": 5.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 253,
+"objective": 20.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 254,
+"objective": 4.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 255,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 256,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 257,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 258,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 259,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 260,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 261,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 262,
+"objective": 18.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 263,
+"objective": 0.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 264,
+"objective": 0.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 265,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 266,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 267,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 268,
+"objective": 4.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 269,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 270,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 271,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 272,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 273,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 274,
+"objective": 4.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 275,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 276,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 277,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 278,
+"objective": 1.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 279,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 280,
+"objective": "InfeasibleProgram",
+"leftOut": 11,
+"proven": true
+},
+{
+"seed": 281,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 282,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 283,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 284,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 285,
+"objective": 13.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 286,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 287,
+"objective": 17.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 288,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 289,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 290,
+"objective": 12.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 291,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 292,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 293,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 294,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 295,
+"objective": 6.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 296,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 297,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 298,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 299,
+"objective": 0.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 300,
+"objective": 20.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 301,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 302,
+"objective": 4.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 303,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 304,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 305,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 306,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 307,
+"objective": 2.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 308,
+"objective": "InfeasibleProgram",
+"leftOut": 7,
+"proven": true
+},
+{
+"seed": 309,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 310,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 311,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 312,
+"objective": 4.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 313,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 314,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 315,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 316,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 317,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 318,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 319,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 320,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 321,
+"objective": 8.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 322,
+"objective": 6.8,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 323,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 324,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 325,
+"objective": 6.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 326,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 327,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 328,
+"objective": 11.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 329,
+"objective": 0.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 330,
+"objective": 0.9,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 331,
+"objective": 11.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 332,
+"objective": 14.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 333,
+"objective": 1.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 334,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 335,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 336,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 337,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 338,
+"objective": 5.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 339,
+"objective": 5.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 340,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 341,
+"objective": 5.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 342,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 343,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 344,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 345,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 346,
+"objective": "InfeasibleProgram",
+"leftOut": 9,
+"proven": true
+},
+{
+"seed": 347,
+"objective": 7.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 348,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 349,
+"objective": 14.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 350,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 351,
+"objective": 2.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 352,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 353,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 354,
+"objective": "InfeasibleProgram",
+"leftOut": 8,
+"proven": true
+},
+{
+"seed": 355,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 356,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 357,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 358,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 359,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 360,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 361,
+"objective": 4.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 362,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 363,
+"objective": 4.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 364,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 365,
+"objective": 9.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 366,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 367,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 368,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 369,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 370,
+"objective": 10.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 371,
+"objective": 0.0,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 372,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 373,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 374,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 375,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 376,
+"objective": 6.7,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 377,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 378,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 379,
+"objective": "InfeasibleProgram",
+"leftOut": 11,
+"proven": true
+},
+{
+"seed": 380,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 381,
+"objective": 6.3,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 382,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 383,
+"objective": 8.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 384,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 385,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 386,
+"objective": 4.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 387,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 388,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 389,
+"objective": 12.6,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 390,
+"objective": 5.4,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 391,
+"objective": "InfeasibleProgram",
+"leftOut": 5,
+"proven": true
+},
+{
+"seed": 392,
+"objective": 4.5,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 393,
+"objective": "InfeasibleProgram",
+"leftOut": 4,
+"proven": true
+},
+{
+"seed": 394,
+"objective": "InfeasibleProgram",
+"leftOut": 6,
+"proven": true
+},
+{
+"seed": 395,
+"objective": 0.2,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+},
+{
+"seed": 396,
+"objective": "InfeasibleProgram",
+"leftOut": 1,
+"proven": true
+},
+{
+"seed": 397,
+"objective": "InfeasibleProgram",
+"leftOut": 2,
+"proven": true
+},
+{
+"seed": 398,
+"objective": "InfeasibleProgram",
+"leftOut": 3,
+"proven": true
+},
+{
+"seed": 399,
+"objective": 0.1,
+"gap": 0.0,
+"leftOut": 0,
+"proven": true
+}
+]
+}

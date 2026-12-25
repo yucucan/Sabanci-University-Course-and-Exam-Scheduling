@@ -17,7 +17,6 @@ MODULES = (
     "relaxations.py",
     "room_stage.py",
     "scenario_report.py",
-    "section_evidence.py",
     "team_model.py",
     "workbooks.py",
 )
@@ -58,15 +57,7 @@ NOT_MESSAGES = {
     # Read in the team model's own (Turkish) error, and the names of a section's internal flag.
     "zaman sınırında",
     "single section",
-    # Units of a certified bound, which the page does not show.
-    "disjoint two-block windows",
-    "weekly teaching slots",
-    "available 2-block windows",
-    "available staff slots",
-    "eligible room-slots",
-    # The relaxation report's scenario label, which the page does not show.
-    "Hypothetical relaxation preview — not approved university policy",
-    "seconds (hypothetical relaxation preview — not approved university policy)",
+    "date start end",
 }
 # A message in Python has two words in a row; sheet columns are lower case with underscores.
 PROSE = re.compile(r"[^\W\d_]{2,} [^\W\d_]{2,}")

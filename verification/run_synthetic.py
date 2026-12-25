@@ -20,11 +20,13 @@ from concurrent.futures import ProcessPoolExecutor
 from copy import deepcopy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model")]
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "prototype"), os.path.join(HERE, "..", "model"), os.path.join(HERE, "..")]
 
 from exact_oracle import GaveUp, best_objective, is_feasible, most_sections  # noqa: E402
 from exam_checker import GaveUp as ExamsGaveUp, all_exams_fit, check_exams  # noqa: E402
 from feasibility_checker import check_kept, check_tables, check_workspace, objective  # noqa: E402
+from independent import checker as independent  # noqa: E402
+from provenance import about  # noqa: E402
 from synthetic import SITE, instances, workspace  # noqa: E402
 
 SECONDS = 10
@@ -52,7 +54,7 @@ def run_model_alone(tables, seconds=SECONDS):
     import comet_sighted as M
     import pandas as pd
 
-    M.VERBOSE, M.TIME_LIMIT = False, seconds
+    M.VERBOSE, M.TIME_LIMIT, M.DAYS = False, seconds, ["Mon", "Tue", "Wed", "Thu", "Fri"]
     M.DEADLINE, M.WARM_START, M.MAX_ROOM_CLASSES, M.DIFF_DAYS = None, None, None, True
     M.MORNING_LIMIT, M.LEAVE_OUT, M.EXPLAIN, M.START_PROVEN = 4, False, True, False  # the website path sets these per run
     M.KEEP_PUBLISHED, M.MAY_LEAVE_OUT, M.WEIGHT_OVERRIDES = bool(tables.get("published_meetings")), False, {}
@@ -96,6 +98,7 @@ def judge_exams(inst, seconds):
             note("checkers-disagree", f"website checker: {result['violations'][:3]}")
         if not m["unplaced"] and not broken and truth == "infeasible":
             note("exams-solve-infeasible", "every exam placed without a violation")
+        second_opinion(note, "exams", before, result, settings)
         # The search is a documented heuristic, so an exam it misses is counted, not an error;
         # with a single exam there is nothing to be unlucky about.
         record["missed"] = bool(m["unplaced"] and truth == "feasible")
@@ -103,6 +106,21 @@ def judge_exams(inst, seconds):
             note("exam-unplaced", result["findings"][:2])
     record["elapsed"] = round(time.monotonic() - t0, 2)
     return record
+
+
+def second_opinion(note, kind, before, result, settings, engine="builtin"):
+    """The checker in independent/, whose author never saw the planner or feasibility_checker.py."""
+    after, left = result["candidate"], result["metrics"]["unplaced"]
+    if kind == "courses":
+        broken = independent.check_courses(before, after, settings, engine=engine)
+        missing = sum(not all(m["day"] for m in [r] + r["additionalMeetings"]) for c in after["courses"] if c.get("scheduleStatus") != "Off" for r in c["sections"] + c["labs"])
+    else:
+        broken = independent.check_exams(before, after, settings)
+        missing = sum(not e.get("date") for e in after["exams"])
+    for v in broken[:8]:
+        note("independent-violation", v)
+    if missing != left:
+        note("independent-count", f"{missing} without a time, reported {left}")
 
 
 def judge(job):
@@ -139,7 +157,7 @@ def judge(job):
             if truth in ("infeasible", "invalid"):
                 note("model-accepts-" + truth, "a timetable was returned")
             cost = objective(tables, got)
-            record["objective"] = cost
+            record["objective"], record["gap"] = cost, out["gap"]
             if out["objective"] is not None and abs(cost - out["objective"]) > 1e-4 + 1e-6 * cost:
                 note("model-objective", f"reported {out['objective']}, recomputed {cost}")
             if inst["family"] in ("optimum", "soft-block"):
@@ -196,6 +214,7 @@ def judge(job):
                 record["announced"] = sorted(announced)
             for v in broken[:8]:
                 note("website-violation", v)
+            second_opinion(note, "courses", before, result, extra_settings, "team" if team["solver"] != "built-in" else "builtin")
             if bool(broken) != bool(m["hardViolations"]) and not all("[metrics]" in v for v in broken):
                 note("checkers-disagree", f"website checker: {result['violations'][:3]}")
             if m["unplaced"] and truth == "feasible":
@@ -249,13 +268,14 @@ def main():
     ap.add_argument("--seconds", type=float, default=SECONDS)
     ap.add_argument("--out", default=os.path.join(HERE, "results", "synthetic.json"))
     a = ap.parse_args()
+    made = about()
     todo = [i for i in instances() if a.only in i["id"] or a.only in i["why"]]
     with ProcessPoolExecutor(a.jobs) as pool:
         records = list(pool.map(judge, [(i, a.strict, a.seconds) for i in todo]))
     a.out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
-        json.dump(dict(leaveOut=not a.strict, seconds=a.seconds, instances=records), f, ensure_ascii=False, indent=1)
+        json.dump(dict(made, seeds="part of each instance (synthetic.py)", leaveOut=not a.strict, seconds=a.seconds, instances=records), f, ensure_ascii=False, indent=1)
     from collections import Counter
 
     for r in records:

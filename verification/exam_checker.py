@@ -1,7 +1,8 @@
 """Independent feasibility checker and exact search for exam timetables.
 
 Like feasibility_checker.py, this file imports nothing from the project outside this folder.
-The rules come from docs/LOCAL_IMPLEMENTATION.md (X1-X7) and the site's Help and Exams pages.
+The rules come from docs/LOCAL_IMPLEMENTATION.md (X1-X7) and the site's Help and Exams pages; those of
+midterms from docs/MODEL_SPEC.md (E9, E14, E15).
 
 * plan_problems(state, settings): everything wrong with the placed exams of a semester.
 * check_exams(before, after, settings): the violations of an exam run (empty = feasible). Exams that a
@@ -31,6 +32,16 @@ def _watching(exam):
     return [p for p in named if p]
 
 
+def _spot(exam):
+    """Where an exam is: what a run may not change when it has to leave the exam alone."""
+    return tuple(exam.get(k) or "" for k in ("date", "start", "end", "classroom")), frozenset(exam.get("extraRooms") or [])
+
+
+def _left_alone(exam, settings):
+    """A run for one type of exam does not touch the other type."""
+    return settings.get("examType") in ("Final", "Midterm") and exam["type"] != settings["examType"]
+
+
 def _number(value):
     return None if value in (None, "") else float(value)
 
@@ -56,15 +67,18 @@ class _Rules:
         self.deadline = settings.get("gradingDeadline") or info.get("gradingDeadline")
         own = _number(settings.get("maxGradingLoad"))  # 0: no limit in this run
         self.most_load = _number(info.get("maxGradingLoad")) if own is None else own
+        rules = ((state.get("modelInputs") or {}).get("university") or {}).get("rules") or {}
+        gap, most = _number(rules.get("midterm_gap_days")), _number(rules.get("exams_per_group_per_day"))
+        self.midterm_gap, self.most_a_day = 21 if gap is None else gap, 2 if most is None else most
         self.classes = []
-        if settings.get("avoidTeaching", True):
-            emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}
-            for course, kind, row in _active_sections(state):
-                sec = _Section(course, kind, row, emails, defaultdict(set))
-                for m in _rows(row):
-                    if m.get("day") and m.get("start"):
-                        day = WEEK.index(m["day"])
-                        self.classes.append((sec, day, _hm(m["start"]), _hm(m["end"]), m.get("classroom"), _calendar(sec, day)))
+        emails = {f"{p['name']} {p['surname']}": p["email"] for p in state["instructors"]}
+        for course, kind, row in _active_sections(state):
+            sec = _Section(course, kind, row, emails, defaultdict(set))
+            staff = sec.staff | {emails.get(row.get("instructor"))} - {None}  # also a lead who only coordinates
+            for m in _rows(row):
+                if m.get("day") and m.get("start"):
+                    day = WEEK.index(m["day"])
+                    self.classes.append((sec, day, _hm(m["start"]), _hm(m["end"]), m.get("classroom"), _calendar(sec, day), staff))
 
     def seats(self, code):
         room = self.rooms[code]
@@ -110,27 +124,39 @@ class _Rules:
             out.append(("exam-rooms", f"{name} is in an unknown room"))
         if sum(self.seats(r) for r in known) < e["demand"]:
             out.append(("exam-seats", f"{name}: {e['demand']} students in {known}"))
-        if any(not self.closed_rooms[r][day].isdisjoint(range(lo, hi)) for r in known):
+        closed_counts = not self.settings.get("ignoreUnavailability")
+        if closed_counts and any(not self.closed_rooms[r][day].isdisjoint(range(lo, hi)) for r in known):
             out.append(("exam-room-closed", f"{name}: a room is unavailable"))
         people = _watching(e)
         if len(set(people)) != len(people):
             out.append(("exam-proctor", f"{name}: one proctor in two rooms"))
         if {d.get("room") for d in e.get("roomDetails") or []} - set(booked):
             out.append(("exam-proctor", f"{name}: a proctor for a room that is not used"))
-        if any(not self.closed_people.get(p, defaultdict(set))[day].isdisjoint(range(lo, hi)) for p in people):
+        if closed_counts and any(not self.closed_people.get(p, defaultdict(set))[day].isdisjoint(range(lo, hi)) for p in people):
             out.append(("exam-proctor", f"{name}: a proctor is unavailable"))
         late = self.grading(e)
         if late:
             out.append(("exam-grading", f"{name}: {late}"))
         date = datetime.date.fromisoformat(e["date"])
-        for sec, d, start, end, room, dates in self.classes:
+        # Midterms are held while classes go on, so the setting is about finals only.
+        beside = e["type"] == "Midterm" or self.settings.get("avoidTeaching", True)
+        for sec, d, start, end, room, dates, staff in self.classes if beside else ():
             if d == day and start < hi and lo < end and (dates is None or date in dates):
-                if sec.course == e["course"] or room in booked or sec.staff & set(people):
+                if sec.course == e["course"] or room in booked or staff & set(people):
                     out.append(("exam-teaching", f"{name} meets the class {sec.name}"))
         return out
 
     def together(self, a, b):
         """Violations of two sittings, as (code, text)."""
+        if a["type"] == b["type"] == "Midterm" and a["course"] == b["course"]:
+            apart = abs((datetime.date.fromisoformat(a["date"]) - datetime.date.fromisoformat(b["date"])).days)
+            if apart < self.midterm_gap:
+                return [("exam-midterm-gap", f"{_name(a)} on {a['date']} and {_name(b)} on {b['date']} are {apart} days apart, at least {self.midterm_gap:g} are needed"),
+                        *self.at_once(a, b)]
+        return self.at_once(a, b)
+
+    def at_once(self, a, b):
+        """Violations of two sittings that overlap."""
         if a["date"] != b["date"] or _hm(a["start"]) >= _hm(b["end"]) or _hm(b["start"]) >= _hm(a["end"]):
             return []
         x, y = _name(a), _name(b)
@@ -150,7 +176,7 @@ class _Rules:
         for e in exams:
             for g in self.groups[_name(e)]:
                 count[g, e["date"]] += 1
-        return [("exam-daily", f"{g} has {n} exams on {d}") for (g, d), n in count.items() if n > 2]
+        return [("exam-daily", f"{g} has {n} exams on {d}") for (g, d), n in count.items() if n > self.most_a_day]
 
 
 def check_exams(before, after, settings=None, claimed=None):
@@ -169,14 +195,21 @@ def check_exams(before, after, settings=None, claimed=None):
             if any((old.get(k) or "") != (new.get(k) or "") for k in ("date", "start", "end", "classroom")) or \
                     set(old.get("extraRooms") or []) != set(new.get("extraRooms") or []):
                 found("exam-moved", f"{_name(new)} had a place and was moved")
-    known = set() if settings.get("reschedule") else plan_problems(before, settings)  # placed exams stay, also with their old problems
+        if _left_alone(old, settings) and _spot(old) != _spot(new):
+            found("exam-other-type", f"{_name(new)} is a {old['type']} and was changed by a run for {settings['examType']} exams")
+    # placed exams that stay may keep their old problems
+    stay = [e for e in before["exams"] if not settings.get("reschedule") or _left_alone(e, settings)]
+    known = plan_problems(dict(before, exams=stay), settings)
     for code, text in plan_problems(after, settings) - known:
         found(code, text)
     live = [e for e in after["exams"] if all(e.get(k) for k in ("date", "start", "end", "classroom"))]
     if claimed:
         truth = dict(exams=len(after["exams"]), placed=len(live), unplaced=len(after["exams"]) - len(live),
                      multiRoom=sum(len(_rooms_of(e)) > 1 for e in live), roomBookings=sum(len(_rooms_of(e)) for e in live))
+        waiting = sum(not e.get("date") and not _left_alone(e, settings) for e in after["exams"])
         for key, value in truth.items():
+            if key == "unplaced" and claimed.get(key) == waiting:
+                continue  # exams of the other type need not be reported
             if key in claimed and claimed[key] != value:
                 found("metrics", f"the run reports {key}={claimed[key]}, the timetable has {value}")
     return out
@@ -207,9 +240,12 @@ def all_exams_fit(state, settings=None, limit=300_000):
     rules, choices, nodes = _Rules(state, settings), [], [0]
     usable = [c for c, r in rules.rooms.items() if rules.seats(c) > 0 and (not rules.listed or isinstance(r.get("examCapacity"), int))]
     for exam in state["exams"]:
-        if exam.get("date") and exam.get("classroom") and not settings.get("reschedule"):
+        kept = _left_alone(exam, settings)
+        if exam.get("date") and exam.get("classroom") and (kept or not settings.get("reschedule")):
             choices.append([exam])
             continue
+        if kept:
+            continue  # it stays without a place
         mine = []
         for w in state["examWindows"]:
             if w["type"] != exam["type"]:

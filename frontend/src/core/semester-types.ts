@@ -26,6 +26,8 @@ export interface RunSettings {
   /** Placed classes stay; only those without a place or in a conflict are looked at. */
   keep?: 'fill' | 'fix';
   avoidTeaching?: boolean;
+  /** Places only the finals or only the midterms. */
+  examType?: 'Final' | 'Midterm';
   reschedule?: boolean;
   weights?: Record<string, number>;
   relaxations?: Record<string, unknown>;
@@ -45,25 +47,16 @@ export interface Job {
   settings?: RunSettings;
 }
 
-/** Why one unplaced section could not be placed. */
-export interface SectionEvidence {
-  section: string;
-  course: string;
-  instructor?: string;
-  verdict?: string;
-  decisionNeeded?: string;
-}
-
 export interface RunReport {
   metrics?: Metrics;
   findings?: string[];
   violations?: string[];
-  relaxationReport?: Record<string, unknown>;
   disruption?: { dayChanges?: number; sameDayTimeShifts?: number; roomOnlyChanges?: number; unchangedMeetings?: number };
   changes?: Record<string, unknown>[];
   allocations?: Record<string, unknown>[];
   teamModel?: { leftOut?: { section: string; reason: string }[] };
-  diagnostics?: { unplacedGroups?: Record<string, unknown>[]; sectionEvidence?: SectionEvidence[] };
+  /** The classes without a place, from the built-in search. */
+  leftOut?: { section: string; reason: string }[];
 }
 
 export interface ReviewedRun extends Job {

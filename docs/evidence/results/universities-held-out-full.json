@@ -1,0 +1,187 @@
+{
+ "commit": "3d5b44fd56c5924d09b0f850643500fbe1b40e12",
+ "command": "verification/run_universities.py --held-out --seeds 1 --scale 1 --kinds feasible,tight,infeasible --seconds 60 --jobs 3 --out docs/evidence/results/universities-held-out-full.json",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "seconds": 60.0,
+ "terms": [
+  {
+   "university": "kiyose",
+   "seed": 0,
+   "scale": 1.0,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": true,
+   "courses": {
+    "total": 120,
+    "placed": 120,
+    "findings": [],
+    "seconds": 69.6,
+    "objective": 59.3,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 129,
+    "placed": 129,
+    "findings": [],
+    "seconds": 4.5,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "kiyose",
+   "seed": 0,
+   "scale": 1.0,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": true,
+   "courses": {
+    "total": 265,
+    "placed": 265,
+    "findings": [],
+    "seconds": 105.7,
+    "objective": 532.12,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 128,
+    "placed": 128,
+    "findings": [],
+    "seconds": 4.2,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "kiyose",
+   "seed": 0,
+   "scale": 1.0,
+   "kind": "infeasible",
+   "why": "25 one-slot classes of one person in a week of 24 slots (pigeonhole)",
+   "heldOut": true,
+   "courses": {
+    "total": 145,
+    "placed": 136,
+    "findings": [
+     "Z 1.23 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.24 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.4 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.5 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.6 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.7 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 106.6,
+    "objective": 94.25,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 129,
+    "placed": 129,
+    "findings": [],
+    "seconds": 4.4,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "brannoch",
+   "seed": 0,
+   "scale": 1.0,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": true,
+   "courses": {
+    "total": 137,
+    "placed": 137,
+    "findings": [],
+    "seconds": 51.7,
+    "objective": 51.14,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 138,
+    "placed": 138,
+    "findings": [],
+    "seconds": 6.1,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "brannoch",
+   "seed": 0,
+   "scale": 1.0,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": true,
+   "courses": {
+    "total": 365,
+    "placed": 365,
+    "findings": [],
+    "seconds": 52.0,
+    "objective": 783.77,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 143,
+    "placed": 143,
+    "findings": [],
+    "seconds": 18.1,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "brannoch",
+   "seed": 0,
+   "scale": 1.0,
+   "kind": "infeasible",
+   "why": "42 one-slot classes of one person in a week of 41 slots (pigeonhole)",
+   "heldOut": true,
+   "courses": {
+    "total": 179,
+    "placed": 168,
+    "findings": [
+     "CHEM 144.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "GAEL 115.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "GAEL 147.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "GAEL 149.L2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "LAW 135.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.13 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 51.9,
+    "objective": 75.51,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 138,
+    "placed": 138,
+    "findings": [],
+    "seconds": 6.4,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  }
+ ]
+}

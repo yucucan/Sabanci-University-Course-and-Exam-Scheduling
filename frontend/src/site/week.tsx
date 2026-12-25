@@ -1,8 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { data, days } from '../core/app.ts';
+import { breakMinutes } from '../core/university.ts';
+import { unavailableHours } from '../core/workspace.ts';
 import { layoutEvents } from '../core/occupancy.ts';
-import { classTitle, clock, dayText, facultyKey, hoursText, weekHours, isScheduled, minutes, openStarts, sessionKey, shortDay, timeText, weekDays, weekSlots, type FacultyKey, type Session } from './model.ts';
-import { T } from './text.ts';
+import { classTitle, clock, dayText, facultyKey, facultyNamed, hoursText, weekHours, isScheduled, minutes, openStarts, sessionKey, shortDay, slotEnd, timeText, weekDays, weekSlots, type FacultyKey, type Session } from './model.ts';
+import { nameText, T } from './text.ts';
 
 const TOP = 30;
 interface Props {
@@ -19,7 +21,7 @@ interface Props {
   hour?: number;
 }
 
-/** A week of classes, Monday to Friday, one column a day. */
+/** A week of classes, one column a day. */
 export function Week({ sessions, entity, selected, clashes, onPick, right, lines, slots, hour = 57 }: Props) {
   const shown = weekDays(sessions), hours = weekSlots(sessions), from = hours[0], open = openStarts();
   const width = 100 / shown.length;
@@ -27,35 +29,36 @@ export function Week({ sessions, entity, selected, clashes, onPick, right, lines
     left: `calc(${day * width + (width / lanes) * lane}% + ${lane ? 1 : 0}px)`,
     width: `calc(${width / lanes}% - ${lane === lanes - 1 ? 8 : 2}px)`,
     top: TOP + ((start - from) / 60) * hour + 2,
-    height: Math.max(18, ((end - start + 10) / 60) * hour - 4),
+    height: Math.max(18, ((end - start + breakMinutes()) / 60) * hour - 4),
   });
   /** Hours next to each other as one block. */
   const runs = (test: (at: number) => boolean) => {
     const list: [number, number][] = [];
     for (const at of hours) if (test(at)) {
       const run = list.at(-1);
-      if (run && run[1] === at) run[1] = at + 60;
-      else list.push([at, at + 60]);
+      const next = hours[hours.indexOf(at) + 1] ?? slotEnd(at) + breakMinutes();
+      if (run && run[1] === at) run[1] = next;
+      else list.push([at, next]);
     }
     return list;
   };
   const Block = onPick ? 'button' : 'div';
   return (
     <div className="scroll">
-      <div className="week" style={{ height: TOP + hours.length * hour + 6 }}>
-        {hours.map((at, i) => <div key={at}><div className="rule" style={{ top: TOP + i * hour }} /><div className="hour" style={{ top: TOP + i * hour + 1 }}>{clock(at)}</div></div>)}
+      <div className="week" style={{ height: TOP + ((slotEnd(hours.at(-1)!) + breakMinutes() - from) / 60) * hour + 6 }}>
+        {hours.map((at) => <div key={at}><div className="rule" style={{ top: TOP + ((at - from) / 60) * hour }} /><div className="hour" style={{ top: TOP + ((at - from) / 60) * hour + 1 }}>{clock(at)}</div></div>)}
         {shown.map((day, column) => {
           const upper = day.toUpperCase(), index = days.indexOf(day);
           const closed = (at: number) => open.size > 0 && !open.has(upper + '-' + at);
-          const away = (at: number) => entity?.availability?.[`${index}-${Math.floor(at / 60)}`] === 'Unavailable';
+          const away = (at: number) => unavailableHours(entity, index, clock(at), clock(slotEnd(at))).length > 0;
           const list = sessions.filter((s) => isScheduled(s) && s.day === upper);
           return (
             <div key={day}>
               <div className="day" style={{ left: column * width + '%' }}>{dayText(day)}</div>
-              {runs(closed).map(([a, b]) => <div className="shut" key={a} style={box(column, a, b - 10)}>{T('No classes')}</div>)}
-              {runs((at) => away(at) && !closed(at)).map(([a, b]) => <div className="shut" key={'u' + a} style={box(column, a, b - 10)}>{T('Unavailable')}</div>)}
+              {runs(closed).map(([a, b]) => <div className="shut" key={a} style={box(column, a, b - breakMinutes())}>{T('No classes')}</div>)}
+              {runs((at) => away(at) && !closed(at)).map(([a, b]) => <div className="shut" key={'u' + a} style={box(column, a, b - breakMinutes())}>{T('Unavailable')}</div>)}
               {slots && hours.filter((at) => slots.free(upper + '-' + at)).map((at) => (
-                <button type="button" key={'s' + at} className={'slot ' + slots.kind} style={box(column, at, at + 50)} aria-label={`${slots.label}: ${dayText(day)} ${clock(at)}`} onClick={() => slots.onPick(upper, clock(at))} />
+                <button type="button" key={'s' + at} className={'slot ' + slots.kind} style={box(column, at, slotEnd(at))} aria-label={`${slots.label}: ${dayText(day)} ${clock(at)}`} onClick={() => slots.onPick(upper, clock(at))} />
               ))}
               {layoutEvents(list).map(({ session: s, lane, columns }: { session: Session; lane: number; columns: number }) => {
                 const [one, two] = lines(s), key = sessionKey(s), colour = facultyKey(data.courses[s.courseIndex]);
@@ -77,13 +80,11 @@ export function Week({ sessions, entity, selected, clashes, onPick, right, lines
   );
 }
 
-const NAMES: [FacultyKey, () => string][] = [
-  ['f', () => T('Engineering and natural sciences')], ['a', () => T('Arts and social sciences')], ['b', () => T('Management')], ['l', () => T('Languages')], ['n', () => T('Other')],
-];
+const KEYS: FacultyKey[] = ['f', 'a', 'b', 'l', 'n'];
 /** The colours of the classes shown. */
 export function Key({ sessions }: { sessions: Session[] }) {
   const used = new Set(sessions.map((s) => facultyKey(data.courses[s.courseIndex])));
-  return <div className="key">{NAMES.filter(([key]) => used.has(key)).map(([key, name]) => <span key={key}><i style={{ background: `var(--${key})` }} />{name()}</span>)}</div>;
+  return <div className="key">{KEYS.filter((key) => used.has(key)).map((key) => <span key={key}><i style={{ background: `var(--${key})` }} />{key === 'n' ? T('Other') : nameText(facultyNamed(key))}</span>)}</div>;
 }
 
 /** A person's, room's or course's week at a glance, for a row of a list. */
@@ -93,7 +94,7 @@ export function Mini({ sessions, colour, off }: { sessions: Session[]; colour?: 
     <svg className="mini" width={shown.length * 17 - 2} height="33" role="img" aria-label={hoursText(weekHours(placed))}>
       {shown.map((_, i) => <rect className="bg" key={i} x={i * 17} width="15" height="33" rx="2.5" />)}
       {placed.map((s) => (
-        <rect key={sessionKey(s)} x={shown.findIndex((d) => d.toUpperCase() === s.day) * 17} y={Math.max(0, ((minutes(s.start) - hours[0]) / 60) * tall)} width="15" height={Math.max(2, ((minutes(s.end) - minutes(s.start) + 10) / 60) * tall - 0.6)} rx="1"
+        <rect key={sessionKey(s)} x={shown.findIndex((d) => d.toUpperCase() === s.day) * 17} y={Math.max(0, ((minutes(s.start) - hours[0]) / 60) * tall)} width="15" height={Math.max(2, ((minutes(s.end) - minutes(s.start) + breakMinutes()) / 60) * tall - 0.6)} rx="1"
           style={{ fill: off ? 'var(--edge)' : `var(--${colour || facultyKey(data.courses[s.courseIndex])}2)` }} />
       ))}
     </svg>

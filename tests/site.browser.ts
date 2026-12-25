@@ -109,6 +109,27 @@ test('from the Excel file to the finished semester and back', async () => {
     await page.goto(url + '/#exams/list');
     await main.locator('tbody').getByText(/1[01] January/).first().waitFor();
 
+    // A midterm has no week of its own: it can be on any teaching day of some weeks of the term.
+    await page.goto(url + '/#exams/midterms');
+    await button('Exam periods').click();
+    await page.getByLabel('First day').fill('2027-10-18');
+    await page.getByLabel('Last day').fill('2027-11-12');
+    await button('Add days').click();
+    await button('Done').click();
+    await button('Add exam').first().click();
+    await side.getByRole('combobox', { name: 'Course' }).fill('MATH');
+    await page.keyboard.press('Enter');
+    await side.getByLabel('Students').fill('90');
+    await side.getByLabel('Type').selectOption('Midterm');
+    await side.getByLabel('Which midterm').fill('1');
+    await side.getByRole('button', { name: 'Add exam' }).click();
+    await side.waitFor({ state: 'detached' });
+    await button('Place exams').click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Place', exact: false }).click();
+    await page.getByText('Midterms in the fullest week: 1').waitFor({ timeout: 90_000 });
+    await page.getByRole('button', { name: /^Use / }).click();
+    await main.getByRole('button', { name: /midterm 1$/ }).waitFor();
+
     // The exported files have the layout of the ones that came in: they load as another semester.
     await page.goto(url + '/#overview');
     await button('Export').click();
@@ -121,6 +142,8 @@ test('from the Excel file to the finished semester and back', async () => {
     await heading(/Every class has a place\. There are no conflicts\./);
     await page.goto(url + '/#courses');
     await main.getByText('4 courses').waitFor();
+    await page.goto(url + '/#exams/list');
+    await main.getByText('MATH 101, midterm 1').or(main.getByRole('button', { name: /MATH.*midterm 1$/ })).first().waitFor();
 
     // Renamed, backed up and deleted; the other semester opens.
     await semesterMenu();

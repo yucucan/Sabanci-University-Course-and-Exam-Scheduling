@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { data, notify } from '../core/app.ts';
+import { data, days, notify } from '../core/app.ts';
+import { unavailableHours } from '../core/workspace.ts';
 import { sessionStaff, staffName } from '../core/staff.ts';
 import { semesters } from '../core/shared.ts';
 import type { ReviewedRun, RunMode } from '../core/semester-types.ts';
-import { useModel } from '../hooks.ts';
+import { useModel, useShownResult } from '../hooks.ts';
 import { current, choices, selectedSession, sessionsOf, timetable, type SessionEdit, type View } from '../timetable/model.ts';
 import {
   allSessions, classTitle, dayText, findings, fittingRooms, freeStarts, isScheduled, kindOf, kindTitle, minutes, num, personName, roomsAt, seatsText, sessionKey, studentsText, who, type Session,
@@ -38,8 +39,11 @@ const VIEWS: () => [View, string][] = () => [['room', T('Classroom')], ['person'
 export function Timetable() {
   const s = useSemesters();
   const [creating, setCreating] = useState(location.hash === '#timetable/create');
-  const [showResult, setShowResult] = useState(true);
   const result = s.results.courses;
+  // A class that is open keeps a result back; who asks for a new timetable is done with it.
+  const create = () => { timetable.select(''); setCreating(true); };
+  useEffect(() => { if (creating) timetable.select(''); }, []); // the link of the other pages opens it at once
+  const [showResult, setShowResult] = useShownResult(result?.id, creating || Boolean(selectedSession()));
   const running = s.jobs.find((j) => j.kind === 'courses' && ['queued', 'running'].includes(j.status));
   const m = useModel(() => {
     const at = { ...current() };
@@ -50,7 +54,6 @@ export function Timetable() {
     return { ...at, sessions, room, person, chosen: selectedSession(), unplacedList: f.unplaced, clashes: new Set(f.problems.flatMap((p) => p.sessions.map(sessionKey))) };
   }, []);
   const targets = useMemo(() => (m.chosen ? freeStarts(m.chosen, m.room) : new Map()), [m]);
-  useEffect(() => { if (result) setShowResult(true); }, [result?.id]);
 
   if (result && showResult && !creating) return <Result run={result} onLook={() => setShowResult(false)} onRetry={() => setCreating(true)} creating={creating} />;
   const text = blockText(m.view, m.room?.capacity);
@@ -71,7 +74,7 @@ export function Timetable() {
         <button type="button" className="spare" onClick={() => window.print()}>{T('Print')}</button>
         {result ? <button type="button" className="primary" onClick={() => setShowResult(true)}>{T('Show the result')}</button>
           : running ? <button type="button" onClick={() => void semesters.stopRun(running.id)}>{T('Stop creating')}</button>
-          : <button type="button" className="primary" onClick={() => setCreating(true)}>{T('Create timetable')}</button>}
+          : <button type="button" className="primary" onClick={create}>{T('Create timetable')}</button>}
       </div>
       <h2 className="sr">{m.view === 'person' ? who(m.value) : m.value}</h2>
       {running && s.waiting && <p className="notice" role="status" style={{ marginTop: 16 }}><span>{T('This has not started yet. It waits for another semester to finish, or the solver program is not running on the server. You can stop it and try again later.')}</span></p>}
@@ -83,7 +86,7 @@ export function Timetable() {
         onPick={(x) => timetable.select(m.selected === sessionKey(x) ? '' : sessionKey(x))}
         slots={m.chosen ? { free: (key) => targets.has(key), kind: 'free', label: T('Move here'), onPick: (day, start) => moveTo(m.chosen!, day, start, targets.get(day + '-' + minutes(start))?.end, m.room?.code) } : undefined} />
       <Key sessions={m.sessions} />
-      {m.chosen && <EditPanel key={m.selected + JSON.stringify([m.chosen.day, m.chosen.start, m.chosen.classroom, m.chosen.instructor, m.chosen.fixedTime])} session={m.chosen} free={targets.size > 0} here={Boolean(m.room)} />}
+      {m.chosen && <EditPanel key={JSON.stringify([m.chosen.course, m.chosen.kind, m.chosen.name, m.chosen.meetingIndex, m.chosen.day, m.chosen.start, m.chosen.classroom, m.chosen.instructor, m.chosen.fixedTime])} session={m.chosen} free={targets.size > 0} here={Boolean(m.room)} />}
       {m.unplaced && !m.chosen && <Unplaced list={m.unplacedList} />}
       {creating && <CreateDialog onClose={() => { setCreating(false); if (location.hash === '#timetable/create') history.replaceState(null, '', '#timetable'); }} />}
     </>
@@ -171,7 +174,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
       <form onSubmit={async (e) => {
         e.preventDefault();
         setAssistantsTeach(teach);
-        // Whether Gurobi is ready decides what is asked for.
+        // Whether the solver is ready decides what is asked for.
         if (!solver) await checkSolver();
         if (await semesters.run('courses', courseRun(mode, { minutes: Number(minutesMax), margin: Number(margin) }))) { onClose(); notify(T('Creating the timetable. You can keep working.')); }
       }}>
@@ -183,7 +186,7 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
         <div className="li"><label htmlFor="most-time">{T('Longest time')}</label><select id="most-time" style={{ width: 150 }} value={minutesMax} onChange={(e) => setMinutes(e.target.value)}>{['2', '5', '10', '15'].map((n) => <option key={n} value={n}>{T('{n} minutes', { n })}</option>)}</select></div>
         {more ? <div className="li"><label htmlFor="spare">{T('Spare seats in each classroom')}<small>{T('Room for students who register late.')}</small></label><select id="spare" style={{ width: 150 }} value={margin} onChange={(e) => setMargin(e.target.value)}>{['0', '5', '10', '20'].map((n) => <option key={n} value={n}>{n === '0' ? T('None') : percent(n)}</option>)}</select></div>
           : <div className="li"><button type="button" className="link" onClick={() => setMore(true)}>{T('Other options')}</button></div>}
-        {solver && !solver.ready && <p className="notice" style={{ marginTop: 14 }}><span>{T('Gurobi is not ready on this computer, so the built-in search is used. It can leave more classes without a place.')}</span></p>}
+        {solver && !solver.ready && <p className="notice" style={{ marginTop: 14 }}><span>{T('The solver is not ready on this computer, so the built-in search is used. It can leave more classes without a place.')}</span></p>}
         <p className="muted" style={{ marginTop: 10 }}>{T('You can keep working meanwhile. Nothing changes until you accept the result.')}</p>
         <div className="acts" style={{ display: 'flex' }}><button className="primary" disabled={s.busy}>{T('Create')}</button><button type="button" onClick={onClose}>{T('Cancel')}</button></div>
       </form>
@@ -218,7 +221,7 @@ function Result({ run, onLook, onRetry }: { run: ReviewedRun; onLook: () => void
     more > 0 ? N(more, '{n} class would lose its place', '{n} classes would lose their place') : more < 0 ? N(-more, '{n} more class gets a place', '{n} more classes get a place') : '',
   ].filter(Boolean);
   const sentence = reasons.length === 2 ? T(better ? '{a}, and {b}.' : '{a}, but {b}.', { a: reasons[0], b: reasons[1] }) : reasons.length ? capital(reasons[0]) + '.' : T('Both have the same number of placed classes and conflicts.');
-  const left = report.teamModel?.leftOut || (report.diagnostics?.sectionEvidence || []).map((e) => ({ section: e.section, reason: e.decisionNeeded || '' }));
+  const left = report.teamModel?.leftOut || report.leftOut || [];
   const row = (label: string, a: number | '', b: number, bad?: boolean) => <tr><td>{label}</td><td className="r">{a === '' ? '' : num(a)}</td><td className={'r' + (bad ? ' no' : '')}>{num(b)}</td></tr>;
   const use = <button type="button" key="use" className={'big' + (better ? ' primary' : '')} disabled={fresh.problems > 0} onClick={() => void semesters.applyRun('courses')}>{T('Use the new timetable')}</button>;
   const keep = <button type="button" key="keep" className={'big' + (better ? '' : ' primary')} onClick={() => void semesters.drop('courses')}>{T('Keep the current timetable')}</button>;
@@ -271,7 +274,7 @@ function WhyLeft({ left, onRetry }: { left: { section: string; reason: string }[
     for (const item of left) for (const p of byName.get(item.section) ? sessionStaff(byName.get(item.section)!) : []) load.set(p.email, (load.get(p.email) || 0) + 1);
     const [email, n = 0] = [...load].sort((a, b) => b[1] - a[1])[0] || [];
     const person = data.instructors.find((p) => p.email === email);
-    const open = person ? data.timeStructure.filter((t) => person.availability?.[`${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].indexOf(t.day)}-${Math.floor(minutes(t.start) / 60)}`] !== 'Unavailable').length : 0;
+    const open = person ? data.timeStructure.filter((t) => !unavailableHours(person, days.indexOf(t.day), t.start, t.end).length).length : 0;
     const all = person ? new Set(sessionsOf('person', staffName(person)).map((s) => s.name)).size : 0;
     return { names: left.map((item) => (byName.has(item.section) ? { s: byName.get(item.section)!, reason: item.reason } : null)).filter((x) => x !== null), person: n >= 3 && person ? personName(person) : '', all, open };
   }, [left]);

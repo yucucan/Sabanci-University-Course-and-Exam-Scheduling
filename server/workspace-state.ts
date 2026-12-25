@@ -1,35 +1,16 @@
-import fs from 'node:fs';
-import { createContext, runInContext } from 'node:vm';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { Problem } from './planner-auth';
-import type { Course, Workspace } from '../shared/workspace';
+import type { Workspace } from '../shared/workspace';
 
 // Any record or nested value while merging (mergeState walks the workspace generically).
 type Row = Record<string, any>;
 
 const workspaceSchema = require(path.resolve(process.cwd(), 'frontend/workspace-schema.js')) as {
   WORKSPACE_TABLE_KEYS: string[];
-  validateWorkspaceImport: (input: unknown, options?: { exampleCourses?: Course[] }) => Workspace;
+  validateWorkspaceImport: (input: unknown) => Workspace;
 };
-
-let cachedExampleCourses: Course[] | undefined;
-function getExampleCourses(): Course[] {
-  if (!cachedExampleCourses) {
-    const root = path.resolve(process.cwd(), 'frontend');
-    const sandbox: Record<string, any> = { window: {} };
-    sandbox.globalThis = sandbox;
-    const ctx = createContext(sandbox);
-    for (const name of ['catalog.js', 'sabanci.js']) {
-      runInContext(fs.readFileSync(path.join(root, name), 'utf8'), ctx, { filename: name });
-    }
-    cachedExampleCourses = Array.isArray(sandbox.window?.EXAMPLE_DATA?.courses)
-      ? sandbox.window.EXAMPLE_DATA.courses
-      : [];
-  }
-  return cachedExampleCourses!;
-}
 
 export function emptyWorkspace(): Workspace {
   return Object.fromEntries(workspaceSchema.WORKSPACE_TABLE_KEYS.map((k) => [k, []])) as unknown as Workspace;
@@ -52,7 +33,7 @@ export function checked(input: unknown): Workspace {
     assertStorable(input);
     const state = JSON.parse(
       JSON.stringify(
-        workspaceSchema.validateWorkspaceImport(input, { exampleCourses: getExampleCourses() }),
+        workspaceSchema.validateWorkspaceImport(input),
       ),
     );
     const used = new Set<string>();

@@ -1,0 +1,10514 @@
+{
+"commit": "3d5b44fd56c5924d09b0f850643500fbe1b40e12",
+"command": "verification/small_semesters.py 0 1500 --jobs 4 --out docs/evidence/results/small-semesters.json",
+"solver": "HiGHS 1.16.0",
+"python": "3.13.18",
+"hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+"date": "2026-12-24",
+"semesters": 1500,
+"possible": 600,
+"impossible": 900,
+"wrong": [],
+"rows": [
+{
+"seed": 0,
+"timetables": 68,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 2,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 3,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 4,
+"timetables": 768,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 5,
+"timetables": 4,
+"cost": 10.05,
+"planned": 10.05,
+"wrong": null
+},
+{
+"seed": 6,
+"timetables": 16,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 7,
+"timetables": 96,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 8,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 9,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 10,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 11,
+"timetables": 120,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 12,
+"timetables": 153,
+"cost": 0.8,
+"planned": 0.8,
+"wrong": null
+},
+{
+"seed": 13,
+"timetables": 256,
+"cost": 3.95,
+"planned": 3.95,
+"wrong": null
+},
+{
+"seed": 14,
+"timetables": 1,
+"cost": 2.55,
+"planned": 2.55,
+"wrong": null
+},
+{
+"seed": 15,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 16,
+"timetables": 66,
+"cost": 10.4,
+"planned": 10.4,
+"wrong": null
+},
+{
+"seed": 17,
+"timetables": 66,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 18,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 19,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 20,
+"timetables": 4,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 21,
+"timetables": 720,
+"cost": 2.85,
+"planned": 2.85,
+"wrong": null
+},
+{
+"seed": 22,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 23,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 24,
+"timetables": 120,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 25,
+"timetables": 48,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 26,
+"timetables": 2,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 27,
+"timetables": 256,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 28,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 29,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 30,
+"timetables": 4,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 31,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 32,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 33,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 34,
+"timetables": 16,
+"cost": 2.5,
+"planned": 2.5,
+"wrong": null
+},
+{
+"seed": 35,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 36,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 37,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 38,
+"timetables": 36,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 39,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 40,
+"timetables": 28,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 41,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 42,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 43,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 44,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 45,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 46,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 47,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 48,
+"timetables": 88,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 49,
+"timetables": 4,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 50,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 51,
+"timetables": 24,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 52,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 53,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 54,
+"timetables": 150,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 55,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 56,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 57,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 58,
+"timetables": 32,
+"cost": 6.2,
+"planned": 6.2,
+"wrong": null
+},
+{
+"seed": 59,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 60,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 61,
+"timetables": 618,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 62,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 63,
+"timetables": 153,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 64,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 65,
+"timetables": 120,
+"cost": 3.5,
+"planned": 3.5,
+"wrong": null
+},
+{
+"seed": 66,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 67,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 68,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 69,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 70,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 71,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 72,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 73,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 74,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 75,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 76,
+"timetables": 155,
+"cost": 1.05,
+"planned": 1.05,
+"wrong": null
+},
+{
+"seed": 77,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 78,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 79,
+"timetables": 120,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 80,
+"timetables": 12,
+"cost": 10.5,
+"planned": 10.5,
+"wrong": null
+},
+{
+"seed": 81,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 82,
+"timetables": 16,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 83,
+"timetables": 1728,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 84,
+"timetables": 8,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 85,
+"timetables": 4,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 86,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 87,
+"timetables": 12,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 88,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 89,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 90,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 91,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 92,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 93,
+"timetables": 24,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 94,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 95,
+"timetables": 110,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 96,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 97,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 98,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 99,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 100,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 101,
+"timetables": 624,
+"cost": 2.35,
+"planned": 2.35,
+"wrong": null
+},
+{
+"seed": 102,
+"timetables": 34,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 103,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 104,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 105,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 106,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 107,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 108,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 109,
+"timetables": 16,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 110,
+"timetables": 30,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 111,
+"timetables": 288,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 112,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 113,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 114,
+"timetables": 2,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 115,
+"timetables": 288,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 116,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 117,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 118,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 119,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 120,
+"timetables": 192,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 121,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 122,
+"timetables": 56,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 123,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 124,
+"timetables": 4,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 125,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 126,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 127,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 128,
+"timetables": 1200,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 129,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 130,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 131,
+"timetables": 66,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 132,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 133,
+"timetables": 48,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 134,
+"timetables": 132,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 135,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 136,
+"timetables": 208,
+"cost": 6.1,
+"planned": 6.1,
+"wrong": null
+},
+{
+"seed": 137,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 138,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 139,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 140,
+"timetables": 1,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 141,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 142,
+"timetables": 90,
+"cost": 10.45,
+"planned": 10.45,
+"wrong": null
+},
+{
+"seed": 143,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 144,
+"timetables": 6,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 145,
+"timetables": 4,
+"cost": 4.45,
+"planned": 4.45,
+"wrong": null
+},
+{
+"seed": 146,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 147,
+"timetables": 48,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 148,
+"timetables": 14,
+"cost": 6.7,
+"planned": 6.7,
+"wrong": null
+},
+{
+"seed": 149,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 150,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 151,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 152,
+"timetables": 24,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 153,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 154,
+"timetables": 480,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 155,
+"timetables": 16,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 156,
+"timetables": 34560,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 157,
+"timetables": 72,
+"cost": 10.9,
+"planned": 10.9,
+"wrong": null
+},
+{
+"seed": 158,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 159,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 160,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 161,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 162,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 163,
+"timetables": 4,
+"cost": 10.6,
+"planned": 10.6,
+"wrong": null
+},
+{
+"seed": 164,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 165,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 166,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 167,
+"timetables": 1,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 168,
+"timetables": 8,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 169,
+"timetables": 384,
+"cost": 4.05,
+"planned": 4.05,
+"wrong": null
+},
+{
+"seed": 170,
+"timetables": 48,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 171,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 172,
+"timetables": 22,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 173,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 174,
+"timetables": 16,
+"cost": 10.0,
+"planned": 10.0,
+"wrong": null
+},
+{
+"seed": 175,
+"timetables": 64,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 176,
+"timetables": 2,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 177,
+"timetables": 144,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 178,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 179,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 180,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 181,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 182,
+"timetables": 12,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 183,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 184,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 185,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 186,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 187,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 188,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 189,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 190,
+"timetables": 8,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 191,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 192,
+"timetables": 288,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 193,
+"timetables": 864,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 194,
+"timetables": 8,
+"cost": 2.0,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 195,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 196,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 197,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 198,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 199,
+"timetables": 624,
+"cost": 10.45,
+"planned": 10.45,
+"wrong": null
+},
+{
+"seed": 200,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 201,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 202,
+"timetables": 96,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 203,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 204,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 205,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 206,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 207,
+"timetables": 18,
+"cost": 0.6,
+"planned": 0.6,
+"wrong": null
+},
+{
+"seed": 208,
+"timetables": 12,
+"cost": 1.0,
+"planned": 1.0,
+"wrong": null
+},
+{
+"seed": 209,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 210,
+"timetables": 6,
+"cost": 2.0,
+"planned": 2.0,
+"wrong": null
+},
+{
+"seed": 211,
+"timetables": 9,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 212,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 213,
+"timetables": 15,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 214,
+"timetables": 264,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 215,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 216,
+"timetables": 12,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 217,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 218,
+"timetables": 64,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 219,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 220,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 221,
+"timetables": 320,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 222,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 223,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 224,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 225,
+"timetables": 144,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 226,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 227,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 228,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 229,
+"timetables": 12,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 230,
+"timetables": 2,
+"cost": 2.6,
+"planned": 2.6,
+"wrong": null
+},
+{
+"seed": 231,
+"timetables": 12,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 232,
+"timetables": 6,
+"cost": 1.45,
+"planned": 1.45,
+"wrong": null
+},
+{
+"seed": 233,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 234,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 235,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 236,
+"timetables": 120,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 237,
+"timetables": 30,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 238,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 239,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 240,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 241,
+"timetables": 2,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 242,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 243,
+"timetables": 672,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 244,
+"timetables": 153,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 245,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 246,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 247,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 248,
+"timetables": 4590,
+"cost": 1.35,
+"planned": 1.35,
+"wrong": null
+},
+{
+"seed": 249,
+"timetables": 144,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 250,
+"timetables": 2016,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 251,
+"timetables": 70,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 252,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 253,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 254,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 255,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 256,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 257,
+"timetables": 240,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 258,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 259,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 260,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 261,
+"timetables": 32,
+"cost": 1.05,
+"planned": 1.05,
+"wrong": null
+},
+{
+"seed": 262,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 263,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 264,
+"timetables": 32,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 265,
+"timetables": 252,
+"cost": 1.75,
+"planned": 1.75,
+"wrong": null
+},
+{
+"seed": 266,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 267,
+"timetables": 4,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 268,
+"timetables": 12,
+"cost": 4.1,
+"planned": 4.1,
+"wrong": null
+},
+{
+"seed": 269,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 270,
+"timetables": 1008,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 271,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 272,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 273,
+"timetables": 448,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 274,
+"timetables": 32,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 275,
+"timetables": 16,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 276,
+"timetables": 2,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 277,
+"timetables": 2,
+"cost": 15.15,
+"planned": 15.15,
+"wrong": null
+},
+{
+"seed": 278,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 279,
+"timetables": 20,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 280,
+"timetables": 48,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 281,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 282,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 283,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 284,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 285,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 286,
+"timetables": 48,
+"cost": 5.4,
+"planned": 5.4,
+"wrong": null
+},
+{
+"seed": 287,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 288,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 289,
+"timetables": 16,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 290,
+"timetables": 80,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 291,
+"timetables": 6,
+"cost": 4.15,
+"planned": 4.15,
+"wrong": null
+},
+{
+"seed": 292,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 293,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 294,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 295,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 296,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 297,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 298,
+"timetables": 192,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 299,
+"timetables": 12,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 300,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 301,
+"timetables": 1687,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 302,
+"timetables": 72,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 303,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 304,
+"timetables": 48,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 305,
+"timetables": 60,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 306,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 307,
+"timetables": 24,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 308,
+"timetables": 208,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 309,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 310,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 311,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 312,
+"timetables": 20,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 313,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 314,
+"timetables": 9720,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 315,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 316,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 317,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 318,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 319,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 320,
+"timetables": 6,
+"cost": 2.4,
+"planned": 2.4,
+"wrong": null
+},
+{
+"seed": 321,
+"timetables": 9840,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 322,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 323,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 324,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 325,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 326,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 327,
+"timetables": 12,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 328,
+"timetables": 640,
+"cost": 10.3,
+"planned": 10.3,
+"wrong": null
+},
+{
+"seed": 329,
+"timetables": 72,
+"cost": 6.2,
+"planned": 6.2,
+"wrong": null
+},
+{
+"seed": 330,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 331,
+"timetables": 272,
+"cost": 1.5,
+"planned": 1.5,
+"wrong": null
+},
+{
+"seed": 332,
+"timetables": 2976,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 333,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 334,
+"timetables": 156,
+"cost": 3.05,
+"planned": 3.05,
+"wrong": null
+},
+{
+"seed": 335,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 336,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 337,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 338,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 339,
+"timetables": 180,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 340,
+"timetables": 4,
+"cost": 6.15,
+"planned": 6.15,
+"wrong": null
+},
+{
+"seed": 341,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 342,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 343,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 344,
+"timetables": 2352,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 345,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 346,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 347,
+"timetables": 88,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 348,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 349,
+"timetables": 864,
+"cost": 1.3,
+"planned": 1.3,
+"wrong": null
+},
+{
+"seed": 350,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 351,
+"timetables": 240,
+"cost": 1.3,
+"planned": 3.4,
+"wrong": null
+},
+{
+"seed": 352,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 353,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 354,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 355,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 356,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 357,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 358,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 359,
+"timetables": 2,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 360,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 361,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 362,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 363,
+"timetables": 2,
+"cost": 4.45,
+"planned": 4.45,
+"wrong": null
+},
+{
+"seed": 364,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 365,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 366,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 367,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 368,
+"timetables": 16,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 369,
+"timetables": 160,
+"cost": 1.55,
+"planned": 1.55,
+"wrong": null
+},
+{
+"seed": 370,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 371,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 372,
+"timetables": 4,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 373,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 374,
+"timetables": 96,
+"cost": 2.25,
+"planned": 2.25,
+"wrong": null
+},
+{
+"seed": 375,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 376,
+"timetables": 260,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 377,
+"timetables": 4,
+"cost": 4.25,
+"planned": 4.25,
+"wrong": null
+},
+{
+"seed": 378,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 379,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 380,
+"timetables": 4,
+"cost": 4.3,
+"planned": 4.3,
+"wrong": null
+},
+{
+"seed": 381,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 382,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 383,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 384,
+"timetables": 72,
+"cost": 4.45,
+"planned": 4.45,
+"wrong": null
+},
+{
+"seed": 385,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 386,
+"timetables": 540,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 387,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 388,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 389,
+"timetables": 66,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 390,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 391,
+"timetables": 180,
+"cost": 0.8,
+"planned": 0.8,
+"wrong": null
+},
+{
+"seed": 392,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 393,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 394,
+"timetables": 16,
+"cost": 13.2,
+"planned": 13.2,
+"wrong": null
+},
+{
+"seed": 395,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 396,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 397,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 398,
+"timetables": 48,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 399,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 400,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 401,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 402,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 403,
+"timetables": 120,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 404,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 405,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 406,
+"timetables": 2772,
+"cost": 11.05,
+"planned": 11.05,
+"wrong": null
+},
+{
+"seed": 407,
+"timetables": 36,
+"cost": 2.45,
+"planned": 2.45,
+"wrong": null
+},
+{
+"seed": 408,
+"timetables": 6,
+"cost": 7.2,
+"planned": 7.2,
+"wrong": null
+},
+{
+"seed": 409,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 410,
+"timetables": 240,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 411,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 412,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 413,
+"timetables": 88,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 414,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 415,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 416,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 417,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 418,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 419,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 420,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 421,
+"timetables": 12,
+"cost": 1.2,
+"planned": 1.2,
+"wrong": null
+},
+{
+"seed": 422,
+"timetables": 2400,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 423,
+"timetables": 4,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 424,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 425,
+"timetables": 22,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 426,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 427,
+"timetables": 60,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 428,
+"timetables": 8,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 429,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 430,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 431,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 432,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 433,
+"timetables": 768,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 434,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 435,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 436,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 437,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 438,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 439,
+"timetables": 30,
+"cost": 2.4,
+"planned": 2.4,
+"wrong": null
+},
+{
+"seed": 440,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 441,
+"timetables": 30,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 442,
+"timetables": 180,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 443,
+"timetables": 4,
+"cost": 4.1,
+"planned": 4.1,
+"wrong": null
+},
+{
+"seed": 444,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 445,
+"timetables": 192,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 446,
+"timetables": 12,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 447,
+"timetables": 30,
+"cost": 2.05,
+"planned": 2.05,
+"wrong": null
+},
+{
+"seed": 448,
+"timetables": 16,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 449,
+"timetables": 12,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 450,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 451,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 452,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 453,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 454,
+"timetables": 32,
+"cost": 1.35,
+"planned": 1.35,
+"wrong": null
+},
+{
+"seed": 455,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 456,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 457,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 458,
+"timetables": 4,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 459,
+"timetables": 550,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 460,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 461,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 462,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 463,
+"timetables": 20,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 464,
+"timetables": 16,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 465,
+"timetables": 12,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 466,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 467,
+"timetables": 32,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 468,
+"timetables": 360,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 469,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 470,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 471,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 472,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 473,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 474,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 475,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 476,
+"timetables": 66,
+"cost": 2.05,
+"planned": 2.05,
+"wrong": null
+},
+{
+"seed": 477,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 478,
+"timetables": 16,
+"cost": 0.6,
+"planned": 0.6,
+"wrong": null
+},
+{
+"seed": 479,
+"timetables": 160,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 480,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 481,
+"timetables": 120,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 482,
+"timetables": 640,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 483,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 484,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 485,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 486,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 487,
+"timetables": 48,
+"cost": 7.35,
+"planned": 7.35,
+"wrong": null
+},
+{
+"seed": 488,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 489,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 490,
+"timetables": 204,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 491,
+"timetables": 36,
+"cost": 15.2,
+"planned": 15.2,
+"wrong": null
+},
+{
+"seed": 492,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 493,
+"timetables": 24,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 494,
+"timetables": 8,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 495,
+"timetables": 24,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 496,
+"timetables": 376,
+"cost": 0.85,
+"planned": 0.85,
+"wrong": null
+},
+{
+"seed": 497,
+"timetables": 9,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 498,
+"timetables": 2576,
+"cost": 4.1,
+"planned": 4.1,
+"wrong": null
+},
+{
+"seed": 499,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 500,
+"timetables": 5856,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 501,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 502,
+"timetables": 168,
+"cost": 2.05,
+"planned": 2.05,
+"wrong": null
+},
+{
+"seed": 503,
+"timetables": 80,
+"cost": 1.0,
+"planned": 1.0,
+"wrong": null
+},
+{
+"seed": 504,
+"timetables": 736,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 505,
+"timetables": 56,
+"cost": 2.5,
+"planned": 2.5,
+"wrong": null
+},
+{
+"seed": 506,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 507,
+"timetables": 15,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 508,
+"timetables": 31544,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 509,
+"timetables": 64,
+"cost": 1.2,
+"planned": 1.2,
+"wrong": null
+},
+{
+"seed": 510,
+"timetables": 78,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 511,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 512,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 513,
+"timetables": 3,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 514,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 515,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 516,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 517,
+"timetables": 294,
+"cost": 1.6,
+"planned": 1.6,
+"wrong": null
+},
+{
+"seed": 518,
+"timetables": 16,
+"cost": 5.45,
+"planned": 5.45,
+"wrong": null
+},
+{
+"seed": 519,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 520,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 521,
+"timetables": 4,
+"cost": 2.05,
+"planned": 2.05,
+"wrong": null
+},
+{
+"seed": 522,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 523,
+"timetables": 96,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 524,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 525,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 526,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 527,
+"timetables": 7680,
+"cost": 2.65,
+"planned": 2.65,
+"wrong": null
+},
+{
+"seed": 528,
+"timetables": 12,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 529,
+"timetables": 48,
+"cost": 0.6,
+"planned": 0.6,
+"wrong": null
+},
+{
+"seed": 530,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 531,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 532,
+"timetables": 8,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 533,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 534,
+"timetables": 30,
+"cost": 1.2,
+"planned": 1.2,
+"wrong": null
+},
+{
+"seed": 535,
+"timetables": 15,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 536,
+"timetables": 8,
+"cost": 2.0,
+"planned": 2.0,
+"wrong": null
+},
+{
+"seed": 537,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 538,
+"timetables": 6,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 539,
+"timetables": 4,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 540,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 541,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 542,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 543,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 544,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 545,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 546,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 547,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 548,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 549,
+"timetables": 240,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 550,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 551,
+"timetables": 16,
+"cost": 1.8,
+"planned": 1.8,
+"wrong": null
+},
+{
+"seed": 552,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 553,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 554,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 555,
+"timetables": 40,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 556,
+"timetables": 60,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 557,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 558,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 559,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 560,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 561,
+"timetables": 192,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 562,
+"timetables": 1,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 563,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 564,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 565,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 566,
+"timetables": 132,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 567,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 568,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 569,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 570,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 571,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 572,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 573,
+"timetables": 156,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 574,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 575,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 576,
+"timetables": 2168,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 577,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 578,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 579,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 580,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 581,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 582,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 583,
+"timetables": 4,
+"cost": 10.0,
+"planned": 10.0,
+"wrong": null
+},
+{
+"seed": 584,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 585,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 586,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 587,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 588,
+"timetables": 552,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 589,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 590,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 591,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 592,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 593,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 594,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 595,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 596,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 597,
+"timetables": 1,
+"cost": 2.75,
+"planned": 2.75,
+"wrong": null
+},
+{
+"seed": 598,
+"timetables": 144,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 599,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 600,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 601,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 602,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 603,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 604,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 605,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 606,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 607,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 608,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 609,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 610,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 611,
+"timetables": 2,
+"cost": 2.6,
+"planned": 2.6,
+"wrong": null
+},
+{
+"seed": 612,
+"timetables": 12,
+"cost": 5.2,
+"planned": 5.2,
+"wrong": null
+},
+{
+"seed": 613,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 614,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 615,
+"timetables": 66,
+"cost": 10.8,
+"planned": 10.8,
+"wrong": null
+},
+{
+"seed": 616,
+"timetables": 24,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 617,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 618,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 619,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 620,
+"timetables": 6,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 621,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 622,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 623,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 624,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 625,
+"timetables": 576,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 626,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 627,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 628,
+"timetables": 288,
+"cost": 8.1,
+"planned": 8.1,
+"wrong": null
+},
+{
+"seed": 629,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 630,
+"timetables": 1536,
+"cost": 1.3,
+"planned": 1.3,
+"wrong": null
+},
+{
+"seed": 631,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 632,
+"timetables": 84,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 633,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 634,
+"timetables": 128,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 635,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 636,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 637,
+"timetables": 40,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 638,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 639,
+"timetables": 768,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 640,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 641,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 642,
+"timetables": 36,
+"cost": 0.6,
+"planned": 0.6,
+"wrong": null
+},
+{
+"seed": 643,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 644,
+"timetables": 36,
+"cost": 0.85,
+"planned": 0.85,
+"wrong": null
+},
+{
+"seed": 645,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 646,
+"timetables": 16,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 647,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 648,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 649,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 650,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 651,
+"timetables": 8,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 652,
+"timetables": 9,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 653,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 654,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 655,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 656,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 657,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 658,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 659,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 660,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 661,
+"timetables": 120,
+"cost": 10.3,
+"planned": 10.3,
+"wrong": null
+},
+{
+"seed": 662,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 663,
+"timetables": 2,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 664,
+"timetables": 60,
+"cost": 10.05,
+"planned": 10.05,
+"wrong": null
+},
+{
+"seed": 665,
+"timetables": 8,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 666,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 667,
+"timetables": 144,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 668,
+"timetables": 64,
+"cost": 11.35,
+"planned": 11.35,
+"wrong": null
+},
+{
+"seed": 669,
+"timetables": 120,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 670,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 671,
+"timetables": 384,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 672,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 673,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 674,
+"timetables": 3,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 675,
+"timetables": 256,
+"cost": 7.35,
+"planned": 7.35,
+"wrong": null
+},
+{
+"seed": 676,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 677,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 678,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 679,
+"timetables": 120,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 680,
+"timetables": 120,
+"cost": 2.65,
+"planned": 2.65,
+"wrong": null
+},
+{
+"seed": 681,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 682,
+"timetables": 180,
+"cost": 1.6,
+"planned": 1.6,
+"wrong": null
+},
+{
+"seed": 683,
+"timetables": 24,
+"cost": 16.9,
+"planned": 16.9,
+"wrong": null
+},
+{
+"seed": 684,
+"timetables": 3510,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 685,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 686,
+"timetables": 2,
+"cost": 10.7,
+"planned": 10.7,
+"wrong": null
+},
+{
+"seed": 687,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 688,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 689,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 690,
+"timetables": 160,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 691,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 692,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 693,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 694,
+"timetables": 26,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 695,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 696,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 697,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 698,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 699,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 700,
+"timetables": 224,
+"cost": 1.6,
+"planned": 1.6,
+"wrong": null
+},
+{
+"seed": 701,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 702,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 703,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 704,
+"timetables": 64,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 705,
+"timetables": 2,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 706,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 707,
+"timetables": 8,
+"cost": 2.2,
+"planned": 2.2,
+"wrong": null
+},
+{
+"seed": 708,
+"timetables": 2,
+"cost": 2.5,
+"planned": 2.5,
+"wrong": null
+},
+{
+"seed": 709,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 710,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 711,
+"timetables": 324,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 712,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 713,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 714,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 715,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 716,
+"timetables": 72,
+"cost": 1.05,
+"planned": 1.05,
+"wrong": null
+},
+{
+"seed": 717,
+"timetables": 8,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 718,
+"timetables": 48,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 719,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 720,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 721,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 722,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 723,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 724,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 725,
+"timetables": 5,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 726,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 727,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 728,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 729,
+"timetables": 56,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 730,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 731,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 732,
+"timetables": 6,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 733,
+"timetables": 192,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 734,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 735,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 736,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 737,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 738,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 739,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 740,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 741,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 742,
+"timetables": 180,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 743,
+"timetables": 8,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 744,
+"timetables": 36,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 745,
+"timetables": 80,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 746,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 747,
+"timetables": 2,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 748,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 749,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 750,
+"timetables": 1792,
+"cost": 10.0,
+"planned": 10.2,
+"wrong": null
+},
+{
+"seed": 751,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 752,
+"timetables": 2,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 753,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 754,
+"timetables": 1664,
+"cost": 11.35,
+"planned": 11.35,
+"wrong": null
+},
+{
+"seed": 755,
+"timetables": 6,
+"cost": 1.0,
+"planned": 1.0,
+"wrong": null
+},
+{
+"seed": 756,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 757,
+"timetables": 660,
+"cost": 0.05,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 758,
+"timetables": 4,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 759,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 760,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 761,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 762,
+"timetables": 16,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 763,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 764,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 765,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 766,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 767,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 768,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 769,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 770,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 771,
+"timetables": 216,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 772,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 773,
+"timetables": 608,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 774,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 775,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 776,
+"timetables": 96,
+"cost": 10.1,
+"planned": 10.1,
+"wrong": null
+},
+{
+"seed": 777,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 778,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 779,
+"timetables": 328,
+"cost": 1.8,
+"planned": 1.8,
+"wrong": null
+},
+{
+"seed": 780,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 781,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 782,
+"timetables": 4,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 783,
+"timetables": 16,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 784,
+"timetables": 288,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 785,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 786,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 787,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 788,
+"timetables": 150,
+"cost": 2.7,
+"planned": 2.7,
+"wrong": null
+},
+{
+"seed": 789,
+"timetables": 48,
+"cost": 4.15,
+"planned": 4.15,
+"wrong": null
+},
+{
+"seed": 790,
+"timetables": 120,
+"cost": 0.05,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 791,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 792,
+"timetables": 2,
+"cost": 6.55,
+"planned": 6.55,
+"wrong": null
+},
+{
+"seed": 793,
+"timetables": 12,
+"cost": 15.0,
+"planned": 15.0,
+"wrong": null
+},
+{
+"seed": 794,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 795,
+"timetables": 36,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 796,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 797,
+"timetables": 64,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 798,
+"timetables": 1584,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 799,
+"timetables": 64,
+"cost": 2.35,
+"planned": 2.35,
+"wrong": null
+},
+{
+"seed": 800,
+"timetables": 24,
+"cost": 2.5,
+"planned": 2.5,
+"wrong": null
+},
+{
+"seed": 801,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 802,
+"timetables": 4,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 803,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 804,
+"timetables": 21,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 805,
+"timetables": 96,
+"cost": 0.05,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 806,
+"timetables": 52,
+"cost": 4.05,
+"planned": 4.05,
+"wrong": null
+},
+{
+"seed": 807,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 808,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 809,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 810,
+"timetables": 144,
+"cost": 1.4,
+"planned": 1.4,
+"wrong": null
+},
+{
+"seed": 811,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 812,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 813,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 814,
+"timetables": 4,
+"cost": 1.15,
+"planned": 1.15,
+"wrong": null
+},
+{
+"seed": 815,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 816,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 817,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 818,
+"timetables": 1760,
+"cost": 1.85,
+"planned": 1.85,
+"wrong": null
+},
+{
+"seed": 819,
+"timetables": 2512,
+"cost": 0.15,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 820,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 821,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 822,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 823,
+"timetables": 384,
+"cost": 0.0,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 824,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 825,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 826,
+"timetables": 18,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 827,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 828,
+"timetables": 36,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 829,
+"timetables": 192,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 830,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 831,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 832,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 833,
+"timetables": 8,
+"cost": 4.2,
+"planned": 4.2,
+"wrong": null
+},
+{
+"seed": 834,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 835,
+"timetables": 528,
+"cost": 10.15,
+"planned": 10.15,
+"wrong": null
+},
+{
+"seed": 836,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 837,
+"timetables": 72,
+"cost": 5.15,
+"planned": 5.15,
+"wrong": null
+},
+{
+"seed": 838,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 839,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 840,
+"timetables": 720,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 841,
+"timetables": 36,
+"cost": 4.3,
+"planned": 4.3,
+"wrong": null
+},
+{
+"seed": 842,
+"timetables": 24,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 843,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 844,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 845,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 846,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 847,
+"timetables": 15120,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 848,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 849,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 850,
+"timetables": 168,
+"cost": 1.05,
+"planned": 1.05,
+"wrong": null
+},
+{
+"seed": 851,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 852,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 853,
+"timetables": 30,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 854,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 855,
+"timetables": 664,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 856,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 857,
+"timetables": 405,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 858,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 859,
+"timetables": 3,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 860,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 861,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 862,
+"timetables": 16,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 863,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 864,
+"timetables": 720,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 865,
+"timetables": 30,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 866,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 867,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 868,
+"timetables": 144,
+"cost": 2.95,
+"planned": 2.95,
+"wrong": null
+},
+{
+"seed": 869,
+"timetables": 144,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 870,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 871,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 872,
+"timetables": 300,
+"cost": 5.15,
+"planned": 5.15,
+"wrong": null
+},
+{
+"seed": 873,
+"timetables": 72,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 874,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 875,
+"timetables": 8,
+"cost": 2.35,
+"planned": 2.35,
+"wrong": null
+},
+{
+"seed": 876,
+"timetables": 8,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 877,
+"timetables": 20,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 878,
+"timetables": 12,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 879,
+"timetables": 12,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 880,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 881,
+"timetables": 4,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 882,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 883,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 884,
+"timetables": 10,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 885,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 886,
+"timetables": 656,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 887,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 888,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 889,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 890,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 891,
+"timetables": 48,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 892,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 893,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 894,
+"timetables": 4032,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 895,
+"timetables": 6,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 896,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 897,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 898,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 899,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 900,
+"timetables": 32,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 901,
+"timetables": 30,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 902,
+"timetables": 12,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 903,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 904,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 905,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 906,
+"timetables": 16,
+"cost": 7.15,
+"planned": 7.15,
+"wrong": null
+},
+{
+"seed": 907,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 908,
+"timetables": 60,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 909,
+"timetables": 480,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 910,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 911,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 912,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 913,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 914,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 915,
+"timetables": 1,
+"cost": 1.2,
+"planned": 1.2,
+"wrong": null
+},
+{
+"seed": 916,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 917,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 918,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 919,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 920,
+"timetables": 6,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 921,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 922,
+"timetables": 96,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 923,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 924,
+"timetables": 3,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 925,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 926,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 927,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 928,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 929,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 930,
+"timetables": 6,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 931,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 932,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 933,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 934,
+"timetables": 132,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 935,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 936,
+"timetables": 1520,
+"cost": 7.2,
+"planned": 7.2,
+"wrong": null
+},
+{
+"seed": 937,
+"timetables": 2,
+"cost": 4.1,
+"planned": 4.1,
+"wrong": null
+},
+{
+"seed": 938,
+"timetables": 153,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 939,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 940,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 941,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 942,
+"timetables": 24,
+"cost": 4.2,
+"planned": 4.2,
+"wrong": null
+},
+{
+"seed": 943,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 944,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 945,
+"timetables": 120,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 946,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 947,
+"timetables": 48,
+"cost": 3.85,
+"planned": 3.85,
+"wrong": null
+},
+{
+"seed": 948,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 949,
+"timetables": 64,
+"cost": 2.95,
+"planned": 2.95,
+"wrong": null
+},
+{
+"seed": 950,
+"timetables": 12,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 951,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 952,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 953,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 954,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 955,
+"timetables": 120,
+"cost": 0.95,
+"planned": 0.95,
+"wrong": null
+},
+{
+"seed": 956,
+"timetables": 52,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 957,
+"timetables": 7,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 958,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 959,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 960,
+"timetables": 1080,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 961,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 962,
+"timetables": 24,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 963,
+"timetables": 64,
+"cost": 0.6,
+"planned": 0.6,
+"wrong": null
+},
+{
+"seed": 964,
+"timetables": 12,
+"cost": 15.1,
+"planned": 15.1,
+"wrong": null
+},
+{
+"seed": 965,
+"timetables": 48,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 966,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 967,
+"timetables": 12,
+"cost": 2.05,
+"planned": 2.05,
+"wrong": null
+},
+{
+"seed": 968,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 969,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 970,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 971,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 972,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 973,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 974,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 975,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 976,
+"timetables": 102,
+"cost": 2.6,
+"planned": 2.6,
+"wrong": null
+},
+{
+"seed": 977,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 978,
+"timetables": 2,
+"cost": 2.45,
+"planned": 2.45,
+"wrong": null
+},
+{
+"seed": 979,
+"timetables": 60,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 980,
+"timetables": 40,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 981,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 982,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 983,
+"timetables": 116,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 984,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 985,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 986,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 987,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 988,
+"timetables": 16,
+"cost": 8.3,
+"planned": 8.3,
+"wrong": null
+},
+{
+"seed": 989,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 990,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 991,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 992,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 993,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 994,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 995,
+"timetables": 4,
+"cost": 4.15,
+"planned": 4.15,
+"wrong": null
+},
+{
+"seed": 996,
+"timetables": 600,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 997,
+"timetables": 32,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 998,
+"timetables": 1408,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 999,
+"timetables": 24,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 1000,
+"timetables": 16,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 1001,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1002,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1003,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1004,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1005,
+"timetables": 2088,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 1006,
+"timetables": 12,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1007,
+"timetables": 8,
+"cost": 4.3,
+"planned": 4.3,
+"wrong": null
+},
+{
+"seed": 1008,
+"timetables": 48,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1009,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1010,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1011,
+"timetables": 336,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1012,
+"timetables": 48,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1013,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1014,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1015,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1016,
+"timetables": 332,
+"cost": 10.25,
+"planned": 10.35,
+"wrong": null
+},
+{
+"seed": 1017,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1018,
+"timetables": 422,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 1019,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1020,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1021,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1022,
+"timetables": 48,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1023,
+"timetables": 100,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1024,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1025,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1026,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1027,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1028,
+"timetables": 32,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1029,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1030,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1031,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1032,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1033,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1034,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1035,
+"timetables": 1728,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 1036,
+"timetables": 12,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 1037,
+"timetables": 12,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 1038,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1039,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1040,
+"timetables": 864,
+"cost": 2.55,
+"planned": 2.55,
+"wrong": null
+},
+{
+"seed": 1041,
+"timetables": 288,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 1042,
+"timetables": 12,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1043,
+"timetables": 32,
+"cost": 3.0,
+"planned": 3.0,
+"wrong": null
+},
+{
+"seed": 1044,
+"timetables": 48,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 1045,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1046,
+"timetables": 62,
+"cost": 5.2,
+"planned": 5.2,
+"wrong": null
+},
+{
+"seed": 1047,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1048,
+"timetables": 208,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1049,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1050,
+"timetables": 3200,
+"cost": 2.95,
+"planned": 2.95,
+"wrong": null
+},
+{
+"seed": 1051,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1052,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1053,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1054,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1055,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1056,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1057,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1058,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1059,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1060,
+"timetables": 21,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1061,
+"timetables": 4,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1062,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1063,
+"timetables": 2,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1064,
+"timetables": 4,
+"cost": 2.4,
+"planned": 2.4,
+"wrong": null
+},
+{
+"seed": 1065,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1066,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1067,
+"timetables": 36,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1068,
+"timetables": 108,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1069,
+"timetables": 36,
+"cost": 12.55,
+"planned": 12.55,
+"wrong": null
+},
+{
+"seed": 1070,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1071,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1072,
+"timetables": 4896,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1073,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1074,
+"timetables": 528,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1075,
+"timetables": 6,
+"cost": 3.05,
+"planned": 3.05,
+"wrong": null
+},
+{
+"seed": 1076,
+"timetables": 16,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1077,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1078,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1079,
+"timetables": 28,
+"cost": 4.55,
+"planned": 4.55,
+"wrong": null
+},
+{
+"seed": 1080,
+"timetables": 1160,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 1081,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1082,
+"timetables": 4,
+"cost": 6.85,
+"planned": 6.85,
+"wrong": null
+},
+{
+"seed": 1083,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1084,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1085,
+"timetables": 24,
+"cost": 1.05,
+"planned": 1.05,
+"wrong": null
+},
+{
+"seed": 1086,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1087,
+"timetables": 16,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 1088,
+"timetables": 1040,
+"cost": 0.85,
+"planned": 0.85,
+"wrong": null
+},
+{
+"seed": 1089,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1090,
+"timetables": 1080,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1091,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1092,
+"timetables": 55,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1093,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1094,
+"timetables": 764,
+"cost": 10.7,
+"planned": 10.7,
+"wrong": null
+},
+{
+"seed": 1095,
+"timetables": 12,
+"cost": 0.8,
+"planned": 0.8,
+"wrong": null
+},
+{
+"seed": 1096,
+"timetables": 1,
+"cost": 13.3,
+"planned": 13.3,
+"wrong": null
+},
+{
+"seed": 1097,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1098,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1099,
+"timetables": 180,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1100,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1101,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1102,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1103,
+"timetables": 256,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1104,
+"timetables": 48,
+"cost": 2.05,
+"planned": 2.05,
+"wrong": null
+},
+{
+"seed": 1105,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1106,
+"timetables": 32,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1107,
+"timetables": 856,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1108,
+"timetables": 48,
+"cost": 10.05,
+"planned": 10.05,
+"wrong": null
+},
+{
+"seed": 1109,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1110,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1111,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1112,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1113,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1114,
+"timetables": 60,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 1115,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1116,
+"timetables": 924,
+"cost": 2.35,
+"planned": 2.35,
+"wrong": null
+},
+{
+"seed": 1117,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1118,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1119,
+"timetables": 2,
+"cost": 4.4,
+"planned": 4.4,
+"wrong": null
+},
+{
+"seed": 1120,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1121,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1122,
+"timetables": 4,
+"cost": 4.55,
+"planned": 4.55,
+"wrong": null
+},
+{
+"seed": 1123,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1124,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1125,
+"timetables": 32,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1126,
+"timetables": 8,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1127,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1128,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1129,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1130,
+"timetables": 36,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1131,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1132,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1133,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1134,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1135,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1136,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1137,
+"timetables": 8,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1138,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1139,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1140,
+"timetables": 8,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1141,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1142,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1143,
+"timetables": 16,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1144,
+"timetables": 62,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 1145,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1146,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1147,
+"timetables": 48,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 1148,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1149,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1150,
+"timetables": 230,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1151,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1152,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1153,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1154,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1155,
+"timetables": 16,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 1156,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1157,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1158,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1159,
+"timetables": 30,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1160,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1161,
+"timetables": 4,
+"cost": 5.4,
+"planned": 5.4,
+"wrong": null
+},
+{
+"seed": 1162,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1163,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1164,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1165,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1166,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1167,
+"timetables": 242,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1168,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1169,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1170,
+"timetables": 12,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1171,
+"timetables": 168,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1172,
+"timetables": 30,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1173,
+"timetables": 6,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1174,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1175,
+"timetables": 192,
+"cost": 2.45,
+"planned": 2.45,
+"wrong": null
+},
+{
+"seed": 1176,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1177,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1178,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1179,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1180,
+"timetables": 55,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1181,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1182,
+"timetables": 8,
+"cost": 4.5,
+"planned": 4.5,
+"wrong": null
+},
+{
+"seed": 1183,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1184,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1185,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1186,
+"timetables": 344,
+"cost": 2.75,
+"planned": 2.75,
+"wrong": null
+},
+{
+"seed": 1187,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1188,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1189,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1190,
+"timetables": 120,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 1191,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1192,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1193,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1194,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1195,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1196,
+"timetables": 27,
+"cost": 2.6,
+"planned": 2.6,
+"wrong": null
+},
+{
+"seed": 1197,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1198,
+"timetables": 2016,
+"cost": 10.6,
+"planned": 10.6,
+"wrong": null
+},
+{
+"seed": 1199,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1200,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1201,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1202,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1203,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1204,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1205,
+"timetables": 3024,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1206,
+"timetables": 600,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1207,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1208,
+"timetables": 1,
+"cost": 2.2,
+"planned": 2.2,
+"wrong": null
+},
+{
+"seed": 1209,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1210,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1211,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1212,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1213,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1214,
+"timetables": 4,
+"cost": 0.7,
+"planned": 0.7,
+"wrong": null
+},
+{
+"seed": 1215,
+"timetables": 15888,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1216,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1217,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1218,
+"timetables": 4,
+"cost": 2.0,
+"planned": 2.0,
+"wrong": null
+},
+{
+"seed": 1219,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1220,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1221,
+"timetables": 8,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1222,
+"timetables": 900,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1223,
+"timetables": 64,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1224,
+"timetables": 2,
+"cost": 1.15,
+"planned": 1.15,
+"wrong": null
+},
+{
+"seed": 1225,
+"timetables": 66,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1226,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1227,
+"timetables": 16,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1228,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1229,
+"timetables": 120,
+"cost": 10.65,
+"planned": 10.65,
+"wrong": null
+},
+{
+"seed": 1230,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1231,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1232,
+"timetables": 24,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1233,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1234,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1235,
+"timetables": 36,
+"cost": 1.4,
+"planned": 1.4,
+"wrong": null
+},
+{
+"seed": 1236,
+"timetables": 4416,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1237,
+"timetables": 304,
+"cost": 4.25,
+"planned": 4.25,
+"wrong": null
+},
+{
+"seed": 1238,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1239,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1240,
+"timetables": 20,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1241,
+"timetables": 30,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1242,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1243,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1244,
+"timetables": 32,
+"cost": 2.5,
+"planned": 2.5,
+"wrong": null
+},
+{
+"seed": 1245,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1246,
+"timetables": 12,
+"cost": 4.35,
+"planned": 4.35,
+"wrong": null
+},
+{
+"seed": 1247,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1248,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1249,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1250,
+"timetables": 40,
+"cost": 1.3,
+"planned": 1.3,
+"wrong": null
+},
+{
+"seed": 1251,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1252,
+"timetables": 208,
+"cost": 0.85,
+"planned": 0.85,
+"wrong": null
+},
+{
+"seed": 1253,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1254,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1255,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1256,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1257,
+"timetables": 72,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1258,
+"timetables": 56,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1259,
+"timetables": 24,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 1260,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1261,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1262,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1263,
+"timetables": 216,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1264,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1265,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1266,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1267,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1268,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1269,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1270,
+"timetables": 12,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1271,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1272,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1273,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1274,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1275,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1276,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1277,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1278,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1279,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1280,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1281,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1282,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1283,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1284,
+"timetables": 8400,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1285,
+"timetables": 960,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 1286,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1287,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1288,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1289,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1290,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1291,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1292,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1293,
+"timetables": 8,
+"cost": 4.25,
+"planned": 4.25,
+"wrong": null
+},
+{
+"seed": 1294,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1295,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1296,
+"timetables": 60,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1297,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1298,
+"timetables": 12,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 1299,
+"timetables": 270,
+"cost": 1.2,
+"planned": 1.2,
+"wrong": null
+},
+{
+"seed": 1300,
+"timetables": 18,
+"cost": 7.1,
+"planned": 7.1,
+"wrong": null
+},
+{
+"seed": 1301,
+"timetables": 61440,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1302,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1303,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1304,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1305,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1306,
+"timetables": 8,
+"cost": 18.45,
+"planned": 18.45,
+"wrong": null
+},
+{
+"seed": 1307,
+"timetables": 30,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1308,
+"timetables": 72,
+"cost": 1.7,
+"planned": 1.7,
+"wrong": null
+},
+{
+"seed": 1309,
+"timetables": 289,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1310,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1311,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1312,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1313,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1314,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1315,
+"timetables": 48,
+"cost": 2.95,
+"planned": 2.95,
+"wrong": null
+},
+{
+"seed": 1316,
+"timetables": 76,
+"cost": 0.9,
+"planned": 0.9,
+"wrong": null
+},
+{
+"seed": 1317,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1318,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1319,
+"timetables": 80,
+"cost": 10.05,
+"planned": 10.05,
+"wrong": null
+},
+{
+"seed": 1320,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1321,
+"timetables": 30,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1322,
+"timetables": 30,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1323,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1324,
+"timetables": 3600,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1325,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1326,
+"timetables": 12,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1327,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1328,
+"timetables": 120,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1329,
+"timetables": 270,
+"cost": 11.05,
+"planned": 11.05,
+"wrong": null
+},
+{
+"seed": 1330,
+"timetables": 14,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 1331,
+"timetables": 66,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1332,
+"timetables": 36,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 1333,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1334,
+"timetables": 10,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1335,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1336,
+"timetables": 2,
+"cost": 2.3,
+"planned": 2.3,
+"wrong": null
+},
+{
+"seed": 1337,
+"timetables": 12,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1338,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1339,
+"timetables": 4,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 1340,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1341,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1342,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1343,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1344,
+"timetables": 255,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 1345,
+"timetables": 144,
+"cost": 3.1,
+"planned": 3.1,
+"wrong": null
+},
+{
+"seed": 1346,
+"timetables": 48,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1347,
+"timetables": 496,
+"cost": 3.85,
+"planned": 3.85,
+"wrong": null
+},
+{
+"seed": 1348,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1349,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1350,
+"timetables": 1376,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1351,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1352,
+"timetables": 440,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1353,
+"timetables": 8,
+"cost": 13.35,
+"planned": 13.35,
+"wrong": null
+},
+{
+"seed": 1354,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1355,
+"timetables": 4,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 1356,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1357,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1358,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1359,
+"timetables": 88,
+"cost": 0.5,
+"planned": 0.5,
+"wrong": null
+},
+{
+"seed": 1360,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1361,
+"timetables": 4,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1362,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1363,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1364,
+"timetables": 24,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1365,
+"timetables": 20,
+"cost": 10.2,
+"planned": 10.2,
+"wrong": null
+},
+{
+"seed": 1366,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1367,
+"timetables": 3,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 1368,
+"timetables": 144,
+"cost": 0.25,
+"planned": 0.25,
+"wrong": null
+},
+{
+"seed": 1369,
+"timetables": 20,
+"cost": 9.45,
+"planned": 9.45,
+"wrong": null
+},
+{
+"seed": 1370,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1371,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1372,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1373,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1374,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1375,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1376,
+"timetables": 72,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 1377,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1378,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1379,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1380,
+"timetables": 30,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1381,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1382,
+"timetables": 270,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 1383,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1384,
+"timetables": 8,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 1385,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1386,
+"timetables": 32,
+"cost": 0.45,
+"planned": 0.45,
+"wrong": null
+},
+{
+"seed": 1387,
+"timetables": 2,
+"cost": 4.7,
+"planned": 4.7,
+"wrong": null
+},
+{
+"seed": 1388,
+"timetables": 6,
+"cost": 2.5,
+"planned": 2.5,
+"wrong": null
+},
+{
+"seed": 1389,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1390,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1391,
+"timetables": 24,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1392,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1393,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1394,
+"timetables": 48,
+"cost": 2.0,
+"planned": 2.0,
+"wrong": null
+},
+{
+"seed": 1395,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1396,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1397,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1398,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1399,
+"timetables": 24,
+"cost": 7.95,
+"planned": 7.95,
+"wrong": null
+},
+{
+"seed": 1400,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1401,
+"timetables": 24,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1402,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1403,
+"timetables": 3072,
+"cost": 0.75,
+"planned": 0.75,
+"wrong": null
+},
+{
+"seed": 1404,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1405,
+"timetables": 6,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1406,
+"timetables": 900,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1407,
+"timetables": 16,
+"cost": 0.35,
+"planned": 0.35,
+"wrong": null
+},
+{
+"seed": 1408,
+"timetables": 12,
+"cost": 5.1,
+"planned": 5.1,
+"wrong": null
+},
+{
+"seed": 1409,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1410,
+"timetables": 6,
+"cost": 1.5,
+"planned": 1.5,
+"wrong": null
+},
+{
+"seed": 1411,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1412,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1413,
+"timetables": 288,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1414,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1415,
+"timetables": 360,
+"cost": 2.25,
+"planned": 2.25,
+"wrong": null
+},
+{
+"seed": 1416,
+"timetables": 1,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1417,
+"timetables": 2,
+"cost": 4.45,
+"planned": 4.45,
+"wrong": null
+},
+{
+"seed": 1418,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1419,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1420,
+"timetables": 240,
+"cost": 4.15,
+"planned": 4.15,
+"wrong": null
+},
+{
+"seed": 1421,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1422,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1423,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1424,
+"timetables": 60,
+"cost": 0.2,
+"planned": 0.2,
+"wrong": null
+},
+{
+"seed": 1425,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1426,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1427,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1428,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1429,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1430,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1431,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1432,
+"timetables": 48,
+"cost": 4.1,
+"planned": 4.1,
+"wrong": null
+},
+{
+"seed": 1433,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1434,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1435,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1436,
+"timetables": 12,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1437,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1438,
+"timetables": 306,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1439,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1440,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1441,
+"timetables": 720,
+"cost": 0.65,
+"planned": 0.65,
+"wrong": null
+},
+{
+"seed": 1442,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1443,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1444,
+"timetables": 52,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1445,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1446,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1447,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1448,
+"timetables": 24,
+"cost": 0.6,
+"planned": 0.6,
+"wrong": null
+},
+{
+"seed": 1449,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1450,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1451,
+"timetables": 352,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1452,
+"timetables": 4,
+"cost": 2.1,
+"planned": 2.1,
+"wrong": null
+},
+{
+"seed": 1453,
+"timetables": 132,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1454,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1455,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1456,
+"timetables": 12,
+"cost": 0.0,
+"planned": 0.0,
+"wrong": null
+},
+{
+"seed": 1457,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1458,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1459,
+"timetables": 20,
+"cost": 0.4,
+"planned": 0.4,
+"wrong": null
+},
+{
+"seed": 1460,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1461,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1462,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1463,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1464,
+"timetables": 192,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1465,
+"timetables": 32,
+"cost": 0.55,
+"planned": 0.55,
+"wrong": null
+},
+{
+"seed": 1466,
+"timetables": 8,
+"cost": 2.55,
+"planned": 2.55,
+"wrong": null
+},
+{
+"seed": 1467,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1468,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1469,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1470,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1471,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1472,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1473,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1474,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1475,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1476,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1477,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1478,
+"timetables": 768,
+"cost": 2.55,
+"planned": 2.55,
+"wrong": null
+},
+{
+"seed": 1479,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1480,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1481,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1482,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1483,
+"timetables": 24,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1484,
+"timetables": 64,
+"cost": 4.9,
+"planned": 4.9,
+"wrong": null
+},
+{
+"seed": 1485,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1486,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1487,
+"timetables": 48,
+"cost": 0.05,
+"planned": 0.05,
+"wrong": null
+},
+{
+"seed": 1488,
+"timetables": 192,
+"cost": 0.3,
+"planned": 0.3,
+"wrong": null
+},
+{
+"seed": 1489,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1490,
+"timetables": 16,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 1491,
+"timetables": 4,
+"cost": 12.35,
+"planned": 12.35,
+"wrong": null
+},
+{
+"seed": 1492,
+"timetables": 1584,
+"cost": 0.15,
+"planned": 0.15,
+"wrong": null
+},
+{
+"seed": 1493,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1494,
+"timetables": 2,
+"cost": 2.15,
+"planned": 2.15,
+"wrong": null
+},
+{
+"seed": 1495,
+"timetables": 72,
+"cost": 1.3,
+"planned": 1.3,
+"wrong": null
+},
+{
+"seed": 1496,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1497,
+"timetables": 0,
+"cost": null,
+"planned": null,
+"wrong": null
+},
+{
+"seed": 1498,
+"timetables": 30,
+"cost": 0.1,
+"planned": 0.1,
+"wrong": null
+},
+{
+"seed": 1499,
+"timetables": 2160,
+"cost": 0.95,
+"planned": 0.95,
+"wrong": null
+}
+]
+}

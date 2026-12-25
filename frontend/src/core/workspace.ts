@@ -7,6 +7,7 @@ import { english, getLang, t, type MessageKey } from '../i18n.ts';
 
 // A field's name inside a sentence ("Choose an existing department."), lowercased the language's way.
 const lowerLabel = (label: MessageKey): string => t(label).toLocaleLowerCase(getLang());
+import { blockMinutes, breakMinutes, dayInWeek } from './university.ts';
 import { expose } from './expose.ts';
 import { later } from './late.ts';
 
@@ -244,7 +245,7 @@ function validateRecordFields(record: FormRecord, key: RecordKey, index?: number
 // Imported meetings carry a block count that the solver trusts; recount it after a time edit.
 function freshBlocks(meeting: FormRecord, previous: number | undefined){
   if(!isScheduled(meeting))return previous;
-  return teachingBlockCount(meeting.start,meeting.end)||(previous===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230?4:previous);
+  return teachingBlockCount(meeting.start,meeting.end)||previous;
 }
 // Reads the dialog's fields (readFormFields, app.ts), then the parts the record dialog draws itself.
 function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
@@ -277,8 +278,10 @@ function readForm(form: HTMLFormElement, key: RecordKey): FormRecord {
 function allSessions({includeDisabled=false}={}): Session[] {
   return data.courses.flatMap((course,courseIndex)=>{
     if(!includeDisabled&&!courseIsEnabled(course))return [];
+    const dates=course as { fromDate?: string; toDate?: string };
     const expand=(records: (Section | Lab)[],kind: Session['kind'])=>records.flatMap((record,sessionIndex)=>{
-      const session={...record,kind,course:course.code,courseIndex,sessionIndex} as Session;
+      // The teaching dates of the class, else those of its course.
+      const session={...record,fromDate:record.fromDate||dates.fromDate||'',toDate:record.toDate||dates.toDate||'',kind,course:course.code,courseIndex,sessionIndex} as Session;
       return [session,...(record.additionalMeetings||[]).map((meeting,index)=>
         ({...session,...meeting,fixedTime:meeting.fixedTime===true,meetingIndex:index+1}) as Session)];
     });
@@ -296,27 +299,54 @@ function sessionRecord(workspace: Workspace, session: Pick<Session, 'kind' | 'co
 function sessionLabel(session: Pick<Session, 'name' | 'meetingIndex'>){return session.meetingIndex?`${session.name} · Meeting ${session.meetingIndex+1}`:session.name;}
 
 function teachingBlockCount(start: string | undefined, end: string | undefined): number {
+  if(!usesFortyBlocks())return configuredRun(start,end);
   if(!/^(?:[01]\d|2[0-3]):40$/.test(start||'')||!/^(?:[01]\d|2[0-3]):30$/.test(end||''))return 0;
-  const elapsed=minutes(end!)-minutes(start!);
-  return [50,110,170].includes(elapsed)?(elapsed+10)/60:0;
+  return Math.max(0,(minutes(end!)-minutes(start!)+10)/60);
 }
-function usesSabanciBlocks(){return data.timeStructure.some(slot=>teachingBlockCount(slot.start,slot.end)===1);}
+/** Hours of 08:40-09:30 and so on. The site knows their shape, so that a class in a closed one still counts. */
+function usesFortyBlocks(){return blockMinutes()===60&&data.timeStructure.some(slot=>/^(?:[01]\d|2[0-3]):40$/.test(slot.start)&&minutes(slot.end)-minutes(slot.start)===50);}
+/** Whether an hour of availability is 08:40-09:30 and not 08:00-09:00: when some lesson begins at :40 (cells_at_40 in Python). */
+const cellsAt40=()=>data.timeStructure.some(slot=>slot.start.endsWith(':40'));
+/** In any other week: how many configured hours in a row make up this time; 0 when none do. */
+function configuredRun(start: string | undefined, end: string | undefined, day?: string): number {
+  for(const first of data.timeStructure){
+    if(first.start!==start||day&&first.day.toUpperCase()!==day)continue;
+    const later=data.timeStructure.filter(slot=>slot.day===first.day&&slot.start>=first.start).sort((a,b)=>a.start.localeCompare(b.start));
+    for(let i=0;i<later.length&&!(i&&minutes(later[i].start)-minutes(later[i-1].end)>breakMinutes());i++)if(later[i].end===end)return i+1;
+  }
+  return 0;
+}
+/** Whether a meeting lies in open hours of its own day. */
+const configuredBlocksOn=(s: { day: string; start: string; end: string })=>data.timeStructure.some(slot=>slot.day.toUpperCase()===s.day&&slot.start===s.start)&&data.timeStructure.some(slot=>slot.day.toUpperCase()===s.day&&slot.end===s.end);
 function configuredTeachingStarts(){
-  return new Set(data.timeStructure.filter(slot=>teachingBlockCount(slot.start,slot.end)===1)
+  const forty=usesFortyBlocks();
+  return new Set(data.timeStructure.filter(slot=>!forty||teachingBlockCount(slot.start,slot.end)===1)
     .map(slot=>slot.day.toUpperCase()+'-'+minutes(slot.start)));
 }
 function unavailableHours(entity: { availability?: Record<string, string> } | null | undefined, dayIndex: number, start: string, end: string): number[] {
-  if(!entity?.availability)return [];
-  const from=minutes(start),to=minutes(end),offset=usesSabanciBlocks()?40:0;
-  const result: number[]=[];
+  return entity?.availability?calendarHours(start,end).map(([hour])=>hour).filter(hour=>entity.availability![`${dayIndex}-${hour}`]==='Unavailable'):[];
+}
+/** The hours of an availability calendar that a time touches, each with its minutes in it. */
+function calendarHours(start: string, end: string): [hour: number, shared: number][] {
+  const from=minutes(start),to=minutes(end),offset=cellsAt40()?40:0;
+  const result: [number, number][]=[];
   for(let hour=Math.floor((from-offset)/60);hour<Math.ceil((to-offset)/60);hour++){
-    const blockStart=hour*60+offset;
-    if(from<blockStart+(offset?50:60)&&to>blockStart&&entity.availability[`${dayIndex}-${hour}`]==='Unavailable')result.push(hour);
+    const first=hour*60+offset,shared=Math.min(to,first+(offset?50:60))-Math.max(from,first);
+    if(shared>0)result.push([hour,shared]);
   }
   return result;
 }
+/** The calendar hours that stand for one lesson: those that touch no other lesson of the day, or else all
+ *  that it touches (slot_hours in prototype/workbooks.py). */
+function lessonHours(day: string, start: string): number[] {
+  const lessons=data.timeStructure.filter(s=>s.day.toUpperCase()===day.toUpperCase()),hoursOf=(s: { start: string; end: string })=>calendarHours(s.start,s.end).map(([hour])=>hour);
+  const lesson=lessons.find(s=>s.start===start);
+  if(!lesson)return [Math.floor(minutes(start)/60)];
+  const mine=hoursOf(lesson),others=new Set(lessons.filter(s=>s!==lesson).flatMap(hoursOf)),own=mine.filter(hour=>!others.has(hour));
+  return own.length?own:mine;
+}
 function validateTeachingPlacement(record: FormRecord, key: RecordKey): string {
-  const standard=usesSabanciBlocks();
+  const standard=usesFortyBlocks();
   if(key==='timeStructure'&&standard&&teachingBlockCount(record.start,record.end)!==1)return t('notice.teachingBlockShape');
   return ['sections','labs'].includes(key)?meetingValidation(record,standard):'';
 }
@@ -330,7 +360,7 @@ function meetingValidation(record: FormRecord, enforceBlocks: boolean): string {
     if(!(record.sourceType&&!meeting.classroom)&&!data.classrooms.some(room=>room.code===meeting.classroom))return t('notice.additionalMeetingRoom');
     if(meeting.fixedTime!==undefined&&typeof meeting.fixedTime!=='boolean')return t('notice.meetingLockBoolean');
   }
-  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)&&!(record.sourceType&&meeting.blocks===4&&meeting.start.endsWith(':40')&&minutes(meeting.end)-minutes(meeting.start)===230)))return t('notice.meetingsFollowBlocks');
+  if(enforceBlocks&&[record,...meetings].some(meeting=>isScheduled(meeting)&&!teachingBlockCount(meeting.start,meeting.end)))return t('notice.meetingsFollowBlocks');
   if(enforceBlocks){
     const scheduled=[record,...meetings].filter(isScheduled);
     if(scheduled.some((meeting,index)=>scheduled.slice(index+1).some(other=>
@@ -355,9 +385,14 @@ function calendarsMeet(a: Calendar, b: Calendar): boolean {
   const bounded=Boolean(a.fromDate||a.toDate||b.fromDate||b.toDate);
   if(!bounded&&!anchorA&&!anchorB)return true;
   const dayIndex=days.map(d=>d.toUpperCase()).indexOf(a.day||'');
-  if(dayIndex<0||a.day!==b.day)return true;
   const toDay=(iso: string)=>{const t=Date.parse(iso+'T00:00:00Z');return Number.isFinite(t)?Math.floor(t/86400000):NaN;};
   const weekday=(n: number)=>(new Date(n*86400000).getUTCDay()+6)%7; // Monday = 0
+  if(dayIndex<0||a.day!==b.day){
+    // On different days they still share a week, unless they are taught in alternate ones.
+    const weekOf=(iso?: string)=>{const n=toDay(iso||'');return (n-weekday(n))/7;};
+    const apart=weekOf(anchorA)-weekOf(anchorB);
+    return !Number.isFinite(apart)||apart%2===0;
+  }
   const loDay=toDay(lo),hiDay=toDay(hi);
   if(!Number.isFinite(loDay)||!Number.isFinite(hiDay))return true;
   const first=loDay+((dayIndex-weekday(loDay))%7+7)%7;
@@ -427,22 +462,47 @@ function sessionIsSingle(s: Pick<Session, 'courseIndex' | 'kind' | 'activityType
   const type=(r: { activityType?: string; sourceType?: string })=>String(r.activityType||r.sourceType||'Lab').trim().toLowerCase();
   return course.labs.filter(l=>type(l)===type(s)).length===1;
 }
+/** Within one course these are the only lab and the only recitation, which all its students attend. */
 function blockPairConflict(policy: WorkbookBlockPolicy, a: Session, b: Session): boolean {
   if(policy==='Off'||policy==='Soft (Weighted)')return false;
+  if(a.courseIndex===b.courseIndex&&(a.name===b.name||policy==='All-Pairs'||policy==='Lectures Only'))return false;
   if(policy==='All-Pairs')return true;
   if(policy==='Lectures Only')return a.kind==='Section'&&b.kind==='Section';
   return sessionIsSingle(a)&&sessionIsSingle(b);
 }
+/** The courses of a group that have a class in this list: a lecture cross-listed under a code of the group brings its course in. */
+const coursesInGroup=(group: Set<string>, sessions: Session[]): Set<string> => new Set(sessions.filter(s=>sessionCodes(s).some(code=>group.has(code))).map(s=>s.course));
+/** Rule C17: a course with several lecture sections keeps one placed section clear of each single-lecture course of its group. */
+function lecturesOutOfReach(group: Set<string>, scheduled: Session[]): { multi: string; single: string; meeting: Session }[] {
+  const courses=coursesInGroup(group,scheduled.filter(s=>s.kind==='Section'));
+  const lectures=new Map<string, Map<string, Session[]>>();
+  for(const s of scheduled)if(s.kind==='Section'&&courses.has(s.course)){
+    if(!lectures.has(s.course))lectures.set(s.course,new Map());
+    const bySection=lectures.get(s.course)!;
+    if(!bySection.has(s.name))bySection.set(s.name,[]);
+    bySection.get(s.name)!.push(s);
+  }
+  const count=(code: string)=>data.courses.find(c=>c.code===code&&courseIsEnabled(c))?.sections.length||0;
+  const found=[];
+  for(const [single,singleSections] of lectures)if(count(single)===1){
+    const singleMeetings=[...singleSections.values()][0];
+    for(const [multi,multiSections] of lectures)if(count(multi)>1){
+      const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end&&calendarsMeet(o,m))));
+      if(!clear)found.push({multi,single,meeting:singleMeetings[0]});
+    }
+  }
+  return found;
+}
 function workspaceIssues(): WorkspaceIssue[] {
-  const sessions=allSessions(),issues: WorkspaceIssue[]=[],use40=usesSabanciBlocks();
+  const sessions=allSessions(),issues: WorkspaceIssue[]=[],use40=usesFortyBlocks();
   const teachingSlots=configuredTeachingStarts();
   const roomByCode=new Map(data.classrooms.map(r=>[r.code,r]));
   const instByName=new Map(data.instructors.map(p=>[p.name+' '+p.surname,p]));
   const dayNamesUpper=days.map(d=>d.toUpperCase());
   // A finding's description is written from its key and values: in English here, which later checks match on,
   // and in the current language by IssueCard.
-  const add=(severity: Issue['severity'],title: string,key: MessageKey,params: Record<string, string | number>,s: { courseIndex: number },category='capacity')=>
-    issues.push({severity,title,description:english(key,params),text:{key,params},courseIndex:s.courseIndex,category});
+  const add=(severity: Issue['severity'],title: string,key: MessageKey,params: Record<string, string | number>,s: Session | { courseIndex: number },category='capacity',other?: Session)=>
+    issues.push({severity,title,description:english(key,params),text:{key,params},courseIndex:s.courseIndex,on:'name' in s?[s,...(other?[other]:[])]:undefined,category});
   for(const s of sessions) {
     const room=s.classroom?roomByCode.get(s.classroom):null,instructor=s.instructor?instByName.get(s.instructor):null,course=data.courses[s.courseIndex];
     if(!room&&!(s.sourceType&&!s.classroom))add('error','Missing classroom',s.classroom?'checks.descRefersTo':'checks.descNeedsClassroom',{session:s.name,ref:s.classroom||''},s,'capacity');
@@ -457,7 +517,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       add(known?'error':'warning','Technical room requirement mismatch','checks.descTechMismatch',{session:s.name,requirement:String(roomType),room:room.code,type:room.type},s,'capacity');
     }
     if(!isScheduled(s)){add('warning','Unplaced session (awaiting time block)','checks.descUnplaced',{session:s.name,demand:s.demand},s,'waste');continue;}
-    const blocks=teachingBlockCount(s.start,s.end)||(s.sourceType&&s.blocks===4&&s.start.endsWith(':40')&&minutes(s.end)-minutes(s.start)===230?4:0);
+    const blocks=teachingBlockCount(s.start,s.end);
     if(use40&&!blocks)add('warning','Meeting outside teaching block format','checks.descOutsideBlocks',{session:sessionLabel(s)},s,'capacity');
     if(use40&&blocks){
       for(let t=minutes(s.start);t<minutes(s.end);t+=60){
@@ -466,6 +526,7 @@ function workspaceIssues(): WorkspaceIssue[] {
         break;
       }
     }
+    if(!use40&&data.modelInputs?.university&&!(configuredBlocksOn(s)&&configuredRun(s.start,s.end,s.day)))add('error','Meeting outside configured teaching hours','checks.descClosedBlock',{session:sessionLabel(s),day:s.day,time:s.start},s,'capacity');
     const dayIndex=dayNamesUpper.indexOf(s.day);
     const skipLead=!later.leadConflictsChecked(s);
     const entities: [{ availability?: Record<string, string> } | null | undefined, string][]=[[room,'Classroom'],...(skipLead?[]:[[instructor,'Instructor'] as [typeof instructor, string]])];
@@ -473,8 +534,8 @@ function workspaceIssues(): WorkspaceIssue[] {
       if(!entity)continue;
       const [hour]=unavailableHours(entity,dayIndex,s.start,s.end);
       if(hour!==undefined){
-        const slotLabel=use40?`${String(hour).padStart(2,'0')}:40–${String(hour+1).padStart(2,'0')}:30`:`${String(hour).padStart(2,'0')}:00`;
-        add('error',`${label} unavailable`,'checks.descUnavailableWindow',{session:sessionLabel(s),slot:slotLabel},s,'capacity');
+        const slotLabel=cellsAt40()?`${String(hour).padStart(2,'0')}:40–${String(hour+1).padStart(2,'0')}:30`:`${String(hour).padStart(2,'0')}:00`;
+        add('error',`${label} unavailable`,'checks.descUnavailableWindow',{session:sessionLabel(s),slot:slotLabel,day:s.day},s,'capacity');
       }
     }
   }
@@ -493,19 +554,19 @@ function workspaceIssues(): WorkspaceIssue[] {
       if(!apart&&!(a.start<b.end&&b.start<a.end)&&!(a.courseIndex===b.courseIndex&&a.kind===b.kind&&a.sessionIndex===b.sessionIndex))continue;
       if(!calendarsMeet(a,b))continue; // e.g. biweekly labs in alternate weeks, or different parts of term
       if(a.courseIndex===b.courseIndex&&a.kind===b.kind&&a.sessionIndex===b.sessionIndex){
-        add('error','Two meetings of a class on one day','checks.descSameDayMeetings',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        add('error','Two meetings of a class on one day','checks.descSameDayMeetings',{a:a.name,b:b.name,day:a.day},a,'cohort',b);
         continue;
       }
       if(a.start<b.end&&b.start<a.end){
-        if(attendsLecture(a,b)||attendsLecture(b,a))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort');
-        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity');
-        if(a.instructor&&a.instructor===b.instructor&&later.leadPairConflictsChecked(a,b))add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity');
+        if(attendsLecture(a,b)||attendsLecture(b,a))add('error','Linked lecture overlap','checks.descLinkedOverlap',{a:a.name,b:b.name,day:a.day},a,'cohort',b);
+        if(a.classroom&&a.classroom===b.classroom)add('error','Classroom overlap','checks.descRoomOverlap',{a:a.name,b:b.name,room:a.classroom,day:a.day,start:a.start,end:a.end},a,'capacity',b);
+        if(a.instructor&&a.instructor===b.instructor&&later.leadPairConflictsChecked(a,b))add('error','Instructor overlap','checks.descInstructorOverlap',{a:a.name,b:b.name,person:a.instructor,day:a.day},a,'capacity',b);
         const ca=data.courses[a.courseIndex],cb=data.courses[b.courseIndex];
         if(ca&&cb&&ca!==cb){
           for(const da of ca.distributions||[])for(const db of cb.distributions||[]){
             if(da.department===db.department&&da.term===db.term&&da.percentage>=50&&db.percentage>=50){
               // The Rules page has no rule of this kind, so a run may plan it.
-              add('warning','Student cohort clash (same department & term)','checks.descCohortClash',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,department:da.department,term:da.term},a,'cohort');
+              add('warning','Student cohort clash (same department & term)','checks.descCohortClash',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,department:da.department,term:da.term},a,'cohort',b);
             }
           }
         }
@@ -514,13 +575,13 @@ function workspaceIssues(): WorkspaceIssue[] {
         const gapMin=minutes(second.start)-minutes(first.end);
         const roomA=first.classroom?roomByCode.get(first.classroom):null,roomB=second.classroom?roomByCode.get(second.classroom):null;
         if(first.classroom&&first.classroom===second.classroom&&roomA&&gapMin<roomA.gap){
-          add('error','Classroom turnaround gap violation','checks.descTurnaround',{room:roomA.code,gap:gapMin,a:first.name,end:first.end,b:second.name,start:second.start,required:roomA.gap},first,'travel');
+          add('error','Classroom turnaround gap violation','checks.descTurnaround',{room:roomA.code,gap:gapMin,a:first.name,end:first.end,b:second.name,start:second.start,required:roomA.gap},first,'travel',second);
         }
         const travel=roomA&&roomB?minTravelMinutes(roomA,roomB):0;
         if(roomA&&roomB&&travel>0&&gapMin<travel){
           const [person]=later.sharedStaff(first,second);
           if(person){
-            add('error','Unreachable consecutive buildings (travel time)','checks.descTravel',{person,gap:gapMin,a:first.name,roomA:roomA.code,buildingA:roomA.building,b:second.name,roomB:roomB.code,buildingB:roomB.building,travel},first,'travel');
+            add('error','Unreachable consecutive buildings (travel time)','checks.descTravel',{person,gap:gapMin,a:first.name,roomA:roomA.code,buildingA:roomA.building,b:second.name,roomB:roomB.code,buildingB:roomB.building,travel},first,'travel',second);
           }
         }
       }
@@ -537,7 +598,7 @@ function workspaceIssues(): WorkspaceIssue[] {
       const cohortCheck=later.checkBlockCohortFeasibility(data,tokens);
       if(!cohortCheck.feasible&&cohortCheck.coursesChecked.length>1){
         impossible.add(rule.name);
-        const firstIdx=Math.max(0,data.courses.findIndex(c=>cohortCheck.coursesChecked.includes(c.code)));
+        const firstIdx=Math.max(0,data.courses.findIndex(c=>[c.code,...[...c.sections,...c.labs].map(x=>x.name)].some(x=>cohortCheck.coursesChecked.includes(x))));
         add(sev,`Academic block cohort infeasibility: ${rule.name}`,cohortCheck.bottleneckCourses.length?'checks.descNoCombinationBottleneck':'checks.descNoCombinationExists',{courses:cohortCheck.coursesChecked.join(', '),bottleneck:cohortCheck.bottleneckCourses.join(', ')},{courseIndex:firstIdx},'cohort');
       }
       continue;
@@ -549,16 +610,16 @@ function workspaceIssues(): WorkspaceIssue[] {
       if(!calendarsMeet(a,b))continue;
       if(rule.type==='Different Time'&&bPolicy==='Lectures Only'&&(a.kind!=='Section'||b.kind!=='Section'))continue;
       if(rule.type==='Same Time'&&(a.day!==b.day||a.start!==b.start)){
-        add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descSameTime',{a:a.name,b:b.name},a,'cohort',b);
       }
       if(rule.type==='Same Day'&&a.day!==b.day){
-        add(sev,`Rule violation: ${rule.name}`,'checks.descSameDay',{a:a.name,b:b.name},a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descSameDay',{a:a.name,b:b.name},a,'cohort',b);
       }
       if(rule.type==='Different Time'&&a.day===b.day&&a.start<b.end&&b.start<a.end){
-        add(sev,`Academic block violation: ${rule.name}`,'checks.descRuleOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,rule:rule.name},a,'cohort');
+        add(sev,`Academic block violation: ${rule.name}`,'checks.descRuleOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,rule:rule.name},a,'cohort',b);
       }
       if(rule.type==='Different Day'&&a.day===b.day){
-        add(sev,`Rule violation: ${rule.name}`,'checks.descDifferentDay',{a:a.name,b:b.name,day:a.day},a,'cohort');
+        add(sev,`Rule violation: ${rule.name}`,'checks.descDifferentDay',{a:a.name,b:b.name,day:a.day},a,'cohort',b);
       }
     }
   }
@@ -585,27 +646,13 @@ function workspaceIssues(): WorkspaceIssue[] {
       const inBlock=coded.filter(({codes})=>codes.some(code=>courseSet.has(code))).map(({s})=>s);
       for(let i=0;i<inBlock.length;i++)for(let j=i+1;j<inBlock.length;j++){
         const a=inBlock[i],b=inBlock[j];
-        if(a.course!==b.course&&a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&blockPairConflict(bPolicy,a,b)){
-          add('error',`Academic block violation: ${blockId}`,'checks.descBlockOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,block:blockId},a,'cohort');
+        if(a.day===b.day&&a.start<b.end&&b.start<a.end&&calendarsMeet(a,b)&&!attendsLecture(a,b)&&!attendsLecture(b,a)&&blockPairConflict(bPolicy,a,b)){
+          add('error',`Academic block violation: ${blockId}`,'checks.descBlockOverlap',{a:a.name,b:b.name,day:a.day,start:a.start,end:a.end,block:blockId},a,'cohort',b);
         }
       }
       if(bPolicy===BLOCK_TEAM_RULE||bPolicy==='Multi-Section Choice'){
-        // Team rule: a course with several lecture sections keeps one placed section clear of each single-lecture course.
-        const lectures=new Map<string, Map<string, typeof scheduled>>();
-        for(const s of scheduled)if(s.kind==='Section'&&courseSet.has(s.course)){
-          if(!lectures.has(s.course))lectures.set(s.course,new Map());
-          const bySection=lectures.get(s.course)!;
-          if(!bySection.has(s.name))bySection.set(s.name,[]);
-          bySection.get(s.name)!.push(s);
-        }
-        const count=(code: string)=>data.courses.find(c=>c.code===code&&courseIsEnabled(c))?.sections.length||0;
-        for(const [single,singleSections] of lectures)if(count(single)===1){
-          const singleMeetings=[...singleSections.values()][0];
-          for(const [multi,multiSections] of lectures)if(count(multi)>1){
-            const clear=[...multiSections.values()].some(meetings=>!meetings.some(m=>singleMeetings.some(o=>o.day===m.day&&o.start<m.end&&m.start<o.end&&calendarsMeet(o,m))));
-            if(!clear)add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},singleMeetings[0],'cohort');
-          }
-        }
+        for(const {multi,single,meeting} of lecturesOutOfReach(courseSet,scheduled))
+          add('error',`Academic block violation: ${blockId}`,'checks.descEveryLectureOverlaps',{multi,single,block:blockId},meeting,'cohort');
       }
     }
   }
@@ -613,11 +660,11 @@ function workspaceIssues(): WorkspaceIssue[] {
     const beforeTokens=rule.before.split(',').map(v=>v.trim()),afterTokens=rule.after.split(',').map(v=>v.trim());
     const bList=scheduled.filter(s=>beforeTokens.includes(s.course)||beforeTokens.includes(s.name));
     const aList=scheduled.filter(s=>afterTokens.includes(s.course)||afterTokens.includes(s.name));
-    const dayIdx=(d: string)=>days.map(x=>x.toUpperCase()).indexOf(d);
+    const dayIdx=dayInWeek;
     for(const b of bList)for(const a of aList){
-      if(!calendarsMeet(a,b))continue;
+      if(a.name===b.name||!calendarsMeet(a,b))continue;
       if(dayIdx(a.day)<dayIdx(b.day)||(dayIdx(a.day)===dayIdx(b.day)&&minutes(a.start)<minutes(b.end))){
-        add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort');
+        add(rule.enforcement==='Soft'?'warning':'error',`Sequence rule violation: ${rule.name}`,'checks.descSequence',{a:a.name,dayA:a.day,startA:a.start,b:b.name,dayB:b.day,startB:b.start},b,'cohort',a);
       }
     }
   }
@@ -633,7 +680,7 @@ function workspaceIssues(): WorkspaceIssue[] {
 // Checks a parsed JSON file and returns the workspace it holds; throws with the first problem.
 function validateImport(input: unknown): Workspace {
   if(window.WorkspaceSchema?.validateWorkspaceImport){
-    return window.WorkspaceSchema.validateWorkspaceImport(input,{exampleCourses:window.EXAMPLE_DATA?.courses||[]});
+    return window.WorkspaceSchema.validateWorkspaceImport(input);
   }
   if(!input||typeof input!=='object'||Array.isArray(input))throw new Error(t('notice.expectedWorkspaceObject'));
   // Checked row by row below; until then it is any object.
@@ -692,9 +739,9 @@ render();
 export {
   undoHistory, undoLocally, checkpoint, checkpointLocally, referenceLinks, renameReferences, renameModelInputs,
   recordIdentity, deletionBlock, validateRecordFields, freshBlocks, readForm, allSessions, minutes, clock, sessionRecord,
-  sessionLabel, teachingBlockCount, usesSabanciBlocks, configuredTeachingStarts, unavailableHours, validateTeachingPlacement,
+  sessionLabel, teachingBlockCount, usesFortyBlocks, configuredTeachingStarts, unavailableHours, calendarHours, lessonHours, validateTeachingPlacement,
   meetingValidation, calendarsMeet, attendsLecture, sessionCodes, isScheduled, minTravelMinutes, BLOCK_TEAM_RULE,
-  blockRows, workbookBlockPolicy, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
+  blockRows, workbookBlockPolicy, lecturesOutOfReach, coursesInGroup, sessionIsSingle, blockPairConflict, workspaceIssues, validateImport,
 };
 // For the modules that load earlier (late.ts).
 expose({ checkpoint, renameReferences, recordIdentity, deletionBlock, validateRecordFields, readForm, validateTeachingPlacement });

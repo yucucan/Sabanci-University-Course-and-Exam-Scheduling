@@ -9,6 +9,7 @@ that term; every name, student and choice is invented. A seed always gives the s
 """
 
 import random
+from datetime import date, timedelta
 from collections import Counter, defaultdict
 from itertools import combinations
 
@@ -139,10 +140,11 @@ def fall_term(seed):
     size = {c["code"]: min(385, max(1, sum(s["demand"] for s in c["sections"]))) for c in state["courses"]}
     finals = [dict(e, course=code[e["course"]], sourceExam=code[e["course"]], demand=size[code[e["course"]]]) for e in plan["exams"] if e["course"] in code]
     largest = sorted(finals, key=lambda e: -e["demand"])[: 320 - len(finals)]
-    midterms = [dict(e, type="Midterm", duration=120) for e in largest]
+    midterms = [dict(e, type="Midterm", number=1, duration=120) for e in largest]
     state["exams"] = finals + midterms
     state["examWindows"] = plan["examWindows"] + [
-        dict(w, type="Midterm", date=w["date"].replace("2027-01-", "2026-11-")) for w in plan["examWindows"][:16]]
+        dict(type="Midterm", date=day.isoformat(), start="08:40", end="21:40") for i in range(70)
+        for day in [date(2026, 10, 19) + timedelta(i)] if day.weekday() < 5]
     seats = {r["code"]: r["capacity"] for r in state["classrooms"]}
     for r in state["classrooms"]:
         r["examCapacity"] = seats[r["code"]]

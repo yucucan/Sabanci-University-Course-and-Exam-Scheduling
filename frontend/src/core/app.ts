@@ -130,6 +130,7 @@ schemas.exams.push(
   { ...f('confirmedGroups', 'field.confirmedStudentOrCohortIds'), optional: true },
   { ...f('taCount', 'field.taCount', 'number'), min: 0, optional: true },
   { ...f('minGradingDays', 'field.minGradingDays', 'number'), min: 0, optional: true },
+  { ...f('number', 'field.midtermNumber', 'number'), min: 1, optional: true },
 );
 schemas.instructors.push({ ...f('accessRoomType', 'field.accessibilityRoomTypeRequest', 'select', 'classroomTypes'), optional: true, emptyLabel: 'field.noPreference' });
 for (const key of ['sections', 'labs'] as const)
@@ -148,6 +149,32 @@ function placeholderEmail(name: string): string {
 
 /** The record the dialog is editing (set by edit()). */
 let activeEdit: EditTarget | null = null;
+
+/** Where a record of the list before is now; -1 when it is gone. */
+export type WhereNow = (key: RecordKey, index: number, parent?: number) => number;
+const followHooks: ((now: WhereNow) => void)[] = [];
+/** Puts in the state that the server answered with. Another planner's change can shift every list, so what is open
+ *  (a page, a dialog, a class) goes along with its record. */
+function followData(value: Workspace): void {
+  const before = data;
+  data = value;
+  const now: WhereNow = (key, index, parent) => {
+    const list = (from: Workspace, at?: number) => (at === undefined ? from[key as TableKey] : from.courses[at]?.[key as CourseTableKey]) as FormRecord[] | undefined;
+    const id = list(before, parent)?.[index]?._id;
+    if (!id) return index;
+    return list(data, parent === undefined ? undefined : now('courses', parent))?.findIndex((r) => r._id === id) ?? -1;
+  };
+  if (activeEdit) {
+    const { key, index, parent } = activeEdit;
+    activeEdit = { key, index: index === undefined ? undefined : now(key, index, parent), parent: parent === undefined ? undefined : now('courses', parent) };
+  }
+  const [, page, at] = /^#(courses|classrooms|staff)\/(\d+)$/.exec(location.hash) || [];
+  if (page) {
+    const index = now(page === 'staff' ? 'instructors' : (page as RecordKey), Number(at));
+    if (index !== Number(at)) history.replaceState(null, '', '#' + page + (index < 0 ? '' : '/' + index));
+  }
+  for (const hook of followHooks) hook(now);
+}
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 let dialogTimer: ReturnType<typeof setTimeout> | undefined;
@@ -283,6 +310,7 @@ document.addEventListener('submit', (e) => {
   if (!ctx) return;
   e.preventDefault();
   const { key, index, parent } = ctx;
+  if (index === -1 || parent === -1) return notify(t('notice.recordGone'));
   const record = later.readForm(form, key);
   // A course is known by its code; a title of its own is optional.
   if (key === 'classrooms' && !record.name) record.name = record.code;
@@ -299,11 +327,13 @@ document.addEventListener('submit', (e) => {
     notify(t('notice.identifierExists'));
     return;
   }
-  if (typeof later.checkpoint === 'function') later.checkpoint();
-  if (index === undefined) {
-    if (key === 'courses') Object.assign(record, { sections: [], labs: [], distributions: [] });
-    rows.push(record);
-  } else {
+  const apply = () => {
+    const rows = rowsFor(key, parent);
+    if (index === undefined) {
+      if (key === 'courses') Object.assign(record, { sections: [], labs: [], distributions: [] });
+      rows.push(record);
+      return;
+    }
     const old = rows[index];
     if (typeof later.renameReferences === 'function') later.renameReferences(key, old, record, parent);
     // Sessions name their lead instructor by full name and their room by code.
@@ -316,11 +346,17 @@ document.addEventListener('submit', (e) => {
       }));
     }
     rows[index] = { ...old, ...record };
-  }
-  const saved = persist();
-  dialog.close();
-  render();
-  if (saved) notify(t('notice.changesSaved'));
+  };
+  const before = index === undefined ? undefined : rows[index];
+  const renamed = Boolean(before) && (later.recordIdentity(key, before!) !== identity || (key === 'instructors' && before!.name + before!.surname !== record.name + record.surname));
+  later.askFirst(apply, () => {
+    later.checkpoint();
+    apply();
+    const saved = persist();
+    dialog.close();
+    render();
+    if (saved) notify(t('notice.changesSaved'));
+  }, renamed);
 });
 
 // Add, Edit and Delete buttons anywhere: data-action, data-key, and data-index / data-parent.
@@ -371,5 +407,5 @@ function setData(value: Workspace): Workspace {
 export {
   NO_EMAIL, editHooks, STORAGE_KEY, clone, data, savedWorkspaceFits, main, dialog, foldSearch, days, courseIsEnabled, field, f, schemas,
   titles, activeEdit, notify, workspaceHooks, persist, persistLocally, options, rowsFor, edit, renderHooks, afterRender,
-  render, readFormFields, validate, validateBasics, downloadJson, setData,
+  render, readFormFields, validate, validateBasics, downloadJson, setData, followData, followHooks,
 };

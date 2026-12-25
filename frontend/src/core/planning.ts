@@ -16,7 +16,7 @@ const planningRuleExamples: { hardConstraints: Constraint[]; softConstraints: So
     {name:'Classroom turnaround gap', scope:'All teaching spaces · consecutive classes', requirement:'Preserve each classroom’s minimum turnaround gap between sequential sessions before the next class begins.'},
     {name:'Common academic event blocks', scope:'University-wide · protected hours', requirement:'Protect university-wide common academic event periods from regular course placements across all faculties.'},
     {name:'Confirmed fixed faculty time blocks', scope:'Courses with mandatory fixed slots', requirement:'Lock confirmed mandatory faculty time blocks (sabit zaman talepleri) in Schedule review. Record ordinary time requests as preferences.'},
-    {name:'Approved institutional teaching windows', scope:'All course sessions · 08:40–19:30 structure', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals (08:40–19:30 slots configured in General).'},
+    {name:'Approved institutional teaching windows', scope:'All course sessions', requirement:'Assign sessions strictly within permitted institutional teaching days and time intervals.'},
     {name:'Classroom capacity & technical attributes', scope:'Each section and lab · Class Reqs', requirement:'Ensure classroom seat capacity meets expected section demand and matches required physical/technical attributes (Lecture Hall, Computer Laboratory, Science Lab).'},
     {name:'Faculty-defined weekly patterns & section counts', scope:'Course intake · alternative patterns (e.g., 2+2, 3+1)', requirement:'Select exactly one approved weekly hour distribution pattern per section (e.g., 2+2 or 3+1) and preserve faculty-defined section counts.'},
     {name:'Registration & Add/Drop schedule freeze', scope:'Published timetable · protected periods', requirement:'Freeze meeting days and times during student course registration and Add/Drop windows; allow post-registration room re-allocation when enrollments shift.'}
@@ -63,15 +63,18 @@ schemas.standardRules.push({...f('blockPolicy','rules.blockOverlapPolicy','selec
 /** `on`: the record it belongs to, for its teaching dates and weeks. */
 interface Interval { day: string; start: number; end: number; on: Section | Lab }
 function checkBlockCohortFeasibility(workspace: Workspace, tokens: string[]): CohortCheck {
+  // A course stands for one of its lectures and one of its practice classes; a class named itself is that class.
   const tokenSet = new Set((tokens || []).map(t => String(t).trim()).filter(Boolean));
-  const matchedCourses = (workspace.courses || []).filter(c =>
-    courseIsEnabled(c) && (tokenSet.has(c.code) || c.sections.some(s => tokenSet.has(s.name)) || c.labs.some(l => tokenSet.has(l.name)))
-  );
+  const matchedCourses = (workspace.courses || []).filter(courseIsEnabled).flatMap(c => [
+    ...(tokenSet.has(c.code) ? [c] : []),
+    ...c.sections.filter(s => tokenSet.has(s.name)).map(s => ({...c, name: s.name, code: s.name, sections: [s], labs: [] as Lab[]})),
+    ...c.labs.filter(l => tokenSet.has(l.name)).map(l => ({...c, name: l.name, code: l.name, sections: [] as Section[], labs: [l]})),
+  ]);
   const intervalsOf = (rec: Section | Lab): Interval[] => [rec, ...(rec.additionalMeetings || [])]
     .filter(isScheduled)
     .map(m => ({day: m.day!, start: minutes(m.start!), end: minutes(m.end!), on: rec}));
   const intervalsOverlap = (listA: Interval[], listB: Interval[]) =>
-    listA.some(a => listB.some(b => a.day === b.day && a.start < b.end && b.start < a.end &&
+    listA.some(a => listB.some(b => a.on !== b.on && a.day === b.day && a.start < b.end && b.start < a.end &&
       calendarsMeet({...a.on, day: a.day}, {...b.on, day: b.day})));
 
   const courseBundles: {code: string, bundles: {label: string, intervals: Interval[]}[]}[] = [];
@@ -165,13 +168,11 @@ function normalizePlanningData(workspace: Workspace): Workspace {
     if(rule.enforcement===undefined)rule.enforcement='Hard';
     if(rule.importance===undefined)rule.importance=50;
   });
-  const exampleByCode=new Map<string, FormRecord>((window.EXAMPLE_DATA?.courses||[]).map(c=>[c.code,c]));
   if(Array.isArray(workspace.courses))loose.courses.forEach((course: FormRecord)=>{
     if(!course||typeof course!=='object')return;
     if(course.scheduleStatus===undefined)course.scheduleStatus='On';
-    const ref=exampleByCode.get(course.code);
     intakeFields.forEach(spec=>{
-      if(course[spec.key]===undefined)course[spec.key]=ref?.[spec.key]??'';
+      if(course[spec.key]===undefined)course[spec.key]='';
     });
   });
   return workspace;

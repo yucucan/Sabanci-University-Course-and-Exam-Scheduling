@@ -1,7 +1,7 @@
 // The semesters kept on the local server (server/planner.ts): opening, creating one from Excel, saving
 // edits as they are made, scheduling runs, undo, and removal. When the page is opened without the
 // server (from disk, or in a test page) the workspace stays in this browser instead.
-import { afterRender, clone, data, main, notify, persistLocally, render, setData, workspaceHooks } from './app.ts';
+import { afterRender, clone, data, followData, main, notify, persistLocally, render, setData, workspaceHooks } from './app.ts';
 import { checkpointLocally, undoHistory, undoLocally } from './workspace.ts';
 import type { Workspace } from '../../../shared/workspace';
 import type { Job, ReviewedRun, Revision, RunReport, RunSettings, TermSummary } from './semester-types.ts';
@@ -187,7 +187,7 @@ async function flush() {
       store.set(draftKey(), JSON.stringify(pending));
     } else {
       // Usually the answer is what is on the page already: keeping it spares checking the timetable again.
-      if (!sameValue(baseline, data)) setData(clone(baseline!));
+      if (!sameValue(baseline, data)) followData(clone(baseline!));
       pending = null;
       store.drop(draftKey());
     }
@@ -202,6 +202,8 @@ async function flush() {
     else render();
   }
 }
+// The browser asks before it closes a tab with an edit that the server does not have yet: the draft is kept for this tab only.
+window.addEventListener('beforeunload', (event) => { if (pending) event.preventDefault(); });
 workspaceHooks.checkpoint = () => {
   if (!term) checkpointLocally();
 };

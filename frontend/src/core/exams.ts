@@ -3,6 +3,7 @@ import { allSessions, checkpoint, isScheduled, minutes, unavailableHours } from 
 import { sessionStaff, staffName, staffRole } from './staff.ts';
 import type { Classroom, Exam } from '../../../shared/workspace';
 import type { Session } from './workspace.ts';
+import { examsPerDay, midtermGap } from './university.ts';
 import { getLang, t, tOption } from '../i18n.ts';
 
 // An exam type (Midterm, Final) inside a sentence, lowercased the language's way.
@@ -29,10 +30,10 @@ function teachingActiveOn(session: Pick<Session, 'fromDate' | 'toDate' | 'schedu
   const monday=(day: string)=>Date.parse(day+'T00:00:00Z')/86400000-examDayIndex(day);
   return (monday(date)-monday(session.weekAnchor))%14===0;
 }
-// The weekly classes an exam must stay clear of: none, unless the planner said that classes continue
-// during the exams (Place exams keeps the answer in modelInputs.rules).
-function examTeachingSessions(): TeachingSession[]{
-  if(!(data.modelInputs?.rules as {classesDuringExams?: boolean}|undefined)?.classesDuringExams)return [];
+// The weekly classes an exam must stay clear of. Midterms are held while classes go on. For finals there are
+// none, unless the planner said that classes continue (Place exams keeps the answer in modelInputs.rules).
+function examTeachingSessions(type: Exam['type']='Final'): TeachingSession[]{
+  if(type==='Final'&&!(data.modelInputs?.rules as {classesDuringExams?: boolean}|undefined)?.classesDuringExams)return [];
   return allSessions().filter(isScheduled).map(session=>({
     ...session,staffEmails:sessionStaff(session).map(person=>person.email)
   }));
@@ -62,7 +63,7 @@ function examCohortIndex(){
       return false;
     },
     overDailyLimit(exam: Exam,sameDate: Exam[]){
-      for(const group of groupsOf(exam))if(sameDate.filter(other=>groupsOf(other).has(group)).length>=2)return true;
+      for(const group of groupsOf(exam))if(sameDate.filter(other=>groupsOf(other).has(group)).length>=examsPerDay())return true;
       return false;
     }
   };
@@ -136,7 +137,12 @@ function examFindings(exam: Exam, index: number, exams: Exam[], teaching: Teachi
   const sameDay=exams.filter((other,otherIndex)=>otherIndex!==index&&examIsAssigned(other)&&other.date===exam.date);
   for(const group of cohorts.groupsOf(exam)){
     const count=1+sameDay.filter(other=>cohorts.groupsOf(other).has(group)).length;
-    if(count>2)findings.push(t('notice.groupExamLimit', { group, count, date: exam.date }));
+    if(count>examsPerDay())findings.push(t('notice.groupExamLimit', { group, count, date: exam.date, limit: examsPerDay() }));
+  }
+  if(exam.type==='Midterm')for(const [otherIndex,other] of exams.entries()){
+    if(otherIndex===index||other.type!=='Midterm'||other.course!==exam.course||!examIsAssigned(other))continue;
+    const apart=Math.abs(Date.parse(exam.date+'T00:00:00Z')-Date.parse(other.date+'T00:00:00Z'))/86400000;
+    if(apart<midtermGap())findings.push(t('notice.midtermsTooClose', { date: other.date, days: apart, fewest: midtermGap() }));
   }
   const gradingMsg = examGradingViolation(exam, exam.date);
   if (gradingMsg) findings.push(gradingMsg);

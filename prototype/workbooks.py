@@ -10,11 +10,12 @@ import re
 import unicodedata
 import zipfile
 import zlib
-from collections import defaultdict
-from pathlib import Path
+from collections import Counter, defaultdict
 from xml.etree.ElementTree import ParseError
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
+
+from university import calendar_hours, config, faculty_of, stamp, university
 
 DAYS = dict(
     zip(
@@ -37,6 +38,22 @@ def minutes(value):
     return hour * 60 + minute
 
 
+class Row(dict):
+    """A row of a sheet, with its number in Excel."""
+
+    number = 0
+
+
+def numbered(rows):
+    return ((getattr(r, "number", 0) or i, r) for i, r in enumerate(rows, 2))
+
+
+def padded(value):
+    """"8:40" as the "08:40" that the website stores; anything else as it is."""
+    text = str(value).strip()
+    return "0" + text if re.fullmatch(r"\d:\d\d", text) else text
+
+
 def rows_of(workbook):
     tables = {}
     for sheet in workbook:
@@ -48,7 +65,9 @@ def rows_of(workbook):
             columns = columns[:-1]
         if len(columns) > 100:
             raise ValueError(f"{sheet.title}: sheet exceeds the import limit")
-        if len(set(columns)) != len(columns):
+        columns = [None if c is None else str(c) for c in columns]
+        titles = [c for c in columns if c is not None]
+        if len(set(titles)) != len(titles):
             raise ValueError(f"{sheet.title} row 1: duplicate column")
         records = []
         for n, row in enumerate(rows, 2):
@@ -57,7 +76,9 @@ def rows_of(workbook):
             row = [(v.strip() or None) if isinstance(v, str) else v for v in row]
             if any(v is not None for v in row):
                 # A row may end early when its last cells are empty.
-                records.append(dict(zip(columns, (*row, *[None] * (len(columns) - len(row))))))
+                record = Row((c, v) for c, v in zip(columns, (*row, *[None] * (len(columns) - len(row)))) if c is not None)
+                record.number = n
+                records.append(record)
         tables[sheet.title] = records
     return tables
 
@@ -80,8 +101,19 @@ def need_columns(rows, sheet, columns):
         raise ValueError(f"{sheet} row 1: missing columns " + ", ".join(sorted(missing)))
 
 
+# What Excel shows in a cell whose formula failed. Read as a text it would be one person or room for all such cells.
+FAILED = {"#N/A", "#REF!", "#DIV/0!", "#VALUE!", "#NAME?", "#NUM!", "#NULL!", "#SPILL!", "#CALC!"}
+
+
+def no_failed_cells(rows, sheet):
+    for i, row in numbered(rows):
+        for column, value in row.items():
+            if isinstance(value, str) and value in FAILED:
+                raise ValueError(f"{sheet} row {i}: {column} holds the Excel error {value}. Correct the cell and choose the file again.")
+
+
 def need_cells(rows, sheet, columns):
-    for i, row in enumerate(rows, 2):
+    for i, row in numbered(rows):
         for column in columns.split():
             if row[column] is None:
                 raise ValueError(f"{sheet} row {i}: {column} is empty")
@@ -96,18 +128,18 @@ def whole(value):
 NUMBER_COLUMNS = [
     "slot", "start_slot", "part", "length", "capacity", "expected_enrollment", "penalty", "students", "hours",
     "grading_load", "teaching_assistants", "ta_count", "taCount", "grading_days", "min_grading_days", "gradingDays",
-    "shared_students",
+    "shared_students", "number",
 ]
 
 
-def optional_count(value, row, column):
+def optional_count(value, row, column, sheet="exams"):
     """A whole number from 0, or None for an empty cell."""
     if value is None or value == "":
         return None
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     if not whole(value) or value < 0:
-        raise ValueError(f"exams row {row}: {column} must be a whole number")
+        raise ValueError(f"{sheet} row {row}: {column} must be a whole number")
     return value
 
 
@@ -125,10 +157,7 @@ def named(rows, value):
         rows.append({"name": value})
 
 
-# The faculty of each Sabancı University subject (the website reads the same file).
-FACULTIES = json.loads((Path(__file__).parent.parent / "shared" / "faculties.json").read_text(encoding="utf-8"))
 OTHER_FACULTY = "Other"
-SUBJECT_FACULTY = {subject: name for name, subjects in FACULTIES.items() for subject in subjects.split()}
 
 
 def ascii_name(text):
@@ -136,12 +165,47 @@ def ascii_name(text):
     return "".join(c for c in unicodedata.normalize("NFKD", text) if c.isascii())
 
 
+def slot_hours(grid, day, slot):
+    """The hours of an availability calendar that stand for one teaching slot: those that touch no
+    other slot of the day, or else all that it touches, which closes a part of its neighbours too."""
+    standard = any(start.endswith(":40") for start, _ in grid.values())
+    hours = lambda cell: set(calendar_hours(minutes(cell[0]), minutes(cell[1]), standard))
+    others = set().union(*(hours(cell) for (d, h), cell in grid.items() if d == day and h != slot))
+    mine = hours(grid[day, slot])
+    return mine - others or mine or {minutes(grid[day, slot][0]) // 60}
+
+
+def also_closed(grid, away):
+    """The teaching slots that nobody named but that share a calendar hour with a named one. away: {(person, day): slots}."""
+    out = []
+    for (person, day), slots in away.items():
+        cells = set().union(*(slot_hours(grid, day, h) for h in slots))
+        standard = any(start.endswith(":40") for start, _ in grid.values())
+        for (d, h), (a, b) in grid.items():
+            if d == day and h not in slots and cells & set(calendar_hours(minutes(a), minutes(b), standard)):
+                out.append(f"{person} {day} {a}")
+    return out
+
+
+def place_of(state, code, row, old):
+    """(campus, building) of a room: what the file says, else what the semester has, else the start of its name."""
+    text = lambda key: str(row.get(key) or "").strip()
+    building = text("building") or old.get("building") or code.rsplit(" ", 1)[0]
+    known = [b["campus"] for b in state["buildings"] if b["name"] == building]
+    campus = text("campus") or (old["campus"] if old.get("campus") in known else known[0] if known else university(state).campus)
+    named(state["campuses"], campus)
+    if campus not in known:
+        state["buildings"].append({"name": building, "campus": campus})
+    return campus, building
+
+
 def staff_member(state, person, faculty, department, availability):
     """The staff record for a name as the workbook writes it, added when it is new. The same
     written name is the same person. A code such as INS007 has no surname to split off."""
     person = " ".join(person.split())
     for old in state["instructors"]:
-        if (old.get("code") or "") == person or old["email"] == person.lower() + "@import.invalid":
+        # Someone added on the website has no code: the files that the website writes hold the full name.
+        if person in (old.get("code"), f"{old['name']} {old['surname']}") or old["email"] == person.lower() + "@import.invalid":
             # Hours added to the file since; what was marked on the website stays.
             old["availability"] = {**(old.get("availability") or {}), **availability}
             return old
@@ -171,7 +235,7 @@ def course(state, code, faculty=None):
     if found:
         return found
     subject = code.split()[0]
-    faculty = str(faculty or SUBJECT_FACULTY.get(subject, OTHER_FACULTY))
+    faculty = str(faculty or faculty_of().get(subject, OTHER_FACULTY))
     named(state["faculties"], faculty)
     if not any(d["abbreviation"] == subject for d in state["departments"]):
         state["departments"].append({"name": subject, "abbreviation": subject, "faculty": faculty})
@@ -190,18 +254,14 @@ def course(state, code, faculty=None):
 
 
 def rooms(state, rows, exam=False):
-    campus = "Sabancı University"
-    named(state["campuses"], campus)
     seen = set()
-    for i, r in enumerate(rows, 2):
+    for i, r in numbered(rows):
         code, cap = r["room"], r["capacity"]
         if not isinstance(code, str) or not code.strip() or code in seen or not whole(cap) or cap < 1:
             raise ValueError(f"rooms row {i}: invalid room or capacity")
         seen.add(code)
-        building = str(r.get("building") or "").strip() or code.rsplit(" ", 1)[0]
         old = next((item for item in state["classrooms"] if item["code"] == code), {})
-        if not any(b["name"] == building for b in state["buildings"]):
-            state["buildings"].append({"name": building, "campus": campus})
+        campus, building = place_of(state, code, r, old)
         kind = (
             old.get("type", "Classroom")
             if exam
@@ -227,8 +287,8 @@ def rooms(state, rows, exam=False):
 
 def course_tables(state, t):
     known_rooms = rooms(state, t["rooms"])
-    grid = {(r["day"], r["slot"]): str(r["label"]).split("-") for r in t["time_grid"]}
-    for i, r in enumerate(t["time_grid"], 2):
+    grid = {(r["day"], r["slot"]): [padded(v) for v in str(r["label"]).split("-")] for r in t["time_grid"]}
+    for i, r in numbered(t["time_grid"]):
         try:
             begin, end = map(minutes, grid[r["day"], r["slot"]])
         except ValueError:
@@ -236,7 +296,7 @@ def course_tables(state, t):
         if r["day"] not in DAYS or not whole(r["slot"]) or not 0 <= begin < end <= 1440:
             raise ValueError(f"time_grid row {i}: invalid day, slot or interval")
     for sheet in ["common_hours", "instructor_preferences", "instructor_unavailability"]:
-        for i, r in enumerate(t[sheet], 2):
+        for i, r in numbered(t[sheet]):
             if (r["day"], r["slot"]) not in grid:
                 raise ValueError(f"{sheet} row {i}: unknown teaching period")
     if len(grid) != len(t["time_grid"]):
@@ -252,11 +312,15 @@ def course_tables(state, t):
             w["_id"] = kept_ids[w["day"], w["start"], w["end"]]
     parts = defaultdict(dict)
     for sheet in ("fixed_times", "published_meetings"):
-        for i, r in enumerate(t[sheet], 2):
+        for i, r in numbered(t[sheet]):
             if not isinstance(r["start_slot"], (int, float)):
                 raise ValueError(f"{sheet} row {i}: start_slot must be a number")
-    fixed = {(r["section"], r["part"]): (r["day"], r["start_slot"]) for r in t["fixed_times"]}
-    for i, r in enumerate(t["published_meetings"], 2):
+    fixed = {}
+    for i, r in numbered(t["fixed_times"]):
+        here = (r["day"], r["start_slot"])
+        if fixed.setdefault((r["section"], r["part"]), here) != here:
+            raise ValueError(f"fixed_times row {i}: {r['section']} part {r['part']} has another time in an earlier row")
+    for i, r in numbered(t["published_meetings"]):
         sid, p, d, h, n, room = (r[k] for k in ("section", "part", "day", "start_slot", "length", "room"))
         if (
             p in parts[sid]
@@ -285,13 +349,33 @@ def course_tables(state, t):
                 end=grid[requested, slot + n - 1][1],
             )
     staff_slots = defaultdict(dict)
+    away = defaultdict(set)
     for r in t["instructor_unavailability"]:
         d, h = r["day"], r["slot"]
-        staff_slots[" ".join(str(r["instructor"]).split())][f"{list(DAYS).index(d)}-{minutes(grid[d, h][0]) // 60}"] = (
-            "Unavailable"
-        )
-    seen, unplaced, unstaffed = set(), 0, 0
-    for i, r in enumerate(t["sections"], 2):
+        away[" ".join(str(r["instructor"]).split()), d].add(h)
+        mine = staff_slots[" ".join(str(r["instructor"]).split())]
+        mine.update({f"{list(DAYS).index(d)}-{hour}": "Unavailable" for hour in slot_hours(grid, d, h)})
+    # A class about whose place the file says nothing keeps the one it has here, as an exam does.
+    here = {s["name"]: s for c in state["courses"] for s in c["sections"] + c["labs"]}
+    given, windows = set(parts) | {s for s, _ in fixed}, [(DAYS[d].upper(), *hours) for (d, _), hours in grid.items()]
+    starts, stops = {(d, a) for d, a, _ in windows}, {(d, b) for d, _, b in windows}
+
+    def places_here(sid, lengths):
+        old = here.get(sid)
+        old = [old, *(old.get("additionalMeetings") or [])] if old and sid not in given else []
+        if len(old) != len(lengths) or not any(m.get("day") for m in old):
+            return None
+        kept = []
+        for m, n in zip(old, lengths):
+            if m.get("day"):
+                inside = sum(d == m["day"] and m["start"] <= a and b <= m["end"] for d, a, b in windows)
+                if (m["day"], m["start"]) not in starts or (m["day"], m["end"]) not in stops or inside != n:
+                    return None
+            kept.append({**{k: m.get(k) or "" for k in ("day", "start", "end", "classroom")}, "fixedTime": bool(m.get("fixedTime")), "blocks": n})
+        return kept
+
+    seen, unplaced, kept_places, unstaffed = set(), 0, 0, []
+    for i, r in numbered(t["sections"]):
         sid, code, person = r["section"], r["course"], r["instructor"]
         try:
             lengths = list(map(int, str(r["dist_of_hours"]).split("+")))
@@ -302,13 +386,17 @@ def course_tables(state, t):
         if person is not None and not isinstance(person, str):
             raise ValueError(f"sections row {i}: instructor should be a name")
         person = (person or "").strip()
-        if not isinstance(r["type"], str):
+        kind = str(r["type"]).strip().lower()
+        if kind not in ("lecture", "recitation", "lab", "discussion"):
             raise ValueError(f"sections row {i}: type '{r['type']}' should be lecture, recitation, lab or discussion")
         if not whole(r["expected_enrollment"]) or r["expected_enrollment"] < 0:
             raise ValueError(f"sections row {i}: expected_enrollment must be a whole number")
         if min(lengths, default=0) < 1:
             raise ValueError(f"sections row {i}: every meeting needs at least one block")
         # A meeting without a published time waits for one.
+        if kept := places_here(sid, lengths):
+            parts[sid] = dict(enumerate(kept))
+            kept_places += 1
         if missing := [(p, n) for p, n in enumerate(lengths) if p not in parts[sid]]:
             for p, n in missing:
                 parts[sid][p] = {"day": "", "start": "", "end": "", "classroom": "", "fixedTime": False, "blocks": n}
@@ -332,7 +420,8 @@ def course_tables(state, t):
         faculty = next(d["faculty"] for d in state["departments"] if d["abbreviation"] == c["department"])
         people = [v.strip() for v in person.split(";") if v.strip()]
         no_lead = person.startswith(";")  # the website writes an assistant without a lead this way
-        unstaffed += no_lead or not people
+        if no_lead or not people:
+            unstaffed.append(sid)
         if people[3:]:
             state.setdefault("_importNotes", []).append(
                 f"{sid} lists {len(people)} teachers; the website keeps three, so clashes of {', '.join(people[3:])} are not checked."
@@ -343,7 +432,7 @@ def course_tables(state, t):
         )
         if no_lead and lead:
             lead, others = None, [lead, *others]
-        group = "sections" if r["type"] == "lecture" else "labs"
+        group = "sections" if kind == "lecture" else "labs"
         record = dict(
             name=sid,
             demand=r["expected_enrollment"],
@@ -352,7 +441,7 @@ def course_tables(state, t):
             # assistant fields so that every teacher is kept out of parallel classes.
             teachingAssistant=others[0]["email"] if others else "",
             learningAssistant=others[1]["email"] if len(others) > 1 else "",
-            sourceType=r["type"],
+            sourceType=kind,
             codes=str(r["codes"] or ""),
             enrollmentSource=str(r["enrollment_source"] or ""),
             equipment=str(r["class_req"] or ""),
@@ -360,18 +449,21 @@ def course_tables(state, t):
             additionalMeetings=[parts[sid][p] for p in range(1, len(lengths))],
             **parts[sid][0],
         )
+        # Columns that the website adds to its own files. Without them a class keeps what it has.
+        for column, key in dict(from_date="fromDate", to_date="toDate", staff_policy="staffPolicy").items():
+            if column in r:
+                record[key] = str(r[column] or "")[: 10 if key != "staffPolicy" else None]
         if group == "labs":
             record.update(
-                activityType="Lab" if r["type"] == "lab" else "Recitation",
+                activityType="Lab" if kind == "lab" else "Recitation",
             )
-            # Columns that the website adds to its own files. Without them a lab keeps what it has.
-            here = next((row for row in c["labs"] if row["name"] == sid), {})
-            anchor = r["alternate_weeks_from"] if "alternate_weeks_from" in r else here.get("weekAnchor")
+            old_lab = next((row for row in c["labs"] if row["name"] == sid), {})
+            anchor = r["alternate_weeks_from"] if "alternate_weeks_from" in r else old_lab.get("weekAnchor")
             anchor = str(anchor)[:10] if anchor else ""
-            weekly = not anchor or "alternate_weeks_from" not in r and here.get("scheduleType") != "Biweekly"
+            weekly = not anchor or "alternate_weeks_from" not in r and old_lab.get("scheduleType") != "Biweekly"
             record.update(
                 scheduleType="Weekly" if weekly else "Biweekly",
-                linkedSection=r["linked_section"] or "" if "linked_section" in r else here.get("linkedSection") or "",
+                linkedSection=r["linked_section"] or "" if "linked_section" in r else old_lab.get("linkedSection") or "",
             )
             if not weekly:
                 record["weekAnchor"] = anchor
@@ -387,8 +479,19 @@ def course_tables(state, t):
     notes = state.setdefault("_importNotes", [])
     if unplaced and not t.get("_unpublished_ok"):
         notes.append(f"{unplaced} meeting(s) have no published time yet. They wait for a place.")
+    if kept_places:
+        notes.append(f"{kept_places} section(s) have no published time in the file. They keep the time and room they have here.")
+    listed = lambda names: ", ".join(names[:10]) + (f" (+{len(names) - 10} more)" if len(names) > 10 else "")
+    people = {name for p in state["instructors"] for name in (p.get("code"), f"{p['name']} {p['surname']}")}
+    if strangers := sorted({person for person, _ in away} - people):
+        notes.append(f"instructor_unavailability names people who are not in the semester, so their hours were left out: {listed(strangers)}")
+    codes = {c["code"] for c in state["courses"]}
+    if strangers := sorted({str(r["course"]) for r in t["academic_blocks"]} - codes):
+        notes.append(f"academic_blocks names courses that are not in the semester: {listed(strangers)}")
+    if shared := also_closed(grid, away):
+        notes.append(f"The calendars of people have whole hours. An hour in which someone cannot teach also closes the one beside it: {', '.join(shared[:10])}" + (f" (+{len(shared) - 10} more)" if len(shared) > 10 else ""))
     if unstaffed:
-        notes.append(f"{unstaffed} section(s) have no instructor.")
+        notes.append(f"{len(unstaffed)} section(s) have no instructor: {listed(unstaffed)}")
     return {
         "sections": len(seen),
         "meetings": sum(map(len, parts.values())),
@@ -397,21 +500,76 @@ def course_tables(state, t):
     }
 
 
+def new_length(state, e, duration):
+    """A placed exam gets another duration: it keeps its start when it still fits its period, or else waits again."""
+    if not e.get("date") or e["duration"] == duration:
+        return
+    end = minutes(e["start"]) + duration
+    if any(w["type"] == e["type"] and w["date"] == e["date"] and w["start"] <= e["start"] and end <= minutes(w["end"]) for w in state["examWindows"]):
+        e["end"] = clock(end)
+        return
+    state.setdefault("_importNotes", []).append(f"{e.get('sourceExam') or e['course']} no longer fits its period with its new length and waits for a place.")
+    e.update(date="", start="", end="", classroom="", extraRooms=[], invigilator="", roomDetails=[])
+
+
+def midterm_tables(state, t):
+    """The optional sheets midterms and midterm_slots. Returns the names of the midterms, for shared_students."""
+    if t.get("midterm_slots"):
+        windows = []
+        for i, r in numbered(t["midterm_slots"]):
+            a, b = (v.strftime("%H:%M") if isinstance(v, dt.time) else str(v) for v in (r["start"], r["end"]))
+            try:
+                day = dt.date.fromisoformat(str(r["date"])[:10]).isoformat()
+                window = dict(type="Midterm", date=day, start=clock(minutes(a)), end=clock(minutes(b)))
+                right = 0 <= minutes(a) < minutes(b) < 1440 and window not in windows
+            except ValueError:
+                right = False
+            if not right:
+                raise ValueError(f"midterm_slots row {i}: invalid or duplicate period")
+            windows.append(window)
+        state["examWindows"] = [w for w in state["examWindows"] if w["type"] != "Midterm"] + windows
+    seen = set()
+    for i, r in numbered(t.get("midterms") or []):
+        label, hours, number = r["exam"], r["hours"], r["number"]
+        students = optional_count(r["students"], i, "students", "midterms")
+        number = optional_count(number, i, "number", "midterms") or 1
+        if not isinstance(label, str) or not label.split("/")[0].strip() or (label, number) in seen or not students or not isinstance(hours, (int, float)) or not 1 <= round(hours * 60) < 1440:
+            raise ValueError(f"midterms row {i}: invalid or duplicate exam")
+        seen.add((label, number))
+        assistants = optional_count(r.get("teaching_assistants"), i, "teaching_assistants", "midterms") or 0
+        record = dict(course=course(state, label.split("/")[0].strip())["code"], type="Midterm", number=number, sourceExam=label,
+                      duration=round(hours * 60), demand=students, assistantCount=assistants, taCount=assistants)
+        existing = next((e for e in state["exams"] if e["type"] == "Midterm" and (e.get("sourceExam") or e["course"]) == label and (e.get("number") or 1) == number), None)
+        if existing:
+            new_length(state, existing, record["duration"])
+            existing.update(record)
+        else:
+            state["exams"].append(record)
+    return {label for label, _ in seen}
+
+
 def exam_tables(state, t):
     known_rooms = rooms(state, t["exam_rooms"], True)
-    periods = []
-    for i, r in enumerate(t["exam_slots"], 2):
-        start = r["start"]
-        if isinstance(start, dt.time):
-            start = start.strftime("%H:%M")
+    periods, ends = [], {}
+    time = lambda v: v.strftime("%H:%M") if isinstance(v, dt.time) else padded(v) if v else v
+    for i, r in numbered(t["exam_slots"]):
+        start, end = time(r["start"]), time(r.get("end"))
         try:
             date = dt.date.fromisoformat(str(r["date"])[:10])
-            inside = 0 <= minutes(str(start)) and minutes(str(start)) + 150 < 1440
+            last = minutes(str(end)) if end else minutes(str(start)) + 150
+            inside = 0 <= minutes(str(start)) < last < 1440
         except ValueError:
             inside = False
         if not inside or list(DAYS)[date.weekday()] != r["weekday"] or (date.isoformat(), start) in periods:
             raise ValueError(f"exam_slots row {i}: invalid or duplicate period")
         periods.append((date.isoformat(), start))
+        ends[periods[-1]] = clock(last) if end else None
+    # A period without an end is 150 minutes long, or as long as the longest exam where the next one begins later.
+    longest = max((round(r["hours"] * 60) for r in t["exams"] if isinstance(r["hours"], (int, float)) and 0 < r["hours"] < 24), default=150)
+    for d, s in periods:
+        if not ends[d, s]:
+            after = min((minutes(b) for a, b in periods if a == d and b > s), default=1439)
+            ends[d, s] = clock(max(minutes(s) + 150, min(minutes(s) + longest, after)))
     earlier = {
         (w["type"], w["date"], w["start"], w["end"]): w.get("_id")
         for w in state["examWindows"]
@@ -419,7 +577,7 @@ def exam_tables(state, t):
     }
     state["examWindows"] = [w for w in state["examWindows"] if not w.get("workbookPeriod")]
     for d, s in periods:
-        end = clock(minutes(s) + 150)
+        end = ends[d, s]
         existing = next(
             (
                 w
@@ -434,11 +592,11 @@ def exam_tables(state, t):
                 window["_id"] = earlier["Final", d, s, end]
             state["examWindows"].append(window)
     seen = set()
-    for i, r in enumerate(t["exams"], 2):
+    for i, r in numbered(t["exams"]):
         label = r["exam"]
         students = optional_count(r["students"], i, "students")
         hours, load = r["hours"], r["grading_load"]
-        if not isinstance(label, str) or label in seen or not students or not isinstance(hours, (int, float)) or not 1 <= round(hours * 60) < 1440:
+        if not isinstance(label, str) or not label.split("/")[0].strip() or label in seen or not students or not isinstance(hours, (int, float)) or not 1 <= round(hours * 60) < 1440:
             raise ValueError(f"exams row {i}: invalid or duplicate exam")
         if not isinstance(load, (int, float)) or not 0 <= load < math.inf:
             raise ValueError(f"exams row {i}: grading_load must be a number from 0")
@@ -458,13 +616,15 @@ def exam_tables(state, t):
         )
         if min_days is not None:
             record["minGradingDays"] = min_days
-        existing = next((e for e in state["exams"] if e.get("sourceExam") == label), None)
+        existing = next((e for e in state["exams"] if e["type"] == "Final" and e.get("sourceExam") == label), None)
         if existing:
+            new_length(state, existing, record["duration"])
             existing.update(record)
         else:
             state["exams"].append(record)
-    for i, r in enumerate(t["shared_students"], 2):
-        if r["exam_a"] not in seen or r["exam_b"] not in seen or not isinstance(r["shared_students"], (int, float)) or r["shared_students"] < 0:
+    names = seen | midterm_tables(state, t)
+    for i, r in numbered(t["shared_students"]):
+        if r["exam_a"] not in names or r["exam_b"] not in names or not isinstance(r["shared_students"], (int, float)) or r["shared_students"] < 0:
             raise ValueError(f"shared_students row {i}: invalid exam pair")
     # The schedule in the file is an example, so a row of it that does not fit is left out.
     occupied, reference, skipped = set(), set(), 0
@@ -472,7 +632,7 @@ def exam_tables(state, t):
     capacity = {r["room"]: r["capacity"] for r in t["exam_rooms"]}
     for r in t["model_schedule"]:
         names = [v.strip() for v in str(r["rooms"] or "").split(",")]
-        start = r["start"].strftime("%H:%M") if isinstance(r["start"], dt.time) else r["start"]
+        start = time(r["start"])
         slot = (str(r["date"])[:10], start)
         bookings = [(*slot, room) for room in names]
         if (
@@ -500,7 +660,6 @@ def exam_tables(state, t):
 
 TEAM_WEIGHT_NAMES = {"room": "room_change", "morning": "morning_rec", "pref": "instructor_pref",
                      "empty": "empty_seats", "fac": "faculty_hour"}
-WEEKDAYS = list(DAYS)[:5]
 
 
 def _cell(v):
@@ -513,7 +672,7 @@ def is_team_book(t):
     return {"distribution", "enrollment", "room_req"} <= set(head)
 
 
-def team_tables(t):
+def team_tables(state, t):
     """Translate the team model's sheets into the Fall 2026 course layout used by the website.
     The team model's extra sheets (prerequisites, block_enrollment, order_*, faculty_hours)
     are kept unchanged so the team model engine can read them back."""
@@ -521,7 +680,7 @@ def team_tables(t):
         if not t.get(sheet):
             raise ValueError(f"Team model workbook: the {sheet} sheet is missing or empty")
     starts = {}
-    for i, r in enumerate(t["time_grid"], 2):
+    for i, r in numbered(t["time_grid"]):
         start = r.get("start")
         if isinstance(start, dt.time):
             start = start.strftime("%H:%M")
@@ -534,13 +693,21 @@ def team_tables(t):
         starts[r["slot"]] = begin
     if sorted(starts) != list(range(len(starts))):
         raise ValueError("time_grid: slots must be numbered 0, 1, 2, ... without gaps")
+    # The hours of the semester, or else of the installation; the file has only their starts.
+    own = Counter(minutes(s["end"]) - minutes(s["start"]) for s in state["timeStructure"])
+    rules = ((state.get("modelInputs") or {}).get("university") or {}).get("rules") or {}
+    uni, length = university(state), config().get("slots", {}).get("minutes", 50)
+    if own:
+        length = own.most_common(1)[0][0]
+    elif rules != config().get("rules"):
+        length = uni.block - uni.pause
     grid = [
-        dict(day=d, slot=h, label=f"{clock(starts[h])}-{clock(starts[h] + 50)}")
-        for d in WEEKDAYS
+        dict(day=d, slot=h, label=f"{clock(starts[h])}-{clock(starts[h] + length)}")
+        for d in (day[:3].title() for day in uni.days)
         for h in sorted(starts)
     ]
     sections = []
-    for i, r in enumerate(t["sections"], 2):
+    for i, r in numbered(t["sections"]):
         kind = str(_cell(r.get("type")) or "").lower()
         if kind not in ("lecture", "recitation", "lab", "discussion"):
             raise ValueError(f"sections row {i}: type '{r.get('type')}' should be lecture, recitation, lab or discussion")
@@ -549,7 +716,7 @@ def team_tables(t):
         if isinstance(enrollment, float) and enrollment.is_integer():
             enrollment = int(enrollment)
         sections.append(
-            dict(
+            Row(
                 section=_cell(r.get("section")),
                 codes=_cell(r.get("course")),
                 course=_cell(r.get("course")),
@@ -562,6 +729,7 @@ def team_tables(t):
                 faculty=_cell(r.get("faculty")) or None,
             )
         )
+        sections[-1].number = i
     rooms_rows = [
         dict(
             room=_cell(r.get("room")),
@@ -577,7 +745,7 @@ def team_tables(t):
         out = []
         for check in (need_columns, need_cells):
             check(rows, sheet, FILLED_COLUMNS["team_fixed_times"])
-        for i, r in enumerate(rows, 2):
+        for i, r in numbered(rows):
             if not whole(r.get("meeting")) or r["meeting"] < 1:
                 raise ValueError(f"{sheet} row {i}: meeting numbers start at 1")
             out.append(dict(section=r["section"], part=r["meeting"] - 1, day=r["day"], start_slot=r["slot"]))
@@ -595,6 +763,8 @@ def team_tables(t):
         ],
         _unpublished_ok=True,
     )
+    for sheet in ("time_grid", "rooms", "sections"):
+        no_failed_cells(t[sheet], sheet)
     for sheet in ("common_hours", "instructor_preferences", "instructor_unavailability", "academic_blocks"):
         out.setdefault(sheet, [])
     if t.get("published_meetings"):
@@ -624,10 +794,8 @@ def room_list(state, t):
     Matching rooms get the official capacity and category; rooms missing from the list
     are kept and reported, because departmental rooms are an open question."""
     rows = next(iter(t.values()))
-    campus = "Sabancı University"
-    named(state["campuses"], campus)
     seen, updated, added = set(), 0, 0
-    for i, raw in enumerate(rows, 2):
+    for i, raw in numbered(rows):
         r = {str(k).strip().upper(): _cell(v) for k, v in raw.items()}
         building, code, category, cap = (r.get(k) for k in ("BUILDING CODE", "ROOM CODE", "CATEGORY", "CAPACITY"))
         if isinstance(cap, float) and cap.is_integer():
@@ -639,9 +807,8 @@ def room_list(state, t):
             raise ValueError(f"row {i}: {name} appears twice")
         seen.add(name)
         named(state["classroomTypes"], category)
-        if not any(b["name"] == building for b in state["buildings"]):
-            state["buildings"].append({"name": building, "campus": campus})
         old = next((room for room in state["classrooms"] if room["code"] == name), None)
+        campus, building = place_of(state, name, dict(building=building), old or {})
         equipment = set(filter(None, str((old or {}).get("equipment", "")).split(";")))
         equipment = (equipment | {"lab"}) if category == "Laboratory" else (equipment - {"lab"})
         record = dict(
@@ -653,7 +820,7 @@ def room_list(state, t):
             building=building,
             gap=(old or {}).get("gap", 0),
             equipment=";".join(sorted(equipment)),
-            capacitySource="Sabancı University classroom list",
+            capacitySource=f"{university(state).name} classroom list",
         )
         if old:
             updated += any(old.get(k) != v for k, v in record.items())
@@ -666,6 +833,7 @@ def room_list(state, t):
 
 
 def import_book(state, raw):
+    stamp(state)
     content = base64.b64decode(raw, validate=True)
     if len(content) > 2_000_000:
         raise ValueError("Workbook exceeds the 2 MB upload limit")
@@ -722,7 +890,7 @@ def import_book(state, raw):
         }
     team = is_team_book(t)
     if team:
-        t = team_tables(t)
+        t = team_tables(state, t)
     kind = "course" if "sections" in t else "exam" if "exams" in t else None
     if not kind:
         raise ValueError(
@@ -756,16 +924,22 @@ def import_book(state, raw):
         for sheet, columns in TEAM_EXTRA_COLUMNS.items():
             if t.get(sheet):
                 required[sheet] = columns
+    if kind == "exam":
+        for sheet, columns in {"midterms": "exam number students hours teaching_assistants", "midterm_slots": "date start end"}.items():
+            if t.get(sheet):
+                required[sheet] = columns
     for sheet, columns in {**required, "weights": "name weight"}.items():
         if sheet not in t:
             raise ValueError(f"Missing sheet {sheet}")
         need_columns(t[sheet], sheet, columns)
+        if sheet not in ("comparison", "real_2025_schedule"):  # nothing is read from these
+            no_failed_cells(t[sheet], sheet)
         need_cells(t[sheet], sheet, FILLED_COLUMNS.get(sheet, ""))
-        for i, row in enumerate(t[sheet], 2):
+        for i, row in numbered(t[sheet]):
             for column in NUMBER_COLUMNS:
                 if isinstance(row.get(column), bool):
                     raise ValueError(f"{sheet} row {i}: {column} must be a number, not TRUE or FALSE")
-    for i, row in enumerate(t["weights"], 2):
+    for i, row in numbered(t["weights"]):
         weight = row["weight"]
         if isinstance(weight, bool) or not isinstance(weight, (float, int)) or not math.isfinite(weight) or weight < 0:
             raise ValueError(f"weights row {i}: expected a nonnegative weight")
@@ -777,8 +951,10 @@ def import_book(state, raw):
     for sheet, keys in (
         {"sections": ["section"], "published_meetings": ["section", "part"], "rooms": ["room"]}
         if kind == "course"
-        else {"exams": ["exam"], "exam_slots": ["date", "start"], "exam_rooms": ["room"]}
+        else {"exams": ["exam"], "exam_slots": ["date", "start"], "exam_rooms": ["room"], "midterms": ["exam", "number"], "midterm_slots": ["date", "start"]}
     ).items():
+        if sheet not in t:
+            continue
 
         def keyed(rows, keys=keys):
             return {tuple(str(row[k]) for k in keys): row for row in rows}
@@ -823,7 +999,7 @@ def import_book(state, raw):
             "Matching records are updated by source identifier. Existing catalogue entries absent from the new file are retained.",
             *(
                 [
-                    "Team model workbook: sections start unplaced. Generate a course run (the team model engine reads "
+                    "Team model workbook: sections without a time here start unplaced. Generate a course run (the team model engine reads "
                     "prerequisites, block enrollment and order rules from this workbook)."
                 ]
                 if team

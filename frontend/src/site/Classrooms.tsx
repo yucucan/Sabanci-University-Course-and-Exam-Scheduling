@@ -4,7 +4,7 @@ import { data, days, foldSearch } from '../core/app.ts';
 import { unavailableHours } from '../core/workspace.ts';
 import { useModel } from '../hooks.ts';
 import { timetable } from '../timetable/model.ts';
-import { allSessions, clock, dayText, grouped, hoursText, isScheduled, minutes, num, openStarts, seatsText, weekDays, weekHours, weekSlots, type Session } from './model.ts';
+import { allSessions, clock, dayText, grouped, hoursText, isScheduled, minutes, num, openStarts, seatsText, slotEnd, weekDays, weekHours, weekSlots, type Session } from './model.ts';
 import { roomsInUse } from './Overview.tsx';
 import { Availability, markSlots } from './Staff.tsx';
 import { Bar, Empty, Found, Head, Icon, Pick, Search, Segments, sorted, usePages } from './ui.tsx';
@@ -34,9 +34,9 @@ function RoomList() {
     const byRoom = grouped(allSessions(), (s) => [s.classroom || '']);
     const buildings = new Map(data.buildings.map((b) => [b.name, b.name]));
     const rows = data.classrooms.map((room, index) => { const sessions = byRoom.get(room.code) || []; return { room, index, sessions, hours: weekHours(sessions) }; });
-    return { rows, buildings: [...buildings.keys()].sort().map((v) => ({ value: v, label: v })), open: Math.max(1, openStarts().size || weekDays().length * weekSlots().length) };
+    return { rows, buildings: [...buildings.keys()].sort((a, b) => a.localeCompare(b, 'tr')).map((v) => ({ value: v, label: v })), open: Math.max(1, openStarts().size || weekDays().length * weekSlots().length) };
   }, []);
-  const hours = weekSlots().map((at) => ({ value: clock(at), label: clock(at) })), ends = weekSlots().map((at) => clock(at + 50)).filter((v) => !from || v > from);
+  const hours = weekSlots().map((at) => ({ value: clock(at), label: clock(at) })), ends = weekSlots().map((at) => clock(slotEnd(at))).filter((v) => !from || v > from);
   const end = to && to > from ? to : ends[1] || ends[0] || '';
   const free = useModel(() => (day && from ? new Set(freeRooms(day, from, end).map((r) => r.code)) : null), [day, from, end]);
   const found = useMemo(() => {
@@ -82,7 +82,7 @@ function HowFull() {
   useEffect(() => { chosen = ''; }, []);
   useEffect(() => setAll(false), [at]);
   const [day, start] = [at.split('-')[0], Number(at.split('-')[1])];
-  const free = useModel(() => freeRooms(day, clock(start), clock(start + 50)).sort((a, b) => b.capacity - a.capacity), [at]);
+  const free = useModel(() => freeRooms(day, clock(start), clock(slotEnd(start))).sort((a, b) => b.capacity - a.capacity), [at]);
   const most = useModel(() => { let n = 1; for (const d of weekDays()) for (const h of weekSlots()) n = Math.max(n, m.use(d.toUpperCase(), clock(h))); return n; }, [m]);
   // Rooms marked as closed at this hour are neither in use nor free.
   const busy = m.use(day, clock(start)), shut = Math.max(0, data.classrooms.length - busy - free.length);
@@ -92,7 +92,7 @@ function HowFull() {
       <div className="split" style={{ '--aside': '340px' } as CSSProperties}>
         <Heat tall label={T('Share of the classrooms in use')} picked={at} cell={(d, h) => { const n = m.use(d, h); return { share: n / most, text: percent(Math.round((100 * n) / m.rooms)) }; }} onPick={(d, h) => setAt(d + '-' + minutes(h))} />
         <div>
-          <h2>{dayText(day)} {clock(start)} – {clock(start + 50)}</h2>
+          <h2>{dayText(day)} {clock(start)} – {clock(slotEnd(start))}</h2>
           <p className="muted" style={{ margin: '4px 0 10px' }}>{T('{busy} classrooms in use, {free} free', { busy, free: free.length })}{shut > 0 && T(', {n} closed', { n: shut })}</p>
           {free.slice(0, all ? 500 : 11).map((r) => <div className="li" style={{ fontSize: 15, padding: '11px 0' }} key={r.code}><button type="button" className="link" onClick={() => timetable.goTo('room', r.code)}>{r.code}</button><span className="muted">{seatsText(r.capacity)}</span></div>)}
           {free.length > 11 && !all && <p style={{ marginTop: 14 }}><button type="button" className="link" onClick={() => setAll(true)}>{T('Show all')}</button></p>}

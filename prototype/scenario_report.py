@@ -4,10 +4,14 @@ from collections import Counter, defaultdict
 from datetime import date
 from itertools import combinations
 from semester import (
+    active_on,
+    lone_lectures,
+    shared_by_course,
     DAY,
+    calendar_hours,
+    cells_at_40,
     block_policy,
     context,
-    SHORT_BREAK,
     exam_rooms,
     exam_seats,
     minutes,
@@ -20,9 +24,11 @@ from semester import (
     dates_overlap,
     rule_broken,
 )
+from university import university
 
 
 def course_metrics(state, original, weights):
+    uni, standard = university(state), cells_at_40(state)
     ctx = context(state)
     rooms = ctx[3]
     people = ctx[1]
@@ -68,14 +74,14 @@ def course_metrics(state, original, weights):
         previous = parts(prior)
         for i, p in enumerate(parts(r)):
             old = previous[i] if i < len(previous) else {}
-            length = max(1, round((minutes(p["end"]) - minutes(p["start"]) + 10) / 60))
+            length = uni.length(minutes(p["end"]) - minutes(p["start"]))
             moved = bool(old.get("day")) and any(p.get(f) != old.get(f) for f in ("day", "start", "end"))
             room_change = bool(old.get("classroom")) and p["classroom"] != old["classroom"]
             if moved or room_change or not old.get("classroom"):
                 changed.add(c["code"])
             counts["moved"] += moved
             counts["room_change"] += room_change
-            counts["morning_rec"] += k == "labs" and p["start"] < "12:40"
+            counts["morning_rec"] += k == "labs" and minutes(p["start"]) < uni.morning
             day = p["day"].title()[:3]
             slot = slots.get((day, p["start"]))
             if slot is not None:
@@ -96,15 +102,15 @@ def course_metrics(state, original, weights):
             counts["preferred_calendar"] += sum(
                 people[t]
                 .get("availability", {})
-                .get(f"{DAY.index(p['day'])}-{minutes(p['start']) // 60 + j}")
+                .get(f"{DAY.index(p['day'])}-{hour}")
                 != "Preferred"
                 for t in info["team"] & preferred
-                for j in range(length)
+                for hour in calendar_hours(minutes(p["start"]), minutes(p["end"]), standard)
             )
             event = dict(info, day=p["day"], start=minutes(p["start"]), end=minutes(p["end"]))
             for rule, strength in soft_pairs:
                 counts["soft_rule"] += (
-                    sum(rule_broken(event, other, rule) for other in events if dates_overlap(event, other))
+                    sum(rule_broken(event, other, rule, uni.order) for other in events if dates_overlap(event, other))
                     * strength
                 )
             if block_policies or clash_pair_weights:
@@ -136,26 +142,27 @@ def course_metrics(state, original, weights):
 
 
 def exam_metrics(state, subset=None):
+    uni = university(state)
     t = tables(state, "exam")
     entries = [
         e for e in state["exams"] if subset is None or (e.get("sourceExam") or e["course"]) in subset
     ]
     dated = [(e, date.fromisoformat(e["date"])) for e in entries if e.get("date") and exam_rooms(e)]
+    # The days of the exam period are counted for the finals; midterms are held through the term.
+    finals = [x for x in dated if x[0].get("type") == "Final"]
+    midterms = [x for x in dated if x[0].get("type") == "Midterm"]
     first = min(
-        (date.fromisoformat(w["date"]) for w in state["examWindows"]),
+        (date.fromisoformat(w["date"]) for w in state["examWindows"] if w["type"] == "Final" or not finals),
         default=min((d for _, d in dated), default=date.today()),
     )
-    # Papers wait from the first day of the same kind of exam: the midterm weeks do not delay the finals.
-    first_of = {}
-    for win in state["examWindows"]:
-        day = date.fromisoformat(win["date"])
-        first_of[win["type"]] = min(first_of.get(win["type"], day), day)
+    # The papers of a final wait from the first day of the finals; midterms are to be spread over the term.
+    first_final = min((date.fromisoformat(win["date"]) for win in state["examWindows"] if win["type"] == "Final"), default=first)
     rooms = {r["code"]: r for r in state["classrooms"]}
     empty = sum(max(0, sum(exam_seats(rooms[c]) for c in exam_rooms(e) if c in rooms) - e["demand"]) for e, _ in dated)
     by_name = defaultdict(list)
     for e, d in dated:
         by_name[e.get("sourceExam") or e["course"]].append((d, minutes(e["start"]), minutes(e["end"])))
-    heavy = sorted(dated, key=lambda x: -(x[0].get("gradingLoad") or 0))[:30]
+    heavy = sorted(finals or dated, key=lambda x: -(x[0].get("gradingLoad") or 0))[:30]
     same = consecutive = close = 0
     shared = {}  # a pair can be listed more than once: for each course plan, or both ways round
     for row in t.get("shared_students", []):
@@ -165,9 +172,28 @@ def exam_metrics(state, subset=None):
         for a in by_name[one] if one != two else ():
             for b in by_name[two]:
                 gap = abs((a[0] - b[0]).days)
-                close += n * (gap == 0 and 0 <= max(b[1] - a[2], a[1] - b[2]) < SHORT_BREAK)
+                close += n * (gap == 0 and 0 <= max(b[1] - a[2], a[1] - b[2]) < uni.short_break)
                 same += n * (gap == 0)
                 consecutive += n * (gap == 1)
+    week = lambda d: uni.week(d.toordinal())
+    weekly = Counter(week(d) for _, d in midterms)
+    one_week = absent = 0
+    if midterms:
+        weeks = defaultdict(list)
+        for e, d in midterms:
+            weeks[e.get("sourceExam") or e["course"]].append(week(d))
+        one_week = sum(n * (a == b) for (one, two), n in shared.items() if one != two for a in weeks[one] for b in weeks[two])
+        lone, partners = lone_lectures(state), defaultdict(list)
+        for (one, two), n in shared.items():
+            partners[one].append((two, n))
+            partners[two].append((one, n))
+        exams_named = defaultdict(list)
+        for e in state["exams"]:
+            exams_named[e.get("sourceExam") or e["course"]].append(e)
+        for e, d in midterms:
+            together = shared_by_course(e, [(o, n) for name, n in partners[e.get("sourceExam") or e["course"]] for o in exams_named[name]])
+            absent += sum({code: together.get(code, 0) for day, a, b, code, info in lone
+                           if day == DAY[d.weekday()] and a < minutes(e["end"]) and minutes(e["start"]) < b and active_on(info, e["date"])}.values())
     return {
         "placed": len(dated),
         "unplaced": len(entries) - len(dated),
@@ -180,14 +206,18 @@ def exam_metrics(state, subset=None):
             for (a, _), (b, _) in combinations(dated, 2)
             if a["date"] == b["date"] and a["start"] < b["end"] and b["start"] < a["end"]
         ),
+        "midterms in the fullest week": max(weekly.values(), default=0),
+        "pairs of midterms in one week": sum(n * (n - 1) // 2 for load in (weekly, Counter(d for _, d in midterms)) for n in load.values()),  # on one day: twice
+        "shared students, two midterms in one week": one_week,
+        "shared students, midterm during a class": absent,
         "avg day of 30 heaviest-grading exams": round(
             sum(1 + (d - first).days for _, d in heavy) / len(heavy), 2
         )
         if heavy
         else 0,
-        "last day used": max(((d - first).days for _, d in dated), default=-1) + 1,
+        "last day used": max(((d - first).days for _, d in finals or dated), default=-1) + 1,
         "gradingDelayUnits": round(
-            sum((e.get("gradingLoad") or 0) * (d - first_of.get(e.get("type"), first)).days / 40 for e, d in dated), 3
+            sum((e.get("gradingLoad") or 0) * (d - first_final).days / 40 for e, d in dated if e.get("type") == "Final"), 3
         ),
     }
 
@@ -299,6 +329,9 @@ def add_report(kind, result, original):
         backToBackShared=metrics["shared students, back to back"],
         consecutiveDayShared=metrics["shared students, consecutive days"],
         emptySeats=metrics["empty seats"],
+        midtermsInFullestWeek=metrics["midterms in the fullest week"],
+        sameWeekShared=metrics["shared students, two midterms in one week"],
+        missedClassShared=metrics["shared students, midterm during a class"],
         roomPairsAtOnce=metrics["pairs of rooms at one time"],
         weightedCost=round(
             w["unplaced"] * result["metrics"]["unplaced"]
@@ -307,9 +340,12 @@ def add_report(kind, result, original):
             + w["back_to_back"] * metrics["shared students, back to back"] / 100
             + w["empty_seats"] * metrics["empty seats"]
             + w["crowding"] * metrics["pairs of rooms at one time"] / 100
+            + w["same_week"] * metrics["shared students, two midterms in one week"] / 100
+            + w["week_load"] * metrics["pairs of midterms in one week"] / 100
+            + w["missed_class"] * metrics["shared students, midterm during a class"] / 100
             + w["grading"] * metrics["gradingDelayUnits"]
             + w["room"] * len(allocations)
-            + preference,
+            + w["wrong_type"] * preference,
             3,
         ),
     )

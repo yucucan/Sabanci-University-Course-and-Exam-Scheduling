@@ -1,0 +1,1417 @@
+{
+ "commit": "3d5b44fd56c5924d09b0f850643500fbe1b40e12",
+ "command": "verification/run_universities.py --jobs 4 --out docs/evidence/results/universities-open.json",
+ "solver": "HiGHS 1.16.0",
+ "python": "3.13.18",
+ "hardware": "Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores, Linux",
+ "date": "2026-12-24",
+ "seconds": 10,
+ "terms": [
+  {
+   "university": "anadolu",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 35,
+    "placed": 35,
+    "findings": [],
+    "seconds": 7.3,
+    "objective": 28.39,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 42,
+    "placed": 42,
+    "findings": [],
+    "seconds": 2.1,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 74,
+    "placed": 74,
+    "findings": [],
+    "seconds": 8.5,
+    "objective": 97.72,
+    "gap": 1.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 35,
+    "placed": 35,
+    "findings": [],
+    "seconds": 2.5,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "45 one-slot classes of one person in a week of 44 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 80,
+    "placed": 78,
+    "findings": [
+     "MAT 114.L1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.44 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 8.7,
+    "objective": 72.29,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 42,
+    "placed": 42,
+    "findings": [],
+    "seconds": 3.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.1,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": 0.3,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 31,
+    "placed": 31,
+    "findings": [],
+    "seconds": 8.2,
+    "objective": 23.81,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 45,
+    "placed": 45,
+    "findings": [],
+    "seconds": 2.7,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 91,
+    "placed": 91,
+    "findings": [],
+    "seconds": 8.6,
+    "objective": 131.54,
+    "gap": 1.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 43,
+    "placed": 43,
+    "findings": [],
+    "seconds": 4.5,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "45 one-slot classes of one person in a week of 44 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 76,
+    "placed": 72,
+    "findings": [
+     "Z 1.12 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.40 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "İKT 105.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "İKT 105.3 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 8.7,
+    "objective": 37.06,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 45,
+    "placed": 45,
+    "findings": [],
+    "seconds": 2.6,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "anadolu",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": 4.35,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 28,
+    "placed": 28,
+    "findings": [],
+    "seconds": 1.3,
+    "objective": 11.59,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 32,
+    "placed": 32,
+    "findings": [],
+    "seconds": 1.9,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 71,
+    "placed": 71,
+    "findings": [],
+    "seconds": 9.4,
+    "objective": 65.45,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 23,
+    "placed": 23,
+    "findings": [],
+    "seconds": 0.9,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "31 one-slot classes of one person in a week of 30 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 59,
+    "placed": 55,
+    "findings": [
+     "Z 1.23 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.24 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.29 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.30 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 8.5,
+    "objective": 19.54,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 32,
+    "placed": 32,
+    "findings": [],
+    "seconds": 2.8,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": 0.4,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 25,
+    "placed": 25,
+    "findings": [],
+    "seconds": 1.0,
+    "objective": 5.76,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 32,
+    "placed": 32,
+    "findings": [],
+    "seconds": 1.7,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 71,
+    "placed": 71,
+    "findings": [],
+    "seconds": 10.5,
+    "objective": 68.43,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 27,
+    "placed": 27,
+    "findings": [],
+    "seconds": 1.2,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "31 one-slot classes of one person in a week of 30 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 56,
+    "placed": 47,
+    "findings": [
+     "ART 101.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "ENGL 104.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "ENGL 109.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "HIST 106.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.10 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.18 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 6.3,
+    "objective": 15.82,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 32,
+    "placed": 32,
+    "findings": [],
+    "seconds": 2.5,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "lakeside",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": 0.66,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 34,
+    "placed": 34,
+    "findings": [],
+    "seconds": 8.4,
+    "objective": 30.6,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 34,
+    "placed": 34,
+    "findings": [],
+    "seconds": 2.1,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 72,
+    "placed": 72,
+    "findings": [],
+    "seconds": 8.4,
+    "objective": 64.91,
+    "gap": 1.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 37,
+    "placed": 37,
+    "findings": [],
+    "seconds": 1.9,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "36 one-slot classes of one person in a week of 35 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 70,
+    "placed": 65,
+    "findings": [
+     "Z 1.5 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
+     "طبب 101.1 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
+     "علم 104.1 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
+     "هند 105.2 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
+     "هند 105.L2 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
+    ],
+    "seconds": 7.7,
+    "objective": 66.96,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 34,
+    "placed": 34,
+    "findings": [],
+    "seconds": 2.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": 0.57,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 29,
+    "placed": 29,
+    "findings": [],
+    "seconds": 7.2,
+    "objective": 26.35,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 36,
+    "placed": 36,
+    "findings": [],
+    "seconds": 2.2,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 68,
+    "placed": 68,
+    "findings": [],
+    "seconds": 8.2,
+    "objective": 32.57,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 36,
+    "placed": 36,
+    "findings": [],
+    "seconds": 2.2,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "36 one-slot classes of one person in a week of 35 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 65,
+    "placed": 62,
+    "findings": [
+     "Z 1.10 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
+     "هند 101.1 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled",
+     "هند 101.2 — The teaching days have no timetable that holds every section under the hard rules; leaving this one out lets the rest be scheduled"
+    ],
+    "seconds": 8.6,
+    "objective": 35.16,
+    "gap": 1.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 36,
+    "placed": 36,
+    "findings": [],
+    "seconds": 3.4,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "alnoor",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.1,
+    "objective": 0.72,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 24,
+    "placed": 24,
+    "findings": [],
+    "seconds": 6.6,
+    "objective": 18.64,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 32,
+    "placed": 32,
+    "findings": [],
+    "seconds": 5.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 99,
+    "placed": 99,
+    "findings": [],
+    "seconds": 30.0,
+    "objective": 49.34,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 27,
+    "placed": 27,
+    "findings": [],
+    "seconds": 6.4,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "73 one-slot classes of one person in a week of 72 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 97,
+    "placed": 83,
+    "findings": [
+     "FIN 105.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.38 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.40 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.46 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.47 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.48 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 8.9,
+    "objective": 78.43,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 32,
+    "placed": 32,
+    "findings": [],
+    "seconds": 6.2,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.1,
+    "objective": 0.52,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 22,
+    "placed": 22,
+    "findings": [],
+    "seconds": 1.1,
+    "objective": 12.08,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 24,
+    "placed": 24,
+    "findings": [],
+    "seconds": 4.3,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 102,
+    "placed": 102,
+    "findings": [],
+    "seconds": 38.3,
+    "objective": 77.84,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 28,
+    "placed": 28,
+    "findings": [],
+    "seconds": 4.7,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "73 one-slot classes of one person in a week of 72 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 95,
+    "placed": 73,
+    "findings": [
+     "MKT 108.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.31 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.36 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.39 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.40 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.41 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 8.9,
+    "objective": 61.68,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 24,
+    "placed": 24,
+    "findings": [],
+    "seconds": 4.7,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "nordhavn",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.1,
+    "objective": 0.28,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 21,
+    "placed": 21,
+    "findings": [],
+    "seconds": 8.6,
+    "objective": 17.06,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 23,
+    "placed": 23,
+    "findings": [],
+    "seconds": 5.4,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 155,
+    "placed": 155,
+    "findings": [],
+    "seconds": 9.5,
+    "objective": 215.16,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 22,
+    "placed": 22,
+    "findings": [],
+    "seconds": 4.9,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "71 one-slot classes of one person in a week of 70 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 92,
+    "placed": 83,
+    "findings": [
+     "CON 104.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "DER 111.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "PSI 102.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.53 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.55 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.58 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 9.1,
+    "objective": 54.55,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 23,
+    "placed": 23,
+    "findings": [],
+    "seconds": 5.4,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 0,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.1,
+    "objective": 0.84,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "feasible",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 23,
+    "placed": 23,
+    "findings": [],
+    "seconds": 7.3,
+    "objective": 14.23,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 26,
+    "placed": 26,
+    "findings": [],
+    "seconds": 3.2,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "tight",
+   "why": "placed by the generator",
+   "heldOut": false,
+   "courses": {
+    "total": 153,
+    "placed": 153,
+    "findings": [],
+    "seconds": 8.8,
+    "objective": 142.78,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 19,
+    "placed": 19,
+    "findings": [],
+    "seconds": 3.6,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "infeasible",
+   "why": "71 one-slot classes of one person in a week of 70 slots (pigeonhole)",
+   "heldOut": false,
+   "courses": {
+    "total": 94,
+    "placed": 90,
+    "findings": [
+     "CON 107.2 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "DER 106.1 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.24 — The time ran out before the solver could show whether this one fits; more search seconds may place it",
+     "Z 1.60 — The time ran out before the solver could show whether this one fits; more search seconds may place it"
+    ],
+    "seconds": 9.0,
+    "objective": 52.62,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 26,
+    "placed": 26,
+    "findings": [],
+    "seconds": 4.8,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "empty",
+   "why": "nothing to place",
+   "heldOut": false,
+   "courses": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "exams": {
+    "total": 0,
+    "placed": 0,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  },
+  {
+   "university": "delsol",
+   "seed": 1,
+   "scale": 0.3,
+   "kind": "singleton",
+   "why": "one class and one exam",
+   "heldOut": false,
+   "courses": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.2,
+    "objective": 0.24,
+    "gap": 0.0,
+    "violations": []
+   },
+   "exams": {
+    "total": 1,
+    "placed": 1,
+    "findings": [],
+    "seconds": 0.0,
+    "objective": null,
+    "gap": null,
+    "violations": []
+   },
+   "problems": []
+  }
+ ]
+}
